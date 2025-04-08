@@ -1,0 +1,4 @@
+[minizip/ioapi.h:161]: (error) syntax error
+[minizip/mztools.c:380]: (error) Resource leak: fpOutCD
+[zlib/gzlib.c:355]: (error) Memory leak: path
+(information) Too many #ifdef configurations - cppcheck only checks 12 configurations. Use --force to check all configurations. For more details, use --enable=information.

@@ -1,0 +1,154 @@
+cmake_minimum_required(VERSION 2.8)
+SET(CMAKE_SYSTEM_NAME Linux)
+project(tb_gl20)
+######################################################################################################
+if("${TARGET}" STREQUAL "AG215S")
+  set(TOOLCHAIN_DIR "/opt/AG215X/toolchain/sysroots/x86_64-oesdk-linux/usr/bin/aarch64-oe-linux")
+  set(CMAKE_C_COMPILER "${TOOLCHAIN_DIR}/aarch64-oe-linux-gcc")
+  set(CMAKE_CXX_COMPILER "${TOOLCHAIN_DIR}/aarch64-oe-linux-g++")
+  set(MYSYSROOT "/opt/AG215X/toolchain/sysroots/aarch64-oe-linux")
+  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} --sysroot=${MYSYSROOT}" CACHE INTERNAL "" FORCE)
+  set(CMAKE_C_LINK_FLAGS "${CMAKE_C_LINK_FLAGS} --sysroot=${MYSYSROOT}" CACHE INTERNAL "" FORCE)
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} --sysroot=${MYSYSROOT}" CACHE INTERNAL "" FORCE)
+  set(CMAKE_CXX_LINK_FLAGS "${CMAKE_CXX_LINK_FLAGS} --sysroot=${MYSYSROOT}" CACHE INTERNAL "" FORCE)
+  set(CMAKE_FIND_ROOT_PATH "${MYSYSROOT}")
+  set(COMMONAPI_LINK_DIR "../lib_AG215S")
+elseif("${TARGET}" STREQUAL "AG571")
+  set(TOOLCHAIN_DIR "/opt/AG55X/ql-ag550qcn-le20-gcc820-v1-toolchain/gcc/usr/bin/arm-oe-linux")
+  set(CMAKE_C_COMPILER "${TOOLCHAIN_DIR}/arm-oe-linux-gcc")
+  set(CMAKE_CXX_COMPILER "${TOOLCHAIN_DIR}/arm-oe-linux-g++")
+  set(MYSYSROOT "/opt/AG571/ql-ol-extsdk-ag571qcnabr03a14m8g_ocpu/ql-sysroots/")
+  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} --sysroot=${MYSYSROOT} -march=armv7-a -mfpu=neon -mfloat-abi=hard" CACHE INTERNAL "" FORCE)
+  set(CMAKE_C_LINK_FLAGS "${CMAKE_C_LINK_FLAGS} --sysroot=${MYSYSROOT}" CACHE INTERNAL "" FORCE)
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} --sysroot=${MYSYSROOT}  -march=armv7-a -mfpu=neon -mfloat-abi=hard" CACHE INTERNAL "" FORCE)
+  set(CMAKE_CXX_LINK_FLAGS "${CMAKE_CXX_LINK_FLAGS} --sysroot=${MYSYSROOT}" CACHE INTERNAL "" FORCE)
+  set(CMAKE_FIND_ROOT_PATH "${MYSYSROOT}")
+  set(COMMONAPI_LINK_DIR ${CMAKE_CURRENT_SOURCE_DIR}/lib/lib_AG571)
+  set(LINKER_SCRIPT ${CMAKE_CURRENT_SOURCE_DIR}/AG571.ld)
+  set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -T ${LINKER_SCRIPT} -Wl,-Map=${TARGET}.map")
+  elseif("${TARGET}" STREQUAL "T106")
+  set(TOOLCHAIN_DIR "/opt/T106/SDK4.8/sysroots/x86_64/usr/bin/arm-zxic-linux-gnueabi")
+  set(CMAKE_C_COMPILER "${TOOLCHAIN_DIR}/arm-zxic-linux-gnueabi-gcc")
+  set(CMAKE_CXX_COMPILER "${TOOLCHAIN_DIR}/arm-zxic-linux-gnueabi-g++")
+  set(MYSYSROOT "/opt/T106/SDK4.8/sysroots/zx297520v3")
+  
+  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} --sysroot=${MYSYSROOT}" CACHE INTERNAL "" FORCE)
+  set(CMAKE_C_LINK_FLAGS "${CMAKE_C_LINK_FLAGS} --sysroot=${MYSYSROOT}" CACHE INTERNAL "" FORCE)
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} --sysroot=${MYSYSROOT}" CACHE INTERNAL "" FORCE)
+  set(CMAKE_CXX_LINK_FLAGS "${CMAKE_CXX_LINK_FLAGS} --sysroot=${MYSYSROOT}" CACHE INTERNAL "" FORCE)
+  set(CMAKE_FIND_ROOT_PATH "${MYSYSROOT}")
+  set(COMMONAPI_LINK_DIR "../lib/lib_T106")
+else()
+  set(COMMONAPI_LINK_DIR "../lib")
+endif()
+
+if("${PROP_COMPILE_PERSON}" STREQUAL "ENUM_PERSON_ID_NZJ")
+  message("debug user:"${PROP_COMPILE_PERSON})
+  add_definitions(-DPROP_COMPILE_PERSON=ENUM_PERSON_ID_NZJ)
+endif()
+
+
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${LIBHEBI_CROSS_GCC_TOOLCHAIN_ARG}")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -pthread -Wall -std=gnu99 -D_GLIBC_USE_NANOSLEEP -DLINUX -D_FILE_OFFSET_BITS=64")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -std=gnu99  -ldl")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -funsigned-char -funsigned-bitfields -feliminate-unused-debug-types -fno-tree-fre -fno-tree-pre")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -ffunction-sections -fdata-sections -fno-jump-tables -fno-strict-aliasing -fno-common")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${LIBHEBI_CROSS_GCC_TOOLCHAIN_ARG}")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pthread -Wall -std=gnu99 -D_GLIBCXX_USE_NANOSLEEP -DLINUX -D_FILE_OFFSET_BITS=64")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=gnu99 -ldl")
+
+#if (_NOT_HAIKU)
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fstack-protector-all")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wstack-protector")
+#set(C_FORMAT_SIGNEDNESS "-Wformat-signedness")
+#set(C_FORMAT_SECURITY "-Werror=format-security")
+#set(C_STACK_PROTECTOR "-fstack-protector-all")
+#set(C_STACK_PROTECTOR "-Wstack-protector")
+#endif()
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -std=gnu99 -ldl")
+set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -s")
+set(CMAKE_BUILD_TYPE "RELEASE")
+set(CMAKE_SHARED_LIBRARY_LINK_C_FLAGS "")
+set(CMAKE_SHARED_LIBRARY_LINK_CXX_FLAGS "")
+
+include_directories(
+    gl20
+    core
+    include
+    include/commonapi
+	  include/curl
+    gl20/include
+    gl20/ftp
+)
+
+link_directories(
+  ${COMMONAPI_LINK_DIR}
+)
+
+AUX_SOURCE_DIRECTORY(core DIR_SRCS0)
+AUX_SOURCE_DIRECTORY(core/memcheck DIR_SRCS19)
+AUX_SOURCE_DIRECTORY(gl20 DIR_SRCS1)
+AUX_SOURCE_DIRECTORY(gl20/active DIR_SRCS2)
+AUX_SOURCE_DIRECTORY(gl20/carlock DIR_SRCS3)
+AUX_SOURCE_DIRECTORY(gl20/extened_data DIR_SRCS4)
+AUX_SOURCE_DIRECTORY(gl20/mqtt DIR_SRCS5)
+AUX_SOURCE_DIRECTORY(gl20/nanopb DIR_SRCS6)
+AUX_SOURCE_DIRECTORY(gl20/pki DIR_SRCS7)
+AUX_SOURCE_DIRECTORY(gl20/rmtctl DIR_SRCS8)
+# AUX_SOURCE_DIRECTORY(gl20/remote_diag DIR_SRCS9)
+AUX_SOURCE_DIRECTORY(gl20/rmtdiag_odx DIR_SRCS10)
+AUX_SOURCE_DIRECTORY(gl20/icurl DIR_SRCS11)
+AUX_SOURCE_DIRECTORY(gl20/minizip DIR_SRCS12)
+AUX_SOURCE_DIRECTORY(gl20/zlib DIR_SRCS13)
+AUX_SOURCE_DIRECTORY(gl20/ble_key DIR_SRCS14)
+AUX_SOURCE_DIRECTORY(gl20/drivebehavior DIR_SRCS15)
+AUX_SOURCE_DIRECTORY(gl20/lifetime DIR_SRCS16)
+AUX_SOURCE_DIRECTORY(gl20/travel_data DIR_SRCS17)
+AUX_SOURCE_DIRECTORY(gl20/idps DIR_SRCS18)
+
+SET(SRC
+${DIR_SRCS0}
+${DIR_SRCS1}
+${DIR_SRCS2}
+${DIR_SRCS3}
+${DIR_SRCS4}
+${DIR_SRCS5}
+${DIR_SRCS6}
+${DIR_SRCS7}
+${DIR_SRCS8}
+#${DIR_SRCS9}
+${DIR_SRCS10}
+${DIR_SRCS11}
+${DIR_SRCS12}
+${DIR_SRCS13}
+${DIR_SRCS14}
+${DIR_SRCS15}
+${DIR_SRCS16}
+${DIR_SRCS17}
+${DIR_SRCS18}
+${DIR_SRCS19}
+)
+
+# add_library(ftp STATIC gl20/ftp/ftp.c gl20/ftp/ftplib.c)
+
+ADD_EXECUTABLE(${PROJECT_NAME}  ${SRC}) 
+if("${TARGET}" STREQUAL "AG571")
+target_link_libraries(${PROJECT_NAME} ql_sdk ql_sdk_cmpt)
+target_link_libraries(${PROJECT_NAME} task cancb dbc file dir emmc rtc sock mcu in_nslookup funconfig appmem)
+target_link_libraries(${PROJECT_NAME} ftp) 
+elseif("${TARGET}" STREQUAL "T106")
+target_link_libraries(${PROJECT_NAME} core)
+else()
+endif()
+target_link_libraries(${PROJECT_NAME} CommonAPI)
+target_link_libraries(${PROJECT_NAME} inlog inshell)
+target_link_libraries(${PROJECT_NAME} crypto ssl curl inst_mqtt resolv)
+target_link_libraries(${PROJECT_NAME} ModuleCanTpClientIf)
+target_link_libraries(${PROJECT_NAME} ModuleParamerClientIf)
+target_link_libraries(${PROJECT_NAME} ModuleModemNetDialClientIf)
+target_link_libraries(${PROJECT_NAME} ModuleGNSSClientIf) 
+target_link_libraries(${PROJECT_NAME} ModuleUpgradeClientIf)
+target_link_libraries(${PROJECT_NAME} ModuleUDSClientClientIf) 
+target_link_libraries(${PROJECT_NAME} pkiinterface) 
+target_link_libraries(${PROJECT_NAME} ModulePMClientIf) 
+target_link_libraries(${PROJECT_NAME} ModuleIDPSServiceIf) 

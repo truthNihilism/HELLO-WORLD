@@ -1,0 +1,142 @@
+#include "shell.h"
+#include "task.h"
+
+EX_DECLARE_SHCMD(version);
+EX_DECLARE_SHCMD(dbcsig);
+EX_DECLARE_SHCMD(dbcinf);
+EX_DECLARE_SHCMD(dbcset);
+EX_DECLARE_SHCMD(dbcuf);
+
+EX_DECLARE_SHCMD(FWversion);
+EX_DECLARE_SHCMD(funconfig_dump);
+EX_DECLARE_SHCMD(gl20_dbc_test);
+EX_DECLARE_SHCMD(setbarcode);
+EX_DECLARE_SHCMD(gl20gettsp);
+EX_DECLARE_SHCMD(gl20clrcache);
+EX_DECLARE_SHCMD(gl20dumpcache);
+EX_DECLARE_SHCMD(gl20_notifi_test);
+EX_DECLARE_SHCMD(gl20stat);
+EX_DECLARE_SHCMD(gl20_suspend_set);
+EX_DECLARE_SHCMD(gl20_mqtt_dbg);
+// EX_DECLARE_SHCMD(tspnslookup);
+EX_DECLARE_SHCMD(gl20_selfdiag_test);
+EX_DECLARE_SHCMD(trigger_status_test);
+EX_DECLARE_SHCMD(gl20_trip_test);
+EX_DECLARE_SHCMD(gl20_xcall_set);
+EX_DECLARE_SHCMD(digital_key_test);
+EX_DECLARE_SHCMD(digital_key_upgrade);
+EX_DECLARE_SHCMD(xpccall);
+EX_DECLARE_SHCMD(carlock);
+EX_DECLARE_SHCMD(excandumpcache);
+EX_DECLARE_SHCMD(excan_suspend_set);
+EX_DECLARE_SHCMD(excan_file_upload);
+EX_DECLARE_SHCMD(excan_file_dump);
+EX_DECLARE_SHCMD(excan_file_zip);
+EX_DECLARE_SHCMD(excancfg);
+EX_DECLARE_SHCMD(PKIP10);
+EX_DECLARE_SHCMD(certstatus);
+EX_DECLARE_SHCMD(setcertst);
+EX_DECLARE_SHCMD(pkicerttrig);
+EX_DECLARE_SHCMD(clear_cannst);
+EX_DECLARE_SHCMD(certfilemd5);
+EX_DECLARE_SHCMD(rmtdiag);
+// EX_DECLARE_SHCMD(gl20rmtdiag);
+// EX_DECLARE_SHCMD(rmtdiagver);
+// EX_DECLARE_SHCMD(ecunumber);
+EX_DECLARE_SHCMD(icurl_get);
+EX_DECLARE_SHCMD(icurl_put);
+
+EX_DECLARE_SHCMD(rmtctl_get_result);
+EX_DECLARE_SHCMD(rmtctl_test);
+EX_DECLARE_SHCMD(schedulechr_dump);
+EX_DECLARE_SHCMD(scheduleChr_cancel);
+EX_DECLARE_SHCMD(schedule_dump);
+EX_DECLARE_SHCMD(scheduleCar_cancel);
+EX_DECLARE_SHCMD(tspnslookup);
+EX_DECLARE_SHCMD(lifetime);
+EX_DECLARE_SHCMD(odxtest);
+EX_DECLARE_SHCMD(gl20_inspection_test);
+EX_DECLARE_SHCMD(otacansnd);
+EX_DECLARE_SHCMD(tts);
+EX_DECLARE_SHCMD(gl20showtime);
+EX_DECLARE_SHCMD(svtdumpst);
+EX_DECLARE_SHCMD(svtclrcache);
+EX_DECLARE_SHCMD(svtdumpcache);
+EX_DECLARE_SHCMD(testvsoc);
+EX_DECLARE_SHCMD(idpstest);
+EX_DECLARE_SHCMD(pkisavefailed);
+
+static int init_shcmd(void)
+{   
+    init_shell((shcmd_t *)SHCMD_NODE(version),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(task),2);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(otacansnd),1);
+
+    sh_regcmd((shcmd_t *)SHCMD_NODE(FWversion),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(funconfig_dump),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(dbcsig),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(dbcinf),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(dbcuf),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(dbcset),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gl20_dbc_test),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(setbarcode),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gl20gettsp),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gl20clrcache),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gl20dumpcache),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gl20_notifi_test),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gl20stat),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gl20_suspend_set),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gl20_mqtt_dbg),1);
+    // sh_regcmd((shcmd_t *)SHCMD_NODE(tspnslookup),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gl20_selfdiag_test),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(trigger_status_test),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gl20_trip_test),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gl20_xcall_set),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(digital_key_test),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(digital_key_upgrade),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(xpccall),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(carlock),1);
+   // sh_regcmd((shcmd_t *)SHCMD_NODE(excandumpcache),1);
+   // sh_regcmd((shcmd_t *)SHCMD_NODE(excan_suspend_set),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(excan_file_upload),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(excan_file_dump),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(excan_file_zip),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(excancfg),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(PKIP10),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(certstatus),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(setcertst),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(pkicerttrig),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(clear_cannst),1);
+	sh_regcmd((shcmd_t *)SHCMD_NODE(certfilemd5),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(rmtdiag),1);
+
+    sh_regcmd((shcmd_t *)SHCMD_NODE(icurl_get),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(icurl_put),1);
+    // sh_regcmd((shcmd_t *)SHCMD_NODE(gl20rmtdiag),1);
+    // sh_regcmd((shcmd_t *)SHCMD_NODE(rmtdiagver),1);
+    // sh_regcmd((shcmd_t *)SHCMD_NODE(ecunumber),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(rmtctl_get_result),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(rmtctl_test),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(schedulechr_dump),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(scheduleChr_cancel),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(schedule_dump),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(scheduleCar_cancel),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(tspnslookup),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(lifetime),1);
+	sh_regcmd((shcmd_t *)SHCMD_NODE(odxtest),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gl20_inspection_test),1);
+	sh_regcmd((shcmd_t *)SHCMD_NODE(testvsoc),1);
+	sh_regcmd((shcmd_t *)SHCMD_NODE(tts),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(idpstest),1);
+	sh_regcmd((shcmd_t *)SHCMD_NODE(gl20showtime),1);
+	sh_regcmd((shcmd_t *)SHCMD_NODE(svtdumpst),1);
+	sh_regcmd((shcmd_t *)SHCMD_NODE(svtclrcache),1);
+	sh_regcmd((shcmd_t *)SHCMD_NODE(svtdumpcache),1);
+	sh_regcmd((shcmd_t *)SHCMD_NODE(pkisavefailed),1);
+
+    return 0;
+}
+
+DECLARE_INIT(shcmd);
+
+

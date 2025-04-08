@@ -1,0 +1,149 @@
+#include <stdint.h>
+#include <inttypes.h>
+#include <string.h>
+#include <stdlib.h>
+#include <pthread.h>
+#include "predef.h"
+#include "init.h"
+#include "systime.h"
+#include "log.h"
+#include "shell.h"
+#include "task.h"
+#include "can.h"
+#include "dbc.h"
+#include "init.h"
+#include "commonapi/ModuleCanTpClientImpl.h"
+#include "param.h"
+#include "gl_fun_config.h"
+
+static void cancb_CANDBC(unsigned event, long arg1, long arg2)
+{
+    //INFOR("cancb_dbcproc! event = %u,arg1 =%d",event,arg1);
+    cancb_dbcproc( event, arg1, arg2);
+}
+DECLARE_CANCB(CANDBC);
+
+
+
+EX_DECLARE_DBCCB(gl20_data);
+EX_DECLARE_DBCCB(selfdiag_dbcdata);
+EX_DECLARE_DBCCB(trip_dbcdata);
+EX_DECLARE_DBCCB(notifi_data);
+
+EX_DECLARE_DBCFLAG(gl20_notifi);
+EX_DECLARE_DBCFLAG(gl20_notifi_end);
+EX_DECLARE_DBCFLAG(gl20_trigger);
+EX_DECLARE_DBCFLAG(trip_flag);
+EX_DECLARE_DBCFLAG(gl20_mcustatus);
+EX_DECLARE_DBCFLAG(gl20_vehstat_param);
+EX_DECLARE_DBCFLAG(gl20_travel_data);
+
+
+static int  init_candbccb(void)
+{
+    int ret = 0;
+    
+    ret = dbccb_resigster((dbccb_t *)DBCCB_NODE(gl20_data),1);
+    ret |= dbccb_resigster((dbccb_t *)DBCCB_NODE(selfdiag_dbcdata),1);
+    ret |= dbccb_resigster((dbccb_t *)DBCCB_NODE(trip_dbcdata),1);
+    ret |= dbccb_resigster((dbccb_t *)DBCCB_NODE(notifi_data),1);
+
+    ret |= dbcflg_resigster((dbcflg_t *)DBCFLAG_NODE(gl20_notifi),1);
+    ret |= dbcflg_resigster((dbcflg_t *)DBCFLAG_NODE(gl20_notifi_end),1);
+    ret |= dbcflg_resigster((dbcflg_t *)DBCFLAG_NODE(gl20_trigger),1);
+    ret |= dbcflg_resigster((dbcflg_t *)DBCFLAG_NODE(trip_flag),1);
+     ret |= dbcflg_resigster((dbcflg_t *)DBCFLAG_NODE(gl20_mcustatus),1);
+      ret |= dbcflg_resigster((dbcflg_t *)DBCFLAG_NODE(gl20_vehstat_param),1);
+	ret |= dbcflg_resigster((dbcflg_t *)DBCFLAG_NODE(gl20_travel_data),1);
+    return ret;
+}
+DECLARE_INIT(candbccb);
+
+
+EX_DECLARE_CANCB(CANDBC);
+EX_DECLARE_CANCB(gl20_data);
+EX_DECLARE_CANCB(notifi_data);
+//EX_DECLARE_CANCB(self_candata);
+EX_DECLARE_CANCB(svt_data);
+EX_DECLARE_CANCB(trip_candata);
+EX_DECLARE_CANCB(gl20_digital_key_can);
+EX_DECLARE_CANCB(gl20_carlockcan);
+//EX_DECLARE_CANCB(excanrcv);
+EX_DECLARE_CANCB(gl20_rmtctl_can);
+// EX_DECLARE_CANCB(diag_priority);
+EX_DECLARE_CANCB(IDPS);
+EX_DECLARE_CANCB(can_ids);
+static int init_cancb(void)
+{
+    int ret = 0;
+    ret = cancb_resigster((cancb_t *)CANCB_NODE(CANDBC),1);
+    ret |= cancb_resigster((cancb_t *)CANCB_NODE(gl20_data),1);
+    ret |= cancb_resigster((cancb_t *)CANCB_NODE(notifi_data),1);
+    //ret |= cancb_resigster((cancb_t *)CANCB_NODE(self_candata),1);
+    ret |= cancb_resigster((cancb_t *)CANCB_NODE(svt_data),1);
+    ret |= cancb_resigster((cancb_t *)CANCB_NODE(gl20_digital_key_can),1);
+    ret |= cancb_resigster((cancb_t *)CANCB_NODE(gl20_carlockcan),1);
+   // ret |= cancb_resigster((cancb_t *)CANCB_NODE(excanrcv),1);
+    ret |= cancb_resigster((cancb_t *)CANCB_NODE(gl20_rmtctl_can),1);
+    // ret |= cancb_resigster((cancb_t *)CANCB_NODE(diag_priority),1);
+//    ret |= cancb_resigster((cancb_t *)CANCB_NODE(IDPS),1);
+	//ret |= cancb_resigster((cancb_t *)CANCB_NODE(can_ids),1);
+    return ret;
+}
+DECLARE_INIT(cancb);
+
+    static unsigned auth_msgid = 0;
+    static unsigned pmslockinfor_msgid = 0;
+    static unsigned carlock_on_msgid = 0;
+
+static int init_cantp(void)
+{
+    int ret = 0;
+   // char dbcpath[256]={0};
+    INIT_INFO("init_cancb");
+    //moduleCanTp_register_client("moduleCanTp_Client_GL20");
+    //moduleCanTp_Can_msg_subscribe(moduleCanTp_Can_msg_subscribe_callback);
+    // if(!param_get_by_id_string(PARA_CFG_DBC_PATH, dbcpath,sizeof(dbcpath)))
+    // {
+    //     ret = init_dbc(dbcpath);
+    // }
+
+    get_config_veh_func_info(VEH_FUNC_INFO_CARLOCK_AUTH_MSGID,&auth_msgid,sizeof(auth_msgid));
+    get_config_veh_func_info(VEH_FUNC_INFO_CARLOCK_PMSLOCKINFOR_MSGID,&pmslockinfor_msgid,sizeof(pmslockinfor_msgid));
+    get_config_veh_func_info(VEH_FUNC_INFO_CARLOCK_ON_MSGID,&carlock_on_msgid,sizeof(carlock_on_msgid));
+
+    INIT_INFO("auth_msgid:%X,pmslockinfor_msgid:%X,carlock_on_msgid:%X",auth_msgid,pmslockinfor_msgid,carlock_on_msgid);
+
+    return ret;
+}
+DECLARE_INIT(cantp);
+
+
+void XPCCALL_Thread_Create(void *(*func)(void *))
+{
+    WARNN("XPCCALL_Thread_Create");
+    pthread_t thread;
+    pthread_create(&thread,NULL,func,NULL);
+    pthread_detach(thread);
+}
+
+int gl20_can_fitter(uint32_t id)
+{
+
+    if(!canmess_fitter(id))return 0;
+    if(id == 0x6E7)return 0;
+    if(id == 0x111)return 0;
+    if(id == auth_msgid) return 0;
+    if(id == pmslockinfor_msgid) return 0;
+    if(id == carlock_on_msgid) return 0;
+
+    return -1;
+}
+
+static void task_CANCB(void)
+{
+    // cancb_task_crt();
+    cancb_task_crt_fitter(gl20_can_fitter);
+}
+DECLARE_TASK(CANCB,TASK_TYPE_EXTERN);
+
