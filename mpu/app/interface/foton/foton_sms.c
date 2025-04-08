@@ -1,0 +1,391 @@
+#include <stdint.h>
+#include <string.h>
+#include <stdio.h>
+#include <ctype.h>
+#include "foton.h"
+#include "log.h"
+#include "cfg_api.h"
+#include "tcom_api.h"
+#include "at_api.h"
+#include "gb32960_api.h"
+#include "shell_api.h"
+#include "pm_api.h"
+#include "ft_uds_tbox_rule.h"
+#include "foton_api.h"
+#ifdef FOTON_AUTO_REG
+#include "udef_cfg_api.h"
+#endif
+
+extern int 	        ft_message_allow_login;
+extern timer_t      ft_messagewake_timer;
+extern int 	   ft_allow_sleep;
+
+
+typedef enum
+{
+    FIP1 = 0,
+    FYM1,  
+    FDK1,
+    FPPDK1,
+    FVIN,
+    FSW,
+    FHW,
+    FNET,
+    FBJ,
+    FRESET,
+    FTWAKEUP,
+    
+} FT_SMS_CMD_ID;
+
+typedef struct 
+{
+    FT_SMS_CMD_ID id;
+    char *name;
+    CFG_PARA_ITEM_ID para_id;
+    int para_len;
+    CFG_DATA_TYPE para_type;
+} ft_sms_cmd_struct;
+
+ft_sms_cmd_struct ft_sms_cmd_tab[]=
+{
+    /*cmd id*/     /*cmd name*/  /*para item id*/        /*para length*/  /*para type*/  
+   {   FIP1  ,        "FIP1",    CFG_ITEM_FOTON_URL     ,     256 ,       CFG_DATA_STRING ,},
+   {   FYM1  ,        "FYM1",    CFG_ITEM_FOTON_URL     ,     256 ,       CFG_DATA_STRING ,},
+   {   FDK1  ,        "FDK1",    CFG_ITEM_FOTON_PORT    ,      2  ,       CFG_DATA_USHORT ,},
+   #ifdef FOTON_AUTO_REG
+   {   FPPDK1,        "FPPDK1",  EOL_CFG_ITEM_FT_PORT   ,      1  ,       CFG_DATA_UCHAR  ,},
+   {   FVIN  ,        "FVIN",    EOL_CFG_ITEM_FOTON_VIN ,      18 ,       CFG_DATA_STRING ,},
+   #else
+   {   FPPDK1,        "FPPDK1",  CFG_ITEM_FT_PORT       ,      1  ,       CFG_DATA_UCHAR  ,},
+   {   FVIN  ,        "FVIN",    CFG_ITEM_FOTON_VIN     ,      18 ,       CFG_DATA_STRING ,},
+   #endif
+   {   FSW   ,         "FSW",  CFG_ITEM_FTZK_SW_VERSION ,      18 ,       CFG_DATA_STRING ,},
+   {   FHW   ,         "FHW",  CFG_ITEM_FTZK_HW_VERSION ,      18 ,       CFG_DATA_STRING ,},
+   {   FNET  ,        "FNET",            0 ,                    1 ,       CFG_DATA_UCHAR  ,},
+   {   FBJ   ,        "FBJ" ,            0 ,                    1 ,       CFG_DATA_UCHAR  ,},
+   {   FRESET,        "FRESET",          0 ,                    0 ,       CFG_DATA_INVALID,},
+   {   FTWAKEUP,      "FTWAKEUP",        0 ,                    0 ,       CFG_DATA_INVALID,},
+};
+static int ft_sms_encode(uint8_t *inbuf, uint8_t inlen,
+                                   uint8_t *outbuf)
+{
+   uint32_t outlen = 0;
+   uint8_t *pos, i;
+   const char tab[]= "0123456789ABCDEF";
+   pos = outbuf;
+   for (i = 0; i < inlen; i++)
+   {
+       *pos++ = tab[0];
+       *pos++ = tab[0];
+       // 那?3?米赤4??
+       *pos++ = tab[*inbuf >> 4];
+
+       // 那?3???4??
+       *pos++ = tab[*inbuf & 0x0f];
+
+       inbuf++;
+       outlen += 4;
+   }
+
+   // 那?3?℅?﹞?∩??車???芍那?﹞?
+   *pos = '\0';
+   
+   return outlen;
+}
+static int ft_sms_decode(uint8_t *inbuf, uint8_t inlen,
+                               uint8_t *outbuf)
+{
+   uint8_t i , *pos, outlen = 0;
+   log_o(LOG_FOTON, "(%d):%s",inlen,inbuf);
+   if(strchr((const char *)inbuf, '#') 
+     ||strchr((const char *)inbuf, '*'))
+   {
+        return 0;      
+   }
+   for(i = 2; i < inlen; i+=4)
+   {
+       inbuf = inbuf + 2;
+       pos = outbuf + outlen;
+       if(*inbuf >= '0' && *inbuf <= '9')
+       {
+           *pos = (*inbuf - '0')<< 4;
+       }
+       else 
+       {
+           *pos = (*inbuf + 10 - 'A' )<< 4; 
+       }
+       inbuf ++;
+       if(*inbuf >= '0' && *inbuf <= '9')
+       {
+           *pos |= *inbuf - '0';
+       }
+       else 
+       {
+           *pos |= *inbuf - 'A' + 10; 
+       }
+       inbuf ++;
+       outlen ++;
+   }
+   //log_hex_dump(LOG_FOTON ,outbuf, outlen );
+   return outlen;
+}
+
+
+int ft_send_sms(uint8_t *data , uint8_t len , uint8_t flag)
+{
+    at_sms_data_t sms_t;
+    TCOM_MSG_HEADER msg;
+
+    memset(&sms_t , 0 , sizeof(sms_t));
+    if (flag)
+    {
+        sms_t.len = ft_sms_encode(data, len ,sms_t.buf );
+    }
+    else 
+    {
+        memcpy(sms_t.buf, data, len); 
+        sms_t.len = len;
+    }
+    log_o(LOG_FOTON,"response(%d):[%s]",sms_t.len,sms_t.buf);
+    msg.msgid = AT_MSG_ID_SMS_SEND;
+    msg.sender = MPU_MID_FOTON;
+    msg.receiver = MPU_MID_AT;
+    msg.msglen = sms_t.len + sizeof(sms_t.len);
+    //memcpy(sms_t.buf, data, len); 
+    //sms_t.len = len;
+    return tcom_send_msg(&msg, &sms_t);
+}
+static int ft_sms_set_para(uint8_t cmd_index ,char *cmd_pos)
+{
+    uint16_t status = 0;
+    char buf[50] = {0};
+    
+    switch (ft_sms_cmd_tab[cmd_index].id)
+    {
+        case FIP1:
+        case FYM1:
+            memset(ft_addr.url , 0 , sizeof(ft_addr.url));
+            memcpy(ft_addr.url, cmd_pos ,strlen((const char *)cmd_pos ));
+            ft_set_addr(ft_addr.url, ft_addr.port);  
+            break;
+        case FDK1:
+            sscanf(cmd_pos, "%hu", &ft_addr.port);
+            ft_set_addr(ft_addr.url, ft_addr.port);  
+            break;
+        case FNET:
+        {
+            if(1 == sscanf(cmd_pos,"%hu", &status))
+            {
+                log_o(LOG_FOTON,"shell cmd:%s",status?"tcpopen":"tcpclose");
+                status?shell_cmd_exec("tcpopen", NULL, 0):shell_cmd_exec("tcpshut" , NULL , 0);
+            }
+            break;
+        }    
+        case FBJ:
+        { 
+            sprintf(buf, "gbtestwarn %s", cmd_pos);
+            log_o(LOG_FOTON,"shell cmd:%s",buf);
+            shell_cmd_exec(buf, NULL, 0);
+            break;
+        }    
+        
+        case FPPDK1:        
+            if(1 == sscanf(cmd_pos,"%hu", &status))
+            {
+                 sprintf(buf, "ftsetport %d", status);
+                 shell_cmd_exec(buf, NULL, 0);
+            }
+            break;
+        case FVIN:
+            sprintf(buf, "ftsetvin %s",cmd_pos);
+            log_o(LOG_FOTON,"shell cmd:%s",buf);
+            shell_cmd_exec(buf, NULL, 0);
+            break;
+        default:
+        {  
+            #if 0
+            if(0 != ft_sms_cmd_tab[cmd_index].para_id)
+            {
+                if(CFG_DATA_STRING == ft_sms_cmd_tab[cmd_index].para_type)
+                {
+                    cfg_set_para(ft_sms_cmd_tab[cmd_index].para_id, 
+                        cmd_pos , ft_sms_cmd_tab[cmd_index].para_len);
+                }
+                else 
+                {   
+                    sscanf(cmd_pos , "%hu", &status);
+                    cfg_set_para(ft_sms_cmd_tab[cmd_index].para_id, &status ,
+                          ft_sms_cmd_tab[cmd_index].para_len );  
+                }
+            }
+            #endif
+            break;
+        }
+    }
+    return  0;
+}
+static int ft_handle_sms(uint8_t *cmd, uint8_t len, uint8_t *ack)
+{
+    static uint8_t cmd_max = sizeof(ft_sms_cmd_tab)/sizeof(ft_sms_cmd_tab[0]);
+    uint8_t cmd_index = 0;
+    
+    int ack_len = 0;
+    log_o(LOG_FOTON,"receive sms(length %d):%s",len,cmd);
+    for(cmd_index = 0; cmd_index < cmd_max; cmd_index++)
+    {
+        //log_o(LOG_FOTON,"cmd:%s;(%d):%s",cmd,cmd_index,ft_sms_cmd_tab[cmd_index].name);
+        if(strstr((const char *)cmd, ft_sms_cmd_tab[cmd_index].name))
+        {
+            char *cmd_pos;
+            uint16_t status = 0;
+            if(len > 0 && (cmd_pos = strchr((const char *)cmd, '=')))/*para set*/
+            {
+                log_o(LOG_FOTON,"receive sms para set(%d):%s",len,cmd_pos + 1);
+                ack_len = ft_sms_set_para(cmd_index, cmd_pos + 1);
+            }
+            else if (FRESET == ft_sms_cmd_tab[cmd_index].id)
+            {
+                log_o(LOG_FOTON,"cmd: terminal ressart");
+                pm_send_evt(MPU_MID_FOTON, PM_EVT_RESTART_4G_REQ);
+            }
+			else if(FTWAKEUP == ft_sms_cmd_tab[cmd_index].id)
+			{
+				log_o(LOG_FOTON,"cmd: Wake up by SMS, connect to the platform");
+				ft_message_allow_login = 1;//??-????§∟谷?＊??‘??ㄓ???????13??～
+				ft_allow_sleep = 0;
+				tm_start(ft_messagewake_timer, 180*1000, TIMER_TIMEOUT_REL_ONCE);
+			}
+            else   /*paramiter refer*/
+            {
+                char *ack_pos = (char *)ack;
+                log_o(LOG_FOTON,"receive sms para refer(%d):%s",len,cmd);
+                ack_len = strlen((const char *)ft_sms_cmd_tab[cmd_index].name);
+                memcpy(ack_pos, ft_sms_cmd_tab[cmd_index].name , ack_len );
+                ack_pos = ack_pos + ack_len;
+                memcpy(ack_pos, "=" , 1 );
+                ack_pos = ack_pos + 1;
+                ack_len ++;
+                switch (ft_sms_cmd_tab[cmd_index].id)
+                {
+#if 0
+                    case FSW:
+                        get_uds_sw_ver((UDS_DID_VER*)ack_pos);
+                        log_o(LOG_FOTON,"termninal soft version:%s",ack_pos);
+                        break;
+#endif
+                    case FNET:
+                        sprintf(ack_pos,"0%d",gb_get_pendflag()?0:1);
+                        break;
+                    case FBJ:
+                        sprintf(ack_pos,"0%d",gb_data_warn_stat());
+                        break;
+                    #ifdef FOTON_AUTO_REG
+                    case FPPDK1:
+                        cfg_get_eol_para(ft_sms_cmd_tab[cmd_index].para_id, &status ,
+                                    (unsigned int *)&ft_sms_cmd_tab[cmd_index].para_len );
+                        sprintf(ack_pos ,"%hu", status);
+                        break;
+                    case FVIN:
+                        cfg_get_eol_para(ft_sms_cmd_tab[cmd_index].para_id, ack_pos, 
+                                (unsigned int *)&ft_sms_cmd_tab[cmd_index].para_len );
+                        break;
+                    #endif     
+                    default:
+                    {            
+                        if(0 != ft_sms_cmd_tab[cmd_index].para_id)
+                        {
+                            if(CFG_DATA_STRING == ft_sms_cmd_tab[cmd_index].para_type)
+                            {
+                                cfg_get_para(ft_sms_cmd_tab[cmd_index].para_id, ack_pos ,
+                                    (unsigned int *)&ft_sms_cmd_tab[cmd_index].para_len );
+                            }
+                            else 
+                            {
+                                cfg_get_para(ft_sms_cmd_tab[cmd_index].para_id, &status ,
+                                    (unsigned int *)&ft_sms_cmd_tab[cmd_index].para_len );
+                                sprintf(ack_pos, "%hu", status);
+                            }
+                        }
+                        break;
+                    }    
+                }
+                ack_len += strlen((const char *)ack_pos);
+                log_o(LOG_FOTON,"ack(%d):%s", ack_len, ack);
+            }
+            break;
+        }
+    }
+
+    return ack_len;
+}
+
+int ft_do_sms(uint8_t *inbuf, int inlen)
+{
+    uint8_t *pos,*ack_pos ,*buf;
+    uint8_t ack_len = 0 ,data_len = 0, cmd_len,len = 0 , flag = 1;
+    uint8_t symbol[2] = {0} , data[270] = {0}, cmd[100],ack[400] = {0};
+
+    len = ft_sms_decode(inbuf, inlen , data); 
+    if(0 < len)
+    {
+        buf = data; 
+    }
+    else 
+    {
+        buf = inbuf;
+        len = inlen;
+        flag = 0;
+    } 
+    memset(ack, 0 , sizeof(ack));
+    ack_pos = ack;
+    while(len)
+    {
+        memset(cmd , 0, sizeof(cmd));
+        memset(symbol , 0, sizeof(symbol));
+        if((pos = (uint8_t *)strchr((const char *)buf, '*')))
+        {
+            memcpy(symbol, "*", 1); 
+            cmd_len = pos - buf;
+        }
+        else if((pos = (uint8_t *)strchr((const char *)buf, '#')))
+        {
+            memcpy(symbol, "#", 1); 
+            cmd_len = pos - buf;
+        }
+        else 
+        {
+            memcpy(symbol, "#", 1);
+            cmd_len = len;
+        }
+        
+        memcpy(cmd, buf ,cmd_len);
+        if(0 < (data_len = ft_handle_sms(cmd , cmd_len , ack_pos)))
+        {
+            memcpy(ack_pos + data_len, symbol, 1);
+            data_len +=  1;
+            ack_pos += data_len;
+            ack_len += data_len;
+            memset(ack_pos, 0 , sizeof(ack)-ack_len);
+            log_o(LOG_FOTON,"ack data (%d):%s",ack_len,ack);
+        }
+        buf = pos + 1;
+        len = len - cmd_len - 1;
+        if(0 == memcmp((const char *)symbol,"#",1))
+        {
+            log_o(LOG_FOTON,"sms parse finish ");
+            break;
+        }
+    }
+
+    /* send sms */
+    if(0 < ack_len)
+    {
+        log_o(LOG_FOTON,"response(%d):[%s]",ack_len,ack);
+        ft_send_sms(ack, ack_len, flag);
+    }
+    
+    return 0;
+}
+
+
+

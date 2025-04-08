@@ -1,0 +1,408 @@
+
+#include "zd.h"
+#include "can_api.h"
+#include "gps_api.h"
+#include "foton_data.h"
+#include "cfg_api.h"
+#include "udef_cfg_api.h"
+
+
+extern ft_info_t *ft_inf;
+extern uint32_t ft_data_gpsconv(double);
+extern uint32_t ft_get_cantag_uptime(void);
+
+/* get current uptime from mcu can frame */
+unsigned int zd_get_uptime(void)
+{
+    return ft_get_cantag_uptime();  
+}
+
+unsigned int zd_get_carspeed_type(void)
+{
+    char dbcpath[256 + 1] = {0};
+    unsigned int length = 256;
+
+#ifdef FOTON_AUTO_REG
+    if (0 == cfg_get_eol_para(EOL_CFG_ITEM_DBC_PATH, (void *)dbcpath, &length))
+#else
+    if (0 == cfg_get_para(CFG_ITEM_DBC_PATH, (void *)dbcpath, &length))
+#endif
+    {
+        if((strstr(dbcpath, "[0]") != 0) || (strstr(dbcpath, "[3]") != 0)) 
+        {
+            return 1;
+        }
+        else
+            return 2;
+    }
+    return 0;
+}
+
+unsigned int zd_get_carodo_type(void)
+{
+    char dbcpath[256 + 1] = {0};
+    unsigned int length = 256;
+
+#ifdef FOTON_AUTO_REG
+    if (0 == cfg_get_eol_para(EOL_CFG_ITEM_DBC_PATH, (void *)dbcpath, &length))
+#else
+    if (0 == cfg_get_para(CFG_ITEM_DBC_PATH, (void *)dbcpath, &length))
+#endif
+    {
+        if((strstr(dbcpath, "[0]") != 0) || (strstr(dbcpath, "[3]") != 0) || (strstr(dbcpath, "[2]") != 0)) 
+        {
+            return 1;
+        }
+        else if((strstr(dbcpath, "[1]") != 0) || (strstr(dbcpath, "[4]") != 0))
+        {
+            return 2;
+        }
+        else
+            return 3;
+    }
+    return 0;
+}
+
+
+double zd_get_speed(unsigned int * pTime)
+{
+    unsigned int carType;
+    dbc_sig_t * sig;
+    carType = zd_get_carspeed_type();
+    if(carType == 1)
+    {
+        sig = (dbc_sig_t *)dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_SPEED]);
+    }
+    else
+        sig = (dbc_sig_t *)dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_MSSPEED]);
+    
+    if(sig == 0)
+        return 0;
+        
+    if(pTime)
+        *pTime = sig->can_uptime;
+    
+    return sig->value;
+}
+
+
+double zd_get_current(unsigned int * pTime)
+{
+    dbc_sig_t * sig = (dbc_sig_t *)dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_CURRENT]);
+
+    if(sig == 0)
+        return 0;
+        
+    if(pTime)
+        *pTime = sig->can_uptime;
+    
+    return sig->value;
+}
+
+double zd_get_voltage(unsigned int * pTime)
+{
+    dbc_sig_t * sig = (dbc_sig_t *)dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_VOLTAGE]);
+
+    if(sig == 0)
+        return 0;
+        
+    if(pTime)
+        *pTime = sig->can_uptime;
+    
+    return sig->value;
+}
+
+double zd_get_temp(unsigned int * pTime)
+{
+    dbc_sig_t * sig = (dbc_sig_t *)dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_SING_CELL_AVER_TMP]);
+
+    if(sig == 0)
+        return 0;
+        
+    if(pTime)
+        *pTime = sig->can_uptime;
+    
+    return sig->value;
+}
+
+double zd_get_braking(unsigned int * pTime)
+{
+    dbc_sig_t * sig = (dbc_sig_t *)dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_BRKPAD]);
+    if(sig == 0)
+        return 0;
+
+    if(pTime)
+        *pTime = sig->can_uptime;
+    
+    return sig->value;
+}
+
+double zd_get_steeAngle(unsigned int * pTime)
+{
+    dbc_sig_t * sig = (dbc_sig_t *)dbc_get_signal_from_id(ft_inf->aebs_dwarn[FT_AEINF_SteerWheelAngle]);
+    if(sig == 0)
+        return 0;
+
+    if(pTime)
+        *pTime = sig->can_uptime;
+    
+    return sig->value;
+}
+
+double zd_get_coolState(unsigned int * pTime)
+{
+    dbc_sig_t * sig = (dbc_sig_t *)dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_COOLST]);
+    if(sig == 0)
+        return 0;
+
+    if(pTime)
+        *pTime = sig->can_uptime;
+    
+    return sig->value;
+}
+
+double zd_get_heatState(unsigned int * pTime)
+{
+    dbc_sig_t * sig = (dbc_sig_t *)dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_HEATST]);
+    if(sig == 0)
+        return 0;
+
+    if(pTime)
+        *pTime = sig->can_uptime;
+    
+    return sig->value;
+}
+
+double zd_get_dcacSta(unsigned int * pTime)
+{
+    dbc_sig_t * sig = (dbc_sig_t *)dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_DCAC_RUN_STATE]);
+    if(sig == 0)
+        return 0;
+
+    if(pTime)
+        *pTime = sig->can_uptime;
+    
+    return sig->value;
+}
+
+/*double zd_get_airRunSta(unsigned int * pTime)
+{
+    dbc_sig_t * sig = (dbc_sig_t *)dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_AC_RUN_STATE]);
+    if(sig == 0)
+        return 0;
+
+    if(pTime)
+        *pTime = sig->can_uptime;
+    
+    return sig->value;
+}
+*/
+
+double zd_get_fanGear(unsigned int * pTime)
+{
+    dbc_sig_t * sig = (dbc_sig_t *)dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_FAN_GEAR]);
+    if(sig == 0)
+        return 0;
+
+    if(pTime)
+        *pTime = sig->can_uptime;
+    
+    return sig->value;
+}
+
+double zd_get_turnDirection(unsigned int * pTime)
+{
+    dbc_sig_t * sig = (dbc_sig_t *)dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_TURN_DIRECTION]);
+    if(sig == 0)
+        return 0;
+
+    if(pTime)
+        *pTime = sig->can_uptime;
+    
+    return sig->value;
+}
+
+double zd_get_acRunSta(unsigned int * pTime)
+{
+    dbc_sig_t * sig = (dbc_sig_t *)dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_AC_RUN_STATE]);
+    if(sig == 0)
+        return 0;
+
+    if(pTime)
+        *pTime = sig->can_uptime;
+    
+    return sig->value;
+}
+
+
+double zd_get_readySig(unsigned int * pTime)
+{
+    static int history = 0;
+    dbc_sig_t * sig = (dbc_sig_t *) dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_READY]); /* ready signal: 0x18FF12EF */
+
+    if(sig == 0)
+        return 0;
+    
+    if(pTime)
+        *pTime = sig->can_uptime;
+
+    if(sig->can_uptime && zd_get_uptime() > sig->can_uptime + 3 * 100){
+        if(history == 1){
+            log_o(LOG_ZONEDDATA, " ready sig timed out");
+            history = 0;
+        }
+        return 0;
+    }
+
+    history = 1;
+    return sig->value;
+}
+
+double zd_get_chgState(unsigned int * pTime)
+{
+    static int history = 0;
+    dbc_sig_t * sig = (dbc_sig_t *) dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_CHARGE]); 
+
+    if(sig == 0)
+        return 0;
+    
+    if(pTime)
+        *pTime = sig->can_uptime;
+
+    if(sig->can_uptime && zd_get_uptime() > sig->can_uptime + 3 * 100){
+        if(history == 1){
+            log_o(LOG_ZONEDDATA, " chgstate sig timed out");
+            history = 0;
+        }
+        return 0;
+    }
+    
+    history = 1;
+    return sig->value;
+}
+
+double zd_get_chgDemand(unsigned int * pTime)
+{
+    dbc_sig_t * sig = (dbc_sig_t *) dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_POWER_BAT_CHARING_REQ]); 
+
+    if(sig == 0)
+        return 0;
+    
+    if(pTime)
+        *pTime = sig->can_uptime;
+
+    if(sig->can_uptime && zd_get_uptime() > sig->can_uptime + 3 * 100)
+        return 0;
+    
+    return sig->value;
+}
+
+double zd_get_heatDemand(unsigned int * pTime)
+{
+    dbc_sig_t * sig = (dbc_sig_t *) dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_POWER_BAT_HEAT_REQ]); 
+
+    if(sig == 0)
+        return 0;
+    
+    if(pTime)
+        *pTime = sig->can_uptime;
+
+    if(sig->can_uptime && zd_get_uptime() > sig->can_uptime + 3 * 100)
+        return 0;
+    
+    return sig->value;
+}
+
+double zd_get_chgMode(unsigned int * pTime)
+{
+    dbc_sig_t * sig = (dbc_sig_t *) dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_CHARGE_MODE]); 
+
+    if(sig == 0)
+        return 0;
+        
+    if(pTime)
+        *pTime = sig->can_uptime;
+    
+    return sig->value;
+}
+
+double zd_get_soc(unsigned int * pTime)
+{
+    dbc_sig_t * sig = (dbc_sig_t *) dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_SOC]); 
+
+    if(sig == 0)
+        return 0;
+        
+    if(pTime)
+        *pTime = sig->can_uptime;
+    
+    return sig->value;
+}
+
+double zd_get_odo(unsigned int * pTime)
+{
+    unsigned int carType;
+    dbc_sig_t * sig;
+
+    carType = zd_get_carodo_type();
+    
+    if(carType == 1)
+    {
+        sig = (dbc_sig_t *) dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_ODO]);
+    }
+    else if(carType == 2)
+    {
+        sig = (dbc_sig_t *) dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_ODO_TWO]);
+    }
+    else
+        sig = (dbc_sig_t *) dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_ODO_THREE]);
+
+    if(sig == 0)
+        return 0;
+        
+    if(pTime)
+        *pTime = sig->can_uptime;
+    
+    return sig->value;
+}
+
+static int  longitudeBak = 0;
+static int  latitudeBak  = 0;
+static GPS_DATA  gpsdata;
+
+CHECK_RET zd_get_fixState(void)
+{
+    if (gps_get_fix_status() == 2)
+    {
+        gps_get_snap(&gpsdata);
+        
+        longitudeBak = ft_data_gpsconv(gpsdata.longitude);
+        latitudeBak  = ft_data_gpsconv(gpsdata.latitude);
+
+        if(!gpsdata.is_north && latitudeBak > 0)
+        {
+            latitudeBak = -latitudeBak;
+        }
+
+        if(!gpsdata.is_east && longitudeBak > 0)
+        {
+            longitudeBak = -longitudeBak;
+        }
+
+        return RET_SUCCESS;
+    }
+
+    return RET_FAILURE;
+}
+
+int zd_get_longitude(void)
+{
+    return longitudeBak;
+}
+
+int zd_get_latitude(void)
+{
+    return latitudeBak;
+}
+
+

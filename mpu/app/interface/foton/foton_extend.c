@@ -1,0 +1,1139 @@
+#include "foton_extend.h"
+#include "timer.h"
+#include "log.h"
+#include "com_app_def.h"
+#include "cfg_api.h"
+#include "tbox_limit.h"
+#include "diag.h"
+#include "dir.h"
+#include "gps_api.h"
+#include "dev_api.h"
+#include "diag.h"
+#include "pm_api.h"
+#include "cfg_api.h"
+#include "sock_api.h"
+#include "poweron_ecu_diag.h"
+
+
+static timer_t ft_self_check_timer;
+static char ft_self_check_status = SELF_CHECK_INIT;
+static SELF_CHECK_DATA_STRUCT self_check_data;
+int  ft_self_check_allow_login = 0;
+
+extern int ft_pack_head(int type, int dir, uint8_t *buf);
+
+#if 1
+#define HREAT_DIFFE             1000
+
+
+
+static int g_flowid = 0;
+static FT_EXT_DATA_PKG_STRUCT ft_ext_data_mem[FT_MAX_EXTEND_NODE];
+static int ft_ext_data_index_r;
+static int ft_ext_data_index_w;
+static list_t ft_ext_data_free_lst;
+static list_t ft_ext_data_realtm_lst;
+static list_t ft_ext_data_delay_lst;
+static list_t ft_ext_data_trans_lst;
+static SELF_CHECK_DATA_STRUCT self_check_data;
+static pthread_mutex_t ft_ext_datamtx;
+
+#define EXT_DATA_LOCK()          pthread_mutex_lock(&ft_ext_datamtx)
+#define EXT_DATA_UNLOCK()        pthread_mutex_unlock(&ft_ext_datamtx)
+
+static int ft_ext_data_cache_save_info(int index_r, int index_w);
+extern int ft_checksum(uint8_t *data, int len);
+
+int ft_ext_data_nosending(void)
+{
+    int ret;
+
+    EXT_DATA_LOCK();
+    ret = list_empty(&ft_ext_data_trans_lst);
+    EXT_DATA_UNLOCK();
+    return ret;
+}
+
+FT_EXT_DATA_PKG_STRUCT *ft_ext_data_get_first_pack(list_t * list)
+{
+    list_t *node = NULL;
+    EXT_DATA_LOCK();
+    node = list_get_first(list);
+    EXT_DATA_UNLOCK();
+    return node == NULL ? NULL : list_entry(node, FT_EXT_DATA_PKG_STRUCT, link);;
+}
+
+void ft_ext_data_put_back(FT_EXT_DATA_PKG_STRUCT *pack)
+{
+    EXT_DATA_LOCK();
+    list_insert_after(pack->list, &pack->link);
+    EXT_DATA_UNLOCK();
+}
+
+void ft_ext_data_put_send(FT_EXT_DATA_PKG_STRUCT *pack)
+{
+    EXT_DATA_LOCK();
+    list_insert_before(&ft_ext_data_trans_lst, &pack->link);
+    EXT_DATA_UNLOCK();
+}
+
+void ft_ext_data_wait_back(FT_EXT_DATA_PKG_STRUCT *pack)
+{
+    EXT_DATA_LOCK();
+    list_insert_after(&ft_ext_data_trans_lst, &pack->link);
+    EXT_DATA_UNLOCK();
+}
+
+int ft_ext_data_cache_read(int fd, uint8_t *buf, int len)
+{
+    int rlen = 0;
+
+    while (rlen < len)
+    {
+        /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
+        if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+        {
+            log_e(LOG_FOTON, "emmc status error");
+            return -2; //formatting
+        }
+        /* RF_BUG00118-yuzm end-> */
+        int ret = read(fd, buf + rlen, len - rlen);
+        if (ret < 0)
+        {
+            if (EINTR == errno)
+            {
+                continue;
+            }
+            return -1;
+        }
+
+        if (ret == 0)
+        {
+            break;
+        }
+        rlen += ret;
+    }
+
+    return rlen;
+}
+
+int ft_ext_data_cache_write(int fd, uint8_t *buf, int len)
+{
+    int wlen = 0;
+
+    while (wlen < len)
+    {
+        /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
+        if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+        {
+            log_e(LOG_FOTON, "emmc status error");
+            return -2; //formatting
+        }
+        /* RF_BUG00118-yuzm end-> */
+        int ret = write(fd, buf + wlen, len - wlen);
+        if (ret < 0)
+        {
+            if (EINTR == errno)
+            {
+                continue;
+            }
+            return -1;
+        }
+        if (ret == 0)
+        {
+            break;
+        }
+        wlen += ret;
+    }
+    return wlen;
+}
+
+static int ft_ext_data_cache_check_sum(uint8_t *data, int len)
+{
+    uint8_t cs = 0;
+
+    while (len--)
+    {
+        cs ^= *data++;
+    }
+    return cs;
+}
+
+static void ft_ext_data_cache_truncate(void)
+{
+    int fd;
+
+    if (dir_exists(FT_EXTEND_CACHE_PATH) == 0 &&
+        dir_make_path(FT_EXTEND_CACHE_PATH, S_IRUSR | S_IWUSR, false) != 0)
+    {
+        log_e(LOG_FOTON, "open ext_data_cache path fail, reset all index");
+        ft_ext_data_index_r = ft_ext_data_index_w = 0;
+        return;
+    }
+
+    if ((fd = open(FT_EXTEND_CACHE_PATH"aebs_dwarn_cache_data", O_RDWR | O_TRUNC | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
+    {
+        log_e(LOG_FOTON, "open ext_data_cache_data fail, reset all index");
+        ft_ext_data_index_r = ft_ext_data_index_w = 0;
+        return;
+    }
+
+    log_o(LOG_FOTON, " %s was truncated ", FT_EXTEND_CACHE_PATH"ext_data_cache_data");
+    close(fd);
+}
+static int ft_ext_data_cache_load_info(int *index_r, int *index_w)
+{
+    uint8_t info[9];
+    int fd;
+
+    /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
+    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    {
+        log_e(LOG_FOTON, "emmc status error");
+        return -2; //formatting
+    }
+
+    /* RF_BUG00118-yuzm end-> */
+    if ((fd = open(FT_EXTEND_CACHE_PATH"ext_data_cache_info", O_RDONLY)) < 0)
+    {
+        log_e(LOG_FOTON, "open ext_data_cache_info fail");
+        *index_r = *index_w = 0;
+        return -1;
+    }
+
+    if (ft_ext_data_cache_read(fd, info, 9) != 9 || ft_ext_data_cache_check_sum(info, 8) != info[8])
+    {
+        log_e(LOG_FOTON, "read ext_data_cache_info fail");
+        *index_r = *index_w = 0;
+        close(fd);
+        return -1;
+    }
+
+    memcpy(index_r, info, 4);
+    memcpy(index_w, info + 4, 4);
+
+    close(fd);
+
+    /* truncate file size to zero */
+    if (*index_r == *index_w)
+    {
+        int index = *index_r;
+        ft_ext_data_cache_truncate();
+
+        *index_r = 0;
+        *index_w = 0;
+        ft_ext_data_cache_save_info(0, 0);
+        log_o(LOG_FOTON, " index reset done, former(%d) index_r=%d, index_w=%d", index, *index_r, *index_w);
+    }
+    
+    log_o(LOG_FOTON, "read ext_data_cache_info, index_r=%d, index_w=%d", *index_r, *index_w);
+    return 0;
+}
+
+static int ft_ext_data_cache_save_info(int index_r, int index_w)
+{
+    uint8_t info[9];
+    int fd;
+
+    /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
+    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    {
+        log_e(LOG_FOTON, "emmc status error");
+        return -2; //formatting
+    }
+
+    /* RF_BUG00118-yuzm end-> */
+    if ((fd = open(FT_EXTEND_CACHE_PATH"ext_data_cache_info", O_RDWR | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
+    {
+        log_e(LOG_FOTON, "open ext_data_cache_info fail");
+        return -1;
+    }
+
+    memcpy(info, &index_r, 4);
+    memcpy(info + 4, &index_w, 4);
+    info[8] = ft_ext_data_cache_check_sum(info, 8);
+
+    if (ft_ext_data_cache_write(fd, info, 9) != 9)
+    {
+        log_e(LOG_FOTON, "write ext_data_cache_info fail");
+        close(fd);
+        return -1;
+    }
+
+    close(fd);
+    log_o(LOG_FOTON, "write ext_data_cache_info, index_r=%d, index_w=%d", index_r, index_w);
+    return 0;
+}
+
+static int ft_ext_data_cache_save_pack(int fd, int index, FT_EXT_DATA_PKG_STRUCT *pack)
+{
+    int posi = index * sizeof(FT_EXT_DATA_PKG_STRUCT), size = sizeof(FT_EXT_DATA_PKG_STRUCT);
+    return lseek(fd, posi, SEEK_SET) < 0 || ft_ext_data_cache_write(fd, (uint8_t *)pack, size) != size;
+}
+
+static int ft_ext_data_cache_load_pack(int fd, int index, FT_EXT_DATA_PKG_STRUCT *pack)
+{
+    int posi = index * sizeof(FT_EXT_DATA_PKG_STRUCT), size = sizeof(FT_EXT_DATA_PKG_STRUCT);
+    return lseek(fd, posi, SEEK_SET) < 0 || ft_ext_data_cache_read(fd, (uint8_t *)pack, size) != size;
+}
+
+static int ft_ext_data_cache_load(void)
+{
+    int cnt = 0, fd;
+
+    if (ft_ext_data_index_r == ft_ext_data_index_w)
+    {
+        ft_ext_data_index_r = ft_ext_data_index_w = 0;
+        return 0;
+    }
+
+    /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
+    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    {
+        log_e(LOG_FOTON, "emmc status error");
+        return -2; //formatting
+    }
+
+    /* RF_BUG00118-yuzm end-> */
+    if ((fd = open(FT_EXTEND_CACHE_PATH"ext_data_cache_data", O_RDONLY)) < 0)
+    {
+        log_e(LOG_FOTON, "open ext_data_cache_data fail, reset all index");
+        ft_ext_data_index_r = ft_ext_data_index_w;
+        return 0;
+    }
+
+    while (cnt < FT_EXTEND_CACHE_GRADE && ft_ext_data_index_r != ft_ext_data_index_w)
+    {
+        FT_EXT_DATA_PKG_STRUCT *pack;
+        list_t *node;
+
+        //DAT_LOCK();
+        if ((node = list_get_first(&ft_ext_data_free_lst)) == NULL)
+        {
+            /* it should not be happened */
+            log_e(LOG_FOTON, "BIG ERROR: no enough buffer to load aebs_dwarn_cache.");
+            while (1);
+        }
+
+        //DAT_UNLOCK();
+        pack = list_entry(node, FT_EXT_DATA_PKG_STRUCT, link);
+
+        if (ft_ext_data_cache_load_pack(fd, ft_ext_data_index_r, pack) != 0)
+        {
+            log_e(LOG_FOTON, "read ext_data_cache_data fail, index=%d", ft_ext_data_index_r);
+            log_e(LOG_FOTON, "reset all index, cache will lost");
+            ft_ext_data_index_r = ft_ext_data_index_w = 0;
+            //DAT_LOCK();
+            list_insert_before(&ft_ext_data_free_lst, node);
+            //DAT_UNLOCK();
+            break;
+        }
+
+        log_o(LOG_FOTON, "read data from ext_data_cache_data, index=%d", ft_ext_data_index_r);
+
+        pack->list = &ft_ext_data_delay_lst;
+        pack->type = 0x0E;//FT_EXTEND_CUSTOM_UP_RESEND;
+
+        //DAT_LOCK();
+        list_insert_before(&ft_ext_data_delay_lst, node);
+        //DAT_UNLOCK();
+
+        ft_ext_data_index_r = (ft_ext_data_index_r + 1) & FT_EXTEND_CACHE_MASK;
+        cnt++;
+    }
+
+    if (cnt > 0)
+    {
+        log_o(LOG_FOTON, "read %d ext_data from aebs_dwarn_cache_data", cnt);
+        ft_ext_data_cache_save_info(ft_ext_data_index_r, ft_ext_data_index_w);
+    }
+
+    close(fd);
+    return cnt;
+}
+static int ft_ext_data_cache_save(void)
+{
+    int cnt = 0, fd;
+
+    if (dir_exists(FT_EXTEND_CACHE_PATH) == 0 &&
+        dir_make_path(FT_EXTEND_CACHE_PATH, S_IRUSR | S_IWUSR, false) != 0)
+    {
+        log_e(LOG_FOTON, "open ext_data_cache path fail, reset all index");
+        ft_ext_data_index_r = ft_ext_data_index_w = 0;
+        return 0;
+    }
+
+    /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
+    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    {
+        log_e(LOG_FOTON, "emmc status error");
+        return -2; //formatting
+    }
+
+    /* RF_BUG00118-yuzm end-> */
+    if ((fd = open(FT_EXTEND_CACHE_PATH"ext_data_cache_data", O_WRONLY | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
+    {
+        log_e(LOG_FOTON, "open ext_data_cache_data fail, reset all index");
+        ft_ext_data_index_r = ft_ext_data_index_w = 0;
+        return 0;
+    }
+
+    while (cnt < FT_EXTEND_CACHE_GRADE)
+    {
+        FT_EXT_DATA_PKG_STRUCT *pack;
+        list_t *node;
+
+        //DAT_LOCK();
+        if ((node = list_get_first(&ft_ext_data_delay_lst)) == NULL &&
+            (node = list_get_first(&ft_ext_data_realtm_lst)) == NULL)
+        {
+            /* it should not be happened */
+            log_e(LOG_FOTON, "BIG ERROR: no enough data to save ext_data cache.");
+
+            while (1);
+        }
+
+        //DAT_UNLOCK();
+        pack = list_entry(node, FT_EXT_DATA_PKG_STRUCT, link);
+
+        if (ft_ext_data_cache_save_pack(fd, ft_ext_data_index_w, pack) != 0)
+        {
+            log_e(LOG_FOTON, "write ext_data_cache_data fail, aebs_dwarn_index=%d", ft_ext_data_index_w);
+            log_e(LOG_FOTON, "reset all index, cache will lost");
+            ft_ext_data_index_r = ft_ext_data_index_w = 0;
+            //DAT_LOCK();
+            list_insert_before(pack->list, node);
+            //DAT_UNLOCK();
+            break;
+        }
+
+        log_o(LOG_FOTON, "write data to ext_data_cache_data, index=%d", ft_ext_data_index_w);
+
+        //DAT_LOCK();
+        list_insert_before(&ft_ext_data_free_lst, node);
+        //DAT_UNLOCK();
+
+        ft_ext_data_index_w = (ft_ext_data_index_w + 1) & FT_EXTEND_CACHE_MASK;
+
+        if (ft_ext_data_index_r == ft_ext_data_index_w)
+        {
+            log_e(LOG_FOTON, "ext_data_cache_data overflow, lost index=%d", ft_ext_data_index_r);
+            ft_ext_data_index_r = (ft_ext_data_index_r + 1) & FT_EXTEND_CACHE_MASK;
+        }
+
+        cnt++;
+    }
+
+    if (cnt > 0)
+    {
+        log_o(LOG_FOTON, "write %d data to ext_data_cache_data", cnt);
+        ft_ext_data_cache_save_info(ft_ext_data_index_r, ft_ext_data_index_w);
+    }
+
+    close(fd);
+    return cnt;
+}
+
+
+int ft_ext_data_cache_save_all(void)
+{
+    int cnt = 0, fd;
+
+    if (dir_exists(FT_EXTEND_CACHE_PATH) == 0 &&
+        dir_make_path(FT_EXTEND_CACHE_PATH, S_IRUSR | S_IWUSR, false) != 0)
+    {
+        log_e(LOG_FOTON, "open ext_data_cache path fail, reset all index");
+        ft_ext_data_index_r = ft_ext_data_index_w = 0;
+        return 0;
+    }
+
+    /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
+    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    {
+        log_e(LOG_FOTON, "emmc status error");
+        return -2; //formatting
+    }
+
+    /* RF_BUG00118-yuzm end-> */
+    if ((fd = open(FT_EXTEND_CACHE_PATH"ext_data_cache_data", O_WRONLY | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
+    {
+        log_e(LOG_FOTON, "open ext_data_cache_data fail, reset all index");
+        ft_ext_data_index_r = ft_ext_data_index_w = 0;
+        return 0;
+    }
+
+    EXT_DATA_LOCK();
+
+    while (!list_empty(&ft_ext_data_delay_lst) || !list_empty(&ft_ext_data_realtm_lst))
+    {
+        FT_EXT_DATA_PKG_STRUCT *pack;
+        list_t *node = list_get_first(&ft_ext_data_delay_lst);
+
+        if (node == NULL)
+        {
+            node = list_get_first(&ft_ext_data_realtm_lst);
+        }
+
+        pack = list_entry(node, FT_EXT_DATA_PKG_STRUCT, link);
+
+        if (ft_ext_data_cache_save_pack(fd, ft_ext_data_index_w, pack) != 0)
+        {
+            log_e(LOG_FOTON, "write ext_data_cache_data fail, index=%d", ft_ext_data_index_w);
+            log_e(LOG_FOTON, "reset all index, cache will lost");
+            ft_ext_data_index_r = ft_ext_data_index_w = 0;
+            //DAT_LOCK();
+            list_insert_before(pack->list, node);
+            //DAT_UNLOCK();
+            break;
+        }
+
+        log_o(LOG_FOTON, "write data to ext_data_cache_data, index=%d", ft_ext_data_index_w);
+
+        //DAT_LOCK();
+        list_insert_before(&ft_ext_data_free_lst, node);
+        //DAT_UNLOCK();
+
+        ft_ext_data_index_w = (ft_ext_data_index_w + 1) & FT_EXTEND_CACHE_MASK;
+
+        if (ft_ext_data_index_r == ft_ext_data_index_w)
+        {
+            log_e(LOG_FOTON, "ext_data_cache_data overflow, lost index=%d", ft_ext_data_index_r);
+            ft_ext_data_index_r = (ft_ext_data_index_r + 1) & FT_EXTEND_CACHE_MASK;
+        }
+
+        cnt++;
+    }
+
+    EXT_DATA_UNLOCK();
+
+    if (cnt > 0)
+    {
+        log_o(LOG_FOTON, "write %d data to ext_data_cache_data", cnt);
+        ft_ext_data_cache_save_info(ft_ext_data_index_r, ft_ext_data_index_w);
+    }
+
+    close(fd);
+    return cnt;
+}
+
+
+void ft_ext_data_put_free(ft_aebs_dwarn_pack_t *rpt)
+{
+    EXT_DATA_LOCK();
+    list_insert_before(&ft_ext_data_free_lst, &rpt->link);
+    EXT_DATA_UNLOCK();
+}
+
+FT_EXT_DATA_PKG_STRUCT* ft_ext_data_get_free_node(list_t *list, int dir)
+{
+    FT_EXT_DATA_PKG_STRUCT *rpt;
+    list_t *node;
+
+    if (list_empty(&ft_ext_data_free_lst) && ft_ext_data_cache_save() == 0)
+    {
+        log_e(LOG_FOTON, "cache data fail, oldest data will lost");
+    }
+
+    if ((node = list_get_first(&ft_ext_data_free_lst)) == NULL)
+    {
+        if ((node = list_get_first(&ft_ext_data_delay_lst)) == NULL &&
+            (node = list_get_first(&ft_ext_data_realtm_lst)) == NULL)
+        {
+            /* it should not be happened */
+            log_e(LOG_FOTON, "BIG ERROR: no buffer to use.");
+            while (1);
+        }
+    }
+    log_i(LOG_FOTON,"get unuse node");
+    rpt = list_entry(node, FT_EXT_DATA_PKG_STRUCT, link);
+    memset(rpt->data,0,sizeof(rpt->data));
+    rpt->list = list;
+    if (node_insert_before == dir)
+    {
+        list_insert_before(list, node);
+    }
+    else
+    {
+        list_insert_after(list, node);
+    }
+
+    return rpt;
+}
+FT_EXT_DATA_PKG_STRUCT *ft_ext_data_get_pack(void)
+{
+    list_t *node;
+
+    EXT_DATA_LOCK();
+
+    if ((node = list_get_first(&ft_ext_data_realtm_lst)) == NULL)
+    {
+        if (list_empty(&ft_ext_data_delay_lst))
+        {
+            ft_ext_data_cache_load();
+        }
+
+     //   node = ft_emerg ? list_get_last(&ft_delay_lst) : list_get_first(&ft_delay_lst);
+         node = list_get_last(&ft_ext_data_delay_lst);
+    }
+
+    EXT_DATA_UNLOCK();
+
+    return node == NULL ? NULL : list_entry(node, FT_EXT_DATA_PKG_STRUCT, link);;
+}
+
+#if 0
+static int ft_ext_get_flowid(void)
+{
+    static int day = 0;
+    RTCTIME time;
+
+    tm_get_abstime(&time);
+    
+    if ((g_flowid++ > 0xffffff)||(day != time.mday))
+    {
+        g_flowid = 0;
+    }
+    day = time.mday;
+    return g_flowid;
+}
+#endif
+
+int ft_ext_pkg_header(char* data, int len)
+{
+    RTCTIME time;
+    int tmp_flowid = 0;
+
+    tm_get_abstime(&time);
+    //tmp_flowid = ft_ext_get_flowid();
+	tmp_flowid = ft_get_extend_flowid();
+	
+    data[len++] = time.year - 2000;
+    data[len++] = time.mon;
+    data[len++] = time.mday;
+    data[len++] = time.hour;
+    data[len++] = time.min;
+    data[len++] = time.sec;
+
+    data[len++] = tmp_flowid >>16;
+    data[len++] = tmp_flowid >>8;
+    data[len++] = tmp_flowid;
+    
+    data[len++] = FT_EXTEND_PROCTOL_VERSION;
+    data[len++] = FT_EXTEND_PROCTOL_SUB_VERSION; 
+
+    return len;
+}
+
+#endif 
+
+#if 1
+uint32_t ft_power_diag_data_do_pkg(char* buf,int length)
+{
+    uint32_t len = 0;
+    int w_pos = 0,data_len = 0;
+    FT_EXT_DATA_PKG_STRUCT *rpt;
+
+    rpt = ft_ext_data_get_free_node(&ft_ext_data_realtm_lst,node_insert_before);
+    len = ft_ext_pkg_header(rpt->data,len);
+    rpt->data[len++] = (TBOX2TSP_POWER_DIAG_RPT >> 8) & 0xFF;
+    rpt->data[len++] = TBOX2TSP_POWER_DIAG_RPT & 0xFF;
+    w_pos = len;
+    len += 2;
+    memcpy((rpt->data)+len ,buf , length);
+    len+= length;
+    data_len = len -w_pos-2;
+    rpt->data[w_pos++] = data_len>>8;
+    rpt->data[w_pos++] = data_len;
+    rpt->len = len;
+    rpt->ack = 0;
+    //rpt->flowid = ft_ext_get_flowid();
+	rpt->flowid = ft_get_extend_flowid();
+    rpt->cust_msgid = TBOX2TSP_POWER_DIAG_RPT;
+    rpt->type = FT_EXTEND_UP;
+    rpt->dir = 0xFE;
+
+    poweron_logout = 0;
+
+    return 0;
+}
+#endif
+
+int ft_self_check_wakeup(ft_stat_t *state)
+{
+    unsigned char buf[1024];
+    int length = 0,plen,mlen,res,datalen;
+    int flowid;
+    RTCTIME pack_time;
+
+    length = ft_pack_head(0x0E,0xFE,buf);
+    plen = length;
+    length += 2;
+    tm_get_abstime(&pack_time);
+
+    buf[length++] = pack_time.year - 2000;
+    buf[length++] = pack_time.mon;
+    buf[length++] = pack_time.mday;
+    buf[length++] = pack_time.hour;
+    buf[length++] = pack_time.min;
+    buf[length++] = pack_time.sec;
+
+    flowid = ft_get_extend_flowid();
+    buf[length++] = flowid >> 16;
+    buf[length++] = flowid >> 8;
+    buf[length++] = flowid;
+
+    buf[length++] = FT_EXTEND_PROCTOL_VERSION;
+    buf[length++] = FT_EXTEND_PROCTOL_SUB_VERSION;
+    buf[length++] = (TBOX2TSP_SELFCHK_RPT >> 8) & 0xFF;
+    buf[length++] = TBOX2TSP_SELFCHK_RPT & 0xFF;
+
+    mlen = length;
+    length += 2;
+
+    log_o(LOG_FOTON,"wakeup time data from ins_buf");
+    memcpy(buf+length, &self_check_data.buff[0] , self_check_data.length);
+    datalen = self_check_data.length;
+
+    length += datalen;
+    buf[mlen] = datalen >> 8;
+    buf[mlen+1] = datalen;
+    buf[plen] = (length-plen-2)>> 8;
+    buf[plen+1] = (length-plen-2);
+    buf[length++] = ft_checksum(buf + 2, length - 2);
+
+    res = sock_send(state->socket, buf, length, NULL);
+    protocol_dump(LOG_FOTON, "FOTON_SELF_CHECK", buf, length, 1);
+    
+    if (res < 0)
+    {
+        log_e(LOG_FOTON, "socket send error, reset protocol");
+        ft_reset(state);
+    }
+    else if (res == 0)
+    {
+        log_e(LOG_FOTON, "unack list is full, send is canceled");
+    }
+	return 0;
+}
+
+/****************************************************************
+function:     ft_self_check_wakesrc
+description:  warning infomation detection 
+input:        void
+output:       warning infomation
+return:       unsinged char
+****************************************************************/
+unsigned char ft_self_check_warn_info()
+{
+    unsigned char ret = 0,power_system = 0;
+    unsigned short power_voltage = 0;
+    int length;
+    int gps_ant = 0,canstatus1 = 0,canstatus2 = 0,gps_status = 0;
+
+    gps_ant = dev_diag_get_ant_status(ANT_GNSS);//1：正常 2：短路 3：开路
+    gps_status = flt_get_by_id(GPS);
+    canstatus1 = dev_diag_get_can_status(CAN_BUS1);
+    canstatus2 = dev_diag_get_can_status(CAN_BUS2);
+    log_e(LOG_FOTON,"gps_status: %d gps_ant: %d can1: %d can2: %d"\
+                ,gps_status,gps_ant,canstatus1,canstatus2);
+
+    if (gps_status == 2)
+    {
+        STBIT(ret,0);
+    }
+    if (gps_ant == 2)
+    {
+        STBIT(ret,2);
+    }
+    else if (gps_ant == 3)
+    {
+        STBIT(ret,1);
+    }
+
+    length = sizeof(power_system);
+	cfg_get_para(CFG_ITEM_FT_UDS_POWER,&power_system, &length);
+    length = sizeof(power_voltage);
+    st_get(ST_ITEM_POW_VOLTAGE,&power_voltage,&length);
+    
+    log_i(LOG_FOTON,"BAT SYSTEM: %d  POW_VOL: %d",power_system,power_voltage);
+    if ( power_system == 12)//12V
+    {
+        if ( power_voltage <= (10.5*1000) && (power_voltage > 5*1000) )
+        {
+            STBIT(ret,3);
+        }    
+        else if (power_voltage <= 5*1000)
+        {
+            STBIT(ret,4);
+        }
+    }
+    else if (power_system == 24)//24V
+    {
+        if ( power_voltage <= (21*1000) && (power_voltage > 5*1000) )
+        {
+            STBIT(ret,3);
+        }    
+        else if (power_voltage <= 5*1000)
+        {
+            STBIT(ret,4);
+        }
+    }
+    if (canstatus1 == 2 || canstatus2 == 2)
+    {
+        STBIT(ret,5);
+    }
+    log_i(LOG_FOTON,"self-check warning : 0x%02x",ret);
+    return ret;
+}
+
+/****************************************************************
+function:     ft_self_check_wakesrc
+description:  8109 event make up pack 
+input:        unsigned char* buf
+output:       void
+return:       buf:message digit
+****************************************************************/
+int ft_self_check_data_get(unsigned char* buf)
+{
+    unsigned char* pbuf;
+    int length = 0;
+    static int longitude = 0,latitude = 0;
+    short speed = 0,dir = 0;
+    unsigned int fix = 0;
+    unsigned char gps_status = 0;
+    GPS_DATA gpsdata;
+    pbuf = buf;
+    fix = gps_get_fix_status();
+
+    if (fix == GPS_FIX)
+    {
+        gps_get_snap(&gpsdata);
+        gps_status = (gpsdata.is_north ? 0 : 0x02) | (gpsdata.is_east ? 0 : 0x04);
+        longitude = ft_data_gpsconv(gpsdata.longitude);
+        latitude = ft_data_gpsconv(gpsdata.latitude);
+        dir = (short)((gpsdata.direction)*10);
+        speed = (short)((gpsdata.knots)*10);
+    }
+    else
+    {
+        gps_status = 0x01;
+    }
+    log_i(LOG_FOTON,"pack for self check");
+    
+    pbuf[length++] = ft_self_check_warn_info();
+    pbuf[length++] = gps_status;
+    pbuf[length++] = longitude >> 24;
+    pbuf[length++] = longitude >> 16;
+    pbuf[length++] = longitude >> 8;
+    pbuf[length++] = longitude;
+    pbuf[length++] = latitude >> 24;
+    pbuf[length++] = latitude >> 16;
+    pbuf[length++] = latitude >> 8;
+    pbuf[length++] = latitude;
+    pbuf[length++] = speed >> 8;
+    pbuf[length++] = speed;
+    pbuf[length++] = dir >> 8;
+    pbuf[length++] = dir;
+    
+    return length;
+}
+
+
+int ft_self_check_period(ft_stat_t *state)
+{
+    
+    unsigned char buf[1024];
+    int length,plen,mlen,res,datalen;
+    int flowid;
+    RTCTIME pack_time;
+
+    length = ft_pack_head(FT_EXTEND_UP,0xFE,buf);
+    plen = length;
+    length += 2;
+    tm_get_abstime(&pack_time);
+
+    buf[length++] = pack_time.year - 2000;
+    buf[length++] = pack_time.mon;
+    buf[length++] = pack_time.mday;
+    buf[length++] = pack_time.hour;
+    buf[length++] = pack_time.min;
+    buf[length++] = pack_time.sec;
+
+    flowid = ft_get_extend_flowid();
+    buf[length++] = flowid >> 16;
+    buf[length++] = flowid >> 8;
+    buf[length++] = flowid;
+
+    buf[length++] = FT_EXTEND_PROCTOL_VERSION;
+    buf[length++] = FT_EXTEND_PROCTOL_SUB_VERSION;
+    buf[length++] = (TBOX2TSP_SELFCHK_RPT >> 8) & 0xFF;
+    buf[length++] = TBOX2TSP_SELFCHK_RPT & 0xFF;
+
+    mlen = length;
+    length += 2;
+
+    log_i(LOG_FOTON,"data from real time");
+    datalen = ft_self_check_data_get(buf+length);
+
+    length += datalen;
+    buf[mlen] = datalen >> 8;
+    buf[mlen+1] = datalen;
+    buf[plen] = (length-plen-2)>> 8;
+    buf[plen+1] = (length-plen-2);
+    buf[length++] = ft_checksum(buf + 2, length - 2);
+
+    res = sock_send(state->socket, buf, length, NULL);
+    protocol_dump(LOG_FOTON, "FOTON_SELF_CHECK", buf, length, 1);
+    
+    if (res < 0)
+    {
+        log_e(LOG_FOTON, "socket send error, reset protocol");
+        ft_reset(state);
+    }
+    else if (res == 0)
+    {
+        log_e(LOG_FOTON, "unack list is full, send is canceled");
+    }
+	return 0;
+}
+
+
+void ft_do_self_check(ft_stat_t *state)
+{
+    static char time = 0;
+    static char last_status = SELF_CHECK_INIT;
+
+    if (ft_self_check_status != last_status)
+    {
+        time = 0;
+        last_status = ft_self_check_status;
+    }
+    else
+    {
+        time++;
+    }
+//log_i(LOG_FOTON,"self-check time :%d status: %d online: %d",time,ft_self_check_status,state->online);
+    switch (ft_self_check_status)
+    {
+        case SELF_CHECK_INIT:
+        {
+            if (time >= 5)
+            {
+                ft_self_check_status = SELF_CHECK_WAKEUP_SRC;
+            }
+            break;
+        }
+        case SELF_CHECK_WAKEUP_SRC:
+        {
+            unsigned short wakesrc = 0;
+            unsigned int length = 0;
+
+            length = sizeof(wakesrc);
+            st_get(ST_ITEM_WAKEUP_SRC, (unsigned char*)&wakesrc, &length);
+            log_o(LOG_FOTON,"wake source %04x",wakesrc);
+			
+            if (wakesrc == FT_RTC_WAKEUP_SELF_CHECK)
+            {
+            	//虚拟on线置起
+                //pm_set_vir_on(PM_VIRON_RSON_WAKEUP);
+                //st_set_vir_on(VIRON_WAKEUP);
+                //log_i(LOG_FOTON, "set virtual-line on");
+                ft_self_check_status = SELF_CHECK_GPS_STATUS;
+            }
+            else
+            {
+                log_o(LOG_FOTON,"wake source is not RTC %04x",wakesrc);
+                ft_self_check_status = SELF_CHECK_IGNON;
+            }
+            break;
+        }
+        case SELF_CHECK_GPS_STATUS:
+        {
+            if ((time >= 60) || (gps_get_fix_status() == GPS_FIX))
+            {
+                ft_allow_sleep = 0;
+                ft_self_check_allow_login = 1;
+                memset(&self_check_data, 0, sizeof(SELF_CHECK_DATA_STRUCT));
+                self_check_data.length = ft_self_check_data_get(&self_check_data.buff[0]);
+                log_i(LOG_FOTON,"time: %d,  gps status: %d", time, gps_get_fix_status());
+                ft_self_check_status = SELF_CHECK_LOGIN_STATUS;
+
+            }
+            break;
+        }
+        case SELF_CHECK_LOGIN_STATUS:
+        {
+            if (((state->online) 
+                && (tm_get_time() - state->heartintv >= HREAT_DIFFE) 
+                && (tm_get_time() - state->heartintv <= 2*HREAT_DIFFE)) //for satify testcase
+                || (time >= 60))
+            {
+                if (state->online)
+                {
+                    ft_self_check_wakeup(state);
+                }
+
+                ft_self_check_allow_login = 0;
+
+				//清除虚拟ON线
+				//st_clean_vir_on(VIRON_WAKEUP);
+                //pm_clear_vir_on(PM_VIRON_RSON_WAKEUP);
+                //log_i(LOG_FOTON, "set virtual-line off");
+                ft_self_check_status = SELF_CHECK_IGNON;
+            }
+            break;
+        }
+        case SELF_CHECK_IGNON:
+        {
+            if ((state->online) && (dev_get_KL15_signal() == 1) && (time >= 60))
+            {
+                ft_self_check_period(state);
+                log_i(LOG_FOTON,"report self-check data, for IGNON");
+                time = 0;//keep ft_self_check_status = SELF_CHECK_IGNON
+            }
+            break;
+        }
+        default:
+        {
+            break;
+        }
+    }
+}
+
+void ft_init_self_check(void)
+{
+	log_i(LOG_FOTON,"self_check init");
+    ft_self_check_status = SELF_CHECK_INIT;
+}
+
+static int ft_ext_data_pack_report(uint8_t *buf, FT_EXT_DATA_PKG_STRUCT *rpt)
+{
+    int len;
+    len = ft_pack_head(rpt->type, rpt->dir, buf);
+    buf[len++] = rpt->len >> 8;
+    buf[len++] = rpt->len;
+    memcpy(buf + len, rpt->data, rpt->len);
+    len += rpt->len;
+    buf[len] = ft_checksum(buf + 2, len - 2);
+    return len + 1;
+}
+
+int ft_extend_do_send(ft_stat_t *state, FT_EXT_DATA_PKG_STRUCT *rpt)
+{
+    uint8_t buf[1280];
+    int len = 0;
+    int out_len = 0;
+    int timeout,timelen;
+    
+    timelen = sizeof(timeout);
+    cfg_get_para(CFG_ITEM_FOTON_TIMEOUT, &timeout, &timelen);
+    
+    len = ft_ext_data_pack_report(buf, rpt);
+    out_len = sock_send(state->socket, buf, len, NULL);
+    protocol_dump(LOG_FOTON, "FOTON_EXTEND", buf, len, 1);
+    if (out_len < 0)
+    {
+        log_e(LOG_FOTON, "socket send error, reset protocol");
+        if (NULL != rpt)
+        {
+            ft_ext_data_put_back(rpt);
+        }
+        ft_reset(state);
+        return out_len;
+    }
+    else if (rpt->ack)
+    {
+        if (NULL  != rpt)
+        {
+            rpt->time = tm_get_time() + timeout*1000*1000;
+            ft_ext_data_put_send(rpt);
+        }
+    }
+    else 
+    {
+        if (NULL != rpt)
+        {
+            ft_ext_data_put_free(rpt);
+        }
+    }
+    return out_len;
+}
+
+int ft_extend_do_timeout_chk(ft_stat_t *state)
+{
+    int ret = 0;
+    FT_EXT_DATA_PKG_STRUCT *rpt;
+    if ((rpt = ft_ext_data_get_first_pack(&ft_ext_data_trans_lst)) != NULL)
+    {
+        if (tm_get_time() > rpt->time )
+        {
+            log_e(LOG_FOTON, "communication timeout ");
+            if (++rpt->trys > 3)
+            {
+                log_e(LOG_FOTON, "reach the maximum retry times, reset protocol");
+                rpt->trys = 0;
+            }
+            else
+            {
+                log_e(LOG_FOTON, "retry [%d]", rpt->trys);
+                ret = ft_extend_do_send(state, rpt);
+            }
+        }
+        else 
+        {
+            ft_ext_data_put_send(rpt);
+        }
+    }
+    return ret;
+}
+
+int ft_do_ext_data_send(ft_stat_t *state)
+{
+    FT_EXT_DATA_PKG_STRUCT *rpt;
+    int res=0;
+    if ((rpt = ft_ext_data_get_pack()) != NULL)/*send realtm period data*/
+    {
+        state->waittime = tm_get_time();
+        log_i(LOG_FOTON,"foton check send pack");
+        rpt->trys = 0;
+        res = ft_extend_do_send(state, rpt);
+    }
+    return res;
+}
+
+int ft_extend_init(INIT_PHASE phase)
+{
+	int ret = 0,i=0;
+
+    switch (phase)
+    {
+
+		case INIT_PHASE_INSIDE:
+            list_init(&ft_ext_data_realtm_lst);
+            list_init(&ft_ext_data_delay_lst);
+            list_init(&ft_ext_data_trans_lst);
+            list_init(&ft_ext_data_free_lst);
+            for (i = 0; i < FT_MAX_EXTEND_NODE; i++)
+            {
+                list_insert_before(&ft_ext_data_free_lst, &ft_ext_data_mem[i].link);
+            }
+            break;
+
+        case INIT_PHASE_RESTORE:
+
+			break;
+        case INIT_PHASE_OUTSIDE:
+
+			if (ft_ext_data_cache_load_info(&ft_ext_data_index_r, &ft_ext_data_index_w) != 0)
+			{
+				log_e(LOG_FOTON, "load cache_info fail");
+			}
+			ret |= tm_create(TIMER_REL, FT_SELF_CHECK_TIMEOUT, MPU_MID_FOTON,&ft_self_check_timer);
+            tm_start(ft_self_check_timer, 1000, TIMER_TIMEOUT_REL_PERIOD);
+
+			break;
+    }
+	
+	return ret;
+
+}
