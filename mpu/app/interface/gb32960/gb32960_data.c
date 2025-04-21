@@ -3,9 +3,9 @@
 #include <stdio.h>
 #include <ctype.h>
 #include "com_app_def.h"
-#include "init.h"
-#include "log.h"
-#include "list.h"
+#include "init_038.h"
+#include "log_038.h"
+#include "list_038.h"
 #include "can_api.h"
 #include "gps_api.h"
 #include "gb32960.h"
@@ -13,7 +13,6 @@
 #include "cfg_api.h"
 #include "shell_api.h"
 #include "timer.h"
-#include "../support/protocol.h"
 #include "rds.h"
 
 #define GB_FUELCELL_TMOUT  3*1000  //3s
@@ -1929,7 +1928,7 @@ static int gb_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
                         counter = 0;
                         //gb_data_periodic(gb_inf, gb_datintv, msg->uptime);
                     }
-					foton_engine_msg_check(msg);
+					//foton_engine_msg_check(msg);
                     msg++;
                 }
 
@@ -2084,8 +2083,8 @@ int gb_data_init(INIT_PHASE phase)
                 uint32_t cfglen;
 
                 gb_warnflag = dbc_request_flag();
-                ret |= dbc_register_callback(gb_data_dbc_cb);
-                ret |= can_register_callback(gb_data_can_cb);
+                //ret |= dbc_register_callback(gb_data_dbc_cb);
+                //ret |= can_register_callback(gb_data_can_cb);
                 ret |= shell_cmd_register_ex("gbdump", "dumpgb", gb_shell_dumpgb,
                                              "show GB32960 signals information");
                 ret |= shell_cmd_register_ex("gbsetintv", "setintvd", gb_shell_setintv,

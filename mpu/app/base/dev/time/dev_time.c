@@ -4,7 +4,7 @@
 #include <pthread.h>
 #include "dev_time.h"
 #include "dev_api.h"
-#include "log.h"
+#include "log_038.h"
 #include "scom_api.h"
 
 static pthread_mutex_t dev_time_mutex;

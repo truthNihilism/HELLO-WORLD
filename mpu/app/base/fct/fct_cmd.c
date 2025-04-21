@@ -580,7 +580,7 @@ int fct_save_log(unsigned char *msg, unsigned int len)
 
     memset(path, 0, sizeof(path));
     tm_get_abstime(&time);
-    sprintf(path, "/media/sdcard/fctlog/%04d%02d%02d%02d", time.year, time.mon, time.mday, time.hour);
+    sprintf(path, "/mnt/sdcard/fctlog/%04d%02d%02d%02d", time.year, time.mon, time.mday, time.hour);
 
     if (!file_exists(path))
     {

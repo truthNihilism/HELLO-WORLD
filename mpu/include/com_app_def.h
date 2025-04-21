@@ -22,9 +22,21 @@ author        liuzhongwen
 #include <fcntl.h>
 #include <pthread.h>
 #include "mid_def.h"
-#include "log.h"
+#include "log_038.h"
 #include "pwdg.h"
 #include "shell_api.h"
+#include "init_038.h"
+#include "protocol_038.h"
+
+// L5_INCLUDES
+#include "init.h"
+#include "task.h"
+#include "dbc.h"
+#include "log.h"
+#include "gl20_ConfigCode.h"
+#include "ModuleGNSSClientImpl.h"
+#include "ModulePMClientImpl.h"
+#include "param.h"
 
 #define COM_APP_VER_LEN            (32)
 
@@ -101,7 +113,7 @@ author        liuzhongwen
 #define COM_APP_UPG_IMAGE_DIR      COM_APP_UPG_DIR  "/data/image"
 #define COM_APP_UPG_FW_DIR         COM_APP_UPG_DIR  "/data/fw"
 
-#define COM_SDCARD_DIR             "/media/sdcard"
+#define COM_SDCARD_DIR             "/mnt/sdcard"
 
 #define COM_LOG_DIR               COM_SDCARD_DIR"/log/"
 

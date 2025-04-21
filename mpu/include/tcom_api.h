@@ -10,7 +10,7 @@ author        liuzhongwen
 #define __TCOM_API_H__
 
 #include "mid_def.h"
-#include "init.h"
+#include "init_038.h"
 
 #define TCOM_MAX_MSG_LEN   (2*1024)
 

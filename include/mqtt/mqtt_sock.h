@@ -66,11 +66,11 @@ extern "C" {
 // } inst_sock_t;
 
 typedef struct{
-    int (*sock_open)(inst_sock_t *sock, const char *, int );
-    int (*sock_close)(inst_sock_t *sock);
-    int (*sock_send)(inst_sock_t *sock, uint8_t *, int , void (*sock_sync_t)(void));
-    int (*sock_recv)(inst_sock_t *sock, uint8_t *, int );
-    int (*sock_status)(inst_sock_t *sock);
+    int (*socks_open)(inst_sock_t *sock, const char *, int );
+    int (*socks_close)(inst_sock_t *sock);
+    int (*socks_send)(inst_sock_t *sock, uint8_t *, int , void (*socks_sync_t)(void));
+    int (*socks_recv)(inst_sock_t *sock, uint8_t *, int );
+    int (*socks_status)(inst_sock_t *sock);
 }inst_mqttsock_funPtr_t;
 
 void mqttsock_funPter_register(inst_mqttsock_funPtr_t funPtr);

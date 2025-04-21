@@ -339,7 +339,7 @@ static int ft_hand_setup_para(ft_stat_t *state,uint8_t *data,int len) //下行id
 
     pthread_mutex_lock(&send_mutex);
 	
-    res = sock_send(state->socket, sdata, slen, NULL);
+    res = socks_send(state->socket, sdata, slen, NULL);
 	
     protocol_dump(LOG_FOTON, "FOTON", sdata, slen, 1);
 
@@ -456,7 +456,7 @@ static int ft_hand_query_all_para(ft_stat_t *state,uint8_t *data,int len) //下�
 
 	pthread_mutex_lock(&send_mutex);
 
-	res = sock_send(state->socket, sdata, slen, NULL);
+	res = socks_send(state->socket, sdata, slen, NULL);
 
 	protocol_dump(LOG_FOTON, "FOTON", sdata, slen, 1);
 
@@ -602,7 +602,7 @@ static int ft_hand_query_Specify_para(ft_stat_t *state,uint8_t *data,int len) //
 
 	pthread_mutex_lock(&send_mutex);
 
-	res = sock_send(state->socket, sdata, slen, NULL);
+	res = socks_send(state->socket, sdata, slen, NULL);
 
 	protocol_dump(LOG_FOTON, "FOTON", sdata, slen, 1);
 
@@ -684,7 +684,7 @@ static int ft_hand_bind_cmd(ft_stat_t *state,uint8_t *data,int len) //下行id 0
 
     pthread_mutex_lock(&send_mutex);
 	
-    res = sock_send(state->socket, sdata, slen, NULL);
+    res = socks_send(state->socket, sdata, slen, NULL);
 	
     protocol_dump(LOG_FOTON, "FOTON", sdata, slen, 1);
 
@@ -851,7 +851,7 @@ static int ft_hand_lock_cmd(ft_stat_t *state,uint8_t *data,int len) //下行id 0
 
     pthread_mutex_lock(&send_mutex);
 	
-    res = sock_send(state->socket, sdata, slen, NULL);
+    res = socks_send(state->socket, sdata, slen, NULL);
 	
     protocol_dump(LOG_FOTON, "FOTON", sdata, slen, 1);
 
@@ -935,7 +935,7 @@ int ft_hand_resp_query_key(ft_stat_t *state,foton_lc_spi_cmd *result)
 
 	pthread_mutex_lock(&send_mutex);
 
-	res = sock_send(state->socket, sdata, slen, NULL);
+	res = socks_send(state->socket, sdata, slen, NULL);
 
 	protocol_dump(LOG_FOTON, "FOTON", sdata, slen, 1);
 
@@ -998,7 +998,7 @@ static int ft_hand_setup_key(ft_stat_t *state,uint8_t *data,int len) //下行id 
 	
 		pthread_mutex_lock(&send_mutex);
 	
-		res = sock_send(state->socket, sdata, slen, NULL);
+		res = socks_send(state->socket, sdata, slen, NULL);
 	
 		protocol_dump(LOG_FOTON, "FOTON", sdata, slen, 1);
 	
@@ -1122,7 +1122,7 @@ int foton_msg_data_resp_key(ft_stat_t *state,foton_lc_spi_cmd *result)
 	
 	pthread_mutex_lock(&send_mutex);
 		
-	res = sock_send(state->socket, sdata, slen, NULL);
+	res = socks_send(state->socket, sdata, slen, NULL);
 
 	protocol_dump(LOG_FOTON, "FOTON", sdata, slen, 1);
 	
@@ -1198,7 +1198,7 @@ int foton_msg_data_resp_vcustate(ft_stat_t *state,foton_lc_spi_cmd *result)
 	
 	pthread_mutex_lock(&send_mutex);
 		
-	res = sock_send(state->socket, sdata, slen, NULL);
+	res = socks_send(state->socket, sdata, slen, NULL);
 
 	protocol_dump(LOG_FOTON, "FOTON", sdata, slen, 1);
 	
@@ -1458,7 +1458,7 @@ int foton_msg_data(ft_stat_t *state,foton_lc_spi_cmd *result)
 	
 	pthread_mutex_lock(&send_mutex);
 		
-	res = sock_send(state->socket, sdata, slen, NULL);
+	res = socks_send(state->socket, sdata, slen, NULL);
 
 	protocol_dump(LOG_FOTON, "FOTON", sdata, slen, 1);
 	

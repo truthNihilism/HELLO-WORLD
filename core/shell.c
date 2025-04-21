@@ -65,19 +65,22 @@ EX_DECLARE_SHCMD(svtdumpcache);
 EX_DECLARE_SHCMD(testvsoc);
 EX_DECLARE_SHCMD(idpstest);
 EX_DECLARE_SHCMD(pkisavefailed);
+EX_DECLARE_SHCMD(ftstat);
 
 static int init_shcmd(void)
 {   
     init_shell((shcmd_t *)SHCMD_NODE(version),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(task),2);
-    sh_regcmd((shcmd_t *)SHCMD_NODE(otacansnd),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(ftstat),1);
 
-    sh_regcmd((shcmd_t *)SHCMD_NODE(FWversion),1);
-    sh_regcmd((shcmd_t *)SHCMD_NODE(funconfig_dump),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(dbcsig),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(dbcinf),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(dbcuf),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(dbcset),1);
+#if 0
+    sh_regcmd((shcmd_t *)SHCMD_NODE(otacansnd),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(FWversion),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(funconfig_dump),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(gl20_dbc_test),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(setbarcode),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(gl20gettsp),1);
@@ -133,6 +136,7 @@ static int init_shcmd(void)
 	sh_regcmd((shcmd_t *)SHCMD_NODE(svtclrcache),1);
 	sh_regcmd((shcmd_t *)SHCMD_NODE(svtdumpcache),1);
 	sh_regcmd((shcmd_t *)SHCMD_NODE(pkisavefailed),1);
+#endif
 
     return 0;
 }

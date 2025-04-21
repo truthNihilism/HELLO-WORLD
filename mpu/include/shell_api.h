@@ -9,7 +9,8 @@ author        liuzhongwen
 #define __SHELL_API_H__
 
 #include "mid_def.h"
-#include "init.h"
+#include "init_038.h"
+#include "shell.h"
 
 typedef enum SHELL_ERROR_CODE
 {
@@ -23,7 +24,11 @@ typedef enum SHELL_ERROR_CODE
 } SHELL_ERROR_CODE;
 
 #define shell_cmd_register(name, func, help)    shell_cmd_register_ex(name, NULL, func, help)
+#if 0
 #define shellprintf                             shell_cmd_print
+#else
+#define shellprintf                             printf
+#endif
 
 extern int shell_init(INIT_PHASE phase);
 extern int shell_run(void);

@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <pthread.h>
 #include <unistd.h>
-#include "log.h"
+#include "log_038.h"
 #include "fota.h"
 #include "fota_foton.h"
 #include "fota_api.h"

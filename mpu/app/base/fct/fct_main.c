@@ -7,7 +7,7 @@ author        liuzhongwen
 
 #include "com_app_def.h"
 #include "tcom_api.h"
-#include "log.h"
+#include "log_038.h"
 #include "fct.h"
 #include "fct_cmd.h"
 

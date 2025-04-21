@@ -2,9 +2,9 @@
 #define __FOTON_H__
 
 #include "mid_def.h"
-#include "list.h"
-#include "init.h"
-#include "../support/protocol.h"
+#include "list_038.h"
+#include "init_038.h"
+#include "../support/protocol_038.h"
 #include <time.h>
 #include <pthread.h>
 #include "can_api.h"
@@ -217,6 +217,35 @@ extern CAN_RX_QUEUE can_sample_all_tmp_buf[3];
 extern pthread_mutex_t can_sample_task0_write_emmc_and_send_mutex,can_sample_task1_write_emmc_and_send_mutex,can_sample_task2_write_emmc_and_send_mutex;
 extern svr_addr_t ft_addr;
 
+typedef struct 
+{
+    char     url[256];
+	char     ip[32];
+    uint16_t      port;
+    char     singl_url[256];
+    uint16_t singl_port;
+    char     double_url[256];
+    uint16_t    double_port;
+    char     user[32];
+    char     password[32];
+    char     vin[18];
+    char     barcode[31];
+    char     oemsn[15];
+    uint8_t state;
+    uint8_t req_disconnect;
+    char    config_byte[64];
+    char    upgrade_url[256];
+    uint8_t link_type;
+    uint32_t recharge_vol;
+    uint32_t intecharg_vol;
+    uint16_t rpt_interval;
+    uint8_t  digitalkey_conf;
+    char  iccid[21];
+    char  eskcode[33];
+    char sn[9];
+    char part_number[11];
+} gl20_prot_t;
+
 typedef struct
 {
     int online;
@@ -244,7 +273,9 @@ typedef struct
     uint64_t ft_aebs_dwarn_time;
 	uint8_t can2_flag;
 	unsigned long long heartintv;
+	gl20_prot_t prot;
 } ft_stat_t;
+
 typedef struct
 {
     uint8_t  data[10240];

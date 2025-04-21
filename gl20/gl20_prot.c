@@ -1231,7 +1231,7 @@ static int  gl20_mqtt_stat_closed(gl20_t          *gl20)
     uint16_t port = 0;
     char IP[256] = {0};
     int ret = 0;
-    if(sock_status(GL20MQTTSOCK) == SOCK_STAT_CLOSED)
+    if(socks_status(GL20MQTTSOCK) == SOCK_STAT_CLOSED)
     {
         if (time == 0 || time_ms64() - time >  gl20->state.sockintv)
         {
@@ -1318,7 +1318,7 @@ static int  gl20_mqtt_stat_closed(gl20_t          *gl20)
         }
 
   }
-  else if(sock_status(GL20MQTTSOCK) == SOCK_STAT_OPENED)
+  else if(socks_status(GL20MQTTSOCK) == SOCK_STAT_OPENED)
   {
        prot.req_disconnect = 1;
   }
@@ -2403,11 +2403,11 @@ static void task_GL20(void)
     int res = 0;
     char dbcpath[256]={0};
     inst_mqttsock_funPtr_t mqttsock ={
-        .sock_open = sock_open,
-        .sock_close = sock_close,
-        .sock_recv = sock_recv,
-        .sock_send = sock_send,
-        .sock_status = sock_status
+        .socks_open = socks_open,
+        .socks_close = socks_close,
+        .socks_recv = socks_recv,
+        .socks_send = socks_send,
+        .socks_status = socks_status
     };
 
     

@@ -36,7 +36,7 @@ elseif("${TARGET}" STREQUAL "AG571")
   set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} --sysroot=${MYSYSROOT}" CACHE INTERNAL "" FORCE)
   set(CMAKE_CXX_LINK_FLAGS "${CMAKE_CXX_LINK_FLAGS} --sysroot=${MYSYSROOT}" CACHE INTERNAL "" FORCE)
   set(CMAKE_FIND_ROOT_PATH "${MYSYSROOT}")
-  set(COMMONAPI_LINK_DIR "../lib/lib_T106")
+  set(COMMONAPI_LINK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/lib/lib_T106")
 else()
   set(COMMONAPI_LINK_DIR "../lib")
 endif()
@@ -47,10 +47,13 @@ if("${PROP_COMPILE_PERSON}" STREQUAL "ENUM_PERSON_ID_NZJ")
 endif()
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${LIBHEBI_CROSS_GCC_TOOLCHAIN_ARG}")
-set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -pthread -Wall -std=gnu99 -D_GLIBC_USE_NANOSLEEP -DLINUX -D_FILE_OFFSET_BITS=64")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -g -pthread -Wall -std=gnu99 -D_GLIBC_USE_NANOSLEEP -DLINUX -D_FILE_OFFSET_BITS=64")
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -std=gnu99  -ldl")
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -funsigned-char -funsigned-bitfields -feliminate-unused-debug-types -fno-tree-fre -fno-tree-pre")
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -ffunction-sections -fdata-sections -fno-jump-tables -fno-strict-aliasing -fno-common")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wno-duplicate-decl-specifier -Wno-format -Wno-unused-function")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wl,-rpath,/usrdata/current/data/image/ -lcore")
+
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${LIBHEBI_CROSS_GCC_TOOLCHAIN_ARG}")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pthread -Wall -std=gnu99 -D_GLIBCXX_USE_NANOSLEEP -DLINUX -D_FILE_OFFSET_BITS=64")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=gnu99 -ldl")
@@ -58,7 +61,7 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=gnu99 -ldl")
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fstack-protector-all")
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wstack-protector")
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -std=gnu99 -ldl")
-set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -s")
+#set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -s")
 set(CMAKE_BUILD_TYPE "RELEASE")
 set(CMAKE_SHARED_LIBRARY_LINK_C_FLAGS "")
 set(CMAKE_SHARED_LIBRARY_LINK_CXX_FLAGS "")
@@ -72,6 +75,11 @@ include_directories(
     gl20/include
     gl20/ftp
 	mpu/include
+	mpu/app/interface/gb32960
+	mpu/app/interface/support
+	mpu/app/base/shell
+	mpu/app/base/tcom
+	mpu/mid/dev_rw
 )
 
 link_directories(
@@ -104,15 +112,26 @@ AUX_SOURCE_DIRECTORY(mpu/ DIR_SRCS1)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/foton DIR_SRCS2)
 list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_aebs_dwarn.c)
 list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_bigdata.c)
-list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_can_sample.c)
+#list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_can_sample.c)
 list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_dm1.c)
 list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_emergencyunlock.c)
 list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_extend.c)
 list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_lockcar.c)
-list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_queue.c)
+#list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_queue.c)
 list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_remotediag.c)
-list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_signals.c)
+#list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_signals.c)
 list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_sms.c)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/gb32960 DIR_SRCS3)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/support DIR_SRCS4)
+AUX_SOURCE_DIRECTORY(mpu/app/base/shell        DIR_SRCS5)
+AUX_SOURCE_DIRECTORY(mpu/app/base/tcom         DIR_SRCS6)
+AUX_SOURCE_DIRECTORY(mpu/app/base/sock         DIR_SRCS7)
+AUX_SOURCE_DIRECTORY(mpu/mid/timer             DIR_SRCS8)
+AUX_SOURCE_DIRECTORY(mpu/mid/rds               DIR_SRCS9)
+AUX_SOURCE_DIRECTORY(mpu/mid/dev_rw            DIR_SRCS10)
+AUX_SOURCE_DIRECTORY(mpu/mid/timer             DIR_SRCS11)
+AUX_SOURCE_DIRECTORY(mpu/mid/file              DIR_SRCS12)
+#AUX_SOURCE_DIRECTORY(mpu/mid/file              DIR_SRCS7)
 endif()
 
 SET(SRC
@@ -125,7 +144,7 @@ ${DIR_SRCS5}
 ${DIR_SRCS6}
 ${DIR_SRCS7}
 ${DIR_SRCS8}
-#${DIR_SRCS9}
+${DIR_SRCS9}
 ${DIR_SRCS10}
 ${DIR_SRCS11}
 ${DIR_SRCS12}
@@ -176,7 +195,10 @@ target_link_libraries(${PROJECT_NAME} ModuleUDSClientClientIf)
 target_link_libraries(${PROJECT_NAME} pkiinterface) 
 target_link_libraries(${PROJECT_NAME} ModulePMClientIf) 
 target_link_libraries(${PROJECT_NAME} ModuleIDPSServiceIf)
- 
+
+#target_link_libraries(${PROJECT_NAME} gmssl gmcrypto ioTSecuSrv nts_se_sdk espi)
+target_link_libraries(${PROJECT_NAME} pthread rt z dl m)
+
 # dump include dirs
 # get_property(dirs DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY INCLUDE_DIRECTORIES)
 # foreach(dir ${dirs})

@@ -29,7 +29,7 @@ EX_DECLARE_DBCCB(selfdiag_dbcdata);
 EX_DECLARE_DBCCB(trip_dbcdata);
 EX_DECLARE_DBCCB(notifi_data);
 #else
-EX_DECLARE_DBCCB(ft_data_can_cb);
+EX_DECLARE_DBCCB(ft_data_dbc_cb);
 #endif
 
 #if 0
@@ -46,13 +46,14 @@ static int  init_candbccb(void)
 {
     int ret = 0;
 
+    printf(" [L5_STARTUP] init_candbccb in\n");
 #if 0
     ret = dbccb_resigster((dbccb_t *)DBCCB_NODE(gl20_data),1);
     ret |= dbccb_resigster((dbccb_t *)DBCCB_NODE(selfdiag_dbcdata),1);
     ret |= dbccb_resigster((dbccb_t *)DBCCB_NODE(trip_dbcdata),1);
     ret |= dbccb_resigster((dbccb_t *)DBCCB_NODE(notifi_data),1);
 #else
-    ret = dbccb_resigster((dbccb_t *)DBCCB_NODE(ft_data_can_cb),1);
+    ret = dbccb_resigster((dbccb_t *)DBCCB_NODE(ft_data_dbc_cb),1);
 #endif
 
 #if 0
@@ -65,12 +66,15 @@ static int  init_candbccb(void)
 	ret |= dbcflg_resigster((dbcflg_t *)DBCFLAG_NODE(gl20_travel_data),1);
 #endif
 
+    printf(" [L5_STARTUP] init_candbccb out\n");
     return ret;
 }
 DECLARE_INIT(candbccb);
 
 
 EX_DECLARE_CANCB(CANDBC);
+EX_DECLARE_CANCB(ft_data_can_cb);
+
 #if 0
 EX_DECLARE_CANCB(gl20_data);
 EX_DECLARE_CANCB(notifi_data);
@@ -86,9 +90,11 @@ EX_DECLARE_CANCB(can_ids);
 static int init_cancb(void)
 {
     int ret = 0;
+
+    printf(" [L5_STARTUP] init_cancb in\n");
     
     ret = cancb_resigster((cancb_t *)CANCB_NODE(CANDBC),1);
-
+    ret = cancb_resigster((cancb_t *)CANCB_NODE(ft_data_can_cb),1);
 #if 0
     ret |= cancb_resigster((cancb_t *)CANCB_NODE(gl20_data),1);
     ret |= cancb_resigster((cancb_t *)CANCB_NODE(notifi_data),1);
@@ -97,7 +103,8 @@ static int init_cancb(void)
     ret |= cancb_resigster((cancb_t *)CANCB_NODE(gl20_carlockcan),1);
     ret |= cancb_resigster((cancb_t *)CANCB_NODE(gl20_rmtctl_can),1);
 #endif
-
+    
+    printf(" [L5_STARTUP] init_cancb out\n");
     return ret;
 }
 DECLARE_INIT(cancb);
@@ -110,7 +117,8 @@ static int init_cantp(void)
 {
     int ret = 0;
    // char dbcpath[256]={0};
-    INIT_INFO("init_cancb");
+   
+    printf(" [L5_STARTUP] init_cantp in\n");
     //moduleCanTp_register_client("moduleCanTp_Client_GL20");
     //moduleCanTp_Can_msg_subscribe(moduleCanTp_Can_msg_subscribe_callback);
     // if(!param_get_by_id_string(PARA_CFG_DBC_PATH, dbcpath,sizeof(dbcpath)))
@@ -124,6 +132,7 @@ static int init_cantp(void)
 
     INIT_INFO("auth_msgid:%X,pmslockinfor_msgid:%X,carlock_on_msgid:%X",auth_msgid,pmslockinfor_msgid,carlock_on_msgid);
 
+    printf(" [L5_STARTUP] init_cantp out\n");
     return ret;
 }
 DECLARE_INIT(cantp);

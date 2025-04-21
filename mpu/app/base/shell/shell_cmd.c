@@ -59,6 +59,7 @@ return:       0     - success;
 */
 int shell_cmd_register_ex(char const *name, char const *alis, void *func, char const *help)
 {
+#if 0
     shell_cmd_t *cmd;
 
     assert(name != NULL && func != NULL && help != NULL);
@@ -74,6 +75,7 @@ int shell_cmd_register_ex(char const *name, char const *alis, void *func, char c
     cmd->alis = alis;
     cmd->help = help;
     cmd->func = func;
+#endif
     return 0;
 }
 
@@ -255,9 +257,11 @@ void shell_cmd_print(const char *fmt, ...)
 {
     va_list args;
 
+#if 0
     va_start(args, fmt);
     log_raw(LOG_COLOR_BLUE, fmt, args);
     va_end(args);
+#endif
 
     if (shell_resbuf && shell_resbsz > 1)
     {
@@ -341,6 +345,7 @@ static int shell_cmd_setlvl(int argc, char const **argv)
         return -1;
     }
 
+#if 0
     if ((mid = log_get_id(argv[0])) < 0)
     {
         shellprintf(" error: module name \"%s\" not found\r\n", argv[0]);
@@ -348,6 +353,9 @@ static int shell_cmd_setlvl(int argc, char const **argv)
     }
 
     return log_set_level(mid, level);
+#else
+    return 0;
+#endif
 }
 
 /****************************************************************

@@ -17,7 +17,6 @@
 #include "gb32960_api.h"
 #include "nm_api.h"
 #include "sock_api.h"
-#include "../support/protocol.h"
 #include "pm_api.h"
 #include "at.h"
 
@@ -109,7 +108,7 @@ static uint8_t    gb_enable;
 
 static void gb_reset(gb_stat_t *state)
 {
-    sock_close(state->socket);
+    socks_close(state->socket);
     state->wait     = 0;
     state->online   = 0;
     state->retry    = 0;
@@ -563,7 +562,7 @@ static int gb_do_checksock(gb_stat_t *state)
         return -1;
     }
 
-    if (sock_status(state->socket) == SOCK_STAT_CLOSED)
+    if (socks_status(state->socket) == SOCK_STAT_CLOSED)
     {
         static uint64_t time = 0;
 
@@ -572,7 +571,7 @@ static int gb_do_checksock(gb_stat_t *state)
         {
             log_i(LOG_GB32960, "start to connect with server");
 
-            if (sock_open(NM_PUBLIC_NET,state->socket, gb_addr.url, gb_addr.port) != 0)
+            if (socks_open(NM_PUBLIC_NET,state->socket, gb_addr.url, gb_addr.port) != 0)
             {
                 log_i(LOG_GB32960, "open socket failed, retry later");
             }
@@ -580,9 +579,9 @@ static int gb_do_checksock(gb_stat_t *state)
             time = tm_get_time();
         }
     }
-    else if (sock_status(state->socket) == SOCK_STAT_OPENED)
+    else if (socks_status(state->socket) == SOCK_STAT_OPENED)
     {
-        if (sock_error(state->socket) || sock_sync(state->socket))
+        if (socks_error(state->socket) || socks_sync(state->socket))
         {
             log_e(LOG_GB32960, "socket error, reset protocol");
             gb_reset(state);
@@ -630,7 +629,7 @@ static int gb_do_wait(gb_stat_t *state)
             log_e(LOG_GB32960, "logout time out, retry [%d]", state->retry);
 
             len = gb_pack_logout(buf);
-            res = sock_send(state->socket, buf, len, NULL);
+            res = socks_send(state->socket, buf, len, NULL);
             protocol_dump(LOG_GB32960, "GB32960", buf, len, 1);
 
             if (res < 0)
@@ -668,7 +667,7 @@ static int gb_do_login(gb_stat_t *state)
         log_e(LOG_GB32960, "start to log into server");
 
         len = gb_pack_login(buf);
-        res = sock_send(state->socket, buf, len, NULL);
+        res = socks_send(state->socket, buf, len, NULL);
         protocol_dump(LOG_GB32960, "GB32960", buf, len, 1);
 
         if (res < 0)
@@ -712,7 +711,7 @@ static int gb_do_logout(gb_stat_t *state)
         log_i(LOG_GB32960, "start to log out from server");
 
         len = gb_pack_logout(buf);
-        res = sock_send(state->socket, buf, len, NULL);
+        res = socks_send(state->socket, buf, len, NULL);
         protocol_dump(LOG_GB32960, "GB32960", buf, len, 1);
 
         if (res < 0)
@@ -743,14 +742,14 @@ static int gb_do_report(gb_stat_t *state)
     uint8_t buf[1280];
 
     if ((rpt = gb_data_get_pack()) != NULL &&
-        (sizeof(buf) + GB_SOCKET_RSVD) <= sock_bufsz(state->socket))
+        (sizeof(buf) + GB_SOCKET_RSVD) <= socks_bufsz(state->socket))
     {
         int len, res;
 
         log_i(LOG_GB32960, "start to send report to server");
 
         len = gb_pack_report(buf, rpt);
-        res = sock_send(state->socket, buf, len, gb_data_ack_pack);
+        res = socks_send(state->socket, buf, len, gb_data_ack_pack);
         protocol_dump(LOG_GB32960, "GB32960", buf, len, 1);
 
         if (res < 0)
@@ -838,7 +837,7 @@ static int gb_do_receive(gb_stat_t *state)
     int ret = 0, rlen;
     uint8_t rcvbuf[1024], *input = rcvbuf;
 
-    if ((rlen = sock_recv(state->socket, rcvbuf, sizeof(rcvbuf))) < 0)
+    if ((rlen = socks_recv(state->socket, rcvbuf, sizeof(rcvbuf))) < 0)
     {
         log_e(LOG_GB32960, "socket recv error: %s", strerror(errno));
         log_e(LOG_GB32960, "socket recv error, reset protocol");
@@ -1288,7 +1287,7 @@ static void gb_show_status(gb_stat_t *state)
     shellprintf(" GB32960 status\r\n");
     shellprintf("  can         : %s\r\n", state->can ? "active" : "inactive");
     shellprintf("  network     : %s\r\n", state->network ? "on" : "off");
-    shellprintf("  socket      : %s\r\n", sock_strstat(sock_status(state->socket)));
+    shellprintf("  socket      : %s\r\n", socks_strstat(socks_status(state->socket)));
     shellprintf("  server      : %s\r\n", state->online ? "connected" : "unconnected");
     shellprintf("  suspend     : %s\r\n", state->suspend ? "yes" : "no");
     shellprintf("  log out     : %s\r\n", state->login ? "no" : "yes");
@@ -1322,7 +1321,7 @@ static void *gb_main(void)
 
     memset(&state, 0, sizeof(gb_stat_t));
 
-    if ((state.socket = sock_create("GB32960", SOCK_TYPE_SYNCTCP)) < 0)
+    if ((state.socket = socks_create("GB32960", SOCK_TYPE_SYNCTCP)) < 0)
     {
         log_e(LOG_GB32960, "create socket failed, thread exit");
         return NULL;
@@ -1409,7 +1408,7 @@ static void *gb_main(void)
                 break;
 
             case MPU_MID_MID_PWDG:
-                pwdg_feed(MPU_MID_GB32960);
+                //pwdg_feed(MPU_MID_GB32960);
                 break;
         }
 
@@ -1423,7 +1422,7 @@ static void *gb_main(void)
 
     }
 
-    sock_delete(state.socket);
+    socks_delete(state.socket);
     return NULL;
 }
 
@@ -1478,7 +1477,7 @@ int gb_init(INIT_PHASE phase)
                 gb_regseq  = reginf;
             }
 
-            ret |= pm_reg_handler(MPU_MID_GB32960, gb_allow_sleep_handler);
+            //ret |= pm_reg_handler(MPU_MID_GB32960, gb_allow_sleep_handler);
             ret |= shell_cmd_register("gbstat", gb_shell_status, "show GB32960 status");
             ret |= shell_cmd_register_ex("gbsetvin", "setvin", gb_shell_setvin, "set GB32960 vin");
             ret |= shell_cmd_register("gbsetaddr", gb_shell_setaddr, "set GB32960 server address");
@@ -1490,9 +1489,9 @@ int gb_init(INIT_PHASE phase)
             ret |= shell_cmd_register_ex("gbresume", "tcpopen", gb_shell_resume, "open GB32960");
             ret |= shell_cmd_register("fuelcell", gb_shell_fuelcell, "set GB32960 whether use the fuelcell");
 
-            ret |= can_register_callback(gb_can_callback);
+            //ret |= can_register_callback(gb_can_callback);
             //ret |= nm_reg_status_changed(NM_PUBLIC_NET, gb_nm_callback);
-            ret |= nm_register_status_changed(gb_nm_callback);
+            //ret |= nm_register_status_changed(gb_nm_callback);
             break;
     }
 

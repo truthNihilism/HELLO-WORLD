@@ -18,10 +18,10 @@
 
 #define FILE_NAME_NAMELEN  (64)
 
-#define FDA_TMP_PATH       "/media/sdcard/fda/tmp/"
-#define FDA_DATA_PATH      "/media/sdcard/fda/data/"
-#define FDA_CMD_PATH       "/media/sdcard/fda/cmd/"
-#define FDA_PROGRESS_PATH  "/media/sdcard/fda/progress/"
+#define FDA_TMP_PATH       "/mnt/sdcard/fda/tmp/"
+#define FDA_DATA_PATH      "/mnt/sdcard/fda/data/"
+#define FDA_CMD_PATH       "/mnt/sdcard/fda/cmd/"
+#define FDA_PROGRESS_PATH  "/mnt/sdcard/fda/progress/"
 
 #define MAX_FILEITEM_NUM  (1000)
 #define MAX_DATA_DIR_SIZE (2ul * 1024ul * 1024ul * 1024ul)

@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <ctype.h>
 #include "foton.h"
-#include "log.h"
+#include "log_038.h"
 #include "cfg_api.h"
 #include "tcom_api.h"
 #include "at_api.h"

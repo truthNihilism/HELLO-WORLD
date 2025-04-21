@@ -12,7 +12,7 @@
 #include <stdio.h>
 #include <pthread.h>
 #include <unistd.h>
-#include "log.h"
+#include "log_038.h"
 #include "timer.h"
 #include "fota_api.h"
 #include "http.h"

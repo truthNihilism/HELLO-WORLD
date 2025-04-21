@@ -10,7 +10,7 @@ author        liuzhongwen
 #define __RDS_H__
 
 #include "com_app_def.h"
-#include "file.h"
+#include "file_038.h"
 #include "dir.h"
 #include "dev_rw.h"
 typedef enum RDS_ERROR_CODE

@@ -228,7 +228,7 @@ typedef enum CFG_PARA_ERROR_CODE
 typedef int (*on_changed)(CFG_PARA_ITEM_ID id, unsigned char *old_para,
                           unsigned char *new_para, unsigned int len);
 /* initiaze configuration manager module*/
-int cfg_init(INIT_PHASE phase);
+//int cfg_init(INIT_PHASE phase);
 
 /* starup configuration manager module*/
 int cfg_run(void);

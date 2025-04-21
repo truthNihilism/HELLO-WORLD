@@ -1,7 +1,7 @@
 #include "scom_msg_def.h"
 #include "scom_api.h"
 #include "cfg_api.h"
-#include "log.h"
+#include "log_038.h"
 #include <stdio.h>
 
 

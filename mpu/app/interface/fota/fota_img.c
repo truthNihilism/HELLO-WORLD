@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <ctype.h>
 #include "init.h"
-#include "log.h"
+#include "log_038.h"
 #include "fota.h"
 #include "fota_log.h"
 #include "file.h"

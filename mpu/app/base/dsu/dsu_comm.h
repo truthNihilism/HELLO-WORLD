@@ -31,7 +31,7 @@
 #include "file.h"
 #include "gps_api.h"
 #include "init.h"
-#include "log.h"
+#include "log_038.h"
 #include "md5.h"
 #include "shell_api.h"
 #include "tcom_api.h"

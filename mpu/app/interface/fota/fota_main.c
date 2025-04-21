@@ -27,8 +27,8 @@
 #include "fota_upgst_dat.h"
 #include "fota_param.h"
 
-#define PowerDrop_SaveSt_PATH "/media/sdcard/fota/PowerDrop_record.txt"
-#define Hmi_priority_filePath "/media/sdcard/fota/Hmi_priority.txt"
+#define PowerDrop_SaveSt_PATH "/mnt/sdcard/fota/PowerDrop_record.txt"
+#define Hmi_priority_filePath "/mnt/sdcard/fota/Hmi_priority.txt"
 int get_hmi_rsp = 0;//得到hmi响应标识
 /**
  * 0x00:M4 light truck pure electric 
@@ -1583,7 +1583,7 @@ static ud_ImgLtf_t pImg_test ;
 
 static int fota_load_file_test(int argc, const char **argv)
 {
-  const char test_file[] = "/media/sdcard/fota/111.s19";
+  const char test_file[] = "/mnt/sdcard/fota/111.s19";
 
   fota_info("file test start");
   ud_Img_LoadS19ToFile(test_file,&pImg_test,0);
@@ -1610,7 +1610,7 @@ static int test_dir_file(int argc, const char **argv)
 	mode =argv[0][0];
 	if( mode == '1')//dir copy
 	{
-       dir_copy_path(argv[1],"/media/sdcard/fota_back/");
+       dir_copy_path(argv[1],"/mnt/sdcard/fota_back/");
 	}
 	else if( mode == '2')//file delet
 	{

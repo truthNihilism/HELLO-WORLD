@@ -60,6 +60,7 @@ typedef enum
     CAN_EVENT_WAKEUP
 } CAN_EVENT_TYPE;
 
+#if 0
 /* can dbc call back event */
 typedef enum
 {
@@ -70,12 +71,18 @@ typedef enum
     DBC_EVENT_UPDATE,       //p1:signal id, p2:uptime
     DBC_EVENT_RESET         //p1:uptime
 } DBC_EVENT_TYPE;
+#endif
 
+#if 0
 /* dbc constant defination */
 #define DBC_SIGNAME_LEN     64
 #define DBC_ECUNAME_LEN     16
 #define DBC_SIGUNIT_LEN     64
 #define DBC_SUFFIX_LEN      16
+#else
+/* DBC constant defination */  
+#define DBC_SUFFIX_LEN      DBC_SIGSUFX_LEN
+#endif
 
 /* can call back function format */
 typedef int (*can_cb_t)(uint32_t, uint32_t, uint32_t);

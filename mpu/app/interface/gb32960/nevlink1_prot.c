@@ -5,9 +5,9 @@
 #include <unistd.h>
 #include <sys/times.h>
 #include "com_app_def.h"
-#include "init.h"
-#include "log.h"
-#include "list.h"
+#include "init_038.h"
+#include "log_038.h"
+#include "list_038.h"
 #include "can_api.h"
 #include "nevlink1.h"
 #include "cfg_api.h"
@@ -17,7 +17,6 @@
 #include "gb32960_api.h"
 #include "nm_api.h"
 #include "sock_api.h"
-#include "../support/protocol.h"
 #include "pm_api.h"
 #include "at.h"
 
@@ -111,7 +110,7 @@ static uint8_t     nevlink1_enable;
 
 static void gb_reset(gb_stat_t *state)
 {
-    sock_close(state->socket);
+    socks_close(state->socket);
     state->wait     = 0;
     state->online   = 0;
     state->retry    = 0;
@@ -270,7 +269,7 @@ static int gb_do_checksock(gb_stat_t *state)
         return -1;
     }
 
-    if (sock_status(state->socket) == SOCK_STAT_CLOSED)
+    if (socks_status(state->socket) == SOCK_STAT_CLOSED)
     {
         static uint64_t time = 0;
 
@@ -279,7 +278,7 @@ static int gb_do_checksock(gb_stat_t *state)
         {
             log_i(LOG_NEVLINK1, "start to connect with server");
 
-            if (sock_open(NM_PUBLIC_NET,state->socket, gb_addr.url, gb_addr.port) != 0)
+            if (socks_open(NM_PUBLIC_NET,state->socket, gb_addr.url, gb_addr.port) != 0)
             {
                 log_i(LOG_NEVLINK1, "open socket failed, retry later");
             }
@@ -287,9 +286,9 @@ static int gb_do_checksock(gb_stat_t *state)
             time = tm_get_time();
         }
     }
-    else if (sock_status(state->socket) == SOCK_STAT_OPENED)
+    else if (socks_status(state->socket) == SOCK_STAT_OPENED)
     {
-        if (sock_error(state->socket) || sock_sync(state->socket))
+        if (socks_error(state->socket) || socks_sync(state->socket))
         {
             log_e(LOG_NEVLINK1, "socket error, reset protocol");
             gb_reset(state);
@@ -337,7 +336,7 @@ static int gb_do_wait(gb_stat_t *state)
             log_e(LOG_NEVLINK1, "logout time out, retry [%d]", state->retry);
 
             len = gb_pack_logout(buf);
-            res = sock_send(state->socket, buf, len, NULL);
+            res = socks_send(state->socket, buf, len, NULL);
             protocol_dump(LOG_NEVLINK1, DUMP_TITLE, buf, len, 1);
 
             if (res < 0)
@@ -375,7 +374,7 @@ static int gb_do_login(gb_stat_t *state)
         log_e(LOG_NEVLINK1, "start to log into server");
 
         len = gb_pack_login(buf);
-        res = sock_send(state->socket, buf, len, NULL);
+        res = socks_send(state->socket, buf, len, NULL);
         protocol_dump(LOG_NEVLINK1, DUMP_TITLE, buf, len, 1);
 
         if (res < 0)
@@ -419,7 +418,7 @@ static int gb_do_logout(gb_stat_t *state)
         log_i(LOG_NEVLINK1, "start to log out from server");
 
         len = gb_pack_logout(buf);
-        res = sock_send(state->socket, buf, len, NULL);
+        res = socks_send(state->socket, buf, len, NULL);
         protocol_dump(LOG_NEVLINK1, DUMP_TITLE, buf, len, 1);
 
         if (res < 0)
@@ -450,14 +449,14 @@ static int gb_do_report(gb_stat_t *state)
     uint8_t buf[1280];
 
     if ((rpt = gb_1_data_get_pack()) != NULL &&
-        (sizeof(buf) + GB_SOCKET_RSVD) <= sock_bufsz(state->socket))
+        (sizeof(buf) + GB_SOCKET_RSVD) <= socks_bufsz(state->socket))
     {
         int len, res;
 
         log_i(LOG_NEVLINK1, "start to send report to server");
 
         len = gb_pack_report(buf, rpt);
-        res = sock_send(state->socket, buf, len, gb_1_data_ack_pack);
+        res = socks_send(state->socket, buf, len, gb_1_data_ack_pack);
         protocol_dump(LOG_NEVLINK1, DUMP_TITLE, buf, len, 1);
 
         if (res < 0)
@@ -545,7 +544,7 @@ static int gb_do_receive(gb_stat_t *state)
     int ret = 0, rlen;
     uint8_t rcvbuf[1024], *input = rcvbuf;
 
-    if ((rlen = sock_recv(state->socket, rcvbuf, sizeof(rcvbuf))) < 0)
+    if ((rlen = socks_recv(state->socket, rcvbuf, sizeof(rcvbuf))) < 0)
     {
         log_e(LOG_NEVLINK1, "socket recv error: %s", strerror(errno));
         log_e(LOG_NEVLINK1, "socket recv error, reset protocol");
@@ -974,7 +973,7 @@ static void gb_show_status(gb_stat_t *state)
     shellprintf(" NevLink1 status\r\n");
     shellprintf("  can         : %s\r\n", state->can ? "active" : "inactive");
     shellprintf("  network     : %s\r\n", state->network ? "on" : "off");
-    shellprintf("  socket      : %s\r\n", sock_strstat(sock_status(state->socket)));
+    shellprintf("  socket      : %s\r\n", socks_strstat(socks_status(state->socket)));
     shellprintf("  server      : %s\r\n", state->online ? "connected" : "unconnected");
     shellprintf("  suspend     : %s\r\n", state->suspend ? "yes" : "no");
     shellprintf("  log out     : %s\r\n", state->login ? "no" : "yes");
@@ -1008,7 +1007,7 @@ static void *nevlink1_main(void)
 
     memset(&state, 0, sizeof(gb_stat_t));
 
-    if ((state.socket = sock_create("NEVLINK1", SOCK_TYPE_SYNCTCP)) < 0)
+    if ((state.socket = socks_create("NEVLINK1", SOCK_TYPE_SYNCTCP)) < 0)
     {
         log_e(LOG_NEVLINK1, "create socket failed, thread exit");
         return NULL;
@@ -1095,7 +1094,7 @@ static void *nevlink1_main(void)
                 break;
 
             case MPU_MID_MID_PWDG:
-                pwdg_feed(MPU_MID_NEVLINK1);
+                //pwdg_feed(MPU_MID_NEVLINK1);
                 break;
         }
 
@@ -1109,7 +1108,7 @@ static void *nevlink1_main(void)
 
     }
 
-    sock_delete(state.socket);
+    socks_delete(state.socket);
     return NULL;
 }
 
@@ -1177,7 +1176,7 @@ int nevlink1_init(INIT_PHASE phase)
             }
             cfglen = sizeof(nevlink1_enable);
             ret |= cfg_get_para(CFG_ITEM_GB32960_1_ENABLE, &nevlink1_enable, &cfglen);
-            ret |= pm_reg_handler(MPU_MID_NEVLINK1, gb_allow_sleep_handler);
+            //ret |= pm_reg_handler(MPU_MID_NEVLINK1, gb_allow_sleep_handler);
             ret |= shell_cmd_register("gbstat1", gb_shell_status, "show nevlink1 status");
             ret |= shell_cmd_register_ex("gbsetvin1", "setvin1", gb_shell_setvin, "set nevlink1 vin");
             ret |= shell_cmd_register("gbsetaddr1", gb_shell_setaddr, "set nevlink1 server address");
@@ -1188,9 +1187,9 @@ int nevlink1_init(INIT_PHASE phase)
             ret |= shell_cmd_register_ex("gbsuspend1", "tcpshut1", gb_shell_suspend, "stop nevlink1");
             ret |= shell_cmd_register_ex("gbresume1", "tcpopen1", gb_shell_resume, "open nevlink1");
 
-            ret |= can_register_callback(gb_can_callback);
+            //ret |= can_register_callback(gb_can_callback);
             //ret |= nm_reg_status_changed(NM_PUBLIC_NET, gb_nm_callback);
-            ret |= nm_register_status_changed(gb_nm_callback);
+            //ret |= nm_register_status_changed(gb_nm_callback);
             break;
     }
 

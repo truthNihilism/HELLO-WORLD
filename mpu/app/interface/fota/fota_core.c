@@ -7,7 +7,7 @@
 #include <sys/times.h>
 #include <ctype.h>
 #include "init.h"
-#include "log.h"
+#include "log_038.h"
 #include "shell_api.h"
 #include "fota.h"
 #include "xml.h"

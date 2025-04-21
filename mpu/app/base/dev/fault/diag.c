@@ -7,7 +7,7 @@
 #include "dev_api.h"
 #include "diag.h"
 #include "gpio.h"
-#include "log.h"
+#include "log_038.h"
 #include "file.h"
 #include "dir.h"
 #include "gps_api.h"

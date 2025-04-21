@@ -5,12 +5,14 @@
  author        liuzhongwen
  ****************************************************************/
 
-#ifndef __LOG_H__
-#define __LOG_H__
+#ifndef __LOG_038_H__
+#define __LOG_038_H__
 
 #include <stdio.h>
 #include <assert.h>
 #include <stdint.h>
+
+#include "log.h"
 
 /* log level definition */
 enum LOG_LEVEL_TYPE
@@ -78,12 +80,12 @@ typedef struct
     char name[32];
 } log_info_t;
 
+
 #if 1
-#define log_e(id, ...) \
+#define log_e(id, _fmt, ...) \
     do\
     {\
-        assert(id < LOG_MAX);\
-        log_msg(id, LOG_ERROR, __FUNCTION__, __VA_ARGS__);\
+        ERROR(_fmt, ##__VA_ARGS__); \
     } while (0)
 #else
 #define log_e(id, ...)\
@@ -103,11 +105,10 @@ typedef struct
 #endif
 
 #if 1
-#define log_w(id, ...) \
+#define log_w(id, _fmt, ...) \
     do\
     {\
-        assert(id < LOG_MAX);\
-        log_msg(id, LOG_WARNING, __FUNCTION__, __VA_ARGS__);\
+        ERROR(_fmt, ##__VA_ARGS__); \
     } while (0)
 #else
 #define log_w(id, ...)\
@@ -130,11 +131,10 @@ typedef struct
 #endif
 
 #if 1
-#define log_i(id, ...) \
+#define log_i(id, _fmt, ...) \
     do\
     {\
-        assert(id < LOG_MAX);\
-        log_msg(id, LOG_INFO, __FUNCTION__, __VA_ARGS__);\
+        ERROR(_fmt, ##__VA_ARGS__); \
     } while (0)
 #else
 #define log_i(id, ...)\
@@ -157,11 +157,12 @@ typedef struct
 #endif
 
 #if 1
-#define log_o(id, ...) \
+#define log_o(id, _fmt, ...) \
     do\
     {\
-        assert(id < LOG_MAX);\
-        log_msg(id, -1, __FUNCTION__, __VA_ARGS__);\
+        ERROR(_fmt, ##__VA_ARGS__); \
+        printf(" %s:%04d ", __FUNCTION__, __LINE__);\
+        printf(_fmt, ##__VA_ARGS__); printf("\n");\
     } while (0)
 #else
 #define log_o(id, ...)\
@@ -180,12 +181,19 @@ typedef struct
     } while(0)
 #endif
 
+#if 0
 #define log_buf_dump(id, tip, buf, len)\
     do\
     {\
         assert(id < LOG_MAX);\
         log_dump(id, LOG_INFO, LOG_COLOR_BLACK, tip, "******************************", buf, len);\
     } while (0)
+#else
+    #define log_buf_dump(id, tip, buf, len)\
+    do\
+    {\
+    } while (0)
+#endif
 
 #ifdef FOTON_AUTO_OFF_REMOTELOG
 typedef void (*LOG_DATA_CB)(unsigned char * data, unsigned int dlen);
@@ -209,7 +217,7 @@ extern char *log_get_name(LOG_ID id);
 extern int log_get_id(const char *name);
 extern void log_level_show(void);
 extern void log_init(void);
-extern void log_msg(int id, int lvl, const char *func, const char *fmt, ...);
+extern void log_msg_038(int id, int lvl, const char *func, const char *fmt, ...);
 extern int log_raw(int colr, const char *fmt, va_list args);
 extern void log_dump(int id, int lvl, int colr, const char *title, const char *cover,
                      const uint8_t *data, int len);

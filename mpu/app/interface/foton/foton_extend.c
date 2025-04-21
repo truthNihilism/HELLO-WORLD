@@ -1,6 +1,6 @@
 #include "foton_extend.h"
 #include "timer.h"
-#include "log.h"
+#include "log_038.h"
 #include "com_app_def.h"
 #include "cfg_api.h"
 #include "tbox_limit.h"
@@ -701,7 +701,7 @@ int ft_self_check_wakeup(ft_stat_t *state)
     buf[plen+1] = (length-plen-2);
     buf[length++] = ft_checksum(buf + 2, length - 2);
 
-    res = sock_send(state->socket, buf, length, NULL);
+    res = socks_send(state->socket, buf, length, NULL);
     protocol_dump(LOG_FOTON, "FOTON_SELF_CHECK", buf, length, 1);
     
     if (res < 0)
@@ -882,7 +882,7 @@ int ft_self_check_period(ft_stat_t *state)
     buf[plen+1] = (length-plen-2);
     buf[length++] = ft_checksum(buf + 2, length - 2);
 
-    res = sock_send(state->socket, buf, length, NULL);
+    res = socks_send(state->socket, buf, length, NULL);
     protocol_dump(LOG_FOTON, "FOTON_SELF_CHECK", buf, length, 1);
     
     if (res < 0)
@@ -1029,7 +1029,7 @@ int ft_extend_do_send(ft_stat_t *state, FT_EXT_DATA_PKG_STRUCT *rpt)
     cfg_get_para(CFG_ITEM_FOTON_TIMEOUT, &timeout, &timelen);
     
     len = ft_ext_data_pack_report(buf, rpt);
-    out_len = sock_send(state->socket, buf, len, NULL);
+    out_len = socks_send(state->socket, buf, len, NULL);
     protocol_dump(LOG_FOTON, "FOTON_EXTEND", buf, len, 1);
     if (out_len < 0)
     {

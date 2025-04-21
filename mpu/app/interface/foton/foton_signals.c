@@ -3,9 +3,7 @@
 #include <stdio.h>
 #include <ctype.h>
 #include "com_app_def.h"
-#include "init.h"
-#include "log.h"
-#include "list.h"
+#include "log_038.h"
 #include "can_api.h"
 #include "gps_api.h"
 #include "foton.h"
@@ -13,7 +11,6 @@
 #include "cfg_api.h"
 #include "shell_api.h"
 #include "timer.h"
-#include "../support/protocol.h"
 #include "dev_rw.h"
 #include "dir.h"
 #include "diag.h"

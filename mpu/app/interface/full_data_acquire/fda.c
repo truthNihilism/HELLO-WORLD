@@ -310,7 +310,7 @@ static int media_sdcard_exist(void)
     FILE * file;
     char   pBuf[256] = {0};
     
-    file = popen(" df | grep \"/media/sdcard\"", "r");
+    file = popen(" df | grep \"/mnt/sdcard\"", "r");
     if (!file)
     {
         log_e(LOG_FDA, "df failed , error:%s", strerror(errno));
@@ -321,7 +321,7 @@ static int media_sdcard_exist(void)
     fread(pBuf, 1, sizeof(pBuf), file);
     pclose(file);
 
-    if(strstr(pBuf, "/media/sdcard"))
+    if(strstr(pBuf, "/mnt/sdcard"))
     {
         log_o(LOG_FDA, " emmc.state, found media sdcard");
         return 1;

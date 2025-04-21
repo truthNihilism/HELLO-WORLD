@@ -15,7 +15,7 @@
 #include "dev.h"
 #include "file.h"
 #include "dir.h"
-#include "log.h"
+#include "log_038.h"
 #include "nm_api.h"
 #include "scom_api.h"
 #include "dev_mcu_cfg.h"

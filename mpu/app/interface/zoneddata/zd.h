@@ -29,8 +29,8 @@
 
 #define TEMP_ZONES  (9)
 
-#define ZD_STATISTIC_PATH "/media/sdcard/zd/statistic/"
-#define ZD_EVENT_PATH     "/media/sdcard/zd/event/"
+#define ZD_STATISTIC_PATH "/mnt/sdcard/zd/statistic/"
+#define ZD_EVENT_PATH     "/mnt/sdcard/zd/event/"
 
 typedef enum VEHIWORK_STATE
 {

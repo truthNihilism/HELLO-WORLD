@@ -3,8 +3,7 @@
 #include <stdio.h>
 #include <ctype.h>
 #include "com_app_def.h"
-#include "init.h"
-#include "log.h"
+#include "log_038.h"
 #include "list.h"
 #include "can_api.h"
 #include "gps_api.h"
@@ -13,7 +12,7 @@
 #include "cfg_api.h"
 #include "shell_api.h"
 #include "timer.h"
-#include "../support/protocol.h"
+#include "../support/protocol_038.h"
 #include "dev_rw.h"
 #include "dir.h"
 #include "diag.h"
@@ -95,6 +94,9 @@ extern void zd_state_shift(void);
 #if defined(FOTON_ZONED_DATA) || defined(FOTON_FULLDATA_ACQ)
 static uint32_t g_uptime;
 #endif
+
+uint64_t cantag_times;
+
 
 static uint32_t canid_whitelist[FT_CAN_WHITELIST_NUM] = {
 
@@ -2693,7 +2695,11 @@ static void ft_shell_adapt_show(int argc, const char **argv)
     dbc_unlock();
 }
 
-static int ft_data_dbc_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
+static int L5_cancat;
+static void ft_data_periodic(ft_info_t *ftinf, int intv, uint32_t uptime);
+static int ft_get_dbc_data_tm_diff(int id);
+
+static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
 {
     static ft_info_t *ft_rld = NULL;
     int ret = 0;
@@ -2816,12 +2822,78 @@ static int ft_data_dbc_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
             ft_adapt_value_check((int)arg1);
             break;
 
+        case DBC_EVENT_CANTAG:
+            {
+                static uint64_t s_time = 0;
+                uint64_t cur_time;
+                uint8_t  oneSec = 0;
+                int i;
+
+                cur_time = *((uint64_t *)arg1);
+                if (0 == s_time)
+                {
+                    s_time = cur_time;
+                    INFOR("s_time is 0,get uptime:%" PRIu64, s_time);
+                }
+                // INFOR("canact:%u,g6_inf:%p,current_time:%llu,s_time:%llu!",canact,g6_inf,current_time,s_time);
+                if (L5_cancat && ft_inf && ((cur_time - s_time) >= 1000)) //1S
+                {
+                    s_time = cur_time;
+                    oneSec = 1;
+
+                    #if 0
+                    /* save data */
+                    if( g6_data_get_engspeed(g6_inf) )
+                    {
+                        DEBUG("begin pack g6 data!");
+                        g6_data_periodic(g6_inf, g6_datintv, s_time);
+                    }
+                    g6_active_get_engspeed(g6_inf);
+                    #endif
+                }
+                
+                if (ft_inf && oneSec)
+                {
+                	uint8_t onvalue; 
+					unsigned int len = 1;
+
+				    st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
+                    ERROR(" uptime:%llu, on:%u ", s_time, onvalue);
+                    
+					if((((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE]))
+                        && (0 < dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_CHARGE])->value))
+                        || onvalue ) && L5_cancat)
+					{
+						ft_is_allow_login = 1;
+						ft_allow_sleep = 0;
+						ft_data_periodic(ft_inf, ft_datintv, s_time);
+					}
+					else
+					{
+						ft_is_allow_login = 0;
+						if((i = can_sample_send_st()) != 0)
+                        {
+                            cb_foton_lock(i-1);
+                            if(can_sample_try_lock(i-1) == 0)
+                            {
+                                can_sample_task[i-1].send_flag = 1;
+                                can_sample_unlock(i-1);
+                            }
+                            cb_foton_unlock(i-1);
+                        }
+                        ft_set_odo_flag(0);
+					}
+                }
+            }
+            break;
+            
         default:
             break;
     }
 
-    return ret;
+    return ret | CFG_DBC_MSG_USE_FLAG;
 }
+DECLARE_DBCCB(ft_data_dbc_cb);
 
 static void ft_data_periodic(ft_info_t *ftinf, int intv, uint32_t uptime)
 {
@@ -2830,11 +2902,13 @@ static void ft_data_periodic(ft_info_t *ftinf, int intv, uint32_t uptime)
 
     ft_adapt_timeout_check();
 
+#if 0
     if(foton_dynainfo_determined() <= 0)
     {
         log_e(LOG_FOTON, " skip (due to foton_dynainfo not determined)");
         return;
     }
+#endif
 
     if (ftinf->warntrig)
     {
@@ -2921,25 +2995,67 @@ int ft_get_chg_state(void)
     return 0;
 }
 
-static void cancb_ft_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
+static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
 {
-    static int canact = 0;
-
     switch (event)
     {
         case CANEV_ACTIVE:
-            canact = 1;
+            L5_cancat = 1;
+            
+            {
+                TCOM_MSG_HEADER msg;
+
+                msg.sender   = MPU_MID_FOTON;
+                msg.receiver = MPU_MID_FOTON;
+                msg.msglen   = 0;
+                msg.msgid    = FT_MSG_CANON;
+                tcom_send_msg(&msg, NULL);
+
+                {
+                    TCOM_MSG_HEADER msg;
+                    int network = 1;
+
+                    msg.msgid    = FT_MSG_NETWORK;
+                    msg.sender   = MPU_MID_FOTON;
+                    msg.receiver = MPU_MID_FOTON;
+                    msg.msglen   = sizeof(network);
+
+                    return tcom_send_msg(&msg, &network);
+                    
+                    ERROR(" L5 cell network state:%u", network);
+                    break;
+                }
+            }
             break;
 
         case CANEV_DEACTIVE:
-            canact = 0;
+            L5_cancat = 0;
 			//ft_is_allow_login = 0;
             ft_data_clear_error();
-            break;
 
-        case CANEV_DATA:
+            {
+                TCOM_MSG_HEADER msg;
+
+                msg.sender   = MPU_MID_FOTON;
+                msg.receiver = MPU_MID_FOTON;
+                msg.msglen   = 0;
+                msg.msgid    = FT_MSG_CANOFF;
+                tcom_send_msg(&msg, NULL);
+            }
+            break;
         case CANEV_TAG:
             {
+                CAN_MSG tagMsg;
+                uint64_t cur_time;
+
+                cur_time = *((uint64_t *)arg1);
+                cantag_times = cur_time;
+            }
+            break;
+            
+        case CANEV_DATA:
+            {
+ #if 0
                 static int counter = 0;
                 int i;
                 CAN_MSG *msg = (CAN_MSG *)arg1;
@@ -2994,7 +3110,7 @@ static void cancb_ft_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 
 						if((((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE]))
                             && (0 < dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_CHARGE])->value))
-                            || onvalue )&& canact )
+                            || onvalue )&& L5_cancat )
 						{
 							ft_is_allow_login = 1;
 							ft_allow_sleep = 0;
@@ -3036,6 +3152,7 @@ static void cancb_ft_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
                         }
                         if (msg->type == 'C')
                         {
+                            #if 0
                             if (msg->MsgID == 0x213) //0x18FFDF17
                             {
                                 uint8_t charge_flag = 0;
@@ -3056,6 +3173,8 @@ static void cancb_ft_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
                                     }
                                 }
                             }
+                            #endif
+                            
                             //add for ft_battcode
                             ft_set_battcode(msg);
                         }
@@ -3078,7 +3197,7 @@ static void cancb_ft_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 
                     msg++;
                 }
-
+#endif
                 break;
             }
 
@@ -3278,14 +3397,14 @@ int ft_data_init(INIT_PHASE phase)
                 }
 
                 ft_warnflag = dbc_request_flag();
-                ret |= dbc_register_callback(ft_data_dbc_cb);
+                //ret |= dbc_register_callback(ft_data_dbc_cb);
                 //ret |= can_register_callback(ft_data_can_cb);
                 ret |= shell_cmd_register("ftdump", ft_shell_dumpgb, "show FOTON signals information");
                 ret |= shell_cmd_register("ftdumpcustom", ft_shell_dumpgbcustom, "show FOTON custom fault");
                 ret |= shell_cmd_register("ftsetintv", ft_shell_setintv, "set FOTON report period");
                 ret |= shell_cmd_register("fttestwarn", ft_shell_testwarning, "test FOTON warnning");
                 ret |= shell_cmd_register_ex("ftadp", NULL, ft_shell_adapt_show, "show FOTON adaptive variable");
-                ret |= shell_cmd_register_ex("smssend",NULL,ft_shell_sms_send,"short message send test");
+                //ret |= shell_cmd_register_ex("smssend",NULL,ft_shell_sms_send,"short message send test");
                 ret |= pthread_mutex_init(&ft_errmtx, NULL);
                 ret |= pthread_mutex_init(&ft_datmtx, NULL);
                 ret |= pthread_mutex_init(&can_queue_mutex1, NULL);
@@ -3414,74 +3533,6 @@ void ft_data_set_pendflag(int flag)
 }
 
 #if 0
-void can_sample_data_pack(uint8_t i, int pack_num, int file_pack_num, int file_pack_remain,int can_data_len)
-{
-    int j;
-    for (j = 0; j < pack_num; j++)
-    {
-        ft_pack_t *rpt;
-        list_t *node;
-
-//        log_e(LOG_FOTON, "start %lld",tm_get_time());
-        DAT_LOCK();
-#if 0
-        if (list_empty(&ft_free_lst) && ft_cache_save() == 0)
-        {
-            log_e(LOG_FOTON, "cache data fail, oldest data will lost");
-        }
-#endif
-        if ((node = list_get_first(&ft_free_lst)) == NULL)
-        {
-            if ((node = list_get_first(&ft_delay_lst)) == NULL &&
-               (node = list_get_first(&ft_realtm_lst)) == NULL)
-            {
-                /* it should not be happened */
-                log_e(LOG_FOTON, "BIG ERROR: no buffer to use.");
-
-                while (1);
-            }
-        }
-
-        DAT_UNLOCK();
-
-        rpt = list_entry(node, ft_pack_t, link);
-
-        
-        if(can_sample_task[i].can_sample_type == FT_CAN_SAMPLE_MULTI_ID)
-        {
-            rpt->len  = can_sample_data_save_multi(pack_num,j+1,can_data_len,rpt->data,i);
-        }
-        else
-        {
-            if(can_sample_task[i].can_sample_type == FT_CAN_SAMPLE_ALL_ID)
-            {
-                rpt->len  = can_sample_data_save_all(pack_num,j+1,can_data_len,&file_pack_num,&file_pack_remain,rpt->data,i);
-            }
-        }
-        DAT_LOCK();
-        if(rpt->len)
-        {
-            rpt->seq  = j + 1;
-            rpt->list = &ft_realtm_lst;
-            rpt->type = FT_RPTTYPE_CAN_SAMPLE;
-            list_insert_before(&ft_can_sample_lst, node);
-        }
-        else
-        {
-            list_insert_before(&ft_free_lst, node);
-        }
-                    
-        DAT_UNLOCK();
-
-//        log_e(LOG_FOTON, "stop %lld",tm_get_time());
-    }
-                
-    delete_can_sample_task(i);
-    log_i(LOG_FOTON, "can_sample_task %d over",i);
-    log_i(LOG_FOTON, "can_sample_task[%d] head[%d] tail[%d]",i,can_sample_task[i].can_sample_queue.head,can_sample_task[i].can_sample_queue.tail);
-}
-#endif
-
 void can_sample_data_pack(uint8_t i, int pack_num, int file_pack_num, int file_pack_remain,int can_data_len,ft_stat_t *state)
 {
     int j;
@@ -3515,7 +3566,7 @@ void can_sample_data_pack(uint8_t i, int pack_num, int file_pack_num, int file_p
                 if(can_sock_check(state->socket) == 0)
                 {
                     pthread_mutex_lock(&send_mutex);
-                    res = sock_send(state->socket, buf, len, NULL);
+                    res = socks_send(state->socket, buf, len, NULL);
 
                     if (res < 0)
                     {
@@ -3554,6 +3605,7 @@ void can_sample_data_pack(uint8_t i, int pack_num, int file_pack_num, int file_p
     log_i(LOG_FOTON, "can_sample_task %d over",i);
     log_i(LOG_FOTON, "can_sample_task[%d] head[%d] tail[%d]",i,can_sample_task[i].can_sample_queue.head,can_sample_task[i].can_sample_queue.tail);
 }
+#endif
 
 #if defined(FOTON_ZONED_DATA) || defined(FOTON_FULLDATA_ACQ)
 uint32_t ft_get_cantag_uptime(void)

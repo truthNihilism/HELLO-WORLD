@@ -8,6 +8,8 @@ typedef struct
     const char *(*strfunc)(int);
 } gb_disp_t;
 
+#define member_offset(type, member)     ((unsigned int)&(((type*)0)->member))
+
 static inline const char *str_vehi_type(const int type)
 {
     switch (type)

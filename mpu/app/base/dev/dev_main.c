@@ -18,7 +18,7 @@
 #include "dev_time.h"
 #include "status_sync.h"
 #include "rds.h"
-#include "log.h"
+#include "log_038.h"
 #include "status/status.h"
 #include "scom_api.h"
 #include "dev_mcu_cfg.h"

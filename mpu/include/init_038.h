@@ -6,8 +6,8 @@ date:         2016/11/17
 author        liuzhongwen
 ****************************************************************/
 
-#ifndef __INIT_H__
-#define __INIT_H__
+#ifndef __INIT_038_H__
+#define __INIT_038_H__
 
 typedef enum
 {

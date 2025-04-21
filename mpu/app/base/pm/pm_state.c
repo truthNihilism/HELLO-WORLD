@@ -470,7 +470,7 @@ void pm_st_s4e3(void)
         return ;
     }
 
-    sock_enable = sock_recv_check();
+    sock_enable = socks_recv_check();
 
     if (sock_enable >= 0)
     {

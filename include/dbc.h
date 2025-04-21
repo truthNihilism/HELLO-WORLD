@@ -65,8 +65,7 @@ extern  dbcflg_t dbcflg_ ## _name ## tbl[];
 
 #define DBC_FLAG(_name)         dbcflg_find(#_name)->value
 //#define DBC_FLAG_HOLD(_name)         LNKTBL_NODE(dbcflg_t, _name)->value
-/*
-DBC constant defination */
+
 #define DBC_SIGNAME_LEN     CFG_DBC_SIGNAME_LEN
 #define DBC_SIGUNIT_LEN     CFG_DBC_SIGUNIT_LEN
 #define DBC_ECUNAME_LEN     CFG_DBC_ECUNAME_LEN

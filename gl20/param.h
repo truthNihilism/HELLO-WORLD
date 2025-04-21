@@ -66,6 +66,7 @@ typedef enum
     PARA_CFG_TSP_LINK01_STATUS_NET_DIAG,
     PARA_CFG_NET_CONFIG,
     PARA_CFG_LIFETIME_ST,
+    PARA_CFG_SIM_ICCID,
     /*****************MCU INFO ,do not change index**************************/
     PARAM_CFG_ON ,
     PARAM_CFG_ACC ,
@@ -139,7 +140,6 @@ typedef enum
     PARA_CFG_GL20_DTE_BATTERY,
     PARA_CFG_GL20_DTE_FUEL,
     PARA_CFG_GL20_FUEL_LEVEL,
-    EOL_CFG_ITEM_FOTON_REGSTAT,
     PARAM_ITEM_ID_MAX ,
 }PARAM_ITEM_ID;
 

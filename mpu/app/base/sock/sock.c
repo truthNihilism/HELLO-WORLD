@@ -19,10 +19,10 @@ author        liuzhenrong
 #include <linux/sockios.h>
 #include <arpa/inet.h>
 #include <netdb.h>
-#include "init.h"
-#include "log.h"
+#include "init_038.h"
+#include "log_038.h"
 #include "timer.h"
-#include "list.h"
+#include "list_038.h"
 #include "shell_api.h"
 #include "sock_api.h"
 #include "nm_api.h"
@@ -34,7 +34,7 @@ author        liuzhenrong
 /* muximum url length */
 #define SOCK_MAX_URLLEN     256
 /* send timeout value, in millisecond */
-#define SOCK_SEND_TIMEOUT   3000
+#define socks_send_TIMEOUT   3000
 /* connect timeout value, in second */
 #define SOCK_CONN_TIMEOUT   10
 
@@ -84,7 +84,7 @@ typedef struct _sock_t
 static sock_t sock_tbl[SOCK_MAX_SOCKET];
 
 
-int sock_status(int sid)
+int socks_status(int sid)
 {
     sock_t *sock = sock_tbl + sid;
 
@@ -96,7 +96,7 @@ int sock_status(int sid)
 /**
     Liu Binkui 添加，用来获取socket连接失败次数
 */
-int sock_reconnect_times(int sid)
+int socks_reconnect_times(int sid)
 {
     int tmpint = 0;
     sock_t *sock = sock_tbl + sid;
@@ -111,7 +111,7 @@ int sock_reconnect_times(int sid)
 /**
     Liu Binkui 添加，用来清除socket连接失败次数
 */
-int sock_reconnect_times_clear(int sid)
+int socks_reconnect_times_clear(int sid)
 {
     sock_t *sock = sock_tbl + sid;
 
@@ -126,7 +126,7 @@ int sock_reconnect_times_clear(int sid)
 
 
 
-int sock_error(int sid)
+int socks_error(int sid)
 {
     sock_t *sock = sock_tbl + sid;
     int error = 0;
@@ -147,7 +147,7 @@ int sock_error(int sid)
     return error;
 }
 
-int sock_sync(int sid)
+int socks_sync(int sid)
 {
     int unacksz;
     sock_t *sock = sock_tbl + sid;
@@ -189,7 +189,7 @@ int sock_sync(int sid)
     return 0;
 }
 
-int sock_bufsz(int sid)
+int socks_bufsz(int sid)
 {
     sock_t *sock = sock_tbl + sid;
     int buffsz = 0, unacksz = 0;
@@ -216,11 +216,11 @@ int sock_bufsz(int sid)
 }
 
 
-int sock_send(int sid, uint8_t *buf, int len, void (*sync)(void))
+int socks_send(int sid, uint8_t *buf, int len, void (*sync)(void))
 {
     int res, wrl = 0;
     sock_t *sock = sock_tbl + sid;
-    uint64_t timeout = tm_get_time() + SOCK_SEND_TIMEOUT;
+    uint64_t timeout = tm_get_time() + socks_send_TIMEOUT;
 
     assert(sid >= 0 && sid < SOCK_MAX_SOCKET);
     assert(buf != NULL);
@@ -277,7 +277,7 @@ int sock_send(int sid, uint8_t *buf, int len, void (*sync)(void))
     return len;
 }
 
-int sock_recv(int sid, uint8_t *buf, int len)
+int socks_recv(int sid, uint8_t *buf, int len)
 {
     int res = 0;
     sock_t *sock = sock_tbl + sid;
@@ -304,7 +304,7 @@ int sock_recv(int sid, uint8_t *buf, int len)
     return res;
 }
 
-int sock_recv_check(void)
+int socks_recv_check(void)
 {
     int i, unread;
 
@@ -369,7 +369,7 @@ static void *sock_finish(sock_t *sock, int fd, int stat)
     return NULL;
 }
 
-static void *sock_open_proc(sock_t *sock)
+static void *socks_open_proc(sock_t *sock)
 {
     int res, sockfd;
     struct sockaddr_in addr;
@@ -596,7 +596,7 @@ static void sock_putsvr(sock_t *sock)
 }
 
 
-int sock_create(const char *name, int type)
+int socks_create(const char *name, int type)
 {
     int i;
 
@@ -628,7 +628,7 @@ int sock_create(const char *name, int type)
     return -1;
 }
 
-int sock_delete(int sid)
+int socks_delete(int sid)
 {
     sock_t *sock = sock_tbl + sid;
 
@@ -692,7 +692,7 @@ static int sock_listen_on(sock_t *sock)
     return ret;
 }
 
-int sock_listen_port(int sid, uint16_t port)
+int socks_listen_port(int sid, uint16_t port)
 {
     sock_t *sock = sock_tbl + sid, *server;
     int sockfd, type;
@@ -764,7 +764,7 @@ int sock_listen_port(int sid, uint16_t port)
     return 0;
 }
 
-int sock_open(int type, int sid, const char *url, uint16_t port)
+int socks_open(int type, int sid, const char *url, uint16_t port)
 {
     sock_t *sock = sock_tbl + sid;
     int ret = -1;
@@ -792,7 +792,7 @@ int sock_open(int type, int sid, const char *url, uint16_t port)
         pthread_attr_init(&ta);
         pthread_attr_setdetachstate(&ta, PTHREAD_CREATE_DETACHED);
 
-        if (pthread_create(&sock_tbl[sid].tid, &ta, (void *)sock_open_proc, sock_tbl + sid) < 0)
+        if (pthread_create(&sock_tbl[sid].tid, &ta, (void *)socks_open_proc, sock_tbl + sid) < 0)
         {
             sock->stat = SOCK_STAT_CLOSED;
             log_e(LOG_SOCK, "socket(%s) start handler fail: %s", sock->name, strerror(errno));
@@ -808,7 +808,7 @@ int sock_open(int type, int sid, const char *url, uint16_t port)
     return ret;
 }
 
-int sock_close(int sid)
+int socks_close(int sid)
 {
     sock_t *sock = sock_tbl + sid;
 
@@ -845,7 +845,7 @@ int sock_close(int sid)
     return 0;
 }
 
-const char *sock_strstat(int stat)
+const char *socks_strstat(int stat)
 {
     static const char *strstat[] =
     {
@@ -873,28 +873,31 @@ static int sock_test(int argc, const char **argv)
         return -1;
     }
 
+#if 0
     level = log_get_level(LOG_SOCK);
     log_set_level(LOG_SOCK, LOG_DEBUG);
-    sock = sock_create("TEST", type ? SOCK_TYPE_TCP : SOCK_TYPE_UDP);
+#endif
+
+    sock = socks_create("TEST", type ? SOCK_TYPE_TCP : SOCK_TYPE_UDP);
 
     for (i = 0; i < cnt; i++)
     {
         shellprintf("  socket test <%d/%d>: %s %s %d\r\n", i + 1, cnt, type ? "TCP" : "UDP",
                     argv[0], port);
-        sock_open(NM_PUBLIC_NET, sock, argv[0], port);
+        socks_open(NM_PUBLIC_NET, sock, argv[0], port);
 
-        while (sock_status(sock) == SOCK_STAT_INPROG)
+        while (socks_status(sock) == SOCK_STAT_INPROG)
         {
             sleep(2);
         }
 
-        if (sock_status(sock) == SOCK_STAT_OPENED)
+        if (socks_status(sock) == SOCK_STAT_OPENED)
         {
             shellprintf("  socket opened\r\n");
 
             while (1)
             {
-                res = sock_recv(sock, test_buf, 1024);
+                res = socks_recv(sock, test_buf, 1024);
                 shellprintf("  >>>>>>recv l=%d, d=%.*s\n", res, res, test_buf);
 
                 if (res > 0 && test_buf[0] == '9')
@@ -906,12 +909,14 @@ static int sock_test(int argc, const char **argv)
                 sleep(3);
             }
 
-            sock_close(sock);
+            socks_close(sock);
         }
     }
 
+#if 0
     log_set_level(LOG_SOCK, level);
-    sock_delete(sock);
+#endif
+    socks_delete(sock);
 
     return 0;
 }
@@ -936,7 +941,7 @@ static int sock_list(int argc, const char **argv)
     for (i = 0, sock = sock_tbl; i < SOCK_MAX_SOCKET; i++, sock++)
     {
         sock_lock(sock);
-        shellprintf("  %02d, %s", i, sock_strstat(sock->stat));
+        shellprintf("  %02d, %s", i, socks_strstat(sock->stat));
 
         if (sock->stat != SOCK_STAT_UNUSED)
         {
@@ -970,7 +975,7 @@ static int sock_list(int argc, const char **argv)
     return 0;
 }
 
-int sock_init(INIT_PHASE phase)
+int socks_init(INIT_PHASE phase)
 {
     int i, ret = 0;
 

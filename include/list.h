@@ -74,6 +74,12 @@ typedef struct list_head
 #define list_join_head(list1, list2)    list_join_behind(list1, list2)
 #define list_join_tail(list1, list2)    list_join_before(list1, list2)
 
+#define list_get_first(list)            list_get_head(list)
+#define list_get_last(list)             list_get_tail(list)
+#define list_insert_after(list, node)   list_add_head(list, node)
+#define list_insert_before(list, node)  list_add_tail(list, node)
+
+
 static inline void
 list_init(list_t *list)
 {
@@ -197,6 +203,7 @@ list_count(list_t *list)
 	list_foreach(node, list) count++;
     return count;
 }
+
 
 #ifdef __cplusplus
 }

@@ -13,6 +13,7 @@ author        liuzhongwen
 #include <unistd.h>
 #include <pthread.h>
 #include <termios.h>
+#include "init_038.h"
 #include "tcom_api.h"
 #include "mid_def.h"
 #include "log.h"
@@ -30,7 +31,8 @@ return:       0 indicates success;
 *****************************************************************/
 int shell_init(INIT_PHASE phase)
 {
-    return shell_cmd_init(phase);
+    //return shell_cmd_init(phase);
+    return 0;
 }
 
 /****************************************************************
@@ -99,7 +101,7 @@ static void *shell_main(void)
 
                 if (MPU_MID_MID_PWDG == msg.msgid)
                 {
-                    pwdg_feed(MPU_MID_SHELL);
+                    //pwdg_feed(MPU_MID_SHELL);
                 }
             }
         }

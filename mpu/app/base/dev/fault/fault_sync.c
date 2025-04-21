@@ -8,7 +8,7 @@
 #include "com_app_def.h"
 #include "fault_sync.h"
 #include "diag.h"
-#include "log.h"
+#include "log_038.h"
 
 DIAG_MCU_FAULT mcu_fault;
 DIAG_MPU_FAULT mpu_fault;
