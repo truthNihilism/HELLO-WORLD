@@ -37,6 +37,7 @@ author        liuzhongwen
 #include "ModuleGNSSClientImpl.h"
 #include "ModulePMClientImpl.h"
 #include "param.h"
+#include "app_version.h"
 
 #define COM_APP_VER_LEN            (32)
 
@@ -123,5 +124,6 @@ author        liuzhongwen
 
 #define COM_NULL_DIR 			   ""
 
+void L5_check_version(void);
 
 #endif

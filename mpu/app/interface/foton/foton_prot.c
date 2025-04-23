@@ -268,6 +268,18 @@ typedef struct FT_TBOX_VER
     char firmver;
 } FT_TBOX_VER;
 
+typedef struct
+{
+    char mcu_ver[64];
+    char mcu_ver_fromfile[64];
+    char mpu_ver[64];
+    char mpu_ver_fromfile[64];
+    char fw_ver[64];
+    char dbc_ver[64];
+}L5_login_version;
+
+L5_login_version versions;
+
 char * ft_getvin()
 {
     param_get_by_id_string(PARA_CFG_GL20_VIN, ft_vin, sizeof(ft_vin));
@@ -7687,4 +7699,104 @@ static int shcmd_ftstat(unsigned argc, const char** argv)
     sh_leave(0, 0);
 }
 DECLARE_SHCMD(ftstat, "ftstat", "Usage:ftstat\n");
+
+void L5_check_version(void)
+{
+    char *chr_mcu;
+    char *chr_dbc;
+    char appv[64];
+    int retv;
+    char path[128];
+
+    inst_mpuver_read(APP_FW_VERSION_PATH, versions.mpu_ver_fromfile, sizeof(versions.mpu_ver_fromfile));
+    memcpy(versions.mpu_ver, COM_APP_MAIN_VER, sizeof(COM_APP_MAIN_VER));
+
+    inst_mcuver_read(APP_FW_VERSION_PATH, versions.mcu_ver_fromfile, sizeof(versions.mcu_ver_fromfile));
+    retv = mcu_appver(appv, sizeof(appv));
+    if (retv >= 0) 
+    {
+        ERROR(" read ver from mcu: (%d)(%s) \n", retv, appv);
+        snprintf(versions.mcu_ver, sizeof(versions.mcu_ver) - 1, "%s", appv);
+    }
+    else
+    {
+        ERROR(" read ver from mcu failed: (%d) \n", retv);
+    }
+
+    inst_fwver_read(APP_FW_VERSION_PATH, versions.fw_ver, sizeof(versions.fw_ver));
+    
+#if 0
+    unsigned errn = param_get_by_id_string(GB_CFG_DBC_PATH,path,sizeof(path));
+    if (errn) 
+    {
+        WARNN("Failed to get parameter 'dbc_path': %d", errn);
+    }
+    else
+    {
+        chr_dbc = strchr(path,'V');
+        if(chr_dbc!=NULL)
+        {
+            sprintf(login_version.dbc_ver,"%.2s",chr_dbc+1);
+            // strncpy((char *)buf + len,dbc,2);       
+            INFOR("DBC: %s\n",login_version.dbc_ver);
+        }
+    }
+#endif
+}
+
+#if 0
+static void gl10_query_upg_state(void)
+{
+    static unsigned query_time = 0;
+    if (upg_par.st == GL10_UPG_ST_CHECK_RST && query_time == 0) {
+        query_time = time_msec() + 2000;
+    }
+    if(upg_par.st == GL10_UPG_ST_CHECK_RST && !time_left(query_time))
+    {
+        Upgrade_struct upg_req={0},upg_rsp={0};
+        memset((uint8_t *)&upg_req,0,sizeof(upg_req));
+        memset((uint8_t *)&upg_rsp,0,sizeof(upg_rsp));
+        upg_req.header.m_type = UPG_REQ_MSG_TYPE_GET_PROC;
+        strcpy(upg_req.header.m_sender,"GL10");
+        moduleUpgrade_UpgradeGet_call((uint8_t *)&upg_req, sizeof(upg_req), (uint8_t *)&upg_rsp);
+
+struct _upgradeState_t {
+    int status;
+    int progressBar;
+    int errCode;
+    char name[32];
+    char errInfo[64];
+} upgradeinfo = {0, 0, 0, {0}, {0}};
+
+        memcpy(&upgradeinfo, upg_rsp.m_msgBody, sizeof(upgradeinfo));
+        if (upgradeinfo.status == 1) {
+            INFOR("upgrading");
+        }
+        else if (upgradeinfo.status == 0) {
+            INFOR("upgrade success");
+            upg_par.flag_rpt_rst = 1;
+            upg_par.rst = 1;
+        }
+        else if (upgradeinfo.status == 2) {
+            INFOR("upgrade faild");
+            upg_par.flag_rpt_rst = 1;
+            upg_par.rst = 0;
+        }
+        query_time = 0;
+    }
+}
+#endif
+
+static int shcmd_versions(unsigned argc, const char** argv)
+{
+    L5_check_version();
+    sh_print(" mpu : %s\r\n", versions.mpu_ver);
+    sh_print(" mcu : %s\r\n", versions.mcu_ver);
+    sh_print(" mpu_: %s\r\n", versions.mpu_ver_fromfile);
+    sh_print(" mcu_: %s\r\n", versions.mcu_ver_fromfile);
+    sh_print(" fw_ : %s\r\n", versions.fw_ver);
+    sh_leave(0, 0);
+}
+DECLARE_SHCMD(versions, "versions", "Usage:versions\n");
+
 

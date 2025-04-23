@@ -66,17 +66,24 @@ EX_DECLARE_SHCMD(testvsoc);
 EX_DECLARE_SHCMD(idpstest);
 EX_DECLARE_SHCMD(pkisavefailed);
 EX_DECLARE_SHCMD(ftstat);
+EX_DECLARE_SHCMD(versions);
 
 static int init_shcmd(void)
-{   
+{
+    /* sys */
     init_shell((shcmd_t *)SHCMD_NODE(version),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(task),2);
-    sh_regcmd((shcmd_t *)SHCMD_NODE(ftstat),1);
 
+    /* dbc */
     sh_regcmd((shcmd_t *)SHCMD_NODE(dbcsig),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(dbcinf),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(dbcuf),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(dbcset),1);
+
+    /* tsp */
+    sh_regcmd((shcmd_t *)SHCMD_NODE(ftstat),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(versions),1);
+    
 #if 0
     sh_regcmd((shcmd_t *)SHCMD_NODE(otacansnd),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(FWversion),1);

@@ -1903,9 +1903,11 @@ unsigned char ft_warn_exist = 0;
 
 void ft_data_syn_link(unsigned char* data,unsigned int length,unsigned int req)
 {
+#if 0
     gb_zk_data_in(data,length,req);
     gb_0_zk_data_in(data,length,req);
     gb_1_zk_data_in(data,length,req);
+#endif
 }
 static void ft_data_save_realtm(ft_info_t *ftinf, uint32_t uptime)
 {

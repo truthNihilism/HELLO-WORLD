@@ -11,6 +11,21 @@
 #include "dir.h"
 
 
+static void remove_trailing_cr(char * line)
+{
+    int dLen = strlen(line);
+
+    if(strchr(line, '\n'))
+    {
+        line[dLen - 1] = '\0';
+    }
+
+    dLen = strlen(line);
+    if(strchr(line, '\r'))
+    {
+        line[dLen - 1] = '\0';
+    }
+}
 
 /*****************************************************************************
 function:     inst_version_read
@@ -86,7 +101,19 @@ int inst_mpuver_read(char* path,char *ver,unsigned len)
         INFOR("version info : %s",line);
         if((sfx = strstr(line, "MPU")))
         {
-            strncpy(ver,line,len-1);
+            int dLen = strlen(line);
+
+            if(strchr(line, '\r'))
+            {
+                dLen--;
+            }
+
+            if(strchr(line, '\n'))
+            {
+                dLen--;
+            }
+            
+            strncpy(ver, line, (dLen > len-1) ? len-1 : dLen);
             break;
         }
         memset(line,0,sizeof(line));
@@ -96,6 +123,50 @@ int inst_mpuver_read(char* path,char *ver,unsigned len)
 	return 0;
 }
 
+int inst_mcuver_read(char* path,char *ver,unsigned len)
+{
+	FILE *fp;
+	char line[256] = {0};
+    char *sfx = NULL ;
+
+    if((!ver) || (len < 5)){ERROR("ver is null!");return -1;}
+    if(!path){ERROR("path is null!");return -1;}
+	if( (access(path,F_OK)) == -1 ){ERROR("file does not exist");return -1;}
+    memset(ver,0,len);
+	fp = fopen(path , "r");
+
+	if( fp == NULL )
+    {
+      ERROR("open route file error!!!");
+      return -1;
+    }
+	
+	while (fgets(line, sizeof(line), fp))
+	{
+        INFOR("version info : %s",line);
+        if((sfx = strstr(line, "MCU")))
+        {
+            int dLen = strlen(line);
+
+            if(strchr(line, '\r'))
+            {
+                dLen--;
+            }
+
+            if(strchr(line, '\n'))
+            {
+                dLen--;
+            }
+            
+            strncpy(ver, line, (dLen > len-1) ? len-1 : dLen);
+            break;
+        }
+        memset(line,0,sizeof(line));
+	}
+    
+    fclose(fp);
+	return 0;
+}
 
 int inst_fwver_read(char* path,char *ver,unsigned len)
 {
@@ -120,7 +191,8 @@ int inst_fwver_read(char* path,char *ver,unsigned len)
 	while (fgets(line, sizeof(line), fp))
 	{
         i ++;
-        //INFOR("version info : %s",line);
+        remove_trailing_cr(line);
+        
         if(i == 1)
         {   
             if(verlen + strlen(line) > len)

@@ -1766,7 +1766,7 @@ static void gb_zk_data_periodic(gb_info_t *gbinf, int intv,uint8_t* buf,uint32_t
         log_e(LOG_GB32960, " skip (due to foton_dynainfo not determined)");
         return;
     }
-    
+
     if (gbinf->warntrig )
     {
         RTCTIME time;

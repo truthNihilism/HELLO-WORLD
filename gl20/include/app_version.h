@@ -8,6 +8,7 @@
 
 int inst_version_read(char* path,char *ver,unsigned len);
 int inst_mpuver_read(char* path,char *ver,unsigned len);
+int inst_mcuver_read(char* path,char *ver,unsigned len);
 int inst_fwver_read(char* path,char *ver,unsigned len);
 
 #endif
