@@ -67,6 +67,8 @@ EX_DECLARE_SHCMD(idpstest);
 EX_DECLARE_SHCMD(pkisavefailed);
 EX_DECLARE_SHCMD(ftstat);
 EX_DECLARE_SHCMD(versions);
+EX_DECLARE_SHCMD(ftptest);
+EX_DECLARE_SHCMD(dumpcfg);
 
 static int init_shcmd(void)
 {
@@ -83,6 +85,10 @@ static int init_shcmd(void)
     /* tsp */
     sh_regcmd((shcmd_t *)SHCMD_NODE(ftstat),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(versions),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(dumpcfg),1);
+    
+    /* test */
+    sh_regcmd((shcmd_t *)SHCMD_NODE(ftptest),1);
     
 #if 0
     sh_regcmd((shcmd_t *)SHCMD_NODE(otacansnd),1);

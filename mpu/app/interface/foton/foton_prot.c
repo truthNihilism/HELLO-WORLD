@@ -3315,14 +3315,19 @@ static int ft_do_checksock(ft_stat_t *state)
     }
     else if (socks_status(state->socket) == SOCK_STAT_OPENED)
     {
+        int sockerr;
+        int socksync;
+        
     #ifdef FOTON_AUTO_REG
 sock_check:  
 	#endif
 		ft_ota_link_state = NM_OTA_LINK_NORMAL;
         pthread_mutex_lock(&send_mutex);
-        if (socks_error(state->socket) || socks_sync(state->socket))
+        sockerr = socks_error(state->socket);
+        socksync = socks_sync(state->socket);
+        if (sockerr || socksync)
         {
-            log_e(LOG_FOTON, "socket error, reset protocol");
+            log_e(LOG_FOTON, "socket error, reset protocol, %d, %d", sockerr, socksync);
             ft_reset(state);
         }
         else
@@ -4332,13 +4337,14 @@ static int ft_do_receive(ft_stat_t *state)
     uint8_t rcvbuf[1024], *input = rcvbuf;
 
     if ((rlen = socks_recv(state->socket, rcvbuf, sizeof(rcvbuf))) < 0)
-        {
-            log_e(LOG_FOTON, "socket recv error: %s", strerror(errno));
-            log_e(LOG_FOTON, "socket recv error, reset protocol");
-            ft_reset(state);
-            return -1;
-        }
-	//protocol_dump(LOG_FOTON, "FOTON", state->rcvbuf, rlen, 0);
+    {
+        log_e(LOG_FOTON, "socket recv error: %s", strerror(errno));
+        log_e(LOG_FOTON, "socket recv error, reset protocol");
+        ft_reset(state);
+        return -1;
+    }
+    
+    protocol_dump(LOG_FOTON, "socks_recv", state->rcvbuf, rlen, 0);
 	
     while (ret == 0 && rlen > 0)
     {
@@ -5892,6 +5898,14 @@ void ft_peripheral_state_chk(void)
     }
 }
 
+#if 0
+void ft_cfg_load(void)
+{
+    ft_getvin();
+    ft_geticcid();
+}
+#endif
+
 static ft_stat_t state;
 
 static void * ft_main(void)
@@ -7378,6 +7392,16 @@ int dev_diag_get_emmc_status(void)
 #endif
 }
 
+static int64_t rtc_get_second(void)
+{
+    unsigned time_s, time_ms;
+    int64_t timestamp_s;
+
+    rtc_gettime(&time_s, &time_ms);
+    timestamp_s = rtc_time2sec(time_s) + UnixSec_20000101;
+    return timestamp_s;
+}
+
 int can_get_time(uint32_t uptime, RTCTIME *time)
 {
 #if 0
@@ -7408,10 +7432,14 @@ int can_get_time(uint32_t uptime, RTCTIME *time)
     uint32_t lbase;
     unsigned curTime;
     struct tm *ltime;
-    
-    curTime = can_time(cantag_times);
-    lbase = rtc_time2sec(curTime);
 
+#if 0
+    curTime = can_time(cantag_times);
+    //printf("(%s)\n", RTC_STR(cantag_times));
+    lbase = rtc_time2sec(curTime);
+#endif
+    lbase = rtc_get_second();
+    
     ltime = localtime((time_t *)&lbase);
     time->year = ltime->tm_year + 1900;
     time->mon  = ltime->tm_mon + 1;
@@ -7798,5 +7826,156 @@ static int shcmd_versions(unsigned argc, const char** argv)
     sh_leave(0, 0);
 }
 DECLARE_SHCMD(versions, "versions", "Usage:versions\n");
+
+
+static void test_upg_tbox_cb(int evt, char *par)
+{
+    int par_local;
+    switch (evt)
+    {
+        case CURL_EX_FAIL:
+            INFOR("[ftp download] fail!");
+            break;
+
+        case CURL_EX_OK:
+            INFOR("[ftp download] OK!");
+            //snd_upgrade_common();
+            break;
+
+        case CURL_EX_PCT:
+            par_local = *((int *)par);
+            INFOR("[ftp download] percentage: %d%%", par_local);
+            break;
+
+        default:
+            break;
+    }
+    return;
+}
+
+static int shcmd_ftptest(unsigned argc, const char** argv)
+{
+    unsigned apn_ch1 = 0;
+    icurl_req_t ftp_req = {0};
+    static char ftpURL[256];
+    int ret;
+    
+    if (argc != 2) {
+        sh_leave(-1, "Invaild param\n");
+    }
+
+    INFOR(" getting from url0: (%s)", argv[0]);
+    INFOR(" getting from url1: (%s)", argv[1]);
+    
+    memset(ftpURL, 0, sizeof(ftpURL));
+    strncpy(ftpURL, argv[1], sizeof(ftpURL) - 1);
+    ftp_req.url = ftpURL;
+    ftp_req.localpath = "/mnt/sdcard/update_dir/upgradefile.zip"; /* strlen(localpath) < 128 */
+    //icurl_get_interface(ftp_req.net_interface, sizeof(ftp_req.net_interface), NET_APN_2);
+    strcat(ftp_req.net_interface, "br0");
+    ftp_req.req = CURL_REQ_GET;
+    ftp_req.callback = test_upg_tbox_cb;
+    ftp_req.timeout = 60 * 3;
+    ftp_req.retry_times = 2;
+
+    ret = i_curl_request(&ftp_req);
+    if(ret >= 0){
+        sh_print(" ftp requested on idx (%d)", ret);
+        WARNN(" ftp requested on idx (%d)", ret);
+        sh_leave(0, 0);
+    }else{
+        sh_leave(-1, " ftp request failed\n");
+    }
+}
+DECLARE_SHCMD(ftptest, "ftptest", "Usage:ftptest <url>\n");
+
+
+#if 0
+    cfglen = sizeof(reginf);
+    ret = rds_get(RDS_FOTON_REGSEQ, (unsigned char *) &reginf, &cfglen, ver);
+
+    if (ret == 0)
+    {
+        ft_regdate = reginf >> 16;
+        ft_regseq  = reginf;
+    }
+    else
+    {
+        reginf = 0;
+        ret = rds_update_once(RDS_FOTON_REGSEQ, (unsigned char *) &reginf, sizeof(reginf));
+    }
+
+    cfglen = sizeof(ft_addr.url);
+    ret |= cfg_get_para(CFG_ITEM_FOTON_URL, ft_addr.url, &cfglen);
+    cfglen = sizeof(ft_addr.port);
+    ret |= cfg_get_para(CFG_ITEM_FOTON_PORT, &ft_addr.port, &cfglen);
+    cfglen = sizeof(odo_back_value);
+    ret |= cfg_get_para(CFG_ODO_DATA_SAVE, &odo_back_value,&cfglen);
+    cfglen = sizeof(ft_vin);
+    #ifdef FOTON_AUTO_REG
+    ret |= cfg_get_eol_para(EOL_CFG_ITEM_FOTON_VIN, ft_vin, &cfglen);
+    #else
+    ret |= cfg_get_para(CFG_ITEM_FOTON_VIN, ft_vin, &cfglen);
+    #endif
+    
+    cfglen = sizeof(ft_regintv);
+    ret |= cfg_get_para(CFG_ITEM_FOTON_REGINTV, &ft_regintv, &cfglen);
+    cfglen = sizeof(ft_timeout);
+    ret |= cfg_get_para(CFG_ITEM_FOTON_TIMEOUT, &ft_timeout, &cfglen);
+    cfglen = sizeof(ft_register);
+	#ifdef FOTON_AUTO_REG
+	ret |= cfg_get_eol_para(EOL_CFG_ITEM_FOTON_REGSTAT, &ft_register, &cfglen);
+	ft_register = 0;
+	#else
+	ret |= cfg_get_para(CFG_ITEM_FT_REGISTER, &ft_register, &cfglen);
+	#endif
+
+	#if TERMINAL_MANAGE
+	cfglen = 1;
+	cfg_get_para(CFG_ITEM_TRANS_CANMSG_FUNCCONTROL,&char_tmp,&cfglen);
+	if(char_tmp == 1)
+	{
+		STBIT(srv_evt_enable,0);
+	}
+	else
+	{
+		CLBIT(srv_evt_enable,0);
+	}
+
+	cfglen = 1;
+	cfg_get_para(CFG_ITEM_BIGDATA_FUNCCONTROL,&char_tmp,&cfglen);
+	if(char_tmp == 1)
+	{
+		STBIT(srv_evt_enable,1);
+	}
+	else
+	{
+		CLBIT(srv_evt_enable,1);
+	}
+	cfglen = 1;
+	cfg_get_para(CFG_ITEM_FAULTCODE_COLL_FUNCCONTROL,&char_tmp,&cfglen);
+	if(char_tmp == 1)
+	{
+		STBIT(srv_evt_enable,2);
+	}
+	else
+	{
+		CLBIT(srv_evt_enable,2);
+	}
+	#endif
+#endif
+static int shcmd_dumpcfg(unsigned argc, const char **argv)
+{
+    sh_print("FOTON_VIN    : %s\n", ft_vin);
+    sh_print("FOTON_URL    : %hu\n", ft_addr.url);
+    sh_print("FOTON_PORT   : %hu\n", ft_addr.port);
+    sh_print("REG_INTERVAL : %hu\n", ft_regintv);
+    sh_print("FT_TIMEOUT   : %hu\n", ft_timeout);
+    sh_print("FT_REGSTAT   : %hhu\n", ft_register);
+	sh_leave(0);
+
+    return 0; 
+}
+DECLARE_SHCMD(dumpcfg, "get foton cfg", "Usage: dumpcfg\n");
 
 

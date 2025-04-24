@@ -1857,6 +1857,7 @@ static uint32_t ft_data_save_all(ft_info_t *ftinf, uint8_t *buf, uint32_t uptime
     buf[len++] = time.hour;
     buf[len++] = time.min;
     buf[len++] = time.sec;
+    printf(" --- %02x, %02x, %02x, %02x, %02x, %02x \n", time.year - 2000, time.mon, time.mday, time.hour, time.min, time.sec);
 
     len += ft_data_save_vehi(ftinf, buf + len);
 

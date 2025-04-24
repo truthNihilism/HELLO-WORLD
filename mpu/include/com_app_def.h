@@ -38,6 +38,8 @@ author        liuzhongwen
 #include "ModulePMClientImpl.h"
 #include "param.h"
 #include "app_version.h"
+#include "icurl_api.h"
+#include "rtc.h"
 
 #define COM_APP_VER_LEN            (32)
 
@@ -125,5 +127,6 @@ author        liuzhongwen
 #define COM_NULL_DIR 			   ""
 
 void L5_check_version(void);
+#define UnixSec_20000101         946656000l
 
 #endif

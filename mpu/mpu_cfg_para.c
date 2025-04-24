@@ -811,11 +811,13 @@ static void set_upgrade_tbox_curldld_cb(int evt, char *par)
     {
         case CURL_EX_FAIL:
             INFOR("download fail!");
+            ERROR("download fail!");
             break;
 
         case CURL_EX_OK:
             INFOR("download OK!");
-            snd_upgrade_common();
+            ERROR("download OK!");
+            //snd_upgrade_common();
             break;
 
         case CURL_EX_PCT:

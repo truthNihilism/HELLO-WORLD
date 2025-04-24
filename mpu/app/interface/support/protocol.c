@@ -64,7 +64,7 @@ void protocol_dump(uint16_t logid, const char *title, const uint8_t *buf, int le
 
     color  = dir ? "\033[47;32m" : "\033[47;35m";
     direct = dir ? ">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>" : "<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<";
-    printf(" %s%-.*s%-*s%.*s\r\n", color, 29 - tlen, direct, tlen * 2, title, 30 - tlen, direct);
+    INFOR(" %s%-.*s%-*s%.*s\r\n", color, 29 - tlen, direct, tlen * 2, title, 30 - tlen, direct);
 
 #if 0
     if (save_log)
@@ -87,7 +87,7 @@ void protocol_dump(uint16_t logid, const char *title, const uint8_t *buf, int le
 #endif
     }
 
-    printf("\033[0m\r\n");
+    INFOR("\033[0m\r\n");
 
 #if 0
     if (save_log)

@@ -549,6 +549,64 @@ int cfg_get_para(CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
             }
             break;
 
+#ifdef FOTON_AUTO_REG
+            case EOL_CFG_ITEM_FT_TID:
+            {
+                strcat(data, "K86G006");
+                *len = 7;
+            }
+            break;
+
+            case EOL_CFG_ITEM_FT_SIM:
+            {
+                strcat(data, "1060000003156");
+                *len = 13;
+            }
+            break;
+
+            case EOL_CFG_ITEM_FT_DTN:
+            {
+                strcat(data, "A6878*L179400000038R013628");
+                *len = 26;
+            }
+            break;
+
+            case EOL_CFG_ITEM_FT_DEV_TYPE:
+            {
+                strcat(data, "A6878");
+                *len = 5;
+            }
+            break;
+
+            case EOL_CFG_ITEM_FT_DEV_SN:
+            {
+                strcat(data, "TEST_SN_RW156");
+                *len = 13;
+            }
+            break;
+
+            case EOL_CFG_ITEM_PART_NUM:
+            {
+                strcat(data, "L179400000038");
+                *len = 13;
+            }
+            break;
+
+            case EOL_CFG_ITEM_FT_TYPE:
+            {
+                *((char *)data) = 0;
+                *len = 1;
+            }
+            break;
+
+            case EOL_CFG_ITEM_FT_PORT:
+            {
+                *((char *)data) = 0;
+                *len = 1;
+            }
+            break;
+#endif
+
             case CFG_ITEM_GB32960_VIN:
             case CFG_ITEM_GB32960_0_VIN:
             case CFG_ITEM_GB32960_1_VIN:
@@ -573,13 +631,18 @@ int cfg_get_para(CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
                 ret = 0;
             }
             break;
-
+            
             default:
             break;
         }
     }
     
     return ret;
+}
+
+int cfg_get_eol_para(CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
+{
+    return cfg_get_para(id, data, len);
 }
 
 int cfg_set_para(CFG_PARA_ITEM_ID id, void *data, unsigned int len)
