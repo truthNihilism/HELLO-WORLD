@@ -2861,7 +2861,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
 					unsigned int len = 1;
 
 				    st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
-                    ERROR(" uptime:%llu, on:%u ", s_time, onvalue);
+                    //ERROR(" uptime:%llu, on:%u ", s_time, onvalue);
                     
 					if((((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE]))
                         && (0 < dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_CHARGE])->value))
@@ -3226,7 +3226,7 @@ static int ft_shell_dumpgb(int argc, const char **argv)
     }
     else
     {
-        shellprintf(" [³µÁ¾ÐÅÏ¢]\r\n");
+        shellprintf(" [ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢]\r\n");
         ft_disp_vinf(&ft_inf->vehi);
 
         if (ft_inf->vehi.vehi_type == FT_VEHITYPE_ELECT ||
@@ -3236,31 +3236,31 @@ static int ft_shell_dumpgb(int argc, const char **argv)
 
             for (i = 0; i < ft_inf->motor_cnt; i++)
             {
-                shellprintf(" [µç»úÐÅÏ¢-%d]\r\n", i + 1);
+                shellprintf(" [ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢-%d]\r\n", i + 1);
                 ft_disp_minf(&ft_inf->motor[i]);
             }
 
-            shellprintf(" [È¼ÁÏµç³ØÐÅÏ¢]\r\n");
+            shellprintf(" [È¼ï¿½Ïµï¿½ï¿½ï¿½ï¿½Ï¢]\r\n");
             ft_disp_finf(&ft_inf->fuelcell);
 
-            shellprintf(" [µç³ØÐÅÏ¢]\r\n");
+            shellprintf(" [ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢]\r\n");
             ft_disp_binf(&ft_inf->batt);
-            shellprintf(" [¼«ÖµÐÅÏ¢]  (Èç¹ûÈ«²¿Î´¶¨Òå£¬ÔòÓÉÖÕ¶Ë¼ÆËã)\r\n");
+            shellprintf(" [ï¿½ï¿½Öµï¿½ï¿½Ï¢]  (ï¿½ï¿½ï¿½È«ï¿½ï¿½Î´ï¿½ï¿½ï¿½å£¬ï¿½ï¿½ï¿½ï¿½ï¿½Õ¶Ë¼ï¿½ï¿½ï¿½)\r\n");
             ft_disp_xinf(ft_inf->extr);
         }
 
         if (ft_inf->vehi.vehi_type == FT_VEHITYPE_GASFUEL ||
             ft_inf->vehi.vehi_type == FT_VEHITYPE_HYBIRD)
         {
-            shellprintf(" [·¢¶¯»úÐÅÏ¢]\r\n");
+            shellprintf(" [ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢]\r\n");
             ft_disp_einf(&ft_inf->engin);
         }
 
-        shellprintf(" [±¨¾¯ÐÅÏ¢-1¼¶]\r\n");
+        shellprintf(" [ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢-1ï¿½ï¿½]\r\n");
         ft_disp_winf(ft_inf->warn[0]);
-        shellprintf(" [±¨¾¯ÐÅÏ¢-2¼¶]\r\n");
+        shellprintf(" [ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢-2ï¿½ï¿½]\r\n");
         ft_disp_winf(ft_inf->warn[1]);
-        shellprintf(" [±¨¾¯ÐÅÏ¢-3¼¶]\r\n");
+        shellprintf(" [ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢-3ï¿½ï¿½]\r\n");
         ft_disp_winf(ft_inf->warn[2]);
     }
 
@@ -3278,7 +3278,7 @@ static int ft_shell_dumpgbcustom(int argc, const char **argv)
     }
     else
     {
-        shellprintf(" [ÓÃ»§×Ô¶¨Òå±¨¾¯]\r\n");
+        shellprintf(" [ï¿½Ã»ï¿½ï¿½Ô¶ï¿½ï¿½å±¨ï¿½ï¿½]\r\n");
         ft_disp_custom_winf(ft_inf->warn_custom);
     }
 
