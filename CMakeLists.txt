@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 2.8)
 SET(CMAKE_SYSTEM_NAME Linux)
-project(tb_mpu)
+project(tb_tsp)
 ######################################################################################################
 if("${TARGET}" STREQUAL "AG215S")
   set(TOOLCHAIN_DIR "/opt/AG215X/toolchain/sysroots/x86_64-oesdk-linux/usr/bin/aarch64-oe-linux")
