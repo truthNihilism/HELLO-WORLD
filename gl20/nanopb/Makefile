@@ -1,0 +1,10 @@
+obj-y	+= pb_common.o
+obj-y	+= pb_decode.o
+obj-y	+= pb_encode.o
+obj-y	+= VehicleParam.pb.o
+obj-y	+= MainParam.pb.o
+obj-y	+= VehInspection.pb.o
+obj-y	+= main.pb.o
+obj-y	+= Login.pb.o
+obj-y	+= HeartBeat.pb.o
+obj-y	+= DiagOdx.pb.o
