@@ -16,6 +16,8 @@
 
 // 038_INCLUDES
 #include "cfg_api.h"
+#include "udef_cfg_api.h"
+#include "com_app_def.h"
 
 static paramcb_t  **paramcbl_;
 static unsigned paramcbn_;
@@ -548,8 +550,7 @@ int cfg_get_para(CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
                 ret = param_get_by_id_string(PARA_CFG_GL20_VIN, (char *)data, dLen);
             }
             break;
-
-#ifdef FOTON_AUTO_REG
+            
             case EOL_CFG_ITEM_FT_TID:
             {
                 strcat(data, "K86G006");
@@ -605,7 +606,6 @@ int cfg_get_para(CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
                 *len = 1;
             }
             break;
-#endif
 
             case CFG_ITEM_GB32960_VIN:
             case CFG_ITEM_GB32960_0_VIN:
@@ -629,6 +629,20 @@ int cfg_get_para(CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
             {
                 *(uint16_t *)data = 39091;
                 ret = 0;
+            }
+            break;
+
+            case CFG_ITEM_FTZK_HW_VERSION:
+            {
+                strcat(data, FTZK_HW_VERSION);
+                *len = 5;
+            }
+            break;
+
+            case CFG_ITEM_FTZK_SW_VERSION:
+            {
+                strcat(data, FTZK_SW_VERSION);
+                *len = 5;
             }
             break;
             

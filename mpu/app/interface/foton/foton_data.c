@@ -1125,7 +1125,7 @@ static uint32_t ft_data_save_motor(ft_info_t *ftinf, uint8_t *buf)
 {
     uint32_t len = 0, i, tmp, backup;
 
-    buf[len++] = FT_DATA_MOTORINFO; ftinf->motor_cnt = foton_dynainfo_getval(ftinf, 0, FT_MINF_MCUNUM);
+    buf[len++] = FT_DATA_MOTORINFO; ftinf->motor_cnt = 1; //foton_dynainfo_getval(ftinf, 0, FT_MINF_MCUNUM);
     buf[len++] = ftinf->motor_cnt;
 
     for (i = 0; i < ftinf->motor_cnt; i++)

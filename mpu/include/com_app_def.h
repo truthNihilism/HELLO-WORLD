@@ -45,22 +45,27 @@ author        liuzhongwen
 
 #ifdef FOTON_BIGDATA
 #ifdef FOTON_AUTO_REG 
-#define COM_APP_MAIN_VER           "MPU_J303FTCOMMA49[B_32]"
+#define COM_APP_MAIN_VER           "MPU_T106FT_AL5001[A_01]"
 #else
-#define COM_APP_MAIN_VER           "MPU_J303FTCOMMA44[A_16]"
+#define COM_APP_MAIN_VER           "MPU_T106FT_UL5001[A_01]"
 #endif
 #else
 #ifdef FOTON_AUTO_REG 
-#define COM_APP_MAIN_VER           "MPU_J303FTCOMM012[A_15]"
+#define COM_APP_MAIN_VER           "MPU_T106FT_AL5001[A_01]"
 #else
-/*NON-REGISTER VERSION*/
-#define COM_APP_MAIN_VER           "MPU_J303FTCOMM00C[A_02]"
+#define COM_APP_MAIN_VER           "MPU_T106FT_UL5001[A_01]"
 #endif
 
 #endif
 #define COM_APP_SYS_VER            (COM_APP_MAIN_VER "\\" __DATE__ "\\" __TIME__)
 
-#define COM_HW_VER                 "K2100"
+#ifdef FOTON_AUTO_REG
+#define FTZK_HW_VERSION            "K2201"
+#define FTZK_SW_VERSION            "K1L01"
+#else
+#define FTZK_HW_VERSION            "K2201"
+#define FTZK_SW_VERSION            "K0L01"
+#endif
 
 #define COM_APP_MAX_PATH_LEN       (256)
 

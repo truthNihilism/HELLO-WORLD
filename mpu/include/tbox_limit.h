@@ -55,13 +55,5 @@ author        yuzhimin
 #define HW_VERSION                    "H4HA0002180814"
 #define VIN_DEFAUTL				      "00000000000000000"
 
-#ifdef FOTON_AUTO_REG
-#define FTZK_HW_VERSION               "K2103"
-#define FTZK_SW_VERSION               "K0R51"
-#else
-#define FTZK_HW_VERSION               "K2100"
-#define FTZK_SW_VERSION               "K0M50"
-#endif
-
 #endif
 

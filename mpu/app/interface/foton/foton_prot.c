@@ -180,6 +180,7 @@ static char       ft_iccid_at[21];
 static char       ft_battcode[64];
 static int        ft_ota_link_state = NM_OTA_LINK_NORMAL;
 static int 		  send_terinfo_cnt = 0;
+static ft_stat_t  state;
 
 timer_t      ft_messagewake_timer;
 int ft_message_allow_login = 0;
@@ -2996,6 +2997,33 @@ static void ft_ftp_cb(int evt, int par)
     tcom_send_msg(&msg, &ftpmsg);
 }
 
+extern int snd_upgrade_common(void);
+static void upg_tbox_via_tsp_cb(int evt, char *par)
+{
+    int par_local;
+    switch (evt)
+    {
+        case CURL_EX_FAIL:
+            INFOR("[ftp_upg_via_tsp] fail!");
+            state.ftptrans = 0;
+            break;
+
+        case CURL_EX_OK:
+            INFOR("[ftp_upg_via_tsp] OK!");
+            snd_upgrade_common();
+            break;
+
+        case CURL_EX_PCT:
+            par_local = *((int *)par);
+            INFOR("[ftp_upg_via_tsp] percentage: %d%%", par_local);
+            break;
+
+        default:
+            break;
+    }
+    return;
+}
+
 #define UPG_FPATH      COM_APP_PKG_DIR"/"COM_PKG_FILE
 #define UPG_FW_FPATH   "/usrdata/"COM_FW_UPDATE
 
@@ -3021,7 +3049,10 @@ static int ft_handle_control(ft_stat_t *state, uint8_t *data, int len)
             {
                 char *tmp = (char *)data + 7, *url = tmp;
                 char *path = NULL;
-
+                icurl_req_t ftp_req = {0};
+                static char ftpURL[256];
+                int ret;
+                
                 while (*tmp != ';')
                 {
                     tmp++;
@@ -3030,27 +3061,49 @@ static int ft_handle_control(ft_stat_t *state, uint8_t *data, int len)
                 *tmp = 0;
                 log_i(LOG_FOTON, "get upgrade command, url=%s", url);
 
-                if (tm_get_time() - state->ftpuptime >= 10000)
+                if (tm_get_time() - state->ftpuptime >= (60 * 1000)/* 60 seconds */)
                 {
                     state->ftptrans = 0;
+                    state->ftpuptime = 0;
                 }
 
-                if (strstr(url, ".pkg") || strstr(url, ".PKG"))
+                if (strstr(url, "upgradefile.zip"))
                 {
-                    path = UPG_FPATH;
-                    state->upgtype = FT_UPG_PKG;
-                }
-                else if (strstr(url, ".zip"))
-                {
-                    path = UPG_FW_FPATH;
-                    state->upgtype = FT_UPG_FW;
+                    if(!state->ftptrans)
+                    {                    
+                        memset(ftpURL, 0, sizeof(ftpURL));
+                        strncpy(ftpURL, url, sizeof(ftpURL) - 1);
+                        ftp_req.url = ftpURL;
+                        ftp_req.localpath = "/mnt/sdcard/update_dir/upgradefile.zip";
+                        strcat(ftp_req.net_interface, "br0");
+                        ftp_req.req = CURL_REQ_GET;
+                        ftp_req.callback = upg_tbox_via_tsp_cb;
+                        ftp_req.timeout = 60 * 3;
+                        ftp_req.retry_times = 2;
+
+                        ret = i_curl_request(&ftp_req);
+                        if(ret >= 0){
+                            log_i(LOG_FOTON, " ftp requested on idx (%d)", ret);
+                            state->ftptrans  = 0x01;
+                            state->ftpuptime = tm_get_time();
+                        }else{
+                            log_e(LOG_FOTON, " ftp request failed (due to ftp download failed)\n");
+                            sdata[3] = 0x02;
+                        }
+                    }
+                    else
+                    {
+                        log_e(LOG_FOTON, " ftp request failed (due to previous work in progress)\n");
+                        sdata[3] = 0x02;
+                    }
                 }
                 else
                 {
-                    state->upgtype = FT_UPG_UNKNOW;
-                    state->ftptrans  = 0x01;
+                    log_e(LOG_FOTON, " ftp request failed (due to bad url)\n");
+                    sdata[3] = 0x02;
                 }
 
+                #if 0
                 if (state->ftptrans || ftp_request(FTP_REQ_GET, url, path, ft_ftp_cb) != 0)
                 {
                     sdata[3] = 0x02;
@@ -3060,23 +3113,9 @@ static int ft_handle_control(ft_stat_t *state, uint8_t *data, int len)
                     state->ftptrans  = 0x01;
                     state->ftpuptime = tm_get_time();
                 }
+                #endif
             }
             break;
-            #if 0
-
-        case 0x80:
-            ftpreq = FTP_REQ_PUT;
-            fpath  = LOG_FPATH;
-            break;
-
-        case 0x81:
-            ftpreq = FTP_REQ_PUT;
-            fpath  = ERR_FPATH;
-            break;
-
-        case 0x83:
-            break;
-            #endif
 
         default:
             sdata[3] = 0x02;
@@ -3314,20 +3353,15 @@ static int ft_do_checksock(ft_stat_t *state)
         }
     }
     else if (socks_status(state->socket) == SOCK_STAT_OPENED)
-    {
-        int sockerr;
-        int socksync;
-        
+    {        
     #ifdef FOTON_AUTO_REG
 sock_check:  
 	#endif
 		ft_ota_link_state = NM_OTA_LINK_NORMAL;
         pthread_mutex_lock(&send_mutex);
-        sockerr = socks_error(state->socket);
-        socksync = socks_sync(state->socket);
-        if (sockerr || socksync)
+        if (socks_error(state->socket) || socks_sync(state->socket))
         {
-            log_e(LOG_FOTON, "socket error, reset protocol, %d, %d", sockerr, socksync);
+            log_e(LOG_FOTON, "socket error, reset protocol");
             ft_reset(state);
         }
         else
@@ -3761,7 +3795,7 @@ static int ft_do_report(ft_stat_t *state)
 {
     ft_pack_t *rpt;
     uint8_t buf[1280];
-
+    
     if ((rpt = ft_data_get_pack()) != NULL &&
         (sizeof(buf) + FT_SOCKET_RSVD) <= socks_bufsz(state->socket))
     {
@@ -4344,7 +4378,7 @@ static int ft_do_receive(ft_stat_t *state)
         return -1;
     }
     
-    protocol_dump(LOG_FOTON, "socks_recv", state->rcvbuf, rlen, 0);
+    //protocol_dump(LOG_FOTON, "socks_recv", state->rcvbuf, rlen, 0);
 	
     while (ret == 0 && rlen > 0)
     {
@@ -5898,16 +5932,6 @@ void ft_peripheral_state_chk(void)
     }
 }
 
-#if 0
-void ft_cfg_load(void)
-{
-    ft_getvin();
-    ft_geticcid();
-}
-#endif
-
-static ft_stat_t state;
-
 static void * ft_main(void)
 {
     int tcomfd;
@@ -6034,6 +6058,9 @@ static void * ft_main(void)
                 ft_register? 0 : ( ft_allow_sleep = 0 );
                 //ft_allow_sleep = 0;
 				#endif
+
+				state.ftpuptime = 0;
+				state.ftptrans = 0;
                 break;
 
             case FT_MSG_CANOFF:
@@ -7196,13 +7223,20 @@ int init_ft_init(void)
     nevlink1_init(INIT_PHASE_OUTSIDE);
 
     set_dbg_level(3);
-    //if(!param_get_by_id_string(GB_CFG_DBC_PATH, dbcpath,sizeof(dbcpath)))
+
     {
         int ret;
-        ret = init_dbc("/usrdata/current/data/image/dbc/FOTON_M4_[0]_192_96_24_250_V1.5.15_X.dbc");
-        //ret = init_dbc("/oemapp/current/data/dbc/default.dbc");
+        char dbc[256] = {0};
         
-        printf(" [L5_STARTUP] init_dbc %u\n", ret);
+        ret = param_get_by_id_string(PARA_CFG_DBC_PATH, dbc, sizeof(dbc) - 1);
+        if(!ret){
+            init_dbc(dbc);
+            //init_dbc("/usrdata/current/data/image/dbc/FOTON_M4_[0]_192_96_24_250_V1.5.15_X.dbc");
+            printf(" [L5_STARTUP] init_dbc by %s\n", dbc);
+        }else{
+            init_dbc("/oemapp/current/data/dbc/default.dbc");
+            printf(" [L5_STARTUP] init_dbc by default.dbc\n");
+        }
     }
     
     printf(" [L5_STARTUP] mpu inited. \n");

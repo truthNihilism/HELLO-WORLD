@@ -784,7 +784,7 @@ static int set_config_word_update(int32_t intval, char *stringval, int boolval)
 }
 
 
-static int snd_upgrade_common(void)
+int snd_upgrade_common(void)
 {
     Upgrade_struct req, rsp;
     memset(&req, 0, sizeof(req));
