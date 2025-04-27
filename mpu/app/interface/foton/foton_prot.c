@@ -8001,7 +8001,7 @@ DECLARE_SHCMD(ftptest, "ftptest", "Usage:ftptest <url>\n");
 static int shcmd_dumpcfg(unsigned argc, const char **argv)
 {
     sh_print("FOTON_VIN    : %s\n", ft_vin);
-    sh_print("FOTON_URL    : %hu\n", ft_addr.url);
+    sh_print("FOTON_URL    : %s\n", ft_addr.url);
     sh_print("FOTON_PORT   : %hu\n", ft_addr.port);
     sh_print("REG_INTERVAL : %hu\n", ft_regintv);
     sh_print("FT_TIMEOUT   : %hu\n", ft_timeout);
