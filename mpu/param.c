@@ -619,8 +619,8 @@ int cfg_get_para(CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
 
             case CFG_ITEM_FOTON_URL:
             {
-                memcpy((char *)data, "49.4.86.35", 10);
-                *((char *)data + 10) = 0;
+                memcpy((char *)data, "gate.itink.com.cn", 17);
+                *((char *)data + 17) = 0;
                 ret = 0;
             }
             break;
