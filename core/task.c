@@ -9,6 +9,7 @@ EX_DECLARE_TASK(APPMEMM);
 EX_DECLARE_TASK(PWDG);
 EX_DECLARE_TASK(idps_server);
 EX_DECLARE_TASK(ft_main);
+EX_DECLARE_TASK(WDGFEED);
 
 static int init_tasktable(void)
 {
@@ -20,6 +21,7 @@ static int init_tasktable(void)
     //task_push((task_t *)TASK_NODE(REM_DIAG_ODX),1);
     task_push((task_t *)TASK_NODE(APPMEMM),1);
     task_push((task_t *)TASK_NODE(PWDG),1);
+    task_push((task_t *)TASK_NODE(WDGFEED),1);
     //task_push((task_t *)TASK_NODE(idps_server),1);
     return 0;
 }

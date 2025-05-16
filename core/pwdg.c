@@ -14,6 +14,8 @@
 #include "task.h"
 #include "init.h"
 #include "pwdg.h"
+#include "ModulePMClientImpl.h"
+#include "procname.h"
 
 #define PWDG_TASK_MAX_CALLBACK  10
 
@@ -143,6 +145,19 @@ task_PWDG(void)
     }
 }
 DECLARE_TASK(PWDG, TASK_TYPE_EXTERN);
+
+static void task_WDGFEED(void)
+{
+    while(1){
+        PM_STRUCT pm_data;
+        pm_data.sleep_mode = PM_M_WDGFEED;
+        strncpy((char *)pm_data.pname,__PROC__,19);
+        modulePM_set_pm_state_call((uint8_t *)&pm_data, sizeof(PM_STRUCT));
+		//INFOR("task_WDGFEED_name=%s",pm_data.pname);
+        time_sleep(5000);
+   }
+}
+DECLARE_TASK(WDGFEED,TASK_TYPE_EXTERN);
 
 static int init_PWDG(void)
 {
