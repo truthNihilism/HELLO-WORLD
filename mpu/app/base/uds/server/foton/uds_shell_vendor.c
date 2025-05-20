@@ -27,9 +27,9 @@ int uds_shell_set_vehicle_type(int argc, const char **argv)
     sscanf((char const *) argv[0], "%u", &temp);
 
     did = (char)temp;
-
+#ifdef FUNC_CAR_38 
     ret = dbc_set_by_type(did, 0);
-
+#endif
 
     if (ret == 0)
     {

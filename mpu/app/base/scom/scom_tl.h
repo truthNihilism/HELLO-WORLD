@@ -80,6 +80,43 @@ typedef struct SCOM_TL_RX_CTL
     unsigned int  req_fcnt;
 } SCOM_TL_RX_CTL;
 
+#if FOTON_UPG_MCUBTL
+typedef struct SCOM_TL_BTLUPG_TRIG_MSG
+{
+    unsigned int protocol_ver;   /* protocol version of this function module, starting from 1 */
+    unsigned int new_btl_size;   /* the real size of the new bootloader */
+    unsigned int adapted_size;   /* the size of 56K flash region into which the new bootloader will be burnt */
+    unsigned int adapted_crc32;  /* the crc32 of the 56K flash region after the new bootloader is burnt into */
+} SCOM_TL_BTLUPG_TRIG_MSG;
+
+typedef struct SCOM_TL_BTLUPG_QUERY_MSG
+{
+    unsigned int protocol_ver;   /* protocol version of this function module, starting from 1 */
+    unsigned int queryCnt;
+} SCOM_TL_BTLUPG_QUERY_MSG;
+
+typedef struct SCOM_TL_BTLUPG_PROG_MSG
+{
+    unsigned int curState;       /* curState of current btl upgrade task */
+    unsigned int protocol_ver;   /* echo of that of the triggering message */
+    unsigned int new_btl_size;   /* echo of that of the triggering message */
+    unsigned int adapted_size;   /* echo of that of the triggering message */
+    unsigned int adapted_crc32;  /* echo of that of the triggering message */
+} SCOM_TL_BTLUPG_PROG_MSG;
+
+typedef struct SCOM_TL_BTLUPG_QUERY_RES_MSG
+{
+    unsigned int  queryCnt;      /* echo of that of the query message */
+    unsigned int  supportedVer;
+    unsigned int  curState;
+    unsigned int  storedCrc32;
+    unsigned int  backupCrc32;
+    unsigned int  dstCrc32;
+    unsigned char info[64];      /* mcu btl version */
+    unsigned char info2[64];     /* mcu app version */
+} SCOM_TL_BTLUPG_QUERY_RES_MSG;
+#endif
+
 typedef int (*scom_tx_fun)(unsigned char *buf, unsigned int len);
 typedef int (*scom_msg_proc_fun)(unsigned char *msg, unsigned int len);
 

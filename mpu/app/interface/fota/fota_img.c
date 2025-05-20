@@ -276,8 +276,11 @@ int fota_load_s19(const char *fpath, fota_img_t *img, int wsize)
     return 0;
 }
 
-
+#if FOTON_UPG_MCUBTL
+uint32_t calccrc(uint32_t base, const uint8_t *data, int len)
+#else
 static uint32_t calccrc(uint32_t base, const uint8_t *data, int len)
+#endif
 {
     int i;
     uint32_t crc = base;
@@ -296,7 +299,7 @@ int32_t ud_Img_LoadS19ToFile(const char *fpath, ud_ImgLtf_t *img, uint8_t wsize)
     FILE *pTempFile;
 
     int32_t RetVal;
-    wsize = 0;
+    // wsize = 0;
     char line_buf[255 * 2 + 4 + 1];
     uint32_t line_num, seg_num = 0;
     uint32_t fpath_len;

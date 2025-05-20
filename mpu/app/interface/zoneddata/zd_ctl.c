@@ -11,6 +11,7 @@
 #include "dev_api.h"
 #include "cfg_api.h"
 #include "zd.h"
+#include "cfg_api.h"
 
 #define MAX_ZD_NUM (20)
 
@@ -51,6 +52,7 @@ static int current;
 
 int g_zd_on = 1;
 
+extern int cfg_save_para(void);
 extern bool file_exists(const char *path);
 extern int dir_make_path(const char *path, mode_t mode, bool is_file);
 extern bool dev_is_time_syn(void);
@@ -65,23 +67,24 @@ static char * get_local_time_str(int * pDay, char * fileName)
     static char ltBuf[32] = {0};
     static char retBuf[32] = {0};
     time_t rawtime;
-    struct tm * timeinfo;
+    struct tm  timeinfo;
 
     time (&rawtime);
-    timeinfo = localtime (&rawtime);
+    //timeinfo = localtime (&rawtime);
+    localtime_r(&rawtime ,&timeinfo );
 
-    if(timeinfo->tm_year > 30)
+    if(timeinfo.tm_year > 30)
     {
         memset(retBuf, 0, sizeof(retBuf));
         memset(ltBuf,  0, sizeof(ltBuf));
         
         snprintf(retBuf, sizeof(retBuf), "%02d%02d%02d_%02d%02d%02d_", \
-            (timeinfo->tm_year + 1900) % 100, timeinfo->tm_mon + 1, timeinfo->tm_mday, \
-             timeinfo->tm_hour,         timeinfo->tm_min,     timeinfo->tm_sec);
+            (timeinfo.tm_year + 1900) % 100, timeinfo.tm_mon + 1, timeinfo.tm_mday, \
+             timeinfo.tm_hour,         timeinfo.tm_min,     timeinfo.tm_sec);
 
         snprintf(ltBuf, sizeof(ltBuf), "%04d-%02d-%02d %02d:%02d:%02d", \
-        (timeinfo->tm_year + 1900), timeinfo->tm_mon + 1, timeinfo->tm_mday, \
-         timeinfo->tm_hour,         timeinfo->tm_min,     timeinfo->tm_sec);
+        (timeinfo.tm_year + 1900), timeinfo.tm_mon + 1, timeinfo.tm_mday, \
+         timeinfo.tm_hour,         timeinfo.tm_min,     timeinfo.tm_sec);
          
         if(fileName)
         {
@@ -115,56 +118,57 @@ char * zd_get_timestr(unsigned int sec)
 {
     static char strbuf[32] = {0};
     time_t rawtime = sec;
-    struct tm * timeinfo;
+    struct tm timeinfo;
     
-    timeinfo = localtime (&rawtime);
+    //timeinfo = localtime (&rawtime);
+    localtime_r(&rawtime,&timeinfo);
     
     memset(strbuf, 0, sizeof(strbuf));
     snprintf(strbuf, sizeof(strbuf), "%04d-%02d-%02d %02d:%02d:%02d", \
-        (timeinfo->tm_year + 1900), timeinfo->tm_mon + 1, timeinfo->tm_mday, \
-        timeinfo->tm_hour,         timeinfo->tm_min,     timeinfo->tm_sec);
+        (timeinfo.tm_year + 1900), timeinfo.tm_mon + 1, timeinfo.tm_mday, \
+        timeinfo.tm_hour,         timeinfo.tm_min,     timeinfo.tm_sec);
 
     return strbuf;
 }
 
 unsigned int zd_mk_time(char * timestr)
 {
-    struct tm * timeinfo;
+    struct tm timeinfo;
     time_t rawtime;
     char str[16];
 
     time ( &rawtime );
-    timeinfo = localtime ( &rawtime );
-    
+    //timeinfo = localtime ( &rawtime );
+    localtime_r( &rawtime , &timeinfo );
     /* year */
     memset(str, 0, sizeof(str));
     memcpy(str, timestr, 2);
-    timeinfo->tm_year = atoi(str) + 100;
+    timeinfo.tm_year = atoi(str) + 100;
     
     /* mon */
     memset(str, 0, sizeof(str));
     memcpy(str, timestr + 2, 2);
-    timeinfo->tm_mon  = atoi(str) - 1;
+    timeinfo.tm_mon  = atoi(str) - 1;
 
     /* day */
     memset(str, 0, sizeof(str));
     memcpy(str, timestr + 4, 2);
-    timeinfo->tm_mday = atoi(str);
+    timeinfo.tm_mday = atoi(str);
 
     /* hour */
     memset(str, 0, sizeof(str));
     memcpy(str, timestr + 7, 2);
-    timeinfo->tm_hour = atoi(str);
+    timeinfo.tm_hour = atoi(str);
 
     /* minute */
     memset(str, 0, sizeof(str));
     memcpy(str, timestr + 9, 2);
-    timeinfo->tm_min  = atoi(str);
+    timeinfo.tm_min  = atoi(str);
 
     /* sec */
     memset(str, 0, sizeof(str));
     memcpy(str, timestr + 11, 2);
-    timeinfo->tm_sec  = atoi(str);
+    timeinfo.tm_sec  = atoi(str);
 
     #if 0
     printf("%02d-%02d-%02d %02d:%02d:%02d", \
@@ -172,43 +176,44 @@ unsigned int zd_mk_time(char * timestr)
         timeinfo->tm_hour,         timeinfo->tm_min,     timeinfo->tm_sec);
     #endif
     
-    return mktime(timeinfo);
+    return mktime(&timeinfo);
 }
 
 unsigned int zd_mk_day(char * timestr)
 {
-    struct tm * timeinfo;
+    struct tm timeinfo;
     time_t rawtime;
     char str[16];
 
     time ( &rawtime );
-    timeinfo = localtime ( &rawtime );
+    //timeinfo = localtime ( &rawtime );
+    localtime_r( &rawtime , &timeinfo );
     
     /* year */
     memset(str, 0, sizeof(str));
     memcpy(str, timestr, 2);
-    timeinfo->tm_year = atoi(str) + 100;
+    timeinfo.tm_year = atoi(str) + 100;
     
     /* mon */
     memset(str, 0, sizeof(str));
     memcpy(str, timestr + 2, 2);
-    timeinfo->tm_mon  = atoi(str) - 1;
+    timeinfo.tm_mon  = atoi(str) - 1;
 
     /* day */
     memset(str, 0, sizeof(str));
     memcpy(str, timestr + 4, 2);
-    timeinfo->tm_mday = atoi(str);
+    timeinfo.tm_mday = atoi(str);
 
     /* hour */
-    timeinfo->tm_hour = 0;
+    timeinfo.tm_hour = 0;
 
     /* minute */
-    timeinfo->tm_min  = 0;
+    timeinfo.tm_min  = 0;
 
     /* sec */
-    timeinfo->tm_sec  = 0;
+    timeinfo.tm_sec  = 0;
     
-    return mktime(timeinfo);
+    return mktime(&timeinfo);
 }
 
 void zd_time2name(char * time, char * name)
@@ -297,7 +302,7 @@ static unsigned int past_days()
             
             if(curTime >= (endofday(lasttime) + 6 * 24 * 3600))
             {
-                int last = endofday(lasttime) + 6 * 24 * 3600 + 60;
+                int last = curTime + 1;
                 zd_save_para(&last, ZD_PARA_REPORT_LASTTIME);
 
                 strcpy(eod1, zd_get_timestr(curTime));
@@ -334,7 +339,8 @@ static void split_per_move(void)
             zd_split_all(VEHICLE_IDLE);
             g_startDay = get_cur_day(0);
             g_fcnt = 1; /* start from 1 in a new day */
-
+            g_readyCnt++; /* enable a report */
+            
             zd_sync_reportfile(3);
         }
         break;
@@ -467,6 +473,7 @@ void zd_set_mode(int mode)
     unsigned int val = mode;
     unsigned int curval = 0;
     unsigned int cfglen = 4;
+    unsigned int timeVal = 0;
     
     cfg_get_para(CFG_ITEM_ZD_REPORT_MODE, (void *)&curval, &cfglen);
     if(zd_detrans_mode(curval) != val)
@@ -481,10 +488,17 @@ void zd_set_mode(int mode)
             g_zd_on = 1;
         }
         
-        val = 0;
-        cfg_set_para_im(CFG_ITEM_ZD_REPORT_SETTIME, (unsigned char *)&val, cfglen);
-        cfg_set_para_im(CFG_ITEM_ZD_REPORT_LASTTIME, (unsigned char *)&val, cfglen);
+        timeVal = 0;
+        cfg_set_para_im(CFG_ITEM_ZD_REPORT_SETTIME, (unsigned char *)&timeVal, cfglen);
+        cfg_set_para_im(CFG_ITEM_ZD_REPORT_LASTTIME, (unsigned char *)&timeVal, cfglen);
+        if(val == 1){
+            int curTime = zd_get_timesec() + 1;
+            zd_save_para(&curTime, ZD_PARA_REPORT_LASTTIME);
+        }
+        
         g_startsplit = 1;
+
+        cfg_save_para();
     }
 }
 
@@ -838,14 +852,14 @@ CHECK_RET zd_get_condition(VEHIWORK_STATE state)
     {
         if(g_curState == VEHICLE_IDLE)
         {
-            if(chgDemand && current > 3 && heatDemand != 1)
+            if((chgState == 1 && current > 3) && !(chgDemand && current > 3 && heatDemand == 1))
             {
                 return RET_CONDMEET;
             }
         }
         else
         {
-            if(chgDemand)
+            if(chgState == 1)
             {
                 //printf("(%u:%u %u %u %u)", state, g_curState, readySig, chgDemand, heatDemand);
                 return RET_CONDMEET;
@@ -863,7 +877,8 @@ CHECK_RET zd_get_condition(VEHIWORK_STATE state)
         }
         else
         {
-            if((chgDemand && current > 3 && heatDemand != 1) || !chgDemand)
+            //if((chgState == 1 && current > 3) || (chgState != 1))
+            if(!(chgDemand && heatDemand == 1))
             {
                 return RET_CONDNOTMEET;
             }
@@ -954,7 +969,7 @@ unsigned int zd_stop_all(VEHIWORK_STATE curState)
     {
         zd_close_file(curState);
 
-        log_o(LOG_ZONEDDATA, " stopall  g_curState(%u) g_lastState(%u) (0:IDLE 1:READY 2:CHG 3:HEAT)", g_curState, g_lastState);
+        log_o(LOG_ZONEDDATA, " stopall  g_curState(%u) g_lastState(%u) (0:IDLE 1:READY 2:HEAT 3:CHG)", g_curState, g_lastState);
         return 0;
     }
 }
@@ -1094,6 +1109,12 @@ void zd_state_shift(void)
         {
             log_o(LOG_ZONEDDATA, " g_startDay (%u) cur_day (%u)", g_startDay, get_cur_day(1));
             zd_split_all(g_curState);
+            
+            if(g_readyCnt && g_curState != VEHICLE_READY){
+                log_o(LOG_ZONEDDATA, " g_readyCnt cleared in state(%u)", g_curState);
+                g_readyCnt = 0;
+            }
+            
             g_hold = 1;
         }
     }
@@ -1123,6 +1144,7 @@ void zd_state_shift(void)
         g_lastState = VEHICLE_IDLE;
         g_curState = VEHICLE_IDLE;
         split_per_move();
+        zd_sync_para();     
     }
     else if(g_lastState == VEHICLE_CHARGING && cond_charging != RET_CONDMEET)
     {
@@ -1130,6 +1152,7 @@ void zd_state_shift(void)
         g_lastState = VEHICLE_IDLE;
         g_curState = VEHICLE_IDLE;
         split_per_move();
+        zd_sync_para();
     }
     else if(g_lastState == VEHICLE_HEATING && cond_heating != RET_CONDMEET)
     {
@@ -1138,6 +1161,7 @@ void zd_state_shift(void)
             g_lastState = VEHICLE_IDLE;
             g_curState = VEHICLE_IDLE;
             split_per_move();
+            zd_sync_para();
         }
     }
     else
@@ -1266,7 +1290,11 @@ int zd_aggr_line(char * line, unsigned int len)
 
 void zd_aggr_result(char * result, unsigned int * len)
 {
-    unsigned int ii;   
+    if(len == NULL)
+    {
+        return;
+    }
+    unsigned int ii;
     unsigned int cnt = 0;
     unsigned int size;
     unsigned int limit = *len;

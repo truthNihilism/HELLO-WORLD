@@ -53,7 +53,7 @@ int main(int argc , char **argv)
         at_init,
         dev_init,
         pm_init,
-        socks_init,
+        sock_init,
         ftp_init,
         assist_init,
         gb_init,

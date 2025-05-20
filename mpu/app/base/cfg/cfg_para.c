@@ -18,15 +18,21 @@ author        liuzhongwen
 #include "pm_api.h"
 #include "at_api.h"
 #include "uds.h"
+#include "dev.h"
 #ifdef FOTON_AUTO_REG
 #include "udef_cfg_api.h"
 #endif
+#include "../../interface/foton/foton_lockcar.h"
+#include "../../interface/foton/foton_spe_event.h"
+#define CMS_NET_ADDRESS		"pkicms.foton.com.cn"
 
 #define HTTPUPLOADER_VERTBL_SRV "http://gate.itink.com.cn:8280/v1/gate/configVersion"
 #define HTTPUPLOADER_DATA_SRV   "http://gate.itink.com.cn:8280/v1/gate/canData"
 #define ZD_HTTP_MAIN_SERVER     "http://gate.itink.com.cn:8280/v1/gate/vehicleBehavior"
 #define ZD_HTTP_EVENT_SERVER    "http://gate.itink.com.cn:8280/v1/gate/event"
 #define FDA_HTTP_UPLOAD_SERVER  "http://gate.itink.com.cn:8280/v1/gate/uploadfile"
+#define FT_HTTP_CANACQ_DATA_SRV      "http://gate.itink.com.cn:8280/v1/gate/canData"
+#define FT_SPE_DYN_SRV          "http://gate.itink.com.cn:8280/v1/gate/configSpecialAlarmVersion"
 
 static unsigned char cfg_para_buf[CFG_PARA_BUF_LEN];
 static pthread_mutex_t cfg_para_mutex;
@@ -94,7 +100,33 @@ int cfg_para_check(CFG_DATA_TYPE type,  unsigned int len)
             }
 
             break;
-
+        case CFG_DATA_UCHAR_ARRAY:
+            if (len <= sizeof(unsigned char))
+            {
+                return CFG_INVALID_PARAMETER;
+            }
+            
+            break;
+        case CFG_DATA_USHORT_ARRAY:
+            if (len <= sizeof(unsigned short))
+            {
+                return CFG_INVALID_PARAMETER;
+            }
+            
+            break;
+        case CFG_DATA_UINT_ARRAY:
+            if (len <= sizeof(unsigned int))
+            {
+                return CFG_INVALID_PARAMETER;
+            }
+            
+            break;
+        case CFG_DATA_UCHAR_ARRAY_HEX:
+            if (len <= sizeof(unsigned char))
+            {
+                return CFG_INVALID_PARAMETER;
+            }
+            break;
         default:
             return CFG_INVALID_PARAMETER;
     }
@@ -425,7 +457,20 @@ int cfg_set_default_para(CFG_SET_TYPE type)
 	
     sleep_mode = 3;
     cfg_set_by_id(CFG_ITEM_SLEEP_MODE, &sleep_mode, sizeof(sleep_mode), type);
+    
+#if FOTON_FIRMWARE_AMT
+    /* China telecom */
+    cfg_set_by_id(CFG_ITEM_WAN_APN, (unsigned char *) "scuiot.njm2mapn", 32, type);
+    
+    memset(&apn_auth, 0, sizeof(apn_auth));
+    cfg_set_by_id(CFG_ITEM_WAN_APN_AUTH, &apn_auth, sizeof(apn_auth), type);
 
+    /* China telecom, no private apn */
+    cfg_set_by_id(CFG_ITEM_LOCAL_APN, (unsigned char *) "sdwlw02s.jnm2mapn", 32, type);
+    
+    memset(&apn_auth, 0, sizeof(apn_auth));
+    cfg_set_by_id(CFG_ITEM_LOC_APN_AUTH, &apn_auth, sizeof(apn_auth), type);
+#else
     /* China telecom */
     cfg_set_by_id(CFG_ITEM_WAN_APN, (unsigned char *) "ctnet", 32, type);
     
@@ -434,10 +479,11 @@ int cfg_set_default_para(CFG_SET_TYPE type)
 
     /* China telecom, no private apn */
     cfg_set_by_id(CFG_ITEM_LOCAL_APN, (unsigned char *) "", 32, type);
-
+    
     memset(&apn_auth, 0, sizeof(apn_auth));
     cfg_set_by_id(CFG_ITEM_LOC_APN_AUTH, &apn_auth, sizeof(apn_auth), type);
 
+#endif
     wifi_enable = 0;
     cfg_set_by_id(CFG_ITEM_WIFI_SET, &wifi_enable, sizeof(wifi_enable), type);
 
@@ -523,8 +569,9 @@ int cfg_set_default_para(CFG_SET_TYPE type)
     
     
     cfg_set_by_id(CFG_ITEM_FOTON_URL, "gate.itink.com.cn", 256, type);
-
-    tmp_short = 39091;
+    
+    //tmp_short = 39091;
+    tmp_short = 10033;//PKI oneway recompose 
     cfg_set_by_id(CFG_ITEM_FOTON_PORT, &tmp_short, sizeof(short), type);
 
     tmp_short = 30;
@@ -557,7 +604,7 @@ int cfg_set_default_para(CFG_SET_TYPE type)
     unsigned char ecall_enable = 0;
     cfg_set_by_id(CFG_ITEM_ECALL_F, &ecall_enable, sizeof(ecall_enable), type);
 
-    unsigned char log_enable = 0;
+    unsigned char log_enable = 1;
     cfg_set_by_id(CFG_ITEM_LOG_ENABLE, &log_enable, sizeof(log_enable), type);
 
     unsigned int wakeup_time = 0;
@@ -650,7 +697,8 @@ int cfg_set_default_para(CFG_SET_TYPE type)
     cfg_set_by_id(CFG_ITEM_BIGDATA_FUNCCONTROL, &tmp_uchar, sizeof(tmp_uchar), type);
 	tmp_uchar = 1;
     cfg_set_by_id(CFG_ITEM_FAULTCODE_COLL_FUNCCONTROL, &tmp_uchar, sizeof(tmp_uchar), type);
-
+    tmp_uchar = 0;
+    cfg_set_by_id(CFG_ITEM_FDA_FUNCCONTROL, &tmp_uchar, sizeof(tmp_uchar), type);
 
     /* http can data upload */
     unsigned char url[256 + 1];
@@ -677,6 +725,9 @@ int cfg_set_default_para(CFG_SET_TYPE type)
     memset(url, 0, sizeof(url));
     memcpy(url, ZD_HTTP_EVENT_SERVER, strlen(ZD_HTTP_EVENT_SERVER));
     cfg_set_by_id(CFG_ITEM_ZD_HTTP_EVT_SERVER, url, 256, type);
+
+    memset(url, 0XFF, sizeof(url));
+    ft_specific_event_set_switch(url,12);   //FT_SPE_DOWN_SWITCH_SIZE
 
     tmp_int = 1;
     cfg_set_by_id(CFG_ITEM_ZD_REPORT_MODE, &tmp_int, sizeof(int), type);
@@ -706,6 +757,61 @@ int cfg_set_default_para(CFG_SET_TYPE type)
     tmp_int = 0;
     cfg_set_by_id(CFG_ODO_DATA_SAVE, &tmp_int, sizeof(tmp_int), type);
 
+    tmp_char = 0x0F; //PKI function default OPEN
+    cfg_set_by_id(CFG_PKI_ENABLE, &tmp_char, sizeof(tmp_char), type); 
+
+    tmp_short = 10033;//PKI test addr
+    cfg_set_by_id(CFG_ITEM_PKI_FOTON_PORT, &tmp_short, sizeof(tmp_short), type); 
+
+    //PKI certificate official address URL
+    unsigned char cms_url[256];
+    memset(cms_url, 0, sizeof(cms_url));
+    memcpy(cms_url, CMS_NET_ADDRESS, strlen(CMS_NET_ADDRESS));
+    cfg_set_by_id(CFG_ITEM_CERT_NET_ADDRESS, cms_url, 256, type);
+
+    //PKI certificate address port
+    tmp_short = 4443;
+    cfg_set_by_id(CFG_ITEM_CERT_NET_PORT, &tmp_short, sizeof(tmp_short), type);     
+
+    //Certificate download mark:0 NO download ,other value have download record
+    tmp_char = 0x00; 
+    cfg_set_by_id(CFG_ITEM_CERT_USED, &tmp_char, sizeof(tmp_char), type);
+
+    mcu_lc_para_back_t mcu_lc_para;
+    memset(&mcu_lc_para,0x00,sizeof(mcu_lc_para_back_t));
+    mcu_lc_para.bindst = UNBIND;
+    mcu_lc_para.lockst = UNLOCK;
+    cfg_set_by_id(CFG_ITEM_MCU_LC_PARA_BACK,&mcu_lc_para,sizeof(mcu_lc_para_back_t),type);
+
+    //reset ctrl vehicle id key and tsp id
+    unsigned char ctrl_key[22];
+    memset(ctrl_key , 0 ,sizeof(ctrl_key));
+    cfg_set_by_id(CFG_ITEM_BCM_CONTACT_ID_KEY, &ctrl_key, sizeof(ctrl_key), type);
+    cfg_set_by_id(CFG_ITEM_TSP_CONTACT_ID, &ctrl_key, 6, type);
+
+    unsigned char clean_key_send = 0;
+    cfg_set_by_id(CFG_ITEM_ID_KEY_PLATFROM_RESPONSE, &clean_key_send, sizeof(clean_key_send), type);
+
+    memset(url, 0x0, sizeof(url));
+    url[0] = '0';
+    cfg_set_by_id(CFG_ITEM_XML_FILE_VERSION, url, 128, type);
+    memset(url, 0, sizeof(url));
+    cfg_set_by_id(CFG_ITEM_DYN_UPDATE_VERSION, url, 128, type); //no version
+    memset(url, 0, sizeof(url));
+    cfg_set_by_id(CFG_ITEM_DYN_UPDATE_TIME, url, 32, type); //no time
+    memset(url, 0, sizeof(url));
+    memcpy(url, FT_SPE_DYN_SRV, strlen(FT_SPE_DYN_SRV));        //default server
+    cfg_set_by_id(CFG_ITEM_SPE_CFG_DYN_SERVER, url, 256, type);
+    tmp_uchar = 1;
+    cfg_set_by_id(CFG_ITEM_CCS_FUNC_SWITCH, &tmp_uchar, sizeof(tmp_uchar), type);
+    
+    memset(url, 0, sizeof(url));
+    memcpy(url, FT_HTTP_CANACQ_DATA_SRV, strlen(FT_HTTP_CANACQ_DATA_SRV));
+    cfg_set_by_id(CFG_ITEM_FT_CANACQ_HTTP_SERVER, url, 256, type);
+
+    status = 1;
+    cfg_set_by_id(CFG_ITEM_FT_CANACQ_FUNC_SWITCH, &status, sizeof(status), type);
+
     return 0;
 }
 
@@ -722,12 +828,27 @@ int cfg_upgrade_new_para(void)
 {
     char ftzk_hw_ver[15];
     memset(ftzk_hw_ver, 0, sizeof(ftzk_hw_ver));
-    strcpy(ftzk_hw_ver, FTZK_HW_VERSION);
+    if(dev_get_part_no() == L179400000092)
+    {
+        strcpy(ftzk_hw_ver, FTZK_HW_VERSION_92);
+    }
+    else
+    {
+        strcpy(ftzk_hw_ver, FTZK_HW_VERSION);
+    }
     cfg_set_by_id(CFG_ITEM_FTZK_HW_VERSION, ftzk_hw_ver, sizeof(ftzk_hw_ver)-1, CFG_SET_SILENT);
 
     char ftzk_sw_ver[15];
     memset(ftzk_sw_ver, 0, sizeof(ftzk_sw_ver));
-    strcpy(ftzk_sw_ver, FTZK_SW_VERSION);
+#if FOTON_FIRMWARE_INTB
+    if(dev_get_part_no() == L179400000092)
+    {
+        strcpy(ftzk_sw_ver, FTZK_SW_VERSION_92);
+    }else
+#endif
+    {
+        strcpy(ftzk_sw_ver, FTZK_SW_VERSION);
+    }
     cfg_set_by_id(CFG_ITEM_FTZK_SW_VERSION, ftzk_sw_ver, sizeof(ftzk_sw_ver)-1, CFG_SET_SILENT);
 
     return 0;
@@ -819,7 +940,9 @@ return:       0 indicates success;
 int cfg_dump_para(int argc, const char **argv)
 {
     int i, j,k;
-    unsigned char *para,*array_para;
+    unsigned char *para, *array_para;
+    unsigned short  *array_ushort;
+    unsigned int  *array_uint;
 
     for (i = 0; i < sizeof(cfg_table) / sizeof(CFG_ITEM_INFO); i++)
     {
@@ -849,24 +972,25 @@ int cfg_dump_para(int argc, const char **argv)
                     break;
 
                 case CFG_DATA_STRING:
-					if(strcmp("FT_LOCK_KEY", cfg_table[i].member[j].name) == 0 || \
-						strcmp("CFG_ITEM_LOCK_BIND_TIMESTAMP", cfg_table[i].member[j].name) == 0 || \
-						strcmp("CFG_ITEM_LOCK_LOCK_TIMESTAMP", cfg_table[i].member[j].name) == 0)
-					{
-						shellprintf(" %-32s :", cfg_table[i].member[j].name);
-						array_para = para; 
-						for(k = 0; k < cfg_table[i].member[j].len; k++)
-						{	
-							shellprintf(" %02X",*(char *)array_para);
-							array_para++;
-						}
-						shellprintf("\r\n");
-					}
-					else
-					{
-                    	shellprintf(" %-32s : %.*s\r\n",
-                                	cfg_table[i].member[j].name, cfg_table[i].member[j].len, (char *)para);
-					}
+                    if(strcmp("FT_LOCK_KEY", cfg_table[i].member[j].name) == 0 || \
+                        strcmp("CFG_ITEM_LOCK_BIND_TIMESTAMP", cfg_table[i].member[j].name) == 0 || \
+                        strcmp("CFG_ITEM_LOCK_LOCK_TIMESTAMP", cfg_table[i].member[j].name) == 0 || \
+                        strcmp("mcu lock parameter back", cfg_table[i].member[j].name) == 0)
+                    {
+                        shellprintf(" %-32s :", cfg_table[i].member[j].name);
+                        array_para = para; 
+                        for(k = 0; k < cfg_table[i].member[j].len; k++)
+                        {
+                            shellprintf(" %02X",*(char *)array_para);
+                            array_para++;
+                        }
+                        shellprintf("\r\n");
+                    }
+                    else
+                    {
+                        shellprintf(" %-32s : %.*s\r\n",
+                               cfg_table[i].member[j].name, cfg_table[i].member[j].len, (char *)para);
+                    }
                     break;
 
                 case CFG_DATA_DOUBLE:
@@ -876,7 +1000,46 @@ int cfg_dump_para(int argc, const char **argv)
                 case CFG_DATA_UINT64:
                     shellprintf(" %-32s : %lld\r\n", cfg_table[i].member[j].name, *((unsigned long long *)para));
                     break;
-
+                case CFG_DATA_UCHAR_ARRAY:
+					shellprintf(" %-32s :", cfg_table[i].member[j].name);
+					array_para = para;
+					for(k = 0; k < cfg_table[i].member[j].len; k++)
+					{
+						shellprintf(" %u",*array_para);
+						array_para++;
+					}
+					shellprintf("\r\n");
+                    break;
+                case CFG_DATA_USHORT_ARRAY:
+                    shellprintf(" %-32s :", cfg_table[i].member[j].name);
+                    array_ushort = (unsigned short *)para;
+                    for(k = 0; k < cfg_table[i].member[j].len/sizeof(array_ushort); k++)
+                    {
+                        shellprintf(" %u",*array_ushort);
+                        array_ushort++;
+                    }
+                    shellprintf("\r\n");
+                    break;
+                case CFG_DATA_UINT_ARRAY:
+                    shellprintf(" %-32s :", cfg_table[i].member[j].name);
+                    array_uint = (unsigned int *)para;
+                    for(k = 0; k < cfg_table[i].member[j].len/sizeof(array_uint); k++)
+                    {
+                        shellprintf(" %u",*array_uint);
+                        array_uint++;
+                    }
+                    shellprintf("\r\n");
+                    break;
+                case CFG_DATA_UCHAR_ARRAY_HEX:
+					shellprintf(" %-32s :", cfg_table[i].member[j].name);
+					array_para = para;
+					for(k = 0; k < cfg_table[i].member[j].len; k++)
+					{
+						shellprintf(" %02x",*array_para);
+						array_para++;
+					}
+					shellprintf("\r\n");
+                    break;
                 default:
                     shellprintf(" unknow type\r\n");
                     shellprintf(" --------------------------------dataover--------------------------------\r\n");

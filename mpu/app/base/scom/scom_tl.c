@@ -126,6 +126,16 @@ int scom_tl_get_state(void)
     return scom_tl_status;
 }
 
+/**
+??scom¨¢??¨®¡Á¡ä¨¬?¨¦¨¨??3¨¦?¡ã?¡ä¨¢??¨®?¡À¡Á¡ä¨¬?
+???¨²scom maino¡¥¨ºy?D¦Ì¡Â¨®?¡ê?2?D¨¨¨°a??????¨¨??¨º¨¬a
+*/
+void scom_tl_set_state_disconnect(void)
+{
+    scom_tl_status = SCOM_TL_STATE_DISCONNECTED;
+    return;
+}
+
 /*******************************************************************
 function:     scom_tl_send_frame
 description:  send one frame to peer
@@ -146,7 +156,7 @@ int scom_tl_send_frame(unsigned char msg_type, unsigned char frame_type,
     unsigned char cs = 0;
     unsigned int msg_len;
     SCOM_TL_MSG_HDR msg_hdr;
-    unsigned char omsg[512];
+    unsigned char omsg[1024];
 
     msg_hdr.msg_type  = msg_type;
     msg_hdr.ftype     = frame_type;
@@ -505,6 +515,10 @@ int scom_tl_proc_data_req(unsigned char *msg, unsigned int len)
         scom_tl_send_msg(SCOM_TL_DATA_NG_RES, (unsigned char *)&res, sizeof(res));
         return -1;
     }
+
+#if FOTON_UPG_MCUBTL
+    log_o(LOG_SCOM, " rcv data req (fno %u, fcnt %u)", tl_msg->fno, tl_msg->fcnt);
+#endif
 
     for (i = 0; i < tl_msg->fcnt && (tl_msg->fno + i <= max_fno); i++)
     {

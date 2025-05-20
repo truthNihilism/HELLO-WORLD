@@ -111,32 +111,38 @@ static int Can_ID_To_String(uint32_t canid, char *datastring)
 static int parse_config_table_can_msg_json(cJSON *pjson, ConfigTbl_Json_Canmsg_Structure *can_msg)
 {
     cJSON *pcanmsg, *psub;
-
+    int value = 0;
+    
     pcanmsg = pjson;
     /* Parse can message canid */
-    psub = cJSON_GetObjectItem(pcanmsg, "canid");
+    psub = cJSON_GetObjectItem(pcanmsg, "canId");
     if(psub != NULL)
     {
         // log_o(LOG_RAWCANHTTP, "canid:%s", psub->valuestring);
-        sscanf(psub->valuestring, "%08X", &(can_msg->canid));
+        sscanf(psub->valuestring + 2, "%08X", &(can_msg->canid));
         // log_o(LOG_RAWCANHTTP, "CANID:0X%08X", can_msg->canid);
     }
     else
     {
-        log_e(LOG_RAWCANHTTP, "CANID parse error!");
+        log_e(LOG_RAWCANHTTP, "canId parse error!");
         return -1;
     }
 
     /* Parse can message cycle upload period */
-    psub = cJSON_GetObjectItem(pcanmsg, "acquisitioncycle");
+    psub = cJSON_GetObjectItem(pcanmsg, "collectCycle");
     if(psub != NULL)
     {
-        can_msg->upload_period = psub->valueint/10;
-        // log_o(LOG_RAWCANHTTP, "CAN message upload period:%d(ms)", can_msg->upload_period*10);
+        if(sscanf(psub->valuestring, "%d", &value)){
+            can_msg->upload_period = value/10;
+            //log_o(LOG_RAWCANHTTP, "CAN msg (%x) sample period:%d(ms) success", can_msg->canid, can_msg->upload_period*10);
+        }else{
+            can_msg->upload_period = 10000/10;
+            //log_o(LOG_RAWCANHTTP, "CAN msg (%x) sample period:%d(ms) default", can_msg->canid, can_msg->upload_period*10);
+        }
     }
     else
     {
-        log_e(LOG_RAWCANHTTP, "CAN message period parse error!");
+        log_e(LOG_RAWCANHTTP, "CAN message period (collectCycle) parse error!");
         return -1;
     }
 
@@ -160,13 +166,13 @@ static int parse_config_table_can_item_json(cJSON *pjson, ConfigTbl_Json_Canchan
     pcanchannel = pjson;
 
     /* Parse CAN channel */
-    psub = cJSON_GetObjectItem(pcanchannel, "cantunnelid");
+    psub = cJSON_GetObjectItem(pcanchannel, "tunnelId");
     if(psub != NULL)
     {
         sscanf(psub->valuestring, "%d", &canport);
         canchannelinfo->canport = (uint8_t)canport;
         // canchannelinfo->canport = psub->valueint;
-        log_o(LOG_RAWCANHTTP, "CAN channel:%d!", canchannelinfo->canport);
+        log_o(LOG_RAWCANHTTP, "CAN channel(tunnelId):%d!", canchannelinfo->canport);
     }
     else
     {
@@ -175,7 +181,7 @@ static int parse_config_table_can_item_json(cJSON *pjson, ConfigTbl_Json_Canchan
     }
 
     /* Parse CAN message array data */
-    psub = cJSON_GetObjectItem(pcanchannel, "canitems");
+    psub = cJSON_GetObjectItem(pcanchannel, "canItems");
     if(psub != NULL)
     {
         canchannelinfo->can_item_counter = cJSON_GetArraySize(psub);
@@ -225,55 +231,87 @@ static int parse_config_table_can_item_json(cJSON *pjson, ConfigTbl_Json_Canchan
 static int parse_config_table_json(cJSON *pjson, ConfigTbl_Json_Structure *conftbl)
 {
     uint8_t    i;
-    cJSON      *root, *subroot, *ssubroot;
+    cJSON      *root, *subroot, *ssubroot, *pSub, *ppSub;
 
     // root = cJSON_Parse(databuf);
     root = pjson;
     if(root != NULL)
     {
+        log_o(LOG_RAWCANHTTP, "config table arraysize(%d)", cJSON_GetArraySize(root));
+        pSub = cJSON_GetArrayItem(root, 0);
+        if(pSub)
+            log_o(LOG_RAWCANHTTP, "config table array 0(%s)", pSub->string);
+        pSub = cJSON_GetArrayItem(root, 1);
+        if(pSub)
+            log_o(LOG_RAWCANHTTP, "config table array 1(%s)", pSub->string);
+        pSub = cJSON_GetArrayItem(root, 2);
+        if(pSub)
+            log_o(LOG_RAWCANHTTP, "config table array 2(%s)", pSub->string);
+        
         /* Parse config table version */
-        subroot = cJSON_GetObjectItem(root, "tableversion");
+        subroot = cJSON_GetObjectItem(root, "configVersion");
         if(subroot != NULL)
         {
             strncpy(conftbl->tableversion, subroot->valuestring, CAN_CFG_TBL_VER_NAME_MAX);
-            log_o(LOG_RAWCANHTTP, "config table version:%s", conftbl->tableversion);
+            log_o(LOG_RAWCANHTTP, "config table configVersion:%s", conftbl->tableversion);
         }
         else
         {
-            log_e(LOG_RAWCANHTTP, "config table tableversion error!");
+            log_e(LOG_RAWCANHTTP, "config table configVersion error!");
             return -1;
         }
 
         /* Parse config table update time */
-        subroot = cJSON_GetObjectItem(root, "updatetime");
+        subroot = cJSON_GetObjectItem(root, "updateTime");
         if(subroot != NULL)
         {
             strncpy(conftbl->updatetime, subroot->valuestring, CAN_CFG_TBL_TIME_MAX);
-            log_o(LOG_RAWCANHTTP, "config table updatetime:%s", conftbl->updatetime);
+            log_o(LOG_RAWCANHTTP, "config table updateTime:%s", conftbl->updatetime);
         }
         else
         {
-            log_e(LOG_RAWCANHTTP, "config table updatetime error!");
+            log_e(LOG_RAWCANHTTP, "config table updateTime error!");
             return -1;
         }
 
+        pSub = cJSON_GetObjectItem(root, "cycles");
+        if(pSub == NULL)
+        {
+            log_e(LOG_RAWCANHTTP, "config table 'cycles' section doesn't exist!");
+            return -1;
+        }
+
+        ppSub = cJSON_GetArrayItem(pSub, 0);
+        if(ppSub == NULL)
+        {
+            log_e(LOG_RAWCANHTTP, "config table 'cycles' section has no array content!");
+            return -1;
+        }
+        
         /* Parse config table report period */
-        subroot = cJSON_GetObjectItem(root, "reportingcycle");
-        if(subroot != NULL)
+        pSub = cJSON_GetObjectItem(ppSub, "reportCycle");
+        if(pSub != NULL)
         {
-            conftbl->upload_period = subroot->valueint/10;
-            log_o(LOG_RAWCANHTTP, "config table reportingcycle:%d(ms)", conftbl->upload_period*10);
+            uint32_t reportcycle = 0;
+            sscanf(pSub->valuestring, "%u", &reportcycle);
+            if(reportcycle < 5000){
+                log_o(LOG_RAWCANHTTP, " reportCycle is forced to 5000ms as it has minimal restriction.");
+                reportcycle = 5000;
+            }
+            
+            conftbl->upload_period = reportcycle/10;
+            log_o(LOG_RAWCANHTTP, "config table reportCycle:%d(ms)", conftbl->upload_period*10);
         }
         else
         {
-            log_e(LOG_RAWCANHTTP, "config table reportingcycle error!");
+            log_e(LOG_RAWCANHTTP, "config table reportCycle error!");
             return -1;
         }
-
+            
         /* Parse config table can channel data */
-        subroot = cJSON_GetObjectItem(root, "items");
+        subroot = cJSON_GetObjectItem(ppSub, "items");
         if(subroot != NULL)
-        {
+        {            
             conftbl->can_channel_counter = cJSON_GetArraySize(subroot);
             if(conftbl->can_channel_counter <= 0)
             {
@@ -523,7 +561,7 @@ static int Raw_CANmsg_Data_Add_Acquisitiondatetime(cJSON *root, const char *time
         return -1;
     }
 
-    cJSON_AddStringToObject(root, "acquisitiondatetime", time);
+    cJSON_AddStringToObject(root, "collectTime", time);
 
     return 0;
 }
@@ -551,7 +589,7 @@ static int Raw_CANmsg_Data_Add_Tableversion(cJSON *root, const char *version)
         return -1;
     }
 
-    cJSON_AddStringToObject(root, "tableversion", version);
+    cJSON_AddStringToObject(root, "configVersion", version);
 
     return 0;
 }
@@ -565,7 +603,7 @@ static int Raw_CANmsg_Data_Add_Tableversion(cJSON *root, const char *version)
  return:       0              success
                others         failed
  *********************************************************************************/
-static int Raw_CANmsg_Data_Add_Updatetime(cJSON *root, const char *updatetime)
+__attribute__((unused)) static int Raw_CANmsg_Data_Add_Updatetime(cJSON *root, const char *updatetime)
 {
     if(root == NULL)
     {
@@ -579,7 +617,7 @@ static int Raw_CANmsg_Data_Add_Updatetime(cJSON *root, const char *updatetime)
         return -1;
     }
 
-    cJSON_AddStringToObject(root, "updatetime", updatetime);
+    cJSON_AddStringToObject(root, "updateTime", updatetime);
 
     return 0;
 }
@@ -625,12 +663,14 @@ int Raw_CANmsg_Pack_Header_Init(Pack_Info_Structure *pack_info, uint32_t basetim
         return -1;
     }
 
+#if 0
     if(Raw_CANmsg_Data_Add_Updatetime(pack_info->root, pack_info->cfg_tbl_update_time) == -1)
     {
         log_e(LOG_RAWCANHTTP, "Make report package header add config table updatetime error!");
         cJSON_Delete(pack_info->root);
         return -1;
     }
+#endif
 
     // pack_info->pack_base_time = basetime;
     // log_o(LOG_RAWCANHTTP, "Pack basetime:%d", pack_info->pack_base_time);
@@ -677,8 +717,8 @@ int Raw_CANmsg_Data_Add_Canmsg(Pack_Info_Structure *pack_info, uint32_t timeoffs
     Can_ID_To_String(canid, canidstr);
     Can_Data_To_String(candata, 8, candatastr);
 
-    cJSON_AddNumberToObject(msg, "timeoffset", timeoffset);
-    cJSON_AddStringToObject(msg, "canid", canidstr);
+    cJSON_AddNumberToObject(msg, "timeOffset", timeoffset);
+    cJSON_AddStringToObject(msg, "canId", canidstr);
     cJSON_AddStringToObject(msg, "value", candatastr);
 
     cJSON_AddItemToArray(pack_info->item_array, msg);
@@ -725,7 +765,7 @@ int Raw_CANmsg_Data_Pack(Pack_Info_Structure *pack_info, char *databuf)
         return -1;
     }
 
-    // log_o(LOG_RAWCANHTTP, "pack json datalen:%d\ndata:%s", strlen(payload), payload);
+    log_o(LOG_RAWCANHTTP, "packed len:%d data:\n%.512s", strlen(payload), payload);
 
     strcpy(databuf, payload);
 

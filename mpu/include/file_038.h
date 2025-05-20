@@ -32,6 +32,8 @@ bool file_exists(const char *path);
 /* checks whether the block file is exist  */
 bool bfile_exists(const char *path);
 
+bool lfile_exists(const char *path);
+
 /* checks whether the path exist  */
 bool path_exists(const char *path);
 

@@ -26,26 +26,29 @@
 #include "fota_prot.h"
 #include "fota_upgst_dat.h"
 #include "fota_param.h"
+#include "limits.h"
 
 #define PowerDrop_SaveSt_PATH "/mnt/sdcard/fota/PowerDrop_record.txt"
 #define Hmi_priority_filePath "/mnt/sdcard/fota/Hmi_priority.txt"
 int get_hmi_rsp = 0;//得到hmi响应标识
 /**
- * 0x00:M4 light truck pure electric 
- * 0x01:V1 light truck pure electric 
- * 0x04:K1 pure electric 
+ * 0x00:M4_0 light truck pure electric
+ * 0x03:M4_3 light truck hydrogen fuel
+ * 0x01:V1   light truck pure electric 
+ * 0x04:K1   pure electric 
 */
 uint32_t fota_vehi_type = 0x04;
 uint8_t  fota_ota_ui_type = FOTA_OTA_UI_RSV;
 uint8_t  fota_hmi_type_to_tsp = 0xFF;
 
-unsigned char ecu_upgrade_finish_report_ecu_info_flag = 0;
-int tsp_connect_flag = 0;
+unsigned char ecu_upgrade_finish_report_ecu_info_flag = FOTA_DOWN_FILE_TYPE_NONE;
+extern int get_tsp_connect_status(void);
 
 enum
 {
     FOTA_MSG_TEST = MPU_MID_FOTA,
     FOTA_MSG_UPGRADE,
+    FOTA_MSG_UPGRADE_CONTINUE,
     FOTA_MSG_SEND_TASK_IC,
     FOTA_MSG_PRECONDITION_CHECK,
     FOTA_MSG_TEST36,
@@ -60,10 +63,11 @@ typedef struct
 fota_hmi_priority_t fota_hmi_priority;
 extern unsigned long long tm_get_systick(void);
 extern unsigned char tbox_selfupgrade_flag;
-extern unsigned char ecu_upgrade_finish_report_ecu_info_flag;
 //static unsigned char aes_key[16]={0};
 extern int fota_upg_task_expired_check(void);
 extern int fota_upg_task_cancel_chk(void);
+
+extern int rollback_flag;
 
 volatile unsigned char fota_condition_flag[8] = {0x02,0x02,0x02,0x02,0x02,0x02,0x02,0x02};
 volatile unsigned long long g_fota_precondition_flag[8] = {0x00} ;
@@ -82,6 +86,9 @@ int fota_precondition_check(void);
 void check_hmi_priority(void);
 int fota_hmi_brief_info(void);
 unsigned short remoteDiag_get_supply_volt(void);
+
+extern uint8_t fota_vehi_ecu_info_flag;
+extern uint64_t fota_read_vehi_info_time;
  
 unsigned char  fota_skip_pre_test = 0;
 FOTA_STATUS_CAN fota_status_can_manager;
@@ -94,6 +101,8 @@ static pthread_mutex_t fota_status_mtx = PTHREAD_MUTEX_INITIALIZER;
  * [5]:handbradk ON;[6]:engine speed;[7]:KL15 is ON;[8]:battery voltage normal
 */
 volatile unsigned char g_ota_precondition[10] = {2};
+
+unsigned char tbox_upgrade_continue = 0;
 
 extern char *fota_st_str[];
 void fota_hmi_upgrade_status_set(int status)
@@ -180,6 +189,42 @@ static int fota_zip_file_head_id_chk(const char *path)
 	return 0;
 }
 
+int fota_getcwd(char *buf, size_t size)
+{
+    if (buf == NULL || size <= 0)
+    {
+        fota_error("Invalid arguments: buf=%p, size=%d", buf, size);
+        return -1;
+    }
+
+    if (getcwd(buf, size) == NULL)
+    {
+        fota_error("getcwd failed: %s (errno=%d)", strerror(errno), errno);
+        return -1;
+    }
+
+    fota_info("cwd path: %s", buf);
+    return 0;
+}
+
+int fota_chdir(const char *path)
+{
+    if (path == NULL)
+    {
+        fota_error("Invalid argument: path is NULL");
+        return -1;
+    }
+
+    if (chdir(path) != 0)
+    {
+        fota_error("chdir to %s failed: %s (errno=%d)", path, strerror(errno), errno);
+        return -1;
+    }
+
+    fota_info("chdir to %s", path);
+    return 0;
+}
+
 static int fota_unzip_start_task(const char *fzip, fota_t *fota, int *obskeyerr, int (*cb)(int, int))
 {
     char path[256];
@@ -190,7 +235,12 @@ static int fota_unzip_start_task(const char *fzip, fota_t *fota, int *obskeyerr,
 	int ecu_info_is_match = 1;
 	int ecu_tarswver_is_match = 1;
 	foton_ecu_info_t foton_ecu_info[FOTA_MAX_ECU];
+	foton_ecu_info_t tbxinfo;
 	int foton_ecu_info_cnt = 0;
+	char *pstr = NULL;
+	int pidx = 0;
+    char cwd_path[PATH_MAX] = {0};
+
 	sleep(1);
 	if (strlen(fzip) < 5 || strcmp(p, ".zip") != 0)
     {
@@ -207,16 +257,31 @@ static int fota_unzip_start_task(const char *fzip, fota_t *fota, int *obskeyerr,
     else
     {
  #if 1
+		memset((void*)foton_ecu_info, 0, sizeof(foton_ecu_info));
+        memset((void*)&tbxinfo, 0, sizeof(tbxinfo));
+        //1:解密--解压--验签--解压
+        /**
+         * @brief 说明
+         * 0(no pki):ask解密--解压--得到fotareq目录下的升级包信息
+         * 1(is pki):ask解密--解压--得到一个含升级包文件和签名文件的目录--调用pki验签接口使用签名文件对升级包文件验签--
+         *           解压--得到fotareq目录下的升级包信息
+         */
+		int pkg_pki_verify = (!(strncmp((const char *)fota_upg_task.obs_addr.obsurl, "https", 5))) ? 1 : 0;
         strcpy(finv, fzip);
-        strcat(finv, ".inv"); 
-		  //if(1 != InvCipherFile((char *)fzip, aes_key, finv))
-		  if(1 != InvCipherFile((char *)fzip, fota_upg_task.obsask, finv))
-		  {
-             fota_error("file decrypt fail");
-			 fota_file_down_obs_key_err(0x44);
-			 *obskeyerr = 1;
-             res = -1;
-			 return res;
+        strcat(finv, ".inv");
+        system("rm -rf " FOTA_REQ_ROOT);
+        fota_info("rm -rf %s finish", FOTA_REQ_ROOT);
+        system("rm -rf " FOTA_REQ_ROOT_PKI);
+        fota_info("rm -rf %s finish", FOTA_REQ_ROOT_PKI);
+        fota_info("fota pkg_pki_verify:%d", pkg_pki_verify);
+		//if(1 != InvCipherFile((char *)fzip, aes_key, finv))
+		if(1 != InvCipherFile((char *)fzip, fota_upg_task.obsask, finv))
+		{
+			fota_error("file decrypt fail");
+			fota_file_down_obs_key_err(0x44);
+			*obskeyerr = 1;
+			res = -1;
+			return res;
 		}  
         strncpy(path, fzip, p - fzip);
         path[p - fzip] = 0;
@@ -227,21 +292,64 @@ static int fota_unzip_start_task(const char *fzip, fota_t *fota, int *obskeyerr,
 			*obskeyerr = 1;
 			return -1;
 		}
-		 if (miniunz(finv, path) != 0)
+
+		fota_getcwd(cwd_path, sizeof(cwd_path));
+		if (miniunz(finv, pkg_pki_verify ? FOTA_REQ_ROOT_PKI : path) != 0)
         {
 			fota_error("unzip fota file \"%s\" fail", finv);
 			res = -1;
 			fota_upgst_rpt_pkg_not_usable((uint8_t *)"\xFF\x02\x12\xFF\xFF\xFF\xFF", 1);
+            fota_chdir(cwd_path);
 			return res;
 		}
-		  if(fota_load(path, fota) != 0)
-		  {
-			  fota_error("load fota file \"%s\" fail", finv);
-            res =  -1;		
-		    return res;
+        fota_chdir(cwd_path);
+
+		if (pkg_pki_verify == 1) 
+		{
+            char fpkg[256] = {0};
+            if (!fota_pkg_pki_verify(FOTA_REQ_ROOT_PKI, fpkg))
+            {
+                fota_error("fota task pkg pki sign verify succeed");
+				memset(cwd_path, 0 ,sizeof(cwd_path));
+				fota_getcwd(cwd_path, sizeof(cwd_path));
+                if (miniunz(fpkg, path) != 0)
+                {
+                    fota_error("unzip fota file \"%s\" fail", fpkg);
+                    res = -1;
+                    fota_upgst_rpt_pkg_not_usable((uint8_t *)"\xFF\x02\x12\xFF\xFF\xFF\xFF", 1);
+					fota_chdir(cwd_path);
+                    return res;
+                }
+                else
+                {
+					fota_chdir(cwd_path);
+                    fota_info("unzip fota file \"%s\" succeed", fpkg);
+                }
+            }
+            else
+            {
+                fota_error("fota task pkg pki sign verify failed");
+                res = -1;
+                fota_upgst_rpt_pkg_not_usable((uint8_t *)"\xFF\x02\x12\xFF\xFF\xFF\xFF", 1);
+                return res;
+            }			
+		}
+		
+		if(fota_load(path, fota) != 0)
+		{
+			fota_error("load fota file \"%s\" fail", finv);
+			res =  -1;		
+			return res;
         }
+
 		//Read the ECU information once and then compare
-		foton_update_ecu_info();
+		res = foton_update_ecu_info();
+		if (res == 0xA5) // KL15 OFF
+		{
+			fota_error("foton update ecu info end with KL15 OFF");
+			return res;
+		}
+
 		foton_ecu_info_cnt = foton_get_ecu_info(foton_ecu_info, FOTA_MAX_ECU);
 		// ecu_info_is_match = foton_ecu_info_cnt > 0 ? 1 : 0;
 		fota_info("fota get ecu info cnt:%d, fota xml ecu cnt:%d, fota_upg_task.ecucnt:%d",
@@ -249,36 +357,167 @@ static int fota_unzip_start_task(const char *fzip, fota_t *fota, int *obskeyerr,
 		for (i = 0; i < fota->ecu_cnt && ecu_info_is_match && ecu_tarswver_is_match; i++)
 		{
 			ecu_info_is_match = 0;
-			//查找xml和UDS读取的ecu名称，找到后匹配厂商ID、硬件版本号、零部件号
+			ecu_tarswver_is_match = 0;
+
+            if(strcmp((const char*)fota->ecu[i].name, "TBOX") == 0)
+            {
+                if(fota_get_tbox_info((void*)&tbxinfo))
+                {
+                    fota_error("Get tbox info error!!!");
+                }
+                else
+                {
+                    fota_info("fota ecu[%s]'s present!", fota->ecu[i].name);
+                    if (strcmp((const char *)fota->ecu[i].supplyid, (const char *)tbxinfo.supplier))
+                    {
+                        fota_error("fota ecu[%s]'s supplyid is not match. xml:%s, read:%s ", fota->ecu[i].name,fota->ecu[i].supplyid,tbxinfo.supplier);
+                    }
+                    else if (strcmp((const char *)fota->ecu[i].hw_ver, (const char *)tbxinfo.hwver))
+                    {
+                        fota_error("fota ecu[%s]'s hw_ver is not match xml:%s, read:%s ", fota->ecu[i].name,fota->ecu[i].hw_ver, tbxinfo.hwver);
+                    }
+                    else if (strcmp((const char *)fota->ecu[i].partno, (const char *)tbxinfo.partno))
+                    {
+                        fota_error("fota ecu[%s]'s partno is not match xml:%s, read:%s ", fota->ecu[i].name, fota->ecu[i].partno, tbxinfo.partno);
+                    }
+                    else if (strcmp((const char *)fota->ecu[i].src.ver, (const char *)tbxinfo.swver))
+                    {
+                        // if(rollback_flag != 0)
+                        // {
+                        //     ecu_info_is_match = 1;
+                        //     fota_error("fota ecu[%s]'s curswver is not match,but not not support rollback!", fota->ecu[i].name);
+                        // }       
+                        fota_error("fota ecu[%s]'s sw_ver is not match. xml:%s, read:%s ", fota->ecu[i].name, fota->ecu[i].src.ver, tbxinfo.swver);
+                    }
+                    else
+                    {
+                        ecu_info_is_match = 1 << 0 | 1 << 1;
+                    }
+
+                    for (j = 0; j < fota_upg_task.ecucnt; j++)
+                    {
+                        if (!strcmp("TBOX", (const char *)fota_upg_task.ecuinf[j].name))
+                        {
+                            if (strcmp((const char *)fota->ecu[i].tar.ver, (const char *)fota_upg_task.ecuinf[j].tarswver))
+                            {
+                                fota_error("fota ecu[%s]'s tarswver is not match", fota->ecu[i].name);
+                            }
+                            else
+                            {
+                                ecu_tarswver_is_match = 1;
+                            }
+                            break;
+                        }
+                    }
+
+                }
+                
+                continue;
+            }
+
+			// 查找xml和UDS读取的ecu名称，找到后匹配图号、厂商ID、硬件版本号、软件版本号
 			for (j = 0; j < foton_ecu_info_cnt; j++)
 			{
 				if (!strcmp((const char *)fota->ecu[i].name, (const char *)foton_ecu_info[j].name))
 				{
 					fota_info("fota ecu[%s]'s present!", fota->ecu[i].name);
-					if (strcmp((const char *)fota->ecu[i].supplyid, (const char *)foton_ecu_info[j].supplier))
+					if (strcmp((const char *)fota->ecu[i].partno, (const char *)foton_ecu_info[j].partno))
 					{
-						fota_error("fota ecu[%s]'s supplyid is not match", fota->ecu[i].name);
+						fota_error("fota ecu[%s]'s partno is not match.<%s> <%s>", fota->ecu[i].name, fota->ecu[i].partno, foton_ecu_info[j].partno);
 					}
-					else if (strcmp((const char *)fota->ecu[i].hw_ver, (const char *)foton_ecu_info[j].hwver))
+					else if (strcmp((const char *)fota->ecu[i].supplyid, (const char *)foton_ecu_info[j].supplier))
 					{
-						fota_error("fota ecu[%s]'s hw_ver is not match", fota->ecu[i].name);
+						fota_error("fota ecu[%s]'s supplyid is not match.<%s> <%s>", fota->ecu[i].name, fota->ecu[i].supplyid, foton_ecu_info[j].supplier);
 					}
-					else if (strcmp((const char *)fota->ecu[i].partno, (const char *)foton_ecu_info[j].partno))
-					{
-						fota_error("fota ecu[%s]'s partno is not match", fota->ecu[i].name);
-					}
-                    else if (strcmp((const char *)fota->ecu[i].src.ver, (const char *)foton_ecu_info[j].swver))
-                    {
-                        fota_error("fota ecu[%s]'s curswver is not match", fota->ecu[i].name);
-                    }
 					else
 					{
-						ecu_info_is_match = 1;
+						if (strcmp((const char *)fota->ecu[i].hw_ver, (const char *)foton_ecu_info[j].hwver))
+						{
+							fota_error("src.hwver %s, ecu.hwver %s", fota->ecu[i].hw_ver, foton_ecu_info[j].hwver);
+							if ((pstr = strchr((const char *)foton_ecu_info[j].hwver, '*')) != NULL)
+							{
+								pidx = (int)(pstr - foton_ecu_info[j].hwver);
+								if (pidx > 0 && pidx < strlen((const char *)foton_ecu_info[j].hwver))
+								{
+									if (strncmp((const char *)fota->ecu[i].hw_ver, (const char *)foton_ecu_info[j].hwver, pidx) == 0 ||
+										strcmp((const char *)fota->ecu[i].hw_ver, (const char *)foton_ecu_info[j].hwver + pidx + 1) == 0)
+									{
+										fota_error("re-check hwver again success");
+										ecu_info_is_match |= 1 << 0;
+									}
+								}
+								else if (pidx == 0)
+								{
+									if (strcmp((const char *)fota->ecu[i].hw_ver, (const char *)foton_ecu_info[j].hwver + 1) == 0)
+									{
+										fota_error("re-check hwver again success");
+										ecu_info_is_match |= 1 << 0;
+									}
+								}
+							}
+
+							if (!(ecu_info_is_match & (1 << 0)))
+							{
+								fota_error("fota ecu[%s]'s hwver is not match.<%s> <%s>", fota->ecu[i].name, fota->ecu[i].hw_ver, foton_ecu_info[j].hwver);
+							}
+						}
+						else
+						{
+							ecu_info_is_match |= 1 << 0;
+						}
+
+						// 只有在硬件版本号匹配的情况下才继续检查软件版本号
+						if (ecu_info_is_match & (1 << 0))
+						{
+							if (rollback_flag != 0)
+							{
+								ecu_info_is_match |= 1 << 1;
+								fota_error("fota ecu[%s] is not support rollback, no need to check swver", fota->ecu[i].name);
+							}
+							else
+							{
+								if (strcmp((const char *)fota->ecu[i].src.ver, (const char *)foton_ecu_info[j].swver))
+								{
+									fota_error("src.swver %s, ecu.swver %s", fota->ecu[i].src.ver, foton_ecu_info[j].swver);
+									if ((pstr = strchr((const char *)foton_ecu_info[j].swver, '*')) != NULL)
+									{
+										pidx = (int)(pstr - foton_ecu_info[j].swver);
+										if (pidx > 0 && pidx < strlen((const char *)foton_ecu_info[j].swver))
+										{
+											if (strncmp((const char *)fota->ecu[i].src.ver, (const char *)foton_ecu_info[j].swver, pidx) == 0 ||
+												strcmp((const char *)fota->ecu[i].src.ver, (const char *)foton_ecu_info[j].swver + pidx + 1) == 0)
+											{
+												fota_error("re-check swver again success");
+												ecu_info_is_match |= 1 << 1;
+											}
+										}
+										else if (pidx == 0)
+										{
+											if (strcmp((const char *)fota->ecu[i].src.ver, (const char *)foton_ecu_info[j].swver + 1) == 0)
+											{
+												fota_error("re-check swver again success");
+												ecu_info_is_match |= 1 << 1;
+											}
+										}
+									}
+
+									if (ecu_info_is_match != (1 << 0 | 1 << 1))
+									{
+										fota_error("fota ecu[%s]'s swver is not match.<%s> <%s>", fota->ecu[i].name, fota->ecu[i].src.ver, foton_ecu_info[j].swver);
+									}
+								}
+								else
+								{
+									ecu_info_is_match |= 1 << 1;
+								}
+							}
+						}
 					}
 					break;
 				}
 			}
-            //查找xml和平台下发任务的ecu名称，找到后匹配目标软件版本号
+
+            // 查找xml和平台下发任务的ecu名称，找到后匹配目标软件版本号
             ecu_tarswver_is_match = 0;
             for (j = 0; j < fota_upg_task.ecucnt; j++)
             {
@@ -296,13 +535,15 @@ static int fota_unzip_start_task(const char *fzip, fota_t *fota, int *obskeyerr,
                 }
             }
 		}
-		if (!ecu_info_is_match)
+
+		if (ecu_info_is_match != (1 << 0 | 1 << 1))
 		{
 			fota_error("ecu present nums :%d", i);
 			fota_error("there is some unknown ECU");
 			fota_upgst_rpt_pkg_not_usable((uint8_t *)"\xFF\x02\x13\xFF\xFF\xFF\xFF", 1);
 			return -1;
 		}
+
         if (!ecu_tarswver_is_match)
 		{
 			fota_error("ecu present nums :%d", i);
@@ -313,7 +554,6 @@ static int fota_unzip_start_task(const char *fzip, fota_t *fota, int *obskeyerr,
 	}
 	fota_info("successful exit! res:%d", res);
 	return res;
-
 }
 
 /**
@@ -336,6 +576,67 @@ void fota_precondition_status_reset(void)
 	   g_fota_precondition_flag[i] = 0x00;
    }
 
+}
+
+int fota_do_continue(fota_t *fota, int (*cb)(int, int))
+{
+    int res = 0;
+	int total = 0;
+
+    if (fota_load(FOTA_REQ_ROOT, fota) != 0)
+    {
+        fota_error("load fota file \"%s\" fail", FOTA_REQ_ROOT);
+        res = -1;
+        fota_send_hu_upgrade_result_flag = 3;
+        goto exit;
+    }
+    fota->callback = cb;
+
+	/*TBOX继续升级设置升级进度为70%*/
+	fota_info("TBOX upg continue, set progress 70. ");
+	total = fota_upgst_totalprog();
+	fota_info("total progress:%d", total);
+	if (total < 0) total = 0;
+    if (total > 90) total = 90;
+    fota_set_tbox_precent(fota, 70, total);
+	usleep(2*1000*1000);
+
+    //Read the ECU information once and then compare
+	fota_upgst_period_rpt_set(1);
+	fota_info("fota_upgst_period_rpt_set 1");
+    foton_update_ecu_info();
+    res = fota_excute_continue(fota);
+	fota_upgst_period_rpt_set(0);
+	fota_info("fota_upgst_period_rpt_set 0");
+
+exit:
+    if (cb)
+        cb(res ? FOTA_EVENT_ERROR : FOTA_EVENT_FINISH, 0);
+
+    if (res == 0)
+    {
+        // fota_status_can_manager = FOTA_STATUS_UPGRADE_SUCCESS;
+        fota_hmi_upgrade_status_set(FOTA_STATUS_UPGRADE_SUCCESS);
+    }
+    else if (res == -1)
+    {
+        if (fota_send_hu_upgrade_result_flag == 2)
+        {
+            fota_hmi_upgrade_status_set(FOTA_STATUS_ROLLBACK_SUCCESS);
+        }
+        else
+        {
+            fota_hmi_upgrade_status_set(FOTA_STATUS_ROLLBACK_FAIL);
+        }
+    }
+	/*等待升级结果上报后再进行清空上报结构体*/
+	usleep(10*1000*1000);		
+	fota_upgst_data_init();
+    ecu_upgrade_finish_report_ecu_info_flag = FOTA_DOWN_FILE_TYPE_OTA;
+    tbox_selfupgrade_flag = 0;
+    // fota_upgst_errcode_reset();
+
+    return res;
 }
 
 static int fota_do_request(const char *fzip, fota_t *fota, int (*cb)(int, int))
@@ -384,7 +685,7 @@ static int fota_do_request(const char *fzip, fota_t *fota, int (*cb)(int, int))
 				fota_hmi_upgrade_status_set(FOTA_STATUS_ROLLBACK_FAIL);
 			}
 		}
-        ecu_upgrade_finish_report_ecu_info_flag = 1;
+        ecu_upgrade_finish_report_ecu_info_flag = FOTA_DOWN_FILE_TYPE_OTA;
     }
 	// fota_upgst_errcode_reset();
 
@@ -486,6 +787,49 @@ void precondition_not_report(unsigned char code)
 	}
 }
 
+int fota_pre_send_msg_condition_check()
+{
+	int ret = 0;
+	int state = 0;
+	uint64_t tick = tm_get_systick();
+
+	if(fota_skip_pre_test == 1)
+    {
+      return 0;
+    }
+
+    do
+    {
+        state = get_tsp_connect_status();
+        fota_info("tsp connect state: %d", state);
+        if (state == 1)
+        {
+            break;
+        }
+        usleep(100 * 1000);
+    } while (tm_get_systick() - tick <= 10 * 1000);
+
+	if(state != 1)
+	{
+		fota_error("connect tsp failed! flag: %d", state);
+		ret = -1;
+	}	
+
+	if(g_ota_precondition[1] != 1)
+	{
+		fota_error("car speed is not ok!");
+		ret = -1;
+	}
+
+	if(g_ota_precondition[3] != 1)
+	{
+		fota_error("hv status is not ok!");
+		ret = -1;
+	}
+
+	fota_error("pre send msg condition check %s", ret ? "failed" : "success");
+	return ret;
+}
 
 #if 1
 int fota_precondition_check(void)
@@ -522,6 +866,7 @@ int fota_precondition_check(void)
 
    fota_info("fota_precondition_cnt:%d, fota_precondition_start_flag:%d",
 			 fota_precondition_cnt, fota_precondition_start_flag);
+	usleep(1*1000*1000);
    for(i=0;i<fota_precondition_cnt;i++)
    {
      if(g_ota_precondition[fota_precondition_info[i].u8Number] != 1)
@@ -538,7 +883,7 @@ int fota_precondition_check(void)
 //Start to receive accelerator pedal signal sign, whether to wait timeout to be determined
 int fota_brake_auth_upg = 0;
 extern int wait_hmi_flag;
-extern long long statr_send_hmi;
+extern unsigned long long statr_send_hmi;
 
 #if 0
 void fota_precondition_check_time(void)
@@ -582,22 +927,35 @@ static int keep_send_ic(void)
 #endif
 int fota_get_time_test(void)
 {
-    struct tm *ptr;
+    struct tm ptr;
     time_t lt;
-    char str[80]={0};
+    char str[100]={0};
     lt=time(NULL);
-    ptr=localtime(&lt);
-    strftime(str,100,"%a, %e %h %Y",ptr);
-    int hour = ptr->tm_hour;
+    //ptr=localtime(&lt);
+    localtime_r(&lt , &ptr);
+    strftime(str,100,"%a, %e %h %Y",&ptr);
+    int hour = ptr.tm_hour;
     if(hour<8){
         hour = hour+24-8;
     }
     else{
         hour -=8;
     }
-	fota_info("hour:%d min: %d secend:%d",hour,ptr->tm_min,ptr->tm_sec);
+	fota_info("hour:%d min: %d secend:%d",hour,ptr.tm_min,ptr.tm_sec);
 	return 0;
 }
+
+void fota_show_version(void)
+{
+    unsigned char version[64] = {0};
+
+    upg_get_mcu_run_ver(version, sizeof(version));
+	fota_info("MPU version: %s", COM_APP_SYS_VER);
+	fota_info("MCU version: %s", version);
+	fota_info("OTA version: %s", OTA_APP_SYS_VER);
+}
+
+extern int fota_request_start_send_task(const char *fzip, int (*cb)(int, int));
 static int fota_upg_task_need_load = 1;
 static void *fota_main(void)
 {
@@ -655,16 +1013,26 @@ static void *fota_main(void)
 				fota_upg_task_taskst_set(FOTA_TASKST_UPGRADE, 0);
 				fota_do_request(msgdata.fota_root, &fota, msgdata.fota_cb);
                 break;
-				
+            case FOTA_MSG_UPGRADE_CONTINUE:
+                fota_info("get tbox continue upgrade message");
+				fota_do_continue(&fota, msgdata.fota_cb);
+                break;
             case FOTA_MSG_SEND_TASK_IC:
                 fota_info("get send task message: %s", msgdata.fota_root);
 				res = 0;
-				if (0 != fota_unzip_start_task(msgdata.fota_root, &fota, &res, msgdata.fota_cb)) 
+				int ret = fota_unzip_start_task(msgdata.fota_root, &fota, &res, msgdata.fota_cb);
+				if (ret == 0xA5) // KL15 OFF
+				{
+					fota_error("fota pkg vrfy failed, %s", "KL15 OFF");
+					break;
+				}
+				else if (ret != 0) 
 				{
 					fota_error("fota unzip failed, %s", res ? "obs-key error" : "pkg not usable");
 					if (!res)
 					{
 						fota_upgst_rpt_task_end();
+    				    task_file_delete();
 					}
 					break;
 				}
@@ -674,7 +1042,7 @@ static void *fota_main(void)
 					fota_upgst_rpt_pkg_vrfy_suc();
 					//change taskst and save
 					fota_upg_task_taskst_set(FOTA_TASKST_WAIT_ON, 0);
-					fota_info("wait kl15 off ot on, after task down,unzip,and load succeed!");
+					fota_info("wait kl15 off ot on, after task down, unzip and load succeed!");
 				}
 
 				last_ig = 2;
@@ -684,13 +1052,25 @@ static void *fota_main(void)
 					{
 						if (last_ig == 2)
 						{
-							fota_info("wait kl15 off succeed after task down,unzip,and load succeed!");
+							fota_info("wait kl15 off succeed after task down, unzip and load succeed!");
+							fota_upgst_fail_save();
+							fota_log_loop_suspend();
+							fota_sleep = 1;
 						}
 						last_ig = 0;
 					}
 					if((last_ig == 0)&&(fota_get_on_signal()==1))
 					{
-						fota_info("wait kl15 off ot on succeed after task down,unzip,and load succeed!");
+						fota_log_loop_resume();
+						fota_sleep = 0;
+						fota_info("wait kl15 off ot on succeed after task down, unzip and load succeed!");
+						/*等待上ON电前置条件检查*/
+						if(fota_pre_send_msg_condition_check())
+						{
+							fota_error("send msg to hmi precondition failed, don't send msg to hmi");
+							last_ig = 2;
+							continue;
+						}
 						fota_info("start send msg to hmi!");
 						if (hmi_feedback_MsgID == HMI_FEEDBACK_ID_M4_BRAKE || hmi_feedback_MsgID == HMI_FEEDBACK_ID_M4_BRAKE)
 						{
@@ -704,10 +1084,13 @@ static void *fota_main(void)
 						last_ig = 2;
             			break;
 					}
-					if (fota_upg_task_expired_check() == 1 || fota_upg_task_cancel_chk() == 1)
+					if (fota_upg_task_expired_check() == 1 ||
+						fota_upg_task_cancel_chk() == 1 ||
+						fota_upg_task_taskst_get() == FOTA_TASKST_CHK_PRECOND)
 					{
-						break;	
+						break;
 					}
+					usleep(50 * 1000);
 				}
 			 #if 0
 					if(unzip_done_flag != 0)
@@ -720,25 +1103,33 @@ static void *fota_main(void)
 			 #if 1
 			case FOTA_MSG_PRECONDITION_CHECK:
                 fota_info("get test message precondition"); 
-				fota_upg_task_taskst_set(FOTA_TASKST_CHK_PRECOND, 0);
-			    if(1 == fota_precondition_check())//precondition no pass
-		        {
-		            fota_info("FOTA_EVENT_PRECONDITON NO PASS");
-					//fota_status_can_manager = FOTA_STATUS_PRECONDITON_CHECK_FAIL;
-					fota_hmi_upgrade_status_set(FOTA_STATUS_PRECONDITON_CHECK_FAIL);
+				if (fota_load(FOTA_REQ_ROOT, &fota) == 0)
+				{
+					// fota_upg_task_taskst_set(FOTA_TASKST_CHK_PRECOND, 0);
+					if(1 == fota_precondition_check())//precondition no pass
+					{
+						fota_info("FOTA_EVENT_PRECONDITON NO PASS");
+						//fota_status_can_manager = FOTA_STATUS_PRECONDITON_CHECK_FAIL;
+						fota_hmi_upgrade_status_set(FOTA_STATUS_PRECONDITON_CHECK_FAIL);
+						fota_upgst_rpt_cond_not_met();
+						fota_upgst_errcode_reset();
+						
+					} 
+					else//pass
+					{
+						fota_info("FOTA_EVENT_PRECONDITON PASS");
+						//fota_status_can_manager = FOTA_STATUS_PRECONDITON_CHECK_SUCCESS;
+						fota_hmi_upgrade_status_set(FOTA_STATUS_PRECONDITON_CHECK_SUCCESS);
+					}
+				}
+				else
+				{
+					fota_info("FOTA_EVENT_PRECONDITON LOAD FAIL");
+					fota_hmi_upgrade_status_set(FOTA_STATUS_PRECONDITON_CHECK_FAIL);	
 					fota_upgst_rpt_cond_not_met();
 					fota_upgst_errcode_reset();
-					
-		        } 
-				else//pass
-				{
-				    fota_info("FOTA_EVENT_PRECONDITON PASS");
-					//fota_status_can_manager = FOTA_STATUS_PRECONDITON_CHECK_SUCCESS;
-					fota_hmi_upgrade_status_set(FOTA_STATUS_PRECONDITON_CHECK_SUCCESS);
-
-				}
-				
-             break;
+				}	
+             	break;
 			 #endif
             case FOTA_MSG_TEST:
                 fota_info("get test message: %s", msgdata.fota_root);
@@ -746,7 +1137,8 @@ static void *fota_main(void)
                 {
 					int tst_res = 0;
                     fota_show(&fota);
-                    fota_show_bus(&fota);
+                    // fota_show_bus(&fota);
+					fota_show_item(&fota);
 					fota_upgst_errcode_reset();
 					fota_upgst_set_ecu_num(0, fota.ecu_cnt);
 					fota_upgst_rpt_upg_ecu_start();
@@ -776,9 +1168,10 @@ static void *fota_main(void)
 						fota_upgst_rpt_upg_suc();
 					}
 					fota_upgst_rpt_task_end();
+    			    task_file_delete();
 					fota_upgst_data_init();
 					fota_info("fota upg test res(%d) %s", tst_res, tst_res ? "failed" : "succeed");
-					ecu_upgrade_finish_report_ecu_info_flag = 1;
+					ecu_upgrade_finish_report_ecu_info_flag = FOTA_DOWN_FILE_TYPE_OTA;
                 }
                 break;
 		     case MPU_MID_MID_PWDG:
@@ -800,6 +1193,7 @@ static void *fota_main(void)
 							kl15_off_to_on_evt = 1;
 							upg_kl15_off2on_printf = 1;
 							kl15_off_to_on_time = tm_get_systick();
+							fota_show_version();
 						}
 					}
 					kl15_st_last = kl15_st_cur;
@@ -811,26 +1205,44 @@ static void *fota_main(void)
 					uint8_t kl15_st_cur = fota_get_on_signal();
 					info_uptime = (!kl15_st_last && kl15_st_cur) ? tm_get_systick() : (kl15_st_cur ? info_uptime : 0);
 					kl15_st_last = kl15_st_cur;
-					if (info_uptime && (tm_get_systick() > info_uptime + 14 * 1000))
+					if (info_uptime && (tm_get_systick() > info_uptime + 60 * 1000))
 					{
-						fota_info("foton_update_ecu_info start called by kl15 off to on, after 14s");
+						fota_info("foton_update_ecu_info start called by kl15 off to on, after 60s");
 						if (fota_upg_task_taskst_get())
 						{
-							fota_info("foton_update_ecu_info end called by kl15 off to on, taskst:%s",
-									fota_taskst_str_get(-1));
+							if (fota_upg_task_taskst_get() == FOTA_TASKST_DOWN_SUC)
+							{
+								fota_info("continue to pkg vrfy by kl15 off to on, taskst:%s", fota_taskst_str_get(-1));
+								fota_request_start_send_task(FOTA_REQ_FILE, fota_upg_cb);
+							}
+							else
+							{
+								fota_info("foton_update_ecu_info end called by kl15 off to on, taskst:%s", fota_taskst_str_get(-1));
+							}
 						}
 						else
 						{
-							foton_update_ecu_info();
+							fota_read_vehi_info_time = tm_get_systick();
+							if (!foton_update_ecu_info())
+							{
+        	                    fota_vehi_ecu_info_flag = 1;
+							}
 							fota_info("foton_update_ecu_info end called by kl15 off to on");
 						}
                         info_uptime = 0;
 					}
-					if(1 == ecu_upgrade_finish_report_ecu_info_flag)
+					if(ecu_upgrade_finish_report_ecu_info_flag)
 					{
 						foton_update_ecu_info();
-						ecu_upgrade_finish_report_ecu_info_flag = 0;
-						fota_info("foton_update_ecu_info end called by ecu upgrade finish");
+						if(ecu_upgrade_finish_report_ecu_info_flag == FOTA_DOWN_FILE_TYPE_OTA)
+						{
+							fota_info("foton_update_ecu_info end called by ecu upgrade finish");
+						}
+						else if(ecu_upgrade_finish_report_ecu_info_flag == FOTA_DOWN_FILE_TYPE_XML)
+						{
+							fota_info("foton_update_ecu_info end called by carxmlversion upgrade finish");
+						}
+						ecu_upgrade_finish_report_ecu_info_flag = FOTA_DOWN_FILE_TYPE_NONE;
 						fota_vehi_info_rpt_trig("ecu upgrade finish");
 						info_uptime = 0;
 					}
@@ -846,7 +1258,7 @@ static void *fota_main(void)
 					{
 						upg_kl15_off2on_printf = 0;
 						fota_info("fota_taskst:%d tsp_connect_flag:%d mp5upgreqcnt:%d upgcnt:%d",
-								  fota_upg_task_taskst_get(), tsp_connect_flag, fota_upg_task_mp5upgreqcnt_get(),
+								  fota_upg_task_taskst_get(), get_tsp_connect_status(), fota_upg_task_mp5upgreqcnt_get(),
 								  fota_upg_task_upgcnt_get());
 					}
 				}
@@ -854,7 +1266,7 @@ static void *fota_main(void)
 				{
 					kl15_off_to_on_evt = 0;
 					fota_info("fota_taskst:%d tsp_connect_flag:%d mp5upgreqcnt:%d upgcnt:%d",
-							  fota_upg_task_taskst_get(), tsp_connect_flag, fota_upg_task_mp5upgreqcnt_get(),
+							  fota_upg_task_taskst_get(), get_tsp_connect_status(), fota_upg_task_mp5upgreqcnt_get(),
 							  fota_upg_task_upgcnt_get());
 					fota_error("kl15 off to on 60s timeout but not send msg to hmi");
 				}
@@ -862,12 +1274,18 @@ static void *fota_main(void)
 				{
 					kl15_off_to_on_evt = 0;
 				}
+                if (get_tsp_connect_status() == 1 && tbox_upgrade_continue && tbox_selfupgrade_flag && fota_get_on_signal())
+                {
+					fota_info("tbox upgrade continue");
+                    tbox_upgrade_continue = 0;
+                    fota_hmi_upgrade_status_set(FOTA_STATUS_UPGRADE_CONTINUE);
+                }
 				/**
 				 * 升级重试：包含初次升级，以及初次升级失败后的3次大循环
 				 * 初次升级：重新上ON后一直未授权，IC需要一直发送，MP5只发送3次（MP5能主动查询是否有升级任务）
 				 * 3次大循环：初次升级失败后，可以最多尝试3次升级请求，3次都升级失败则任务结束并删除
 				 */
-				if (tsp_connect_flag == 1 && kl15_off_to_on_evt &&
+				if (get_tsp_connect_status() == 1 && kl15_off_to_on_evt &&
 					fota_upg_task_taskst_get() >= FOTA_TASKST_WAIT_ON &&
 					(fota_ota_ui_type == FOTA_OTA_UI_IC ||
 					(fota_ota_ui_type == FOTA_OTA_UI_MP5 && fota_upg_task_mp5upgreqcnt_get() < 3)))
@@ -881,6 +1299,7 @@ static void *fota_main(void)
 						fota_error("fota load fail for task xml, when cold start");
 						fota_error("fota task pkg not usable, when cold start");
 						fota_upgst_rpt_task_end();
+				        task_file_delete();
 					}
 					else
 					{
@@ -889,12 +1308,27 @@ static void *fota_main(void)
 							fota_upg_task_need_load = 0;
 							fota_info("fota load succeed, when cold start");
 						}
-						fota_request_start_task_to_ic(&fota);
-						if(fota_ota_ui_type == FOTA_OTA_UI_MP5)
-						{
-							fota_upg_task_mp5upgreqcnt_add(1);
-							fota_para_recv_save(0);
-						}
+                        if (tbox_selfupgrade_flag)
+                        {
+							// fota_info("tbox selfupgrade flag");
+                            // fota_hmi_upgrade_status_set(FOTA_STATUS_UPGRADE_CONTINUE);
+                        }
+                        else
+                        {
+							if(!fota_pre_send_msg_condition_check())
+							{
+								fota_request_start_task_to_ic(&fota);
+								if(fota_ota_ui_type == FOTA_OTA_UI_MP5)
+                            	{
+                                	fota_upg_task_mp5upgreqcnt_add(1);
+                                	fota_para_recv_save(0);
+                            	}
+							}
+							else
+							{
+								fota_error("send msg to hmi precondition failed, don't send msg to hmi");
+							}
+                        }
 					}
 				}
 				
@@ -952,6 +1386,34 @@ int fota_request_start_send_task(const char *fzip, int (*cb)(int, int))
     }
 
     return 0;    
+}
+
+int fota_request_again(const char *fzip, int (*cb)(int, int))
+{
+    TCOM_MSG_HEADER msg;
+    fota_msg_t fota_msg;
+
+    msg.msgid    = FOTA_MSG_UPGRADE_CONTINUE;
+    msg.msglen   = sizeof(fota_msg);
+    msg.sender   = MPU_MID_FOTA;
+    msg.receiver = MPU_MID_FOTA;
+
+    if (strlen(fzip) >= sizeof(fota_msg.fota_root))
+    {
+        fota_error("file name \"%s\" is too long", fzip);
+        return -1;
+    }
+
+    strcpy(fota_msg.fota_root, fzip);
+    fota_msg.fota_cb = cb;
+
+    if (tcom_send_msg(&msg, &fota_msg) != 0)
+    {
+        fota_error("send tcom message fail");
+        return -1;
+    }
+
+    return 0;
 }
 
 int fota_request(const char *fzip, int (*cb)(int, int))
@@ -1317,16 +1779,16 @@ static void fota_hmi_support_parse_m4(CAN_MSG *canmsg)
 	{
 		fota_hmi_priority.IC_Support_hmi = (canmsg->Data[7] >> 7) & 0x01;
 	}
-	//VDR
-	else if (HMI_SPRT_ID_M4_VDR == canmsg->msgid)
-	{
-		fota_hmi_priority.VDR_Support_hmi = canmsg->Data[0] & 0x01;
-	}
-	//ACC pedal
-	else if (HMI_SPRT_ID_M4_BRAKE == canmsg->msgid)
-	{
-		fota_hmi_priority.brake_Support_hmi = 1;
-	}
+	// //VDR
+	// else if (HMI_SPRT_ID_M4_VDR == canmsg->msgid)
+	// {
+	// 	fota_hmi_priority.VDR_Support_hmi = canmsg->Data[0] & 0x01;
+	// }
+	// //ACC pedal
+	// else if (HMI_SPRT_ID_M4_BRAKE == canmsg->msgid)
+	// {
+	// 	fota_hmi_priority.brake_Support_hmi = 1;
+	// }
 }
 
 static void fota_hmi_support_parse_k1_v1(CAN_MSG *canmsg)
@@ -1341,16 +1803,16 @@ static void fota_hmi_support_parse_k1_v1(CAN_MSG *canmsg)
 	{
 		fota_hmi_priority.IC_Support_hmi = canmsg->Data[0] & 0x01;
 	}
-	//VDR
-	else if (HMI_SPRT_ID_K1V1_VDR == canmsg->msgid)
-	{
-		fota_hmi_priority.VDR_Support_hmi = canmsg->Data[0] & 0x01;
-	}
-	//ACC pedal
-	else if (HMI_SPRT_ID_K1V1_BRAKE == canmsg->msgid)
-	{
-		fota_hmi_priority.brake_Support_hmi = 1;
-	}
+	// //VDR
+	// else if (HMI_SPRT_ID_K1V1_VDR == canmsg->msgid)
+	// {
+	// 	fota_hmi_priority.VDR_Support_hmi = canmsg->Data[0] & 0x01;
+	// }
+	// //ACC pedal
+	// else if (HMI_SPRT_ID_K1V1_BRAKE == canmsg->msgid)
+	// {
+	// 	fota_hmi_priority.brake_Support_hmi = 1;
+	// }
 }
 
 static int fota_can_callback(unsigned int event, unsigned int arg1, unsigned int arg2)
@@ -1369,20 +1831,20 @@ static int fota_can_callback(unsigned int event, unsigned int arg1, unsigned int
 			idx = 0;
 			if (canmsg[i].type == 'C')
 			{
-				if (fota_vehi_type == 0x00)
+				if (fota_vehi_type == 0x00 || fota_vehi_type == 0x03)
 				{
-					idx = fota_precond_parse_m4(&car_precond, canmsg);
-					fota_hmi_support_parse_m4(canmsg);
+					idx = fota_precond_parse_m4(&car_precond, &canmsg[i]);
+					fota_hmi_support_parse_m4(&canmsg[i]);
 				}
 				else if (fota_vehi_type == 0x01 || fota_vehi_type == 0x04)
 				{
-					idx = fota_precond_parse_k1_v1(&car_precond, canmsg);
-					fota_hmi_support_parse_k1_v1(canmsg);
+					idx = fota_precond_parse_k1_v1(&car_precond, &canmsg[i]);
+					fota_hmi_support_parse_k1_v1(&canmsg[i]);
 				}
 				else
 				{
-					idx = fota_precond_parse_k1_v1(&car_precond, canmsg);
-					fota_hmi_support_parse_k1_v1(canmsg);
+					idx = fota_precond_parse_k1_v1(&car_precond, &canmsg[i]);
+					fota_hmi_support_parse_k1_v1(&canmsg[i]);
 				}
 				for (k = 1; k <= 5; k++)
 				{
@@ -1403,6 +1865,14 @@ static int fota_can_callback(unsigned int event, unsigned int arg1, unsigned int
 								g_ota_precondition[k] = 0;
 								fota_error("%s no pass", precond_name[k]);
 							}
+						}
+					}
+					/*大循环重试升级时未收到的前置条件报文信号默认满足*/
+					else
+					{
+						if(fota_upg_task_upgcnt_get() > 0)
+						{
+							g_ota_precondition[k] = 1;
 						}
 					}
 				}
@@ -1431,7 +1901,15 @@ static int fota_hmican_callback(unsigned int event, unsigned int arg1, unsigned 
 				{
 					if (canmsg[i].Data[1])
 					{
-						fota_info("start brake for hmi upg!");
+						static uint64_t lastPrintTime = 0;
+						uint64_t currentTime = tm_get_systick();
+
+						if (currentTime >= lastPrintTime + 5000)
+						{
+							fota_info("start brake for hmi upg!");
+							lastPrintTime = currentTime;
+						}
+						
 						if (fota_brake_auth_upg == 1)
 						{
 							// fota_hmi_upgrade_status_set(FOTA_STATUS_REQ_ACK);
@@ -1483,8 +1961,8 @@ static int fota_hmican_callback(unsigned int event, unsigned int arg1, unsigned 
 							else if (HMI_OTA_CommandFeedbackByUI == 0x03 && HMI_WRONG_FLAG != 0x03)
 							{
 								fota_error("zd ic get msg");
-								get_hmi_rsp = 1;
-								wait_hmi_flag = 0;
+								// get_hmi_rsp = 1;
+								// wait_hmi_flag = 0;
 							}
 							else if (HMI_OTA_CommandFeedbackByUI == 0x03 && HMI_WRONG_FLAG == 0x03)
 							{
@@ -1532,6 +2010,8 @@ static int fota_hmican_callback(unsigned int event, unsigned int arg1, unsigned 
 							break;
 						case FOTA_STATUS_UPGRADE_START:
 							break;
+                        case FOTA_STATUS_UPGRADE_CONTINUE:
+                            break;
 						case FOTA_STATUS_UPGRADE_SUCCESS:
 							break;
 						case FOTA_STATUS_ROLLBACK_SUCCESS:
@@ -1666,7 +2146,7 @@ int fota_precond_test(int argc, const char **argv)
 {
     int tmp = 0;
 
-    if (argc != 1 || sscanf(argv[0], "%u", &tmp) != 1)
+    if (argc != 1 || sscanf(argv[0], "%u", (unsigned int*)&tmp) != 1)
     {
         shellprintf(" usage: precondtst <flag>\r\n");
         return -1;
@@ -1682,28 +2162,28 @@ void fota_hmi_feedback_msgid_set(const char *func)
 	fota_info("called by %s", func);
 	if (fota_hmi_priority.result & 0x01) // MP5
 	{
-		hmi_feedback_MsgID = fota_vehi_type == 0 ? HMI_FEEDBACK_ID_M4_MP5 : HMI_FEEDBACK_ID_K1V1_MP5;
+		hmi_feedback_MsgID = (fota_vehi_type == 0x00 || fota_vehi_type == 0x03) ? HMI_FEEDBACK_ID_M4_MP5 : HMI_FEEDBACK_ID_K1V1_MP5;
 		fota_info("set hmi_feedback_MsgID is MP5[%#x]", hmi_feedback_MsgID);
 		fota_ota_ui_type = FOTA_OTA_UI_MP5;
 		fota_hmi_type_to_tsp = FOTA_HMI2TSP_MP5;
 	}
 	else if (fota_hmi_priority.result & 0x02) // IC
 	{
-		hmi_feedback_MsgID = fota_vehi_type == 0 ? HMI_FEEDBACK_ID_M4_IC : HMI_FEEDBACK_ID_K1V1_IC;
+		hmi_feedback_MsgID = (fota_vehi_type == 0x00 || fota_vehi_type == 0x03) ? HMI_FEEDBACK_ID_M4_IC : HMI_FEEDBACK_ID_K1V1_IC;
 		fota_info("set hmi_feedback_MsgID is IC[%#x]", hmi_feedback_MsgID);
 		fota_ota_ui_type = FOTA_OTA_UI_IC;
 		fota_hmi_type_to_tsp = FOTA_HMI2TSP_IC;
 	}
 	else if (fota_hmi_priority.result & 0x04) //VDR
 	{
-		hmi_feedback_MsgID = fota_vehi_type == 0 ? HMI_FEEDBACK_ID_M4_VDR : HMI_FEEDBACK_ID_K1V1_VDR;
+		hmi_feedback_MsgID = (fota_vehi_type == 0x00 || fota_vehi_type == 0x03) ? HMI_FEEDBACK_ID_M4_VDR : HMI_FEEDBACK_ID_K1V1_VDR;
 		fota_info("set hmi_feedback_MsgID is VDR[%#x]", hmi_feedback_MsgID);
 		fota_ota_ui_type = FOTA_OTA_UI_VDR;
 		fota_hmi_type_to_tsp = FOTA_HMI2TSP_VDR;
 	}
 	else if (fota_hmi_priority.result == 0x08)
 	{
-		hmi_feedback_MsgID = fota_vehi_type == 0 ? HMI_FEEDBACK_ID_M4_BRAKE : HMI_FEEDBACK_ID_K1V1_BRAKE;
+		hmi_feedback_MsgID = (fota_vehi_type == 0x00 || fota_vehi_type == 0x03) ? HMI_FEEDBACK_ID_M4_BRAKE : HMI_FEEDBACK_ID_K1V1_BRAKE;
 		fota_info("set hmi_feedback_MsgID is BRAKE[%#x]", hmi_feedback_MsgID);
 		fota_ota_ui_type = FOTA_OTA_UI_RSV;
 		fota_hmi_type_to_tsp = FOTA_HMI2TSP_ACCPEDAL;
@@ -1714,7 +2194,7 @@ void fota_hmi_feedback_msgid_set(const char *func)
 		hmi_feedback_MsgID = 0xFF;
 		fota_info("set hmi_feedback_MsgID is UNK[%#x]", hmi_feedback_MsgID);
 		fota_ota_ui_type = FOTA_OTA_UI_RSV;
-		fota_hmi_type_to_tsp = FOTA_HMI2TSP_RSV;
+		fota_hmi_type_to_tsp = FOTA_HMI2TSP_NOHMO;
 	}
 }
 
@@ -1747,7 +2227,7 @@ int fota_task_exists_test_set(int argc, const char **argv)
 
 int fota_hmi_brief_info(void)
 {
-    fota_info("fota_vehi_type:%d\r\n", fota_vehi_type);
+    fota_info("fota_vehi_type:0x%X\r\n", fota_vehi_type);
     fota_info("hmi result    :%#x(0x01[MP5] | 0x02[IC] | 0x04[VDR] | 0x08[BRAKE] | 0x10[UNK])\r\n", fota_hmi_priority.result);
     fota_info("hmi_fb_msgid  :%#x\r\n", hmi_feedback_MsgID);
     fota_info("ota_ui_type   :%d(0:IC,1:MP5,2:VDR,3:rsv)\r\n", fota_ota_ui_type);
@@ -1755,32 +2235,135 @@ int fota_hmi_brief_info(void)
     return 0;
 }
 
+int fota_hmi_priority_file_delete(int argc, const char** argv)
+{
+	file_delete(Hmi_priority_filePath);
+	file_delete(FOTA_HMI_PRI_FILE);
+	shellprintf("delete hmi priority file. ");
+
+	return 0;
+}
+
+int fota_main_show_version(int argc, const char** argv)
+{
+	shellprintf("--------------------------------------------------------start--------------------------------------------------------\r\n");
+	fota_show_version();
+	shellprintf("---------------------------------------------------------end---------------------------------------------------------\r\n");
+	
+	return 0;
+}
+
+int fota_parse_xml_test(int argc, const char **argv)
+{
+	int ret = 0, i = 0;
+	item_info_t item_info[FOTA_MAX_ECU];
+	memset(item_info, 0, sizeof(item_info));
+
+	if (argc != 0)
+	{
+		shellprintf("usage: xmltst\r\n");
+		return -1;
+	}
+
+	ret = fota_load_fota_bus(item_info);
+	if (ret)
+	{
+		fota_error("load: \"%s\" failed", argv[0]);
+	}
+	else
+	{
+		for (i = 0; i < FOTA_MAX_ECU && item_info[i].port; i++)
+		{
+        	shellprintf(" ITEM[%d]\r\n", i + 1);
+			shellprintf("     pid          : %X\r\n", item_info[i].pid);
+			shellprintf("     rid          : %X\r\n", item_info[i].rid);
+			shellprintf("     fid          : %X\r\n", item_info[i].fid);
+			shellprintf("     port         : %d\r\n", item_info[i].port);
+			shellprintf("     partno_did   : %X\r\n", item_info[i].partno_did);
+			shellprintf("     name_did     : %X\r\n", item_info[i].name_did);
+			shellprintf("     supply_did   : %X\r\n", item_info[i].supply_did);
+			shellprintf("     system_hw_did: %X\r\n", item_info[i].system_hw_did);
+			shellprintf("     vendor_hw_did: %X\r\n", item_info[i].vendor_hw_did);
+			shellprintf("     system_sw_did: %X\r\n", item_info[i].system_sw_did);
+			shellprintf("     vendor_sw_did: %X\r\n", item_info[i].vendor_sw_did);
+		}
+	}
+	return ret;
+}
+
 int fota_hmi_info(int argc, const char **argv)
 {
-	shellprintf("fota_vehi_type:%d\r\n", 0xFF);
+	shellprintf("fota_vehi_type:0x%X\r\n", fota_vehi_type);
 	shellprintf("MP5_sprt_hmi  :%d\r\n", fota_hmi_priority.MP5_Support_hmi);
 	shellprintf("IC_sprt_hmi   :%d\r\n", fota_hmi_priority.IC_Support_hmi);
 	shellprintf("VDR_sprt_hmi  :%d\r\n", fota_hmi_priority.VDR_Support_hmi);
 	shellprintf("BRK_sprt_hmi  :%d\r\n", fota_hmi_priority.brake_Support_hmi);
 	shellprintf("result        :%#x(0x01[MP5] | 0x02[IC] | 0x04[VDR] | 0x08[BRAKE] | 0x10[UNK])\r\n", fota_hmi_priority.result);
-	shellprintf("id_req        :%#x\r\n", fota_vehi_type == 0 ? HMI_TBOX_OTA_ID_M4 : HMI_TBOX_OTA_ID_K1V1);
-	shellprintf("id_fb_mp5     :%#x\r\n", fota_vehi_type == 0 ? HMI_FEEDBACK_ID_M4_MP5 : HMI_FEEDBACK_ID_K1V1_MP5);
-	shellprintf("id_fb_ic      :%#x\r\n", fota_vehi_type == 0 ? HMI_FEEDBACK_ID_M4_IC : HMI_FEEDBACK_ID_K1V1_IC);
-	shellprintf("id_fb_vdr     :%#x\r\n", fota_vehi_type == 0 ? HMI_FEEDBACK_ID_M4_VDR : HMI_FEEDBACK_ID_K1V1_VDR);
-	shellprintf("id_fb_brk     :%#x\r\n", fota_vehi_type == 0 ? HMI_FEEDBACK_ID_M4_BRAKE : HMI_FEEDBACK_ID_K1V1_BRAKE);
+	shellprintf("id_req        :%#x\r\n", (fota_vehi_type == 0x00 || fota_vehi_type == 0x03) ? HMI_TBOX_OTA_ID_M4 : HMI_TBOX_OTA_ID_K1V1);
+	shellprintf("id_fb_mp5     :%#x\r\n", (fota_vehi_type == 0x00 || fota_vehi_type == 0x03) ? HMI_FEEDBACK_ID_M4_MP5 : HMI_FEEDBACK_ID_K1V1_MP5);
+	shellprintf("id_fb_ic      :%#x\r\n", (fota_vehi_type == 0x00 || fota_vehi_type == 0x03) ? HMI_FEEDBACK_ID_M4_IC : HMI_FEEDBACK_ID_K1V1_IC);
+	shellprintf("id_fb_vdr     :%#x\r\n", (fota_vehi_type == 0x00 || fota_vehi_type == 0x03) ? HMI_FEEDBACK_ID_M4_VDR : HMI_FEEDBACK_ID_K1V1_VDR);
+	shellprintf("id_fb_brk     :%#x\r\n", (fota_vehi_type == 0x00 || fota_vehi_type == 0x03) ? HMI_FEEDBACK_ID_M4_BRAKE : HMI_FEEDBACK_ID_K1V1_BRAKE);
 	shellprintf("id_fb_unk     :%#x\r\n", 0xFF);
 	shellprintf("hmi_fb_msgid  :%#x\r\n", hmi_feedback_MsgID);
 	shellprintf("ota_ui_type   :%d(0:IC,1:MP5,2:VDR,3:no HMI)\r\n", fota_ota_ui_type);
 	shellprintf("hmi_to_tsp    :%d(0:VDR,1:IC,2:MP5,3:no HMI,4..0xff:rsv)\r\n", fota_hmi_type_to_tsp);
 	shellprintf("\r\n");
 
-	shellprintf("hmi support parse   MP5, canid:%#8x\r\n", fota_vehi_type == 0 ? HMI_SPRT_ID_M4_MP5 : HMI_SPRT_ID_K1V1_MP5);
-	shellprintf("hmi support parse    IC, canid:%#8x\r\n", fota_vehi_type == 0 ? HMI_SPRT_ID_M4_IC : HMI_SPRT_ID_K1V1_IC);
-	shellprintf("hmi support parse   VDR, canid:%#8x\r\n", fota_vehi_type == 0 ? HMI_SPRT_ID_M4_VDR : HMI_SPRT_ID_K1V1_VDR);
-	shellprintf("hmi support parse   BRK, canid:%#8x\r\n", fota_vehi_type == 0 ? HMI_SPRT_ID_M4_BRAKE : HMI_SPRT_ID_K1V1_BRAKE);
+	shellprintf("hmi support parse   MP5, canid:%#8x\r\n", (fota_vehi_type == 0x00 || fota_vehi_type == 0x03) ? HMI_SPRT_ID_M4_MP5 : HMI_SPRT_ID_K1V1_MP5);
+	shellprintf("hmi support parse    IC, canid:%#8x\r\n", (fota_vehi_type == 0x00 || fota_vehi_type == 0x03) ? HMI_SPRT_ID_M4_IC : HMI_SPRT_ID_K1V1_IC);
+	shellprintf("hmi support parse   VDR, canid:%#8x\r\n", (fota_vehi_type == 0x00 || fota_vehi_type == 0x03) ? HMI_SPRT_ID_M4_VDR : HMI_SPRT_ID_K1V1_VDR);
+	shellprintf("hmi support parse   BRK, canid:%#8x\r\n", (fota_vehi_type == 0x00 || fota_vehi_type == 0x03) ? HMI_SPRT_ID_M4_BRAKE : HMI_SPRT_ID_K1V1_BRAKE);
 	shellprintf("\r\n");
 
 	return 0;
+}
+
+
+int fota_shell_hmi_auth(int argc, const char **argv)
+{
+
+    if(argc < 1)
+    {
+        shellprintf("Para error! Usage: hmiauth <0/1>");
+        return -1;
+    }
+
+    int cmd = argv[0][0] - '0';
+
+    if (cmd == 0x01) // 1:accpt
+    {
+        shellprintf("shell ic accpt request\n");
+        fota_upgst_rpt_hmi_confirm();
+        get_hmi_rsp = 1;
+        wait_hmi_flag = 0;
+        fota_hmi_upgrade_status_set(FOTA_STATUS_REQ_ACK);
+    }
+    else if (cmd == 0x00)
+    {
+        shellprintf("shell ic disaccpt request\n");
+        fota_hmi_upgrade_status_set(FOTA_STATUS_REQ_NACK);
+        fota_upgst_rpt_hmi_refused();
+        get_hmi_rsp = 1;
+        wait_hmi_flag = 0;
+    }
+    else
+    {
+        shellprintf("Unknown cmd: %d ,%s\n", cmd, argv[0]);
+    }
+
+    return 0;
+}
+
+int fota_shell_task_end(int argc, const char** argv)
+{
+    extern void fota_upgst_rpt_task_end(void);
+    shellprintf("Shell end fota task!!!\n");
+	task_file_delete();
+    fota_upgst_rpt_task_end();
+	// fota_upgst_rpt_tsp_cancel();
+	fota_upgst_data_init();
+    return 0;
 }
 
 static int fota_task_dir_chk_mk(void)
@@ -1798,9 +2381,19 @@ static int fota_task_dir_chk_mk(void)
 			fota_info("dir(%s) created succeed", FOTA_TASK_DIR);
 		}
 	}
-	else
+
+	if (!dir_exists(FOTA_BACK_DIR))
 	{
-		// fota_info("dir(%s) already exists.", FOTA_TASK_DIR);
+		int ret = 0;
+		ret = dir_make_path(FOTA_BACK_DIR, S_IRUSR | S_IWUSR | S_IXUSR, 0);
+		if (0 != ret)
+		{
+			fota_error("dir(%s) created failed, ret:%d", FOTA_BACK_DIR, ret);
+		}
+		else
+		{
+			fota_info("dir(%s) created succeed", FOTA_BACK_DIR);
+		}
 	}
 
 	return 0;
@@ -1848,8 +2441,27 @@ int fota_init(int phase)
 			}
 			else
 			{
-				hmi_check_st = 1; // force check priority
-				fota_error("%s not exist", Hmi_priority_filePath);
+				if(file_exists(FOTA_HMI_PRI_FILE))
+				{
+					len = sizeof(fota_hmi_priority.result);
+					ret = file_read(FOTA_HMI_PRI_FILE, (unsigned char *)&(fota_hmi_priority.result), &len);
+					if (ret != 0)
+					{
+						fota_hmi_priority.result = 0;
+						fota_error("read backup priority file fail");
+						hmi_check_st = 1;
+					}
+					else
+					{
+						hmi_priority_checkover = 1;
+						fota_error("read backup priority file succeed, result:%d", fota_hmi_priority.result);
+					}
+				}
+				else
+				{
+					hmi_check_st = 1; // force check priority
+					fota_error("%s not exist", Hmi_priority_filePath);
+				}
 			}
 			fota_hmi_priority.result = hmi_check_st == 1 ? 0x02 : fota_hmi_priority.result;
 			fota_hmi_feedback_msgid_set(__FUNCTION__);
@@ -1876,6 +2488,11 @@ int fota_init(int phase)
 			ret |= shell_cmd_register("loglpcnt", fota_log_loop_test_cnt,  "set fota log loop test cnt");
 			ret |= shell_cmd_register("tasktstset", fota_task_exists_test_set,  "fota_task_exists_test_flag set");
 			ret |= shell_cmd_register("hmiinfo", fota_hmi_info,  "hmi information show");
+			ret |= shell_cmd_register("hmiauth", fota_shell_hmi_auth, "set hmi update auth");
+        	ret |= shell_cmd_register("otaend", fota_shell_task_end, "set ota task end, send to tsp");
+			ret |= shell_cmd_register("hmifiledelete", fota_hmi_priority_file_delete, "delete hmi priority file");
+			ret |= shell_cmd_register("otaver", fota_main_show_version, "show ota version");
+			ret |= shell_cmd_register("xmlparse", fota_parse_xml_test, "parse xml");
 			//ret |= shell_cmd_register("test_dir_rm_file", test_dir_rm_file,  "get foton ECU information");
 			//ret |= shell_cmd_register("test_eol_file", test_eol_file,  "get foton ECU information");
 			//ret |= shell_cmd_register("test_hu_fota_printf", test_hu_fota_printf,  "test");
@@ -2041,6 +2658,21 @@ unsigned char check_powerdrop_st(void)
 	}
 }
 
+void hmi_priority_file_backup(void)
+{
+	if(file_exists(FOTA_HMI_PRI_FILE))
+	{
+		file_delete(FOTA_HMI_PRI_FILE);
+	}
+
+	if(file_copy(Hmi_priority_filePath,FOTA_HMI_PRI_FILE))
+	{
+		fota_error("hmi priority file backup failed");
+	}
+}
+
+extern int get_vin_write_flag(void);
+extern void set_vin_write_flag(bool flag);
 void check_hmi_priority(void)
 {
 	static unsigned char cnt=0,ret=0,last_on_st=0;
@@ -2059,8 +2691,8 @@ void check_hmi_priority(void)
 		if (hmi_check_st)
 		{
 			fota_info("hmi priority abort because kl15 on to off");
-			fota_info("powerdrop_st:%d, power_vol:%d, power_drop2on_chk_cnt:%d, hmi_check_st:%d",
-					  ret, power_vol, power_drop2on_chk_cnt, hmi_check_st);
+			fota_info("powerdrop_st:%d, power_vol:%d, power_drop2on_chk_cnt:%d, vin_write_flag:%d, hmi_check_st:%d",
+					  ret, power_vol, power_drop2on_chk_cnt, get_vin_write_flag(), hmi_check_st);
 		}
 		fota_info("kl15 on to off! power_drop2on_chk_cnt:%d", power_drop2on_chk_cnt);
 		power_drop2on_chk_cnt = 0;
@@ -2076,9 +2708,9 @@ void check_hmi_priority(void)
 		{
 			power_drop2on_chk_cnt--;
 			power_vol = dev_get_power_voltage();
-			fota_info("kl15 off to on! powerdrop_st:%d, power_vol:%d, power_drop2on_chk_cnt:%d",
-					  ret, power_vol, power_drop2on_chk_cnt);
-			if (ret == 1 && power_vol >= 11500) //powerdroped and power on
+			fota_info("kl15 off to on! powerdrop_st:%d, power_vol:%d, power_drop2on_chk_cnt:%d, vin_write_flag:%d",
+					  ret, power_vol, power_drop2on_chk_cnt, get_vin_write_flag());
+			if ((ret == 1 && power_vol >= 11500) || get_vin_write_flag() == true) //powerdroped and power on or vin write
 			{
 				fota_info("hmi check requirement ok,wait 30s!");
 				hmi_check_st = 1;
@@ -2123,14 +2755,15 @@ void check_hmi_priority(void)
 				{
 					fota_hmi_priority.result = 0x02;
 				}
-				else if (fota_hmi_priority.VDR_Support_hmi)
-				{
-					fota_hmi_priority.result = 0x04;
-				}
-				else if(fota_hmi_priority.brake_Support_hmi)
-				{
-					fota_hmi_priority.result = 0x08;
-				}
+				/*不再上报刹车油门及部标机标定结果*/
+				// else if (fota_hmi_priority.VDR_Support_hmi)
+				// {
+				// 	fota_hmi_priority.result = 0x04;
+				// }
+				// else if(fota_hmi_priority.brake_Support_hmi)
+				// {
+				// 	fota_hmi_priority.result = 0x08;
+				// }
 				else
 				{
 					fota_hmi_priority.result = 0x10;
@@ -2144,7 +2777,9 @@ void check_hmi_priority(void)
 				{
 					fota_error("write priority fail");
 				}
+				hmi_priority_file_backup();
 				hmi_check_st=0;
+				set_vin_write_flag(false);
 				file_delete(PowerDrop_SaveSt_PATH);
 			}
 		}

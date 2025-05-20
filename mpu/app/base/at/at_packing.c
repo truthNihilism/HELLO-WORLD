@@ -13,6 +13,7 @@
 #include "com_app_def.h"
 #include "at_data.h"
 #include "at_packing.h"
+#include "dev_api.h"
 
 /******************************************************************
  function:     at_atd
@@ -58,6 +59,74 @@ void at_chup(AT_CMD_T *at)
     at->len = strlen(at->str);
 }
 
+
+/******************************************************************
+ function:	   at_vts
+ description:  pack VTS cmd
+ input: 	   AT_CMD_T* at,
+ output:	   none
+ return:	   none
+ ******************************************************************/
+void at_vts(AT_CMD_T *at,char* num)
+{
+	snprintf((char *) at->str, AT_CMD_SIZE_MAX, "%s=\"%s\"\r\n", at_map[AT_VTS].name, num);
+	at->id = AT_VTS;
+	at->len = strlen(at->str);
+}
+
+/******************************************************************
+ function:     at_chld
+ description:  pack ATD cmd
+ input:        AT_CMD_T* at,
+ unsigned char* num
+ output:       none
+ return:       none
+ ******************************************************************/
+void at_chld(AT_CMD_T *at, unsigned char op, int call_no)
+{
+    /* ATD10086; */
+
+	switch (op)
+    {
+        case 0: 
+            snprintf((char *) at->str, AT_CMD_SIZE_MAX, "%s=0\r\n", at_map[AT_CHLD].name);
+            break;
+
+        case 1: 
+            if ((call_no > 0)&&(call_no < 8))
+                snprintf((char *) at->str, AT_CMD_SIZE_MAX, "%s=1%d\r\n", at_map[AT_CHLD].name,call_no);
+            else
+                snprintf((char *) at->str, AT_CMD_SIZE_MAX, "%s=1\r\n", at_map[AT_CHLD].name);
+            break;
+
+
+        case 2: 
+            if ((call_no > 0)&&(call_no < 8))
+                snprintf((char *) at->str, AT_CMD_SIZE_MAX, "%s=2%d\r\n", at_map[AT_CHLD].name,call_no);
+            else
+                snprintf((char *) at->str, AT_CMD_SIZE_MAX, "%s=2\r\n", at_map[AT_CHLD].name);
+            break;
+
+
+        case 3:
+			snprintf((char *) at->str, AT_CMD_SIZE_MAX, "%s=3\r\n", at_map[AT_CHLD].name);
+			break;
+			
+		case 4:
+			snprintf((char *) at->str, AT_CMD_SIZE_MAX, "%s=4\r\n", at_map[AT_CHLD].name);
+			break;
+
+        default: 
+            snprintf((char *) at->str, AT_CMD_SIZE_MAX, "%s?\r\n", at_map[AT_CHLD].name);
+            break;
+    }
+	
+	
+    at->id = AT_CHLD;
+    at->len = strlen(at->str);
+}
+
+
 /******************************************************************
  function:     at_cops
  description:  pack COPS cmd
@@ -76,21 +145,21 @@ void at_cops(AT_CMD_T *at, unsigned char op)
 
         case 1: /* 2G */
             if (at_info.op_num > 0)
-                snprintf((char *) at->str, AT_CMD_SIZE_MAX, "%s=1,2,\"%d\",0\r\n", at_map[AT_COPS].name,at_info.op_num);
+                snprintf((char *) at->str, AT_CMD_SIZE_MAX, "%s=1,2,\"%d\",0\r\n", at_map[AT_COPS].name,(int)at_info.op_num);
             else
                 snprintf((char *) at->str, AT_CMD_SIZE_MAX, "%s=,,,0\r\n", at_map[AT_COPS].name);
             break;
 
         case 2: /* 3G  */
             if (at_info.op_num > 0)
-                snprintf((char *) at->str, AT_CMD_SIZE_MAX, "%s=1,2,\"%d\",2\r\n", at_map[AT_COPS].name,at_info.op_num);
+                snprintf((char *) at->str, AT_CMD_SIZE_MAX, "%s=1,2,\"%d\",2\r\n", at_map[AT_COPS].name,(int)at_info.op_num);
             else
                 snprintf((char *) at->str, AT_CMD_SIZE_MAX, "%s=,,,2\r\n", at_map[AT_COPS].name);
             break;
 
         case 3: /* 4G */
             if (at_info.op_num > 0)
-                snprintf((char *) at->str, AT_CMD_SIZE_MAX, "%s=1,2,\"%d\",7\r\n", at_map[AT_COPS].name,at_info.op_num);
+                snprintf((char *) at->str, AT_CMD_SIZE_MAX, "%s=1,2,\"%d\",7\r\n", at_map[AT_COPS].name,(int)at_info.op_num);
             else
                 snprintf((char *) at->str, AT_CMD_SIZE_MAX, "%s=,,,7\r\n", at_map[AT_COPS].name);
             break;
@@ -141,10 +210,12 @@ void at_clcc(AT_CMD_T *at)
  ******************************************************************/
 void at_cmgr(AT_CMD_T *at, unsigned int index)
 {
+#if FOTON_FIRMWARE_INTB
     /* AT+CMGR=index */
     snprintf((char *) at->str, AT_CMD_SIZE_MAX, "%s=%u\r\n", at_map[AT_CMGR].name, index);
     at->id = AT_CMGR;
     at->len = strlen(at->str);
+#endif
 }
 
 /******************************************************************
@@ -157,10 +228,12 @@ void at_cmgr(AT_CMD_T *at, unsigned int index)
  ******************************************************************/
 void at_cmgd(AT_CMD_T *at, unsigned int index)
 {
+#if FOTON_FIRMWARE_INTB
     /* AT+CMGD=1 */
     snprintf((char *) at->str, AT_CMD_SIZE_MAX, "%s=%u\r\n", at_map[AT_CMGD].name, index);
     at->id = AT_CMGD;
     at->len = strlen(at->str);
+#endif
 }
 
 /******************************************************************
@@ -455,8 +528,26 @@ void at_cfun(AT_CMD_T *at, unsigned int *op)
  ******************************************************************/
 void at_qfotal(AT_CMD_T *at)
 {
+    /*
     snprintf((char *) at->str, AT_CMD_SIZE_MAX, "%s=\"%s\"\r\n", at_map[AT_QFOTA].name,
              COM_APP_UPG_FW_DIR"/"COM_FW_UPDATE);
+    */
+    if(DEV_UPG_DIFF == upg_get_upgrade_type())
+    {
+        log_o(LOG_PM, "-----------------current is diff update------------------");
+        system("fotainfo --set-type 3");
+        snprintf((char *) at->str, AT_CMD_SIZE_MAX, "%s=\"%s\"\r\n", at_map[AT_QFOTA].name,
+                COM_APP_UPG_FW_DIR"/"COM_FW_UPDATE);
+    }
+    else
+    {
+        char cmd[64] = {0};
+        snprintf(cmd, 64, "fotainfo -p %s", COM_APP_UPG_FW_ALL_DIR);
+        log_o(LOG_PM, "-----------------current is all update, path:%s------------------", cmd);
+        system(cmd);
+        system("fotainfo --set-stat 1 --set-type 2 && sys_reboot");
+    }
+
     at->id = AT_QFOTA;
     at->len = strlen(at->str);
 }
@@ -513,10 +604,44 @@ void at_cid(AT_CMD_T *at)
 }
 void at_cmgs(AT_CMD_T *at)
 {
-    snprintf((char *)at->str, AT_CMD_SIZE_MAX,"%s=\"%s\"\r\n",
-                at_map[AT_CMGS].name,at_sms_send_t.dest_num); //"15671622177" );
+#if FOTON_FIRMWARE_INTB
+    snprintf((char *)at->str, AT_CMD_SIZE_MAX,"%s=\"%s\"\r\n", at_map[AT_CMGS].name,at_sms_send_t.dest_num); //"15671622177" );
     at->id = AT_CMGS;
     at->len = strlen(at->str);
+#endif
 }
 
+/******************************************************************
+ function:     at_cmgd_all
+ description:  pack CMGD cmd
+ input:        AT_CMD_T* at,
+ unsigned int  none
+ output:       none
+ return:       none
+ ******************************************************************/
+void at_cmgd_all(AT_CMD_T *at)
+{
+#if FOTON_FIRMWARE_INTB
+    /* AT+CMGD=1,4 */
+    snprintf((char *) at->str, AT_CMD_SIZE_MAX, "%s=1,4\r\n", at_map[AT_CMGD].name);
+    at->id = AT_CMGD;
+    at->len = strlen(at->str);
+#endif
+}
 
+/******************************************************************
+ function:     at_gpscfg_smd
+ description:  pack gpscfg to linuxsmd cmd
+ input:        AT_CMD_T* at,
+ unsigned int  none
+ output:       none
+ return:       none
+ ******************************************************************/
+#if FOTON_FIRMWARE_INTB
+void at_gpscfg_smd( AT_CMD_T *at)
+{
+    snprintf((char*)at->str , AT_CMD_SIZE_MAX , "AT+QGPSCFG=\"outport\",\"linuxsmd\"\r\n");
+    at->id = AT_QGPSCFG;
+    at->len = strlen(at->str);
+}
+#endif

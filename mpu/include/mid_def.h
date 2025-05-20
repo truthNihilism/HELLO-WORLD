@@ -54,9 +54,12 @@ author        liuzhongwen
 #define MPU_MID_HTTP_UPLODER  0x1600   /* for HTTP_UPLODER of CAN data */
 #define MPU_MID_RAWCAN_HTTP   0x1700   /* for raw can sample and store */
 #define MPU_MID_POWERON_DIAG  0x1800	/*Used for power-on diagnosis*/
+#define MPU_MID_TSPHU         0x1900    /*for Vehicle machine communication*/
+#define MPU_MID_MEMM          0x1A00
+#define MPU_MID_LCCTRL        0x1B00   /* long range control*/
 
 #define MPU_MIN_MID           MPU_MID_TIMER
-#define MPU_MAX_MID           MPU_MID_POWERON_DIAG
+#define MPU_MAX_MID           MPU_MID_LCCTRL
 
 #define MPU_APP_MID_COUNT     (((MPU_MAX_MID - MPU_MIN_MID) >> 8) + 1)
 

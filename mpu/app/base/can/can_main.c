@@ -18,8 +18,9 @@
 #include "cfg_api.h"
 #include "scom_msg_def.h"
 #include "can_adp.h"
+#include "dev.h"
 
-#define CAN_MAX_CALLBACK    16
+#define CAN_MAX_CALLBACK    18
 #define CAN_BUS_TIMEOUT     120000 //10000   10S->120S for foton
 #define CAN_MAX_RAWSIZE     10
 
@@ -93,7 +94,10 @@ static void simu_cansend(CAN_MSG * msglst, int* pLen)
     CAN_MSG msg;
     unsigned int count, ii, tcnt = 0;
     unsigned int len = 0;
-    
+    if(pLen == NULL)
+    {
+        return;
+    }
     count = *pLen / sizeof(CAN_MSG);
 
     for(ii = 0; ii < count; ii++)
@@ -700,6 +704,15 @@ static void can_do_change_dbc(can_stat_t *state, const char *fpath)
     }
     else
     {
+        if(dev_get_part_no() == L179400000092)
+        {
+            if(baud[1] && baud[1] != 500)
+            {
+                log_o(LOG_CAN, " baud rate of CAN2 regulated to 500");
+                baud[1] = 500;
+            }
+        }
+        
         for (i = 0; i < CAN_MAX_PORT; i++)
         {
             if (baud[i] >= 0)
@@ -1071,7 +1084,7 @@ static int can_shell_setSimuType(int argc, const char **argv)
         zd_sync_reportfile(1);
         zd_print_all_fbs();
         zd_print_info();
-        printf(" time synced: %d\n", dev_is_time_syn());
+        log_o(LOG_ZONEDDATA, " time synced: %d\n", dev_is_time_syn());
     }
     else
     {
@@ -1429,7 +1442,7 @@ int can_set_dbc(const char *fpath)
 
 int can_get_time(uint32_t uptime, RTCTIME *time)
 {
-    struct tm *ltime;
+    struct tm ltime;
     uint32_t lbase;
 
     pthread_mutex_lock(&can_time_mutex);
@@ -1442,13 +1455,15 @@ int can_get_time(uint32_t uptime, RTCTIME *time)
     }
 
     lbase += uptime / 100;
-    ltime = localtime((time_t *)&lbase);
-    time->year = ltime->tm_year + 1900;
-    time->mon  = ltime->tm_mon + 1;
-    time->mday = ltime->tm_mday;
-    time->hour = ltime->tm_hour;
-    time->min  = ltime->tm_min;
-    time->sec  = ltime->tm_sec;
+    //ltime = localtime((time_t *)&lbase);
+    //localtime_r((time_t *)&lbase,&ltime);
+    gmtime_r((time_t *)&lbase,&ltime);
+    time->year = ltime.tm_year + 1900;
+    time->mon  = ltime.tm_mon + 1;
+    time->mday = ltime.tm_mday;
+    time->hour = ltime.tm_hour;
+    time->min  = ltime.tm_min;
+    time->sec  = ltime.tm_sec;
 
     return 0;
 }
@@ -1579,5 +1594,10 @@ void can_baud_reset(void)
 {
     memset((void *)&can_default_baud, 0, sizeof(can_default_baud));
     memset((void *)&can_baud, 0xff, sizeof(can_baud));
+}
+
+int can_get_active_st(void)
+{
+    return state.active;
 }
 

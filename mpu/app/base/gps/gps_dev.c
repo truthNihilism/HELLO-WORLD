@@ -20,10 +20,100 @@
 #include "gpio.h"
 #include "shell_api.h"
 #include "at_api.h"
+#include "cfg_api.h"
+#include "gps_atgm.h"
+#include "tcom_api.h"
 
 static GPS_DEV gps_dev;
 static unsigned char gps_fix_status = GPS_UNCONNECTED;
 static pthread_mutex_t gps_dev_mutex;
+static pthread_mutex_t gps_origin_data_mutex;
+
+/* gps type */
+static GPS_TYPE m_gps_type = GNSS_EXTERNAL;
+
+typedef struct
+{
+    char gpsdata[7192];
+    int len;
+}gps_origin_data_t;
+
+/**************************************/
+typedef struct
+{
+    char gpsrmc[300];
+    int len;
+}gps_origin_data_rmc_t;
+
+typedef struct
+{
+    char gpsgsa[300];
+    int len;
+}gps_origin_data_gsa_t;
+
+gps_origin_data_rmc_t gps_origin_data_rmc;
+gps_origin_data_gsa_t gps_origin_data_gsa;
+
+int gps_origin_data_save_rmc(unsigned char* rmc , int length)
+{
+    char RMC[300]={0};
+    #if 0
+    if(sizeof(RMC) <= strlen(RMC))
+    {
+        log_e(LOG_GPS,"GPSSTR len error: %u", strlen(RMC));
+        memset(RMC,0,sizeof(RMC));
+        return;
+    }
+    #endif
+    if((strlen((const char *)rmc) + 2) > 300 )
+    {
+        log_e( LOG_TSPHU , "gsa data len %d",strlen((const char *)rmc));
+        return -1;
+    }
+    strcat(RMC,(const char *)rmc);
+    strcat(RMC,"\r\n");
+    //log_i( LOG_TSPHU , "RMC ->  %s",RMC);
+    //log_hex_dump(LOG_TSPHU, (unsigned char*)RMC, strlen((const char*)RMC));
+    memset( &gps_origin_data_rmc , 0 , sizeof(gps_origin_data_rmc_t));
+    gps_origin_data_rmc.len = strlen(RMC);
+    memcpy( gps_origin_data_rmc.gpsrmc , RMC ,gps_origin_data_rmc.len);
+    
+    return 0;
+}
+
+int gps_origin_data_save_gsa(unsigned char* gsa , int length)
+{
+    char GSA[300] = {0};
+    #if 0
+    if(sizeof(GSV) <= strlen(GSV))
+    {
+        log_e(LOG_GPS,"GPSSTR len error: %u", strlen((const char*)GSV));
+        memset(GSV,0,sizeof(GSV));
+        return;
+    }
+    #endif
+
+    if((strlen((const char *)gsa) + 2) > 300 )
+    {
+        log_e( LOG_TSPHU , "gsa data len %d",strlen((const char *)gsa));
+        return -1;
+    }
+
+    strcat(GSA,(const char *)gsa);
+    strcat(GSA,"\r\n");
+
+    //log_i( LOG_TSPHU , "gsv ->  %s",GSV);
+    //log_hex_dump(LOG_TSPHU, (unsigned char*)GSA, strlen((const char*)GSA));
+    memset( &gps_origin_data_gsa , 0 , sizeof(gps_origin_data_gsa_t));
+    gps_origin_data_gsa.len = strlen((const char*)GSA);
+    memcpy( gps_origin_data_gsa.gpsgsa , GSA ,gps_origin_data_gsa.len);
+
+    return 0;
+}
+
+/**************************************/
+
+gps_origin_data_t gps_origin_data;
 
 static unsigned char ubx_init_tbl[] =
 {
@@ -48,6 +138,81 @@ int gps_sleep_available(PM_EVT_ID id)
     return 1;
 }
 
+
+int gps_dev_hw_change(CFG_PARA_ITEM_ID id, unsigned char *old_para, unsigned char *new_para, unsigned int len)
+{
+    if( new_para == NULL || old_para == NULL )
+    {
+        return -1;
+    }
+
+    TCOM_MSG_HEADER msg;
+
+    if( CFG_ITEM_GPS_HARDWARE_STATUS != id )
+    {
+        log_e( LOG_GPS , "error ID : %d" , id);
+        return 0;
+    }
+
+    if( *old_para == *new_para )
+    {
+        log_o(LOG_GPS, "dev hw ver not changed!");
+        return 0;
+    }
+    else
+    {
+        log_o(LOG_GPS, "dev hw ver is changed!");
+    }
+
+    msg.msgid    = GPS_MSG_ID_DEV_HW_EVENT;
+    msg.sender   = MPU_MID_GPS;
+    msg.receiver = MPU_MID_GPS;
+    msg.msglen = sizeof(unsigned char);
+    unsigned char hw = *new_para;
+
+    return tcom_send_msg(&msg, &hw);
+}
+
+void gps_set_gnss_type(GPS_TYPE type)
+{
+    m_gps_type = type;
+}
+
+GPS_TYPE gps_get_gnss_type(void)
+{
+    return m_gps_type;
+}
+
+void gps_change_by_gntype ( unsigned char hw_v )
+{
+    int ret = 0;
+    int gn_type = 0;
+
+    switch( hw_v )
+    {
+        case 0:
+            gn_type = GNSS_4G_MODULE;
+        break;
+        case 1:
+            gn_type = GNSS_EXTERNAL;
+        break;
+        default:
+            return;
+    }
+
+    log_e( LOG_GPS , "close old gnss type ");
+    gps_dev_close();
+    gps_set_gnss_type(gn_type);
+
+    ret = gps_dev_open();
+    if (ret != 0)
+    {
+        log_e(LOG_GPS, "open gps device failed");
+        return;
+    }
+    log_e(LOG_GPS, "gps change to type :%d ok",gn_type);
+}
+
 /****************************************************************
  function:     gps_dev_init
  description:  initiaze gps device
@@ -63,6 +228,10 @@ int gps_dev_init(INIT_PHASE phase)
         case INIT_PHASE_INSIDE:
             pthread_mutex_init(&gps_dev_mutex, NULL);
             gpio_init(GPIO_GPS_RESET);
+            //gpio_set_level( GPIO_GPS_RESET , PINLEVEL_HIGH );
+            gpio_set_level(GPIO_GPS_RESET, PINLEVEL_HIGH);
+            usleep(100000);
+            gpio_set_level(GPIO_GPS_RESET, PINLEVEL_LOW);
             break;
 
         case INIT_PHASE_RESTORE:
@@ -87,6 +256,15 @@ int gps_dev_init(INIT_PHASE phase)
                 return GPS_CREATE_TIMER_FAILED;
             }
 
+            //create gps type timer
+            if (0 != tm_create(TIMER_REL, GPS_MSG_ID_GNTYPE_TIMER, MPU_MID_GPS, &gps_dev.gntype_timer))
+            {
+                log_e(LOG_GPS, "create gps gntype_timer failed!");
+                return GPS_CREATE_TIMER_FAILED;
+            }
+
+            gps_atgm_dev_init();
+            cfg_register(CFG_ITEM_GPS_HARDWARE_STATUS, gps_dev_hw_change);
             break;
 
         default:
@@ -106,23 +284,24 @@ int gps_dev_init(INIT_PHASE phase)
  *****************************************************************/
 int gps_dev_open(void)
 {
-    log_o(LOG_GPS, "open gps device %u", GNSS_TYPE);
+    log_o(LOG_GPS, "open gps device %u", gps_get_gnss_type());
 
-    if (GNSS_EXTERNAL == GNSS_TYPE)
+    if (GNSS_EXTERNAL == gps_get_gnss_type())
     {
-        gps_dev.dev_fd = Ql_UART_Open(GPS_UART_PORT, 9600, FC_NONE);
-    }
-    else if (GNSS_4G_MODULE == GNSS_TYPE)
-    {
-        if(gps_dev.dev_fd <= 0)
+        gps_dev.dev_fd = Ql_UART_Open(GPS_UART_PORT, 115200, FC_NONE);
+        if( gps_dev.dev_fd > 0 )
         {
-            gps_dev.dev_fd = open(GPS_NMEA_PORT, O_RDWR | O_NONBLOCK | O_NOCTTY);
-        }       
+            gps_atgm_dev_set_fd ( gps_dev.dev_fd ) ;
+        }
+    }
+    else if (GNSS_4G_MODULE == gps_get_gnss_type())
+    {
+        gps_dev.dev_fd = open(GPS_NMEA_PORT, O_RDWR | O_NONBLOCK | O_NOCTTY);
     }
 
     if (gps_dev.dev_fd < 0)
     {
-        log_e(LOG_GPS, "open gps device %u error", GNSS_TYPE);
+        log_e(LOG_GPS, "open gps device %u error", gps_get_gnss_type());
         return GPS_OPEN_FAILED;
     }
 
@@ -139,9 +318,9 @@ int gps_dev_open(void)
  *****************************************************************/
 int gps_dev_close(void)
 {
-    log_o(LOG_GPS, "close gps device %u", GNSS_TYPE);
+    log_o(LOG_GPS, "close gps device %u", gps_get_gnss_type());
 
-    if (GNSS_EXTERNAL == GNSS_TYPE)
+    if (GNSS_EXTERNAL == gps_get_gnss_type())
     {
         if (gps_dev.dev_fd >= 0)
         {
@@ -149,10 +328,17 @@ int gps_dev_close(void)
             gps_dev.dev_fd = -1;
             gps_dev.cfg_step = 0;
             tm_stop(gps_dev.data_timer);
+            gps_atgm_dev_set_fd ( gps_dev.dev_fd ) ;
         }
     }
-    else if (GNSS_4G_MODULE == GNSS_TYPE)
+    else if (GNSS_4G_MODULE == gps_get_gnss_type())
     {
+        if( gps_dev.dev_fd >= 0 )
+        {
+            close(gps_dev.dev_fd);
+            gps_dev.dev_fd = -1;
+            tm_stop(gps_dev.data_timer);
+        }
     }
 
     return 0;
@@ -167,21 +353,32 @@ int gps_dev_close(void)
  *****************************************************************/
 void gps_dev_reset(void)
 {
-    if (GNSS_EXTERNAL == GNSS_TYPE)
+    if ( GNSS_EXTERNAL == gps_get_gnss_type() )
     {
+        gps_dev.reset_num++;
         gpio_set_level(GPIO_GPS_RESET, PINLEVEL_HIGH);
-        usleep(10000);
+        usleep(100000);
         gpio_set_level(GPIO_GPS_RESET, PINLEVEL_LOW);
+        //Set_GPS_RESET_level();
         gps_dev.cfg_step = 0;
-
+        
         if (0 != tm_start(gps_dev.cfg_timer, 1000, TIMER_TIMEOUT_REL_ONCE))
         {
             log_e(LOG_GPS, "start GPS_MSG_ID_CFG_TIMER error");
         }
 
+        if( gps_dev.reset_num == 10)//if extedn
+        {
+            if (0 != tm_start(gps_dev.gntype_timer, GPS_GNTYPE_TIMEOUT_5S, TIMER_TIMEOUT_REL_ONCE))
+            {
+                log_e(LOG_GPS, "start GPS_MSG_ID_CFG_TIMER error");
+            }
+        }
+
         log_o(LOG_GPS, "reset ubx gps");
+
     }
-    else if (GNSS_4G_MODULE == GNSS_TYPE)
+    else if( GNSS_4G_MODULE == gps_get_gnss_type() )
     {
         at_disable_gps();
         at_enable_gps();
@@ -247,7 +444,10 @@ void gps_dev_timeout(unsigned int time_id)
         case GPS_MSG_ID_CFG_TIMER:
             gps_dev_ubx_init();
             break;
-
+        case GPS_MSG_ID_GNTYPE_TIMER:
+            log_o( LOG_GPS , "GPS_MSG_ID_GNTYPE_TIMER gps type change" );
+            //gps_change_to_ingn();
+            break;
         default:
             log_e(LOG_GPS, "timeid unknown:%d!", time_id);
             break;
@@ -271,34 +471,54 @@ void gps_dev_send(unsigned char *data, unsigned int len)
  output:       none
  return:       none
  ****************************************************************/
-void gps_dev_recv(void)
+void gps_dev_recv(int is_sleep)
 {
     int recv_cnt;
     int i, j;
     static int last_recv_cnt = 0;
-    static char recv_buf[1024];
+    static char recv_buf[8192];
     static char msg[512];
 
     recv_cnt = read(gps_dev.dev_fd, recv_buf + last_recv_cnt, sizeof(recv_buf) - last_recv_cnt);
-
     if (recv_cnt < 0)
     {
         log_e(LOG_GPS, "get data from gps serial error! %d", recv_cnt);
         return;
     }
 
-    log_i(LOG_GPS, "gps received cnt:%d,last_cnt:%d", recv_cnt, last_recv_cnt);
+    #if 0
+    pthread_mutex_lock(&gps_origin_data_mutex);	
+    //memset(&gps_origin_data, 0, sizeof(gps_origin_data));
+
+    if (gps_origin_data.len + recv_cnt < sizeof(gps_origin_data.gpsdata))
+        memcpy(gps_origin_data.gpsdata+gps_origin_data.len,recv_buf+ last_recv_cnt,recv_cnt);
+    else
+    {
+        memcpy(gps_origin_data.gpsdata,recv_buf+ last_recv_cnt,recv_cnt);
+        gps_origin_data.len = 0;
+    }
+    gps_origin_data.len += recv_cnt;
+    pthread_mutex_unlock(&gps_origin_data_mutex);
+    #endif
+
+    //log_i(LOG_GPS, "tm_get_time() = %lld,gps received cnt:%d,last_cnt:%d,recv_buf = %s",tm_get_time(), recv_cnt, last_recv_cnt,recv_buf);
     log_hex_dump(LOG_GPS, (unsigned char *)(recv_buf + last_recv_cnt), recv_cnt);
     j = 0;
 
+    gps_dev.reset_num = 0;
+
     for (i = 0; i < recv_cnt + last_recv_cnt; i++)
     {
-        if (('\r' == recv_buf[i - 1]) && ('\n' == recv_buf[i]))
+        if ((0 != i) && ('\r' == recv_buf[i - 1]) && ('\n' == recv_buf[i]))
         {
-            msg[j - 1] = '\0';
+            if (0 != j)
+            {
+                msg[j - 1] = '\0';
+            }
+
             gps_decode((unsigned char *) msg);
 
-            if (0 != tm_start(gps_dev.data_timer, GPS_TIMEOUT_4S, TIMER_TIMEOUT_REL_ONCE))
+            if ((!is_sleep) && (0 != tm_start(gps_dev.data_timer, GPS_TIMEOUT_4S, TIMER_TIMEOUT_REL_ONCE)))
             {
                 log_e(LOG_GPS, "start GPS_MSG_ID_TIMER error");
                 return;
@@ -379,3 +599,140 @@ unsigned int gps_get_fix_status(void)
     return status;
 }
 
+
+/****************************************************************
+ function:     gps_get_origin_data
+ description:  get the gps info
+ input:        none
+ output:       
+ return:       none
+ *****************************************************************/
+void gps_get_origin_data(unsigned char *gpsdata,int gpsdata_len)
+{
+    pthread_mutex_lock(&gps_origin_data_mutex);
+	
+    if( gpsdata_len < gps_origin_data.len )
+    {
+        log_e(LOG_GPS, "ERROR: gps origin data too big...");
+        pthread_mutex_unlock(&gps_origin_data_mutex);
+        return;
+    }
+
+	if(gps_origin_data.len < sizeof(gps_origin_data.gpsdata))
+   	{
+   		memcpy(gpsdata, gps_origin_data.gpsdata, gps_origin_data.len);	
+		gpsdata[gps_origin_data.len] = '\0';
+	}
+	
+	memset(&gps_origin_data, 0, sizeof(gps_origin_data));
+    pthread_mutex_unlock(&gps_origin_data_mutex);
+}
+
+int hu_pack_gps_data(unsigned char *recv_buf,unsigned recv_cnt)
+{
+    char gpsdata[7192] = {0};
+    unsigned int length = recv_cnt;
+    #if 0
+    if(sizeof(gpsdata) <= strlen(gpsdata))
+    {
+        log_e(LOG_GPS,"GPSSTR len error: %u", strlen(gpsdata));
+        memset(gpsdata,0,sizeof(gpsdata));
+        return;
+    }
+    #endif
+    if((strlen((const char *)recv_buf) + 2) > (sizeof(gpsdata) - strlen(gpsdata)))
+    {
+        return -1;
+    }
+    
+    strcat(gpsdata,(const char *)recv_buf);
+    strcat(gpsdata,"\r\n");
+    length+=2;
+
+    //log_i( LOG_TSPHU , "gsv ->  %s",gpsdata);
+    //log_hex_dump(LOG_TSPHU, (unsigned char*)gpsdata, length);
+
+    pthread_mutex_lock(&gps_origin_data_mutex);
+    if (gps_origin_data.len + length < sizeof(gps_origin_data.gpsdata))
+        memcpy(gps_origin_data.gpsdata+gps_origin_data.len,gpsdata,length);
+    else
+    {
+        log_e(LOG_GPS, "gps_origin_data lenth overflow,!gps_origin_data.len %d,recv_cnt %d.",gps_origin_data.len, length);
+        memset(&gps_origin_data, 0, sizeof(gps_origin_data));
+        memcpy(gps_origin_data.gpsdata,gpsdata,length);
+    }
+    gps_origin_data.len += length;
+    pthread_mutex_unlock(&gps_origin_data_mutex);
+    return 0;
+}
+
+void gps_get_origin_data_ev(unsigned char *gpsdata,int gpsdata_len)
+{
+    pthread_mutex_lock(&gps_origin_data_mutex);
+	
+    if( gpsdata_len < (gps_origin_data.len + gps_origin_data_gsa.len + gps_origin_data_rmc.len) )
+    {
+        log_e(LOG_GPS, "ERROR: gps origin data too big...");
+        pthread_mutex_unlock(&gps_origin_data_mutex);
+        return;
+    }
+
+    if(gps_origin_data.len < sizeof(gps_origin_data.gpsdata) )
+    {
+        memcpy(gpsdata, gps_origin_data.gpsdata, gps_origin_data.len);
+        gpsdata[gps_origin_data.len] = '\0';
+    }
+
+    if( gps_origin_data_rmc.len < sizeof(gps_origin_data_rmc.gpsrmc))
+    {
+        memcpy( gpsdata+gps_origin_data.len , gps_origin_data_rmc.gpsrmc, gps_origin_data_rmc.len);
+        gpsdata[gps_origin_data.len + gps_origin_data_rmc.len] = '\0';
+    }
+
+    if( gps_origin_data_gsa.len < sizeof(gps_origin_data_gsa.gpsgsa) )
+    {
+        memcpy(gpsdata+gps_origin_data.len+gps_origin_data_rmc.len, gps_origin_data_gsa.gpsgsa, gps_origin_data_gsa.len);
+        gpsdata[gps_origin_data.len + gps_origin_data_gsa.len + gps_origin_data_rmc.len] = '\0';
+    }
+    
+    memset(&gps_origin_data, 0, sizeof(gps_origin_data));
+    pthread_mutex_unlock(&gps_origin_data_mutex);
+}
+
+timer_t gps_dev_get_gntype_timer(void)
+{
+    return gps_dev.gntype_timer;
+}
+
+int gps_dev_get_external_ant(void)
+{
+    return gps_atgm_ant_get();
+}
+
+void gps_dev_extenal_info_check()
+{
+    if( gps_get_gnss_type() == GNSS_EXTERNAL)
+    {
+        gps_atgm_msg_castxt_06( AGTM_FWARE_VER );
+        gps_atgm_msg_castxt_06( AGTM_HWARE_TYPE );
+        gps_atgm_msg_castxt_04(ATGM_CAS_04_BD);
+    }
+}
+
+void gps_dev_extenal_upgrade()
+{
+    tm_stop(gps_dev.data_timer);
+
+    if (atgm_update( gps_dev.dev_fd ) < 0)
+    {
+        gpio_set_level(GPIO_GPS_RESET, PINLEVEL_HIGH);
+        usleep(100000);
+        gpio_set_level(GPIO_GPS_RESET, PINLEVEL_LOW);
+    }
+
+    if (0 != tm_start(gps_dev.data_timer, GPS_TIMEOUT_4S, TIMER_TIMEOUT_REL_ONCE))
+    {
+        log_e(LOG_GPS, "start GPS_MSG_ID_CFG_TIMER error");
+    }
+    log_o( LOG_GPS , " upgrade dont");
+}

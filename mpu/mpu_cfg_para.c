@@ -1627,7 +1627,7 @@ int gl20_get_oemsn_from_barcode(void)
 
 static int gl20_configpar_ack_set_pack(MainParam *p_msg_MainParam, gl20_t *gl20)
 {
-    int ret = 0;
+    //int ret = 0;
     uint16_t len;
     //gl20_pb_set_mainparam_basic(VehicleParamT,gl20->msg.sequenceId, p_msg_MainParam);
     //gl20_pb_set_mainparam_oem(p_msg_MainParam);

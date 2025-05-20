@@ -70,6 +70,7 @@ typedef enum
     DBC_EVENT_FINISHED,     //p1:0/1
     DBC_EVENT_UPDATE,       //p1:signal id, p2:uptime
     DBC_EVENT_RESET         //p1:uptime
+    DBC_EVENT_CHG           //charge status signal
 } DBC_EVENT_TYPE;
 #endif
 
@@ -185,6 +186,9 @@ extern void dbc_set_signal_flag(int id, int flags);
 extern void dbc_clr_signal_flag(int id, int flags);
 extern int dbc_test_signal_flag(int id, int flags, int and);
 
+extern int dbc_set_offset_signal_from_id( uint32_t id , double offset);
+//extern int dbc_set_max_signal_from_id( uint32_t id , double max );
+//extern int dbc_set_min_signal_from_id( uint32_t id , double min);
 
 /*set default 同步将default baud清零*/
 void can_baud_reset(void);
@@ -192,5 +196,6 @@ void can_auto_baud_rs(void);
 short can_get_auto_baud(void);
 
 short get_can2_config_baud(void);
+extern int can_get_active_st(void);
 
 #endif

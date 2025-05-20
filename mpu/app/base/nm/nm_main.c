@@ -10,6 +10,7 @@ author        liuzhongwen
 #include "nm_dial.h"
 #include "nm_diag.h"
 #include "nm_shell.h"
+#include "pm_api.h"
 
 static pthread_t nm_tid;    /* thread id */
 static unsigned char nm_msgbuf[TCOM_MAX_MSG_LEN * 2];
@@ -18,7 +19,33 @@ unsigned int dsi_client_init = 0;
 unsigned int g_call_id = 0;
 
 extern int net_apn_config(NET_TYPE type);
+
 extern void nm_dial_init_cb_fun(void *user_data);
+
+#if FOTON_FIRMWARE_AMT
+extern int nm_dial_stop(void);
+extern int nm_dial_restart(void);
+
+int nm_is_ready_sleep = 0;
+
+int nm_sleep_available(PM_EVT_ID id)
+{
+	switch (id)
+    {
+        case PM_MSG_SLEEP:
+        case PM_MSG_OFF:
+            return nm_is_ready_sleep;
+
+        case PM_MSG_EMERGENCY:
+        case PM_MSG_RTC_WAKEUP:
+            return 1;
+
+        default:
+            return 1;
+    }
+
+}
+#endif
 
 /****************************************************************
 function:     nm_init
@@ -90,11 +117,22 @@ void *nm_main(void)
         memset(&apn_list, 0, sizeof(apn_list));
         ret = QL_APN_Get_Lists(&apn_list);
 
-        if (0 == ret)
+#if FOTON_FIRMWARE_AMT		
+        if( ret > 8 )
+		{
+			log_e(LOG_NM,"QL_APN_Get_Lists ret is %d.",ret);
+		}
+		
+        if( ret > 0 ) 
         {
             break;
         }
-
+#elif FOTON_FIRMWARE_INTB
+		if (0 == ret)
+        {
+            break;
+        }
+#endif
         retry_cnt --;
         usleep(500 * 1000);
     }
@@ -103,8 +141,8 @@ void *nm_main(void)
 
     if (ret < 0)
     {
-        /* nerver happen */
-        log_e(LOG_NM, "Unknow, failed to get apn list");
+       /* nerver happen */
+       log_e(LOG_NM, "Unknow, failed to get apn list!!!"); 
     }
 
     retry_cnt = 20;
@@ -120,6 +158,7 @@ void *nm_main(void)
         usleep(500 * 1000);
     }
 
+	
     if (net_apn_config(NM_PRIVATE_NET) != 0 || net_apn_config(NM_PUBLIC_NET) != 0)
     {
         /* nerver happen */
@@ -137,7 +176,7 @@ void *nm_main(void)
         /* monitor the incoming data */
         ret = select(maxfd + 1, &fds, NULL, NULL, NULL);
 
-        /* the file deccriptor is readable */
+        /* the file descriptor is readable */
         if (ret > 0)
         {
             if (FD_ISSET(tcom_fd, &fds))
@@ -157,7 +196,25 @@ void *nm_main(void)
                 else if (NM_MSG_ID_DIAG_TIMER == msghdr.msgid)
                 {
                     nm_diag_msg_proc(&msghdr, nm_msgbuf);
+                } 
+				else if( NM_MSG_ID_DIAG_3G_TIMER == msghdr.msgid )
+                {
+                    nm_diag_3G_msg_proc(&msghdr, nm_msgbuf);
                 }
+#if FOTON_FIRMWARE_AMT
+				else if( PM_MSG_RUNNING == msghdr.msgid )
+                {
+                    nm_dial_restart();
+					nm_is_ready_sleep = 0;
+                }
+				else if( ( PM_MSG_SLEEP == msghdr.msgid ) || ( PM_MSG_OFF == msghdr.msgid ) )
+                {
+                    nm_dial_stop();
+					nm_is_ready_sleep = 1;
+
+					log_o(LOG_NM,"nm recv pm sleep info...");
+                }
+#endif
                 else
                 {
                     nm_dial_msg_proc(&msghdr, nm_msgbuf);
@@ -185,7 +242,7 @@ void *nm_main(void)
 
 /****************************************************************
 function:     nm_run
-description:  startup data communciation module
+description:  startup data communication module
 input:        none
 output:       none
 return:       0 indicates success;

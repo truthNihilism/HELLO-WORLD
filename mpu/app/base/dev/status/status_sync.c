@@ -10,35 +10,45 @@
 #include "dev_api.h"
 #include "at_api.h"
 #include "foton_api.h"
+#include "udef_cfg_api.h"
+#include "dev_time.h"
+#include "lcctrl_api.h"
 
 static char vir_on_status = 0;
 #define STBIT(a,b)                              (a |= (1<<b))
 #define CLBIT(a,b)                              (a &= ~(1<<b)) 
 
+int st_get_vir_on(DEV_VIR_ON_TYPE type)
+{
+    if(type >= VIRON_MAX)
+    {
+        log_e(LOG_DEV,"vir on type erro %d",type);
+        return 1;
+    }
+    return (vir_on_status & (1 << type))?1:0;
+}
 
 int st_set_vir_on(DEV_VIR_ON_TYPE type)
 {
-	if(type >= VIRON_MAX)
-	{
-		log_e(LOG_DEV,"vir on type erro");
-		return 1;
-	}
-	
-	STBIT(vir_on_status,type);
-	log_o(LOG_DEV,"vir_on : 0x%02x",vir_on_status);
-	return 0;
+    if(type >= VIRON_MAX)
+    {
+        log_e(LOG_DEV,"vir on type erro %d",type);
+        return 1;
+    }
+    STBIT(vir_on_status,type);
+    log_o(LOG_DEV,"vir_on : 0x%02x  %d",vir_on_status,type);
+    return 0;
 }
 int st_clean_vir_on(DEV_VIR_ON_TYPE type)
 {
-	if(type >= VIRON_MAX)
-	{
-		log_e(LOG_DEV,"vir on type erro");
-		return 1;
-	}
-	
-	CLBIT(vir_on_status,type);
-	log_o(LOG_DEV,"vir_on : 0x%02x",vir_on_status);
-	return 0;
+    if(type >= VIRON_MAX)
+    {
+        log_e(LOG_DEV,"vir on type erro %d",type);
+        return 1;
+    }
+    CLBIT(vir_on_status,type);
+    log_o(LOG_DEV,"vir_on : 0x%02x  %d",vir_on_status,type);
+    return 0;
 }
 
 
@@ -89,6 +99,9 @@ void st_sync_to_mcu(STATUS_MPU *status)
 
 	//status->tsp_vm_line = (unsigned char )get_foton_time_st();
 	status->tsp_vm_line =vir_on_status?1:0;
+
+    lcctrl_get_remote_wake_mcu_flag(&status->remote_request);
+    status->gps_hw_st = dev_get_hw_ver_status();
 
 	return;
 }

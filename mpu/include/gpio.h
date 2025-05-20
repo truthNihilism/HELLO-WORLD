@@ -4,7 +4,7 @@
 
 #define GPIO_EN5_CTRL          PINNAME_NET_STATUS       // Purpose:Power Supply uart 1.8V and audio
 #define GPIO_PM_ENABLE         PINNAME_PM_ENABLE_WIFI   // Purpose:WIFI Power 
-#define GPIO_GPS_RESET         PINNAME_WLAN_EN          // Purpose:extern GPS reset
+#define GPIO_GPS_RESET         PINNAME_WLAN_EN          // Purpose:extern GPS reset,ATGM332U GPS module reset
 #define GPIO_SUB_ANT_CTRL      PINNAME_GPIO5            // PIN:RF_CTL2
 #define GPIO_MAIN_ANT_CTRL     PINNAME_GPIO2            // PIN:RF_CTL1
 #define GPIO_RESET_EMMC        PINNAME_SD_INT_DET       // PIN:MMC_nRST

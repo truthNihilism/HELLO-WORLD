@@ -729,6 +729,25 @@ int at_get_call_status(void)
 }
 
 /****************************************************************
+ function:     at_get_call_incoming_telno
+ description:  
+ input:        incoming_num_str
+ output:       0
+ return:       0 indicates success;
+ others indicates failed
+ *****************************************************************/
+void at_get_call_incoming_telno(char *incoming_num_str)
+{
+    pthread_mutex_lock(&at_data_mutex);
+	if((at_call.status == 6)||(at_call.status == 7))
+		memset(incoming_num_str,0,CALL_NUM_SIZE);
+	else
+		strcpy(incoming_num_str,at_call.incoming_num);
+    pthread_mutex_unlock(&at_data_mutex);
+}
+
+
+/****************************************************************
  function:     at_is_call_busy
  description:  whether the call is busy
  input:        none
@@ -1125,4 +1144,23 @@ int at_get_cfun(void)
     return cfun;
 }
 
+ void str_to_hex(uint8_t *src, int len, uint8_t *dst)
+{
+    int h1 = 0, h2 = 0;
+    int i;
+
+    for (i = 0; i < len; i=i+2)
+    {
+
+      if(src[i]>='0' && src[i]<='9') h1=src[i]-'0';
+      else if(src[i]>='A' && src[i]<='Z') h1=src[i]-'A'+0x0A;
+      else if(src[i]>='a' && src[i]<='z') h1=src[i]-'a'+0x0a; 
+        
+	 if(src[i+ 1]>='0' && src[i+1]<='9') h2=src[i+1]-'0';
+     else if(src[ i+1]>='A' && src[i+1]<='Z') h2=src[ i+1]-'A'+0x0A;
+	 else if(src[i+1]>='a' && src[i+1]<='z') h2=src[i+1]-'a'+0x0a; 
+
+      dst[i/2] = h1 * 16 + h2;
+    }
+}
 

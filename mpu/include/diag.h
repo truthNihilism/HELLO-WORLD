@@ -3,7 +3,7 @@
 #include "com_app_def.h"
 #include "fault_sync.h"
 
-#define DIAG_EMMC_MAX_FAULT_TIME   (60*1000)
+#define DIAG_EMMC_MAX_FAULT_TIME   (70*1000)
 
 typedef enum
 {
@@ -30,6 +30,7 @@ int  dev_diag_get_can_status(int index);
 int  dev_diag_get_usb_status(void);
 int  dev_diag_get_sim_status(void);
 int  dev_diag_get_emmc_status(void);
+int dev_diag_get_emmc_type(void);
 int  dev_diag_get_gps_status(void);
 int  dev_diag_get_mic_status(void);
 bool dev_diag_availbale(void);
@@ -37,6 +38,7 @@ void dev_diag_stop(void);
 void dev_diag_start(void);
 void dev_diag_emmc_set_format_flag(unsigned char flag);
 bool dev_diag_emmc_get_format_flag(void);
-
+void dev_diag_dtc_current_status(unsigned char* buf);
+DIAG_EMMC_STATUS get_emmc_status(void);
 #endif
 

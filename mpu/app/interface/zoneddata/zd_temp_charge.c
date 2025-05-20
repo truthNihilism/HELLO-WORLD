@@ -16,6 +16,33 @@ static unsigned int tick;
 static unsigned int tmptt;
 static unsigned int g_charge;
 
+static unsigned int signal_on_time(ZONEDDATA * zd)
+{
+    TEMP_CHARGE * sub = (TEMP_CHARGE *)zd->part;
+
+    if(sub->waitmore)
+    {
+        unsigned int dueTimeMax = sub->curUpTime + sub->samplePeriod * 10 + sub->rightTolerance;
+        unsigned int dueTimeMin = sub->curUpTime + sub->samplePeriod * 10 - sub->leftTolerance;
+        
+        if( tmptt >= dueTimeMin && tmptt <= dueTimeMax ) 
+        {
+            return 1;
+        }
+    }
+    else
+    {
+        unsigned int nextDueTime = sub->curUpTime + sub->samplePeriod * 10;
+        
+        if( (tmptt + sub->leftTolerance) >= nextDueTime )
+        {
+            return 1;
+        }
+    }
+            
+    return 0;
+}
+
 static unsigned int get_x(char * str)
 {
     char * substr;
@@ -94,7 +121,7 @@ static unsigned int stop_temp_charge(ZONEDDATA * zd, VEHIWORK_STATE state)
     
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "temp_charge not started");
+        //log_e(LOG_ZONEDDATA, "temp_charge not started");
         return 0;
     }
 
@@ -128,35 +155,73 @@ static unsigned int stop_temp_charge(ZONEDDATA * zd, VEHIWORK_STATE state)
 
 static void tick_temp_charge(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int tc)
 {
-    //TEMP_CHARGE * sub = (TEMP_CHARGE *)zd->part;
-
-    if( (tick += tc) % (subobj.samplePeriod * 10) == 0 )
+    TEMP_CHARGE * sub = (TEMP_CHARGE *)zd->part;
+    
+    if(((tick += tc) % (subobj.samplePeriod * 10) == 0) || (sub->waitmore && (++sub->waittick <= sub->rightTolerance)) )
     {
         float temperature = zd_get_temp(&tmptt);
-        unsigned int ii;
         
-        for(ii = 0; ii < TEMP_ZONES; ii++)
+        if(signal_on_time(zd))
         {
-            //log_i(LOG_ZONEDDATA, "l(%d) r(%d) t(%f) \n", subobj.thresholds[ii], subobj.thresholds[ii+1], temperature);
-            if(ii == 0)
+            unsigned int ii;
+            for(ii = 0; ii < TEMP_ZONES; ii++)
             {
-                if((temperature >= subobj.thresholds[ii]) && (temperature <= subobj.thresholds[ii + 1]))
+                if(ii == 0)
                 {
-                    subobj.timeConsume[ii] += 10;
-                    break;
+                    if((temperature >= subobj.thresholds[ii]) && (temperature <= subobj.thresholds[ii + 1]))
+                    {
+                        subobj.timeConsume[ii] += 10;
+                        break;
+                    }
                 }
+                else
+                {
+                    if((temperature > subobj.thresholds[ii]) && (temperature <= subobj.thresholds[ii + 1]))
+                    {
+                        subobj.timeConsume[ii] += 10;
+                        break;
+                    }
+                }
+            }
+            
+            if(sub->waitmore)
+            {
+                sub->curUpTime = sub->curUpTime1;
             }
             else
             {
-                if((temperature > subobj.thresholds[ii]) && (temperature <= subobj.thresholds[ii + 1]))
-                {
-                    subobj.timeConsume[ii] += 10;
-                    break;
-                }
+                sub->curUpTime = zd_get_uptime();
             }
+            sub->waitmore = 0;
+            sub->waittick = 0;
         }
-
-        tick = 0;
+        else
+        {
+            if(sub->waitmore == 0)
+            {
+                /* starting wait on the right tolerance */
+                sub->waitmore = 1;
+                sub->waittick = 0;
+                sub->delaycnt++;
+                sub->curUpTime1 = zd_get_uptime();
+            }
+            else if(sub->waittick >= sub->rightTolerance)
+            {
+                /* signal fail to arrive on the right tolerance, no more wait */
+                sub->waitmore = 0;
+                sub->waittick = 0;
+                sub->dropcnt++;
+                sub->curUpTime = sub->curUpTime1;
+                log_o(LOG_ZONEDDATA, "waitsig tmo");
+            }
+            else
+            {	                
+                // do nothing
+            }
+        }  
+        
+        if(tick % (subobj.samplePeriod * 10) == 0) 
+            tick = 0;
     }
     
     return;   
@@ -171,7 +236,7 @@ static void split_temp_charge(ZONEDDATA * zd, VEHIWORK_STATE state)
     
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "temp_charge not started");
+        //log_e(LOG_ZONEDDATA, "temp_charge not started");
         return;
     }
 

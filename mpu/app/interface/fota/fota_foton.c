@@ -1,4 +1,3 @@
-
 #include <stdint.h>
 #include <string.h>
 #include <stdio.h>
@@ -11,6 +10,7 @@
 #include "fota_log.h"
 
 extern unsigned int fota_get_UDSclient_PhyID(void);
+extern unsigned char fota_get_on_signal(void);
 
 #define FOR_EACH_FOTABUS(bus, fota) \
     for (bus = (fota)->bus; bus->port && bus < (fota)->bus + FOTA_MAX_BUS; bus++)
@@ -20,6 +20,11 @@ extern unsigned int fota_get_UDSclient_PhyID(void);
 static unsigned int check_base = 0;
 static int check_size = 0;
 extern int cgw_31flag;
+extern int ft_uds_did_get_sw_version(unsigned char *did, unsigned int len);
+extern int ft_uds_did_get_hw_version(unsigned char *did, unsigned int len);
+extern int ft_uds_did_get_manufacturer_part_id(unsigned char *did, unsigned int len);
+extern int ft_uds_did_get_ecu_supplier_code(unsigned char *did, unsigned int len);
+
 int foton_erase(uint32_t base, int size,char select_ecu)
 {
     uint8_t tmp[16];
@@ -161,16 +166,17 @@ int foton_security(uint8_t *seed, int *par, uint8_t *key, int keysz,char select_
     return 4;
 }
 
-
-
-
-int foton_ecuname(uint8_t *buff, int size)
+int foton_ecuname(uint8_t *buff, int size, int did)
 {
     int len;
+    uint8_t did_bytes[2] = {0};
 
-    if (fota_uds_request(0, 0x22, 0, (uint8_t *)"\xf1\x97", 2, 5) != 0 ||
+    did_bytes[0] = (did >> 8) & 0xFF;
+    did_bytes[1] = did & 0xFF;
+
+    if (fota_uds_request(0, 0x22, 0, did_bytes, 2, 5) != 0 ||
         (len = fota_uds_result(buff, size)) < 2 ||
-        buff[0] != 0xf1 || buff[1] != 0x97)
+        buff[0] != did_bytes[0] || buff[1] != did_bytes[1])
     {
         return -1;
     }
@@ -180,27 +186,19 @@ int foton_ecuname(uint8_t *buff, int size)
     return len - 2;
 }
 
-int foton_swver(uint8_t *buff, int size)
+int foton_partno(uint8_t *buff, int size, int did)
 {
     int len;
+    uint8_t did_bytes[2] = {0};
 
-    if (fota_get_UDSclient_PhyID() == 0x7E0)
+    did_bytes[0] = (did >> 8) & 0xFF;
+    did_bytes[1] = did & 0xFF;
+
+    if (fota_uds_request(0, 0x22, 0, did_bytes, 2, 5) != 0 ||
+        (len = fota_uds_result(buff, size)) < 2 ||
+        buff[0] != did_bytes[0] || buff[1] != did_bytes[1])
     {
-        if (fota_uds_request(0, 0x22, 0, (uint8_t *)"\xf1\x89", 2, 5) != 0 ||
-            (len = fota_uds_result(buff, size)) < 2 ||
-            buff[0] != 0xf1 || buff[1] != 0x89)
-        {
-            return -1;
-        }
-    }
-    else
-    {
-        if (fota_uds_request(0, 0x22, 0, (uint8_t *)"\xf1\x95", 2, 5) != 0 ||
-            (len = fota_uds_result(buff, size)) < 2 ||
-            buff[0] != 0xf1 || buff[1] != 0x95)
-        {
-            return -1;
-        }
+        return -1;
     }
 
     memcpy(buff, buff + 2, len - 2);
@@ -208,65 +206,240 @@ int foton_swver(uint8_t *buff, int size)
     return len - 2;
 }
 
-int foton_hwver(uint8_t *buff, int size)
+int foton_supplier(uint8_t *buff, int size, int did)
 {
     int len;
+    uint8_t did_bytes[2] = {0};
 
-    if (fota_get_UDSclient_PhyID() == 0x7E0)
+    did_bytes[0] = (did >> 8) & 0xFF;
+    did_bytes[1] = did & 0xFF;
+
+    if (fota_uds_request(0, 0x22, 0, did_bytes, 2, 5) != 0 ||
+        (len = fota_uds_result(buff, size)) < 2 ||
+        buff[0] != did_bytes[0] || buff[1] != did_bytes[1])
     {
-        if (fota_uds_request(0, 0x22, 0, (uint8_t *)"\xf1\x91", 2, 5) != 0 ||
-            (len = fota_uds_result(buff, size)) < 2 ||
-            buff[0] != 0xf1 || buff[1] != 0x91)
+        return -1;
+    }
+
+    memcpy(buff, buff + 2, len - 2);
+    buff[len - 2] = 0;
+    return len - 2;
+}
+
+int foton_system_hwver(uint8_t *hwver, int size, int did)
+{
+    int len = 0;
+    uint8_t buff[128] = {0};
+    uint8_t did_bytes[2] = {0};
+
+    did_bytes[0] = (did >> 8) & 0xFF;
+    did_bytes[1] = did & 0xFF;
+
+    unsigned int pid = fota_get_UDSclient_PhyID();
+    if (pid == 0)
+    {
+        fota_error("get uds pid error");
+        return -1;
+    }
+
+    if (fota_uds_request(0, 0x22, 0, did_bytes, 2, 5) != 0 ||
+        (len = fota_uds_result(buff, size)) < 2 ||
+        buff[0] != did_bytes[0] || buff[1] != did_bytes[1])
+    {
+        return -1;
+    }
+
+    memcpy(hwver, buff + 2, len - 2);
+    hwver[len - 2] = 0;
+    return len - 2;
+}
+
+int foton_vendor_hwver(uint8_t *hwver, int size, int did)
+{
+    int len = 0;
+    uint8_t buff[128] = {0};
+    uint8_t did_bytes[2] = {0};
+
+    did_bytes[0] = (did >> 8) & 0xFF;
+    did_bytes[1] = did & 0xFF;
+
+    unsigned int pid = fota_get_UDSclient_PhyID();
+    if (pid == 0)
+    {
+        fota_error("get uds pid error");
+        return -1;
+    }
+
+    if (fota_uds_request(0, 0x22, 0, did_bytes, 2, 5) != 0 ||
+        (len = fota_uds_result(buff, size)) < 2 ||
+        buff[0] != did_bytes[0] || buff[1] != did_bytes[1])
+    {
+        return -1;
+    }
+
+    memcpy(hwver, buff + 2, len - 2);
+    hwver[len - 2] = 0;
+    return len - 2;
+}
+
+int foton_hwver(uint8_t *hwver, int size, int system_did, int vendor_did)
+{
+    uint8_t hwver1[64] = {0};
+    uint8_t hwver2[64] = {0};
+    foton_system_hwver(hwver1, sizeof(hwver1), system_did);
+    foton_vendor_hwver(hwver2, sizeof(hwver2), vendor_did);
+    int hwlen1 = strlen((const char *)hwver1);
+    int hwlen2 = strlen((const char *)hwver2);
+    int total_len = 0;
+
+    if ((hwlen1 > 0 || hwlen2 > 0) && (hwlen1 + hwlen2 + 1 < size))
+    {
+        if (hwlen1 > 0)
         {
-            return -1;
+            memcpy(hwver, hwver1, hwlen1);
+            total_len += hwlen1;
         }
+
+        if (hwlen2 > 0)
+        {
+            hwver[total_len] = '*';
+            total_len += 1;
+
+            memcpy(hwver + total_len, hwver2, hwlen2);
+            total_len += hwlen2;
+        }
+        hwver[total_len] = '\0';
+
+        return total_len;
     }
     else
     {
-        if (fota_uds_request(0, 0x22, 0, (uint8_t *)"\xf1\x93", 2, 5) != 0 ||
-            (len = fota_uds_result(buff, size)) < 2 ||
-            buff[0] != 0xf1 || buff[1] != 0x93)
+        return -1;
+    }
+}
+
+int foton_system_swver(uint8_t *swver, int size, int did)
+{
+    int len = 0;
+    uint8_t buff[128] = {0};
+    uint8_t did_bytes[2] = {0};
+
+    did_bytes[0] = (did >> 8) & 0xFF;
+    did_bytes[1] = did & 0xFF;
+
+    unsigned int pid = fota_get_UDSclient_PhyID();
+    if (pid == 0)
+    {
+        fota_error("get uds pid error");
+        return -1;
+    }
+
+    if (fota_uds_request(0, 0x22, 0, did_bytes, 2, 5) != 0 ||
+        (len = fota_uds_result(buff, size)) < 2 ||
+        buff[0] != did_bytes[0] || buff[1] != did_bytes[1])
+    {
+        return -1;
+    }
+
+    memcpy(swver, buff + 2, len - 2);
+    swver[len - 2] = 0;
+    return len - 2;
+}
+
+int foton_vendor_swver(uint8_t *swver, int size, int did)
+{
+    int len = 0;
+    uint8_t buff[128] = {0};
+    uint8_t did_bytes[2] = {0};
+
+    did_bytes[0] = (did >> 8) & 0xFF;
+    did_bytes[1] = did & 0xFF;
+
+    unsigned int pid = fota_get_UDSclient_PhyID();
+    if (pid == 0)
+    {
+        fota_error("get uds pid error");
+        return -1;
+    }
+
+    if (fota_uds_request(0, 0x22, 0, did_bytes, 2, 5) != 0 ||
+        (len = fota_uds_result(buff, size)) < 2 ||
+        buff[0] != did_bytes[0] || buff[1] != did_bytes[1])
+    {
+        return -1;
+    }
+
+    memcpy(swver, buff + 2, len - 2);
+    swver[len - 2] = 0;
+    return len - 2;
+}
+
+int foton_swver(uint8_t *swver, int size, int system_did, int vendor_did)
+{
+    uint8_t swver1[64] = {0};
+    uint8_t swver2[64] = {0};
+    foton_system_swver(swver1, sizeof(swver1), system_did);
+    foton_vendor_swver(swver2, sizeof(swver2), vendor_did);
+    int swlen1 = strlen((const char *)swver1);
+    int swlen2 = strlen((const char *)swver2);
+    int total_len = 0;
+
+    if ((swlen1 > 0 || swlen2 > 0) && (swlen1 + swlen2 + 1 < size))
+    {
+        if (swlen1 > 0)
         {
-            return -1;
+            memcpy(swver, swver1, swlen1);
+            total_len += swlen1;
         }
+
+        if (swlen2 > 0)
+        {
+            swver[total_len] = '*';
+            total_len += 1;
+
+            memcpy(swver + total_len, swver2, swlen2);
+            total_len += swlen2;
+        }
+        swver[total_len] = '\0';
+
+        return total_len;
     }
-
-    memcpy(buff, buff + 2, len - 2);
-    buff[len - 2] = 0;
-    return len - 2;;
-}
-
-
-int foton_partno(uint8_t *buff, int size)
-{
-    int len;
-    
-    if (fota_uds_request(0, 0x22, 0, (uint8_t*)"\xf1\x87", 2, 5) != 0 ||
-        (len = fota_uds_result(buff, size)) < 2 ||
-        buff[0] != 0xf1 || buff[1] != 0x87)
+    else
     {
         return -1;
     }
-
-    memcpy(buff, buff + 2, len - 2);
-    buff[len - 2] = 0;
-    return len - 2;;
 }
 
-int foton_supplier(uint8_t *buff, int size)
+int foton_ver(uint8_t *ver, int size, uint8_t *ver1, uint8_t *ver2)
 {
-    int len;
-    
-    if (fota_uds_request(0, 0x22, 0, (uint8_t*)"\xf1\x8a", 2, 5) != 0 ||
-        (len = fota_uds_result(buff, size)) < 2 ||
-        buff[0] != 0xf1 || buff[1] != 0x8a)
+    int len1 = strlen((const char *)ver1);
+    int len2 = strlen((const char *)ver2);
+    int total_len = 0;
+
+    if ((len1 > 0 || len2 > 0) && (len1 + len2 + 1 < size))
+    {
+        if (len1 > 0)
+        {
+            memcpy(ver, ver1, len1);
+            total_len += len1;
+        }
+
+        if (len2 > 0)
+        {
+            ver[total_len] = '*';
+            total_len += 1;
+
+            memcpy(ver + total_len, ver2, len2);
+            total_len += len2;
+        }
+        ver[total_len] = '\0';
+
+        return total_len;
+    }
+    else
     {
         return -1;
     }
-
-    memcpy(buff, buff + 2, len - 2);
-    buff[len - 2] = 0;
-    return len - 2;;
 }
 
 const char* foton_verstr(uint8_t *ver, int size)
@@ -309,114 +482,164 @@ static int foton_ecu_name_proc(char *name, int len)
     return 0;
 }
 
-void foton_update_ecu_info(void)
+static int fota_query_ecu_info(int (*func)(uint8_t *, int, int), uint8_t *buff, int size, int did, uint32_t pid, const char *info)
 {
-    bus_inf_t bus_inf[FOTA_MAX_BUS], *bus;
-    foton_ecu_info_t ecu_inf[FOTA_MAX_ECU];
-    int ecu_cnt;
-    int res = 0;
-    
-    if (fota_load_bus(bus_inf) != 0)
+    int retry = 3;
+
+    if (did == 0)
     {
-        fota_error("load BUS information fail");
-        return;
+        fota_error("UDS read did(%X) for ECU pid(0x%08X) error", did, pid);
+        return -1;
     }
 
-    if ((res = fota_uds_rsrc_req(10)))
+    for (; retry > 0; retry--)
     {
-        fota_error("uds resource req error, res:%d", res);
-        return;
+        if (func && func(buff, size, did) <= 0)
+        {
+            fota_error("UDS read ver for ECU pid(0x%08X) %s fail, retry: %d", pid, info, retry);
+            if (retry)
+                usleep(100 * 1000);
+        }
+        else
+        {
+            return 0;
+        }
     }
- 
+
+    return -1;
+}
+
+int foton_update_ecu_info(void)
+{
+    int ecu_cnt;
+    int ret = 0;
+    foton_ecu_info_t ecu_inf[FOTA_MAX_ECU];
+    item_info_t item_info[FOTA_MAX_ECU], *item;
+    memset(ecu_inf, 0, sizeof(ecu_inf));
+    memset(item_info, 0, sizeof(item_info));
+
+    if ((ret = fota_load_fota_bus(item_info)))
+    {
+        fota_error("load fota BUS information fail");
+        return ret;
+    }
+
+    if ((ret = fota_uds_rsrc_req(10)))
+    {
+        fota_error("uds resource req error, ret:%d", ret);
+        return ret;
+    }
+
     fota_info("start read ECUs ver for UDS");
     log_set_level_term_file(LOG_FOTA, LOG_DEBUG);
-    for (bus = bus_inf, ecu_cnt = 0;
-         ecu_cnt < FOTA_MAX_ECU && bus->port && bus < bus_inf + FOTA_MAX_BUS; 
-         bus++)
+
+    for (ecu_cnt = 0, item = item_info;
+         ecu_cnt < FOTA_MAX_ECU && item->port && item < item_info + FOTA_MAX_ECU;
+         item++)
     {
-        ecu_inf_t *ecu;
-       // int baud = can_get_baud(bus->port - 1);
+        int res = 0;
+        char ecu_name[32] = {0};
+        char system_hwver[64] = {0};
+        char vendor_hwver[64] = {0};
+        char system_swver[64] = {0};
+        char vendor_swver[64] = {0};
+        foton_ecu_info_t *ecu_i = ecu_inf + ecu_cnt;
 
-        //if (baud != bus->baud && can_set_baud(bus->port - 1, bus->baud) != 0)
-        //{
-        //    fota_info("can't set baud rate of bus %d", bus->port);
-        //    continue;
-        //}
-
-        sleep(2);
-        
-        FOR_EACH_BUSECU(ecu, bus)
+        if (fota_get_on_signal() == 0)
         {
-            int ret[8] = {0};
-            char ecu_name[32] = {0};
-            foton_ecu_info_t *ecu_i = ecu_inf + ecu_cnt;
-                
-            if (ecu_cnt >= FOTA_MAX_ECU)
-            {
-                break;
-            }
-
-            fota_info("UDS read ver for ECU(%s) rid(0x%08X) pid(0x%08X) start", ecu->name, ecu->rid, ecu->pid);
-            if (fota_uds_open(bus->port - 1, bus->fid, ecu->rid, ecu->pid) != 0)
-            {
-                fota_error("open UDS for ECU(%s) fail", ecu->name);
-                fota_uds_close();
-				//ecu_cnt++;
-                continue;
-            }
-
-            if ((ret[0] = foton_swver((uint8_t*)ecu_i->swver, sizeof(ecu_i->swver)) <= 0) ||
-                (ret[1] = foton_hwver((uint8_t*)ecu_i->hwver, sizeof(ecu_i->hwver)) <= 0) ||
-                (ret[2] = foton_partno((uint8_t*)ecu_i->partno, sizeof(ecu_i->partno)) <= 0) ||
-                (ret[3] = foton_supplier((uint8_t*)ecu_i->supplier, sizeof(ecu_i->supplier)) <= 0) ||
-                (ret[4] = foton_ecuname((uint8_t*)ecu_name, sizeof(ecu_name))) <= 0)
-            {
-                fota_uds_close();
-                fota_error("UDS read ver for ECU(%s) fail, ecucnt:%d", ecu->name, ecu_cnt);
-                fota_error("ret[]:%d %d %d %d %d", ret[0], ret[1], ret[2], ret[3], ret[4]);
-				//ecu_cnt++;
-                continue;
-            }
-            else
-            {
-                fota_error("UDS read ver for ECU(%s) succeed", ecu->name);
-            }
-
-            if (ecu->pid == 0x7E0)
-            {
-                int len2 = 0;
-                unsigned char buff2[64] = {0};
-                if (fota_uds_request(0, 0x22, 0, (uint8_t *)"\xf1\x95", 2, 5) != 0 ||
-                    (len2 = fota_uds_result((uint8_t *)buff2, sizeof(buff2))) < 2 ||
-                    buff2[0] != 0xf1 || buff2[1] != 0x95)
-                {
-                    fota_error("developer software version number failed!");
-                }
-                else
-                {
-                    int swlen = strlen(ecu_i->swver);
-                    ecu_i->swver[swlen++] = '*';
-                    memcpy(ecu_i->swver + swlen, buff2 + 2, len2 - 2);
-                    fota_info("developer software version number:%s", buff2 + 2);
-                }
-            }
-
-            fota_uds_close();
-            fota_info("UDS read name(%s) for ECU(%s) succeed", ecu_name, ecu->name);
-            if (foton_ecu_name_proc(ecu_name, strlen(ecu_name)))
-            {
-                fota_info("UDS read name(%s) for ECU(%s) succeed and process complete", ecu_name, ecu->name);
-            }
-            strncpy(ecu_i->name, ecu_name, sizeof(ecu_i->name));
-			ecu_i->name[sizeof(ecu_i->name) - 1] = 0;
-			ecu_cnt++;	 
+            fota_error("vehi power is off, exit ecu ver qry!");
+            ret = 0xA5;
+            goto off_exit;
         }
 
-        //can_set_baud(bus->port - 1, baud);
-        sleep(2);
+        if (ecu_cnt >= FOTA_MAX_ECU)
+        {
+            break;
+        }
+
+        fota_info("UDS read ver for ECU pid(0x%08X) rid(0x%08X) fid(0x%08X) port(%d) start", item->pid, item->rid, item->fid, item->port);
+
+        if (fota_uds_open(item->port - 1, item->fid, item->rid, item->pid, 0x00) != 0)
+        {
+            fota_error("open UDS for ECU pid(0x%08X) fail", item->pid);
+            fota_uds_close();
+            continue;
+        }
+
+        if (fota_uds_open_check())
+        {
+            fota_error("open UDS for ECU pid(0x%08X) fail. uds_client is null", item->pid);
+            fota_uds_close();
+            continue;
+        }
+
+        if (fota_query_ecu_info(foton_ecuname, (uint8_t *)ecu_name, sizeof(ecu_name), item->name_did, item->pid, "ecu_name"))
+        {
+            res |= 1 << 0;
+        }
+
+        if (fota_query_ecu_info(foton_partno, (uint8_t *)ecu_i->partno, sizeof(ecu_i->partno), item->partno_did, item->pid, "partno"))
+        {
+            res |= 1 << 1;
+        }
+
+        if ((res & 0x03) == 0x03)
+        {
+            fota_uds_close();
+            fota_error("UDS read ver for ECU pid(0x%08X) fail, ecucnt:%d, res: %#X", item->pid, ecu_cnt, res);
+            continue;
+        }
+
+        if (fota_query_ecu_info(foton_supplier, (uint8_t *)ecu_i->supplier, sizeof(ecu_i->supplier), item->supply_did, item->pid, "supplier"))
+        {
+            res |= 1 << 2;
+        }
+
+        if (fota_query_ecu_info(foton_system_hwver, (uint8_t *)system_hwver, sizeof(system_hwver), item->system_hw_did, item->pid, "hwver"))
+        {
+            res |= 1 << 3;
+        }
+
+        if (fota_query_ecu_info(foton_vendor_hwver, (uint8_t *)vendor_hwver, sizeof(vendor_hwver), item->vendor_hw_did, item->pid, "vendor hwver"))
+        {
+            res |= 1 << 4;
+        }
+
+        if (fota_query_ecu_info(foton_system_swver, (uint8_t *)system_swver, sizeof(system_swver), item->system_sw_did, item->pid, "swver"))
+        {
+            res |= 1 << 5;
+        }
+
+        if (fota_query_ecu_info(foton_vendor_swver, (uint8_t *)vendor_swver, sizeof(vendor_swver), item->vendor_sw_did, item->pid, "vendor swver"))
+        {
+            res |= 1 << 6;
+        }
+
+        // 主机厂软硬件版本号和系统开发商软硬件版本号中间需要用*号间隔
+        foton_ver((uint8_t *)ecu_i->hwver, sizeof(ecu_i->hwver), (uint8_t *)system_hwver, (uint8_t *)vendor_hwver);
+        foton_ver((uint8_t *)ecu_i->swver, sizeof(ecu_i->swver), (uint8_t *)system_swver, (uint8_t *)vendor_swver);
+
+        fota_error("UDS read ver for ECU pid(0x%08X) succeed", item->pid);
+        fota_uds_close();
+
+        fota_info("UDS read name(%s) for ECU pid(0x%08X) succeed", ecu_name, item->pid);
+        fota_info("%15s: %s", "name", ecu_name);
+        fota_info("%15s: %s", "Partno", ecu_i->partno);
+        fota_info("%15s: %s", "Supplier", ecu_i->supplier);
+        fota_info("%15s: %s", "Hw version", ecu_i->hwver);
+        fota_info("%15s: %s", "Sw version", ecu_i->swver);
+
+        if (foton_ecu_name_proc(ecu_name, strlen(ecu_name)))
+        {
+            fota_info("UDS read name(%s) for ECU pid(0x%08X) succeed and process complete", ecu_name, item->pid);
+        }
+        strncpy(ecu_i->name, ecu_name, sizeof(ecu_i->name));
+        ecu_i->name[sizeof(ecu_i->name) - 1] = 0;
+        ecu_cnt++;
     }
     log_set_level_term_file(LOG_FOTA, LOG_INFO);
-    fota_uds_rsrc_rls();
+
+off_exit:
     fota_info("end read ECUs ver for UDS, ecn_cnt:%d", ecu_cnt);
     if (ecu_cnt > 0)
     {
@@ -425,6 +648,23 @@ void foton_update_ecu_info(void)
         memcpy(foton_ecu_i, ecu_inf, ecu_cnt * sizeof(foton_ecu_info_t));
         pthread_mutex_unlock(&foton_ecu_m);
     }
+
+    fota_uds_rsrc_rls();
+    return ret;
+}
+
+int fota_get_tbox_info(void* info)
+{
+    int rst = 0;
+    foton_ecu_info_t* ecu = (foton_ecu_info_t*)info;
+
+    strcpy((char*)ecu->name, "TBOX");
+    rst <<= (ft_uds_did_get_sw_version((uint8_t*)ecu->swver, sizeof(ecu->swver)) != 0)?1:0;
+    rst <<= (ft_uds_did_get_hw_version((uint8_t*)ecu->hwver, sizeof(ecu->hwver)) != 0)?1:0;
+    rst <<= (ft_uds_did_get_manufacturer_part_id((uint8_t*)ecu->partno, sizeof(ecu->partno)) != 0)?1:0;
+    rst <<= (ft_uds_did_get_ecu_supplier_code((uint8_t*)ecu->supplier, sizeof(ecu->supplier)) != 0)?1:0;
+    fota_info("Get tbox info rst %02X", rst);
+    return rst&(1<<4)?rst:0;
 }
 
 int ecu_info_set(int argc, const char **argv)

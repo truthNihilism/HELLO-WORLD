@@ -159,12 +159,13 @@ int flt_get_by_id(DEV_FLT id)
  ********************************************************************/
 void flt_sync_to_mcu(DIAG_MPU_FAULT *fault)
 {
-    fault->emmc = dev_diag_get_emmc_status();
+    fault->emmc = get_emmc_status();
     fault->gprs = dev_diag_get_4G_status();
     fault->gps  = dev_diag_get_gps_status();
     fault->sim  = dev_diag_get_sim_status();
     fault->usb  = dev_diag_get_usb_status();
     fault->wifi = dev_diag_get_wifi_status();
+    dev_diag_dtc_current_status(fault->dtc);
 
     pthread_mutex_lock(&fault_sycn_mutex);
     memcpy(&mpu_fault, fault, sizeof(mpu_fault));

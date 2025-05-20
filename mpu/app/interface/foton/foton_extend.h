@@ -9,12 +9,17 @@
 #include "foton.h"
 #include "init.h"
 #include "time.h"
+#include "com_app_def.h"
 
-#define FT_EXTEND_PROCTOL_VERSION               4     //协议主版本号
-#define FT_EXTEND_PROCTOL_SUB_VERSION           10    //协议修订版本号
+#define FT_EXTEND_PROCTOL_VERSION               CUSTOM_EXTENSION_MAJOR_VER     //?????????
+#define FT_EXTEND_PROCTOL_SUB_VERSION           CUSTOM_EXTENSION_MINOR_VER    //??????????
+
+#define FT_EXTEND_UP_COMMAND                    0xFE
+#define FT_EXTEND_UP_ANSWER                     0x01
 
 #define FT_EXTEND_UP                            0x0E
 #define FT_EXTEND_DOWN                          0x84
+#define FT_EXTEND_DOWN_ACK_UP                   FT_EXTEND_DOWN
 
 #define FT_MAX_EXTEND_NODE                      500
 #define FT_EXTEND_TMOUT                         800  /*0.8s*/
@@ -23,6 +28,7 @@
 
 #define STBIT(a,b)                              (a |= (1<<b))
 #define CLBIT(a,b)                              (a &= ~(1<<b)) 
+#define ISBITSET(a,b)                           (a & (1<<b))   //???? a ?? b ???? 1
 
 #define FT_EXTEND_CACHE_PATH                    COM_SDCARD_DIR"/foton/"
 #define FT_EXTEND_CACHE_SIZE                    (1 << 16)
@@ -31,6 +37,8 @@
 
 #define TBOX2TSP_POWER_DIAG_RPT                 0x8104//上电诊断
 #define TBOX2TSP_SELFCHK_RPT                    0x8109//TBOX故障状态
+#define TBOX2TSP_LOCK_OFFLINE_RPT               0x858B//锁车下线结果上报
+#define TBOX2TSP_EVENT_UP_REPORT                0x8303//事件上报
 
 #define FT_RTC_WAKEUP_SELF_CHECK   				0x0040
 #define HREAT_DIFFE             				1000
@@ -87,5 +95,9 @@ int ft_do_ext_data_send(ft_stat_t *state);
 int ft_extend_do_timeout_chk(ft_stat_t *state);
 void ft_do_self_check(ft_stat_t *state);
 uint32_t ft_power_diag_data_do_pkg(char* buf,int length);
+extern uint32_t ft_lc_event_pack_report(unsigned char* buf,int length);
+
+extern int ft_extend_ctrl_do_send(unsigned char* data , int length , unsigned short event_id ,unsigned char dir);
+extern int ft_ext_data_cache_save_all(void);
 
 #endif

@@ -67,16 +67,19 @@ set(CMAKE_SHARED_LIBRARY_LINK_C_FLAGS "")
 set(CMAKE_SHARED_LIBRARY_LINK_CXX_FLAGS "")
 
 include_directories(
-    gl20
-    core
-    include
-    include/commonapi
-	include/curl
-    gl20/include
-    gl20/ftp
+  gl20
+  core
+  include
+  include/commonapi
+  include/curl
+  gl20/include
+  gl20/ftp
 	mpu/include
+  mpu/include/openssl
 	mpu/app/interface/gb32960
 	mpu/app/interface/support
+  mpu/app/interface/pki/ioTSecuSrv/include
+  mpu/app/interface/foton
 	mpu/app/base/shell
 	mpu/app/base/tcom
 	mpu/mid/dev_rw
@@ -131,6 +134,7 @@ AUX_SOURCE_DIRECTORY(mpu/mid/rds               DIR_SRCS9)
 AUX_SOURCE_DIRECTORY(mpu/mid/dev_rw            DIR_SRCS10)
 AUX_SOURCE_DIRECTORY(mpu/mid/timer             DIR_SRCS11)
 AUX_SOURCE_DIRECTORY(mpu/mid/file              DIR_SRCS12)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/pki    DIR_SRCS13)
 endif()
 
 SET(SRC

@@ -54,12 +54,17 @@ enum FOTA_TASK_TYPE
     FOTA_TASK_INVALID = 0xFF, //invalid
 };
 
+extern unsigned char ecu_upgrade_finish_report_ecu_info_flag;
+extern int ft_ftp_request(fota_ftp_param_t* ftpparam);
 extern int ft_pack_head(int type, int dir, uint8_t *buf);
 extern int ft_checksum(uint8_t *data, int len);
+extern void fota_upgxmlst_pack_gen_put(uint16_t state, uint8_t prog);
+extern int fota_load_bus_file(unsigned int filetype, char *fpath, bus_inf_t *bus);
+extern int fota_load_fota_bus_file(unsigned int filetype, const char *fpath, item_info_t *item_info);
 
 #define FOTA_ECUINFO_RPT_TIME_IS_ON             (35)
 #define FOTA_ECUINFO_LIST_SIZE                  (3)
-#define FOTA_ECUINFO_TEST_PARA
+//#define FOTA_ECUINFO_TEST_PARA
 
 typedef struct
 {
@@ -70,7 +75,7 @@ typedef struct
     uint64_t tick; //reget the ecuinfo data time after the time is valid
     uint16_t tmpos;
     uint16_t len;
-    uint8_t  data[1024];
+    uint8_t  data[8192];
 } fota_ecuinfo_rpt_t;
 
 static fota_ecuinfo_rpt_t fota_ecuinfo_list[FOTA_ECUINFO_LIST_SIZE];
@@ -155,8 +160,23 @@ static uint32_t fota_vehi_info_flowid = 0;
 static uint32_t fota_vehi_info_flag = 0;
 static uint8_t  fota_vehi_info_rpt_cnt = 0;
 static uint64_t fota_vehi_info_rpt_stime = 0;
+uint8_t fota_vehi_ecu_info_flag = 0;    /* ecu信息读取上报标志，0：未读取，1：已读取完毕，2：已上传完成 */
+uint64_t fota_read_vehi_info_time = 0;  /* 开始读取ECU信息的时间 */
 fota_upg_task_t fota_upg_task;
 int fota_upg_task_tsp_cancel = 0;
+fota_ftp_param_t fota_upg_xml = { 
+    .tasktype = FOTA_TASK_UPGRADE,
+    .filetype = FOTA_UP_FILE_TYPE_XML,
+    .tasknolen = 0,
+    .otast = OTA_ST_INVALID,
+    .totalprog = 0,
+    .ftp_host = "ftp.intestcar.com",    //intest ftp test
+    .ftp_port = "21",
+    .ftp_user = "intestzr",
+    .ftp_pswd = "fwU1y3PqPjsq",
+    .ftp_path = "/FOTON/nzj/xml/INTEST029RB518658E41901212196218667EF1E207F5B07B31C1D3B296387.xml",
+    .ftp_fpath = XML_CFG_BUS_DOWN, 
+};
 
 char *fota_taskst_str[] = {
     "IDLE",
@@ -427,6 +447,7 @@ void fota_vehi_info_rpt_chk(void)
         }
         stime = 0;
     }
+#if 0
     if (stime && tm_get_systick() >= stime + FOTA_ECUINFO_RPT_TIME_IS_ON * 1000)
     {
         stime = 0;
@@ -437,6 +458,20 @@ void fota_vehi_info_rpt_chk(void)
         memset(&fota_ecuinfo_list, 0x00, sizeof(fota_ecuinfo_list));
         ecuinfo_unlock();
         fota_info("kl15 off to on lasted %d s, then ecu info upload", FOTA_ECUINFO_RPT_TIME_IS_ON);
+    }
+#endif
+
+    if(fota_vehi_ecu_info_flag == 1 && (tm_get_systick() >= (fota_read_vehi_info_time+35*1000)))
+    {
+        stime = 0;
+        fota_vehi_info_rpt_cnt = 0;
+        fota_vehi_info_rpt_stime = tm_get_systick();
+        fota_vehi_info_flag = 1;
+        ecuinfo_lock();
+        memset(&fota_ecuinfo_list, 0x00, sizeof(fota_ecuinfo_list));
+        ecuinfo_unlock();
+        fota_vehi_ecu_info_flag = 2;
+        fota_info("foton_update_ecu_info up finish");
     }
 
     if (fota_vehi_info_flag && tm_get_systick() >= fota_vehi_info_rpt_stime + 2 * 1000)
@@ -657,7 +692,7 @@ int fota_vehi_info_report(ft_stat_t *state)
 {
     int res = 0, i;
     int len = 0, len1 = 0, len2 = 0;
-    uint8_t data[1024];
+    uint8_t data[FOTA_ECU_VER_REPORT_MAX];
     RTCTIME time;
     fota_ecuinfo_rpt_t *rpt = NULL;
 
@@ -709,12 +744,17 @@ int fota_vehi_info_report(ft_stat_t *state)
 
     data[len++] = FOTA_CUST_PROT_MAJ_VER;
     data[len++] = FOTA_CUST_PROT_RVS_VER;
-
+    //[CARXML_STEP2:up_0x879F]
     data[len++] = FOTA_CUST_MSGID_VEHI_INFO >> 8;
     data[len++] = FOTA_CUST_MSGID_VEHI_INFO & 0xFF;
     len2 = len;
     len += 2;
 
+    if(rpt->len > FOTA_ECU_VER_REPORT_MAX)
+    {
+        fota_error("ECU ver info updata len: %d ", rpt->len + len);
+        return 0;
+    }
     memcpy(data + len, rpt->data, rpt->len);
     len += rpt->len;
 
@@ -727,7 +767,7 @@ int fota_vehi_info_report(ft_stat_t *state)
     data[len] = ft_checksum(data + 2, len - 2);
     len++;
 
-    res = socks_send(state->socket, data, len, NULL);
+    res = sock_send(state->socket, data, len, NULL);
 
     fota_dump("FOTA vehi info", data, len, 1);
 
@@ -777,7 +817,7 @@ int fota_tsp_general_reply(ft_stat_t *state, int dir, uint8_t *data, int len)
     sdata[slen] = ft_checksum(sdata + 2, slen - 2);
     slen++;
 
-    res = socks_send(state->socket, sdata, len, NULL);
+    res = sock_send(state->socket, sdata, len, NULL);
 
     fota_dump("fota general reply", sdata, slen, 1);
 
@@ -801,6 +841,114 @@ int fota_tsp_general_reply(ft_stat_t *state, int dir, uint8_t *data, int len)
     return res;
 }
 
+
+static int fota_ftpxml_test(int argc, const char **argv)
+{
+    char filenamebuf[128];
+    memset(filenamebuf,0,sizeof(filenamebuf));
+    if (0 == argc)
+    {
+        shellprintf(" error:fotaftpxml error!\r\n");
+        shellprintf(" usage: fotaftpxml [option]\r\n");
+        shellprintf("    option: 1  - ftp get xml file\r\n");
+        shellprintf("            0  - delete tbox xml file\r\n");
+        return SHELL_INVALID_PARAMETER;
+    }else if(1 == argc){
+        //fota_info("ftp xml cmd = 0x%X",argv[0][0]);
+        if (argv[0][0] == '0')
+        {
+            filenamebuf[0] = '0';
+            cfg_set_by_id(CFG_ITEM_XML_FILE_VERSION, filenamebuf, sizeof(filenamebuf), 0);
+            shellprintf("XML_FILE_VERSION clear\r\n");
+        }
+        else if (argv[0][0] == '1')
+        {
+            ft_ftp_request(&fota_upg_xml);
+        }
+     }else if(2 == argc){
+        if((argv[0][0] == '1')&&(strlen(argv[1]) < sizeof(filenamebuf))){
+            strcpy(filenamebuf,argv[1]);
+            cfg_set_by_id(CFG_ITEM_XML_FILE_VERSION, filenamebuf, sizeof(filenamebuf), 0);
+            shellprintf("XML_FILE_VERSION set\r\n");
+        }
+    }
+    return 0;
+}
+
+int fota_ftpxml_check_result(void)
+{
+    char *filename = NULL;
+    char *lastSlash = NULL;
+    fota_info("fota ftpxml check result");
+    if(!file_exists(XML_CFG_BUS_DOWN))
+    {
+        fota_info("ftp xml file not exist");
+        return(-1);
+    }
+    lastSlash = strrchr(fota_upg_xml.ftp_path, '/');
+    if(lastSlash != NULL)
+    {
+        filename = lastSlash + 1;
+        fota_info("ftp xml file name = %s",filename);
+    }
+    if(filename)
+    {
+        int rs = 0;
+         if(file_exists(XML_CFG_BUS_DOWN)){
+            char filenamebuf[CAR_XML_VER_LEN];
+            rs = file_copy(XML_CFG_BUS_DOWN,XML_CFG_BUS_FILE);
+            rs |= file_copy(XML_CFG_BUS_DOWN,XML_BACK_CFG_BUS_FILE);
+            if(rs == 0){
+                memset(filenamebuf,0,sizeof(filenamebuf));
+                memcpy(filenamebuf,filename,strlen(filename));
+                fota_info("cfg set xml ver=%s",filenamebuf);   
+                if(cfg_set_by_id(CFG_ITEM_XML_FILE_VERSION, filenamebuf, sizeof(filenamebuf), 0))
+                {
+                    rs = -1;
+                    fota_error("cfg set xml version failed");
+                    if(file_exists(XML_CFG_BUS_FILE)){
+                        unlink(XML_CFG_BUS_FILE);
+                        fota_info("delete xml");
+                    }
+                    if(file_exists(XML_BACK_CFG_BUS_FILE)){
+                        unlink(XML_BACK_CFG_BUS_FILE);
+                        fota_info("delete xml back");
+                    }
+                }
+                else    //[CARXML_STEP6:repeat_0x879F_up_version]
+                {   
+                    if((fota_upg_xml.ftp_fpath) && (chmod(fota_upg_xml.ftp_fpath, 0777) == 0))
+                    {
+                        fota_info("cfg set xml mode ok");
+                    }
+                }
+            }
+        }else{
+            rs = -1;
+        }
+        fota_info("cfg set xml rs=%d",rs);
+        if(rs == 0){
+            item_info_t info[FOTA_MAX_ECU];
+            fota_upgxmlst_pack_gen_put(OTA_ST_DOWN_SUC,100);
+            rs = fota_load_fota_bus_file(XML_BUS_FILE_INTER, XML_CFG_BUS_DOWN, info);
+            if(rs == 0){
+                fota_upgxmlst_pack_gen_put(OTA_ST_PKG_VRFY_SUC,100);
+                ecu_upgrade_finish_report_ecu_info_flag = FOTA_DOWN_FILE_TYPE_XML;
+            }else{
+                fota_upgxmlst_pack_gen_put(OTA_ST_FTP_FILE_ERR,100);
+            }
+            fota_info("report ecu info again by upgrade xml flag=%d rs=%d",ecu_upgrade_finish_report_ecu_info_flag,rs);
+        }else{
+            fota_upgxmlst_pack_gen_put(OTA_ST_FTP_FILE_ERR,100);
+        }
+    }
+    if(file_exists(XML_CFG_BUS_DOWN)){
+        unlink(XML_CFG_BUS_DOWN);
+        fota_info("delete xml down");
+    }
+    return 0;
+}
+
 int fota_upg_task_notify(ft_stat_t *state, uint8_t *data, int len)
 {
     int res = 0, parcnt = 0;
@@ -808,314 +956,475 @@ int fota_upg_task_notify(ft_stat_t *state, uint8_t *data, int len)
     // uint32_t flowid = (*(data + 6) << 16) + (*(data + 7) << 8) + *(data + 8);
     // uint16_t cust_msgid = (*(data + 11) << 8) + *(data + 12);
     fota_upg_task_t task;
-
+    fota_ftp_param_t ftpparam;
+    uint32_t xml_mask = 0;
     // fota_dump("fota task data:", data, len, 1);
-    memcpy(&task, &fota_upg_task, sizeof(task));
-    task.ecucnt = 0;
-    task.tasktype = *pdat++;
-    fota_info("fota task     tasktype:%d", task.tasktype);
-    task.filetype = *pdat++;
-    fota_info("fota task     filetype:%d", task.filetype);
-    task.tasknolen = *pdat++;
-    fota_info("fota task    tasknolen:%d", task.tasknolen);
-    if (task.tasknolen > sizeof(task.taskno))
+    if (pdat[1] == FOTA_DOWN_FILE_TYPE_OTA)
     {
-        fota_info("fota task no len(%d) error", task.tasknolen);
-        res = -1;
-        goto task_exit;
+        memcpy(&task, &fota_upg_task, sizeof(task));
+        task.ecucnt = 0;
+        task.tasktype = *pdat++;
+        fota_info("fota task     tasktype:%d", task.tasktype);
+        task.filetype = *pdat++;
+        fota_info("fota task     filetype:%d", task.filetype);
+        task.tasknolen = *pdat++;
+        fota_info("fota task    tasknolen:%d", task.tasknolen);
+        if (task.tasknolen > sizeof(task.taskno))
+        {
+            fota_info("fota task no len(%d) error", task.tasknolen);
+            res = -1;
+            goto task_exit;
+        }
+        memcpy(task.taskno, pdat, task.tasknolen);
+        pdat += task.tasknolen;
+        fota_info("fota task       taskno:%s", task.taskno);
+        if (task.tasktype != FOTA_TASK_UPGRADE)
+        {
+            task.tasknolen = fota_upg_task.tasknolen;
+            strcpy((char *)task.taskno, (const char *)fota_upg_task.taskno);
+        }
+        parcnt = *pdat++;
+        fota_info("fota task       parcnt:%d", parcnt);
+
+        if (parcnt)
+        {
+            int i, parlen, tmp, parid;
+            uint8_t tmpstr[256];
+            for (i = 0; i < parcnt && !res; i++)
+            {
+                memset(tmpstr, 0, sizeof(tmpstr));
+                parid = *pdat++;
+                parlen = *pdat++;
+                fota_info("fota task        parid:%d, parlen:%d", parid, parlen);
+                switch (parid)
+                {
+                    case 1:
+                    {
+                        task.chkcodelen = parlen;
+                        if (task.chkcodelen >= sizeof(task.chkcode))
+                        {
+                            fota_info("fota upgrade check code length(%d) error", task.chkcodelen);
+                            task.chkcodelen = sizeof(task.chkcode) - 1;
+                            res = -1;
+                        }
+                        memcpy(task.chkcode, pdat, task.chkcodelen);
+                        fota_hex_to_str(task.chkcode, task.chkcodelen, tmpstr);
+                        fota_info("fota task      chkcode:%s", tmpstr);
+                    }
+                    break;
+                    case 2:
+                    {
+                        //example:http://obs.cn-north-1.myhuaweicloud.com;foton-ota-test;cd3bcd1749504f5a9de412f0cbb2196a/77b8afd488e14a1a9b2070d2f3937390;
+                        memcpy(task.url, pdat, parlen >= sizeof(task.url) ? sizeof(task.url) - 1 : parlen);
+                        fota_info("fota task          url:%s", task.url);
+                        if (3 != sscanf((const char *)task.url, "http://%[^;];%[^;];%[^;]",
+                                        task.obs_addr.req_path, task.obs_addr.bucket, task.obs_addr.kucket) && 
+                            3 != sscanf((const char *)task.url, "https://%[^;];%[^;];%[^;]",
+                                        task.obs_addr.req_path, task.obs_addr.bucket, task.obs_addr.kucket))
+                        {
+                            fota_info("fota parse url parid[%d] failed", parid);
+                            res = -1;
+                        }
+                        else
+                        {
+                            uint8_t tbox_vin[32] = {0};
+                            uint8_t tbox_sn[32] = {0};
+                            ft_uds_did_get_vin(tbox_vin,sizeof(tbox_vin));
+                            ft_uds_did_get_terminal_sn(tbox_sn, sizeof(tbox_sn));
+                            sprintf((char *)task.obs_addr.tbox_id, "%s-%s", tbox_vin, tbox_sn);
+                            sprintf((char *)task.obs_addr.kucket, "%s/%s", task.obs_addr.kucket, task.obs_addr.tbox_id);
+                            snprintf((char *)task.obs_addr.obsurl, sizeof(task.obs_addr.obsurl), "%s://%s.%s/%s",
+                                    (!strncmp((const char *)task.url, "https", 5)) ? "https" : "http",
+                                    task.obs_addr.bucket,
+                                    task.obs_addr.req_path,
+                                    task.obs_addr.kucket);
+                            fota_info("fota task obs  tbox_id:%s", task.obs_addr.tbox_id);
+                            fota_info("fota task obs req_path:%s", task.obs_addr.req_path);
+                            fota_info("fota task obs   bucket:%s", task.obs_addr.bucket);
+                            fota_info("fota task obs   kucket:%s", task.obs_addr.kucket);
+                            fota_info("fota task obs   obsurl:%s", task.obs_addr.obsurl);
+                        }
+                    }
+                    break;
+                    case 3:
+                    {
+                        tmp = parlen;
+                        // if (tmp > 32)
+                        // {
+                        //     fota_info("fota upgrade md5 length(%d) error", tmp);
+                        //     tmp = 32;
+                        // }
+                        // memcpy(task.md5, pdat, tmp);
+                        // fota_str_to_hex(task.md5, tmp, task.md5hex);
+                        if (tmp > 16)
+                        {
+                            fota_info("fota upgrade md5 length(%d) error", tmp);
+                            tmp = 16;
+                        }
+                        memcpy(task.md5hex, pdat, tmp);
+                        fota_hex_to_str(task.md5hex, tmp, tmpstr);
+                        memset(task.md5, 0, sizeof(task.md5));
+                        memcpy(task.md5, tmpstr, 32);
+                        fota_info("fota task          md5:%s", tmpstr);
+                    }
+                    break;
+                    case 4:
+                    {
+                        fota_hex_to_str(pdat, 4, tmpstr);
+                        task.pkgsize = (pdat[0] << 24) | (pdat[1] << 16) | (pdat[2] << 8) | pdat[3];
+                        fota_info("fota task      pkgsize:%s(%d)", tmpstr, task.pkgsize);
+                    }
+                    break;
+                    case 5:
+                    {
+                        task.cert = *pdat;
+                        fota_info("fota task         cert:%d", task.cert);
+                    }
+                    break;
+                    case 6:
+                    {
+                        int pi = 0;
+                        tmp = 0;
+                        fota_hex_to_str(pdat, 6, tmpstr);
+                        fota_info("fota task       indate:%s", tmpstr);
+                        task.indate[tmp++] = pdat[pi++];
+                        task.indate[tmp++] = pdat[pi++];
+                        task.indate[tmp++] = pdat[pi++];
+                        task.indate[tmp++] = pdat[pi++];
+                        task.indate[tmp++] = pdat[pi++];
+                        task.indate[tmp++] = pdat[pi++];
+                    }
+                    break;
+                    case 7:
+                    {
+                        char tmpbuf[512] = {0};
+                        memcpy(tmpbuf, pdat, parlen);
+                        fota_info("fota task    ecuinf[%d]:%s", task.ecucnt, tmpbuf);
+                        if (6 == sscanf((const char *)tmpbuf, "%[^;];%[^;];%[^;];%[^;];%[^;];%s",
+                                        task.ecuinf[task.ecucnt].name, task.ecuinf[task.ecucnt].partno,
+                                        task.ecuinf[task.ecucnt].supplier, task.ecuinf[task.ecucnt].hwver,
+                                        task.ecuinf[task.ecucnt].curswver, task.ecuinf[task.ecucnt].tarswver))
+                        {
+                            task.ecucnt++;
+                        }
+                        else
+                        {
+                            fota_info("fota parse ecuinf parid[%d] failed", parid);
+                            res = -1;
+                        }
+                    }
+                    break;
+                    case 8:
+                    {
+                        char tmpbuf[512] = {0};
+                        memcpy(tmpbuf, pdat, parlen);
+                        fota_info("fota task    ecuinf[%d]:%s", task.ecucnt, tmpbuf);
+                        if (6 == sscanf((const char *)tmpbuf, "%[^;];%[^;];%[^;];%[^;];%[^;];%s",
+                                        task.ecuinf[task.ecucnt].name, task.ecuinf[task.ecucnt].partno,
+                                        task.ecuinf[task.ecucnt].supplier, task.ecuinf[task.ecucnt].hwver,
+                                        task.ecuinf[task.ecucnt].curswver, task.ecuinf[task.ecucnt].tarswver))
+                        {
+                            task.ecucnt++;
+                        }
+                        else
+                        {
+                            fota_info("fota parse ecuinf parid[%d] failed", parid);
+                            res = -1;
+                        }
+                    }
+                    break;
+                    case 9:
+                    {
+                        char tmpbuf[512] = {0};
+                        memcpy(tmpbuf, pdat, parlen);
+                        fota_info("fota task    ecuinf[%d]:%s", task.ecucnt, tmpbuf);
+                        if (6 == sscanf((const char *)tmpbuf, "%[^;];%[^;];%[^;];%[^;];%[^;];%s",
+                                        task.ecuinf[task.ecucnt].name, task.ecuinf[task.ecucnt].partno,
+                                        task.ecuinf[task.ecucnt].supplier, task.ecuinf[task.ecucnt].hwver,
+                                        task.ecuinf[task.ecucnt].curswver, task.ecuinf[task.ecucnt].tarswver))
+                        {
+                            task.ecucnt++;
+                        }
+                        else
+                        {
+                            fota_info("fota parse ecuinf parid[%d] failed", parid);
+                            res = -1;
+                        }
+                    }
+                    break;
+                    case 10:
+                    {
+                        char tmpbuf[512] = {0};
+                        memcpy(tmpbuf, pdat, parlen);
+                        fota_info("fota task    ecuinf[%d]:%s", task.ecucnt, tmpbuf);
+                        if (6 == sscanf((const char *)tmpbuf, "%[^;];%[^;];%[^;];%[^;];%[^;];%s",
+                                        task.ecuinf[task.ecucnt].name, task.ecuinf[task.ecucnt].partno,
+                                        task.ecuinf[task.ecucnt].supplier, task.ecuinf[task.ecucnt].hwver,
+                                        task.ecuinf[task.ecucnt].curswver, task.ecuinf[task.ecucnt].tarswver))
+                        {
+                            task.ecucnt++;
+                        }
+                        else
+                        {
+                            fota_info("fota parse ecuinf parid[%d] failed", parid);
+                            res = -1;
+                        }
+                    }
+                    break;
+                    case 11:
+                    {
+                        char tmpbuf[512] = {0};
+                        memcpy(tmpbuf, pdat, parlen);
+                        fota_info("fota task    ecuinf[%d]:%s", task.ecucnt, tmpbuf);
+                        if (6 == sscanf((const char *)tmpbuf, "%[^;];%[^;];%[^;];%[^;];%[^;];%s",
+                                        task.ecuinf[task.ecucnt].name, task.ecuinf[task.ecucnt].partno,
+                                        task.ecuinf[task.ecucnt].supplier, task.ecuinf[task.ecucnt].hwver,
+                                        task.ecuinf[task.ecucnt].curswver, task.ecuinf[task.ecucnt].tarswver))
+                        {
+                            task.ecucnt++;
+                        }
+                        else
+                        {
+                            fota_info("fota parse ecuinf parid[%d] failed", parid);
+                            res = -1;
+                        }
+                    }
+                    break;
+                    case 12:
+                    {
+                        char tmpbuf[512] = {0};
+                        memcpy(tmpbuf, pdat, parlen);
+                        fota_info("fota task       obskey:%s", tmpbuf);
+                        if (3 != sscanf(tmpbuf, "%[^;];%[^;];%[^;]", task.obsak, task.obssk, task.obsask))
+                        {
+                            fota_info("fota parse obakey parid[%d] failed", parid);
+                            res = -1;
+                        }
+                    }
+                    break;
+
+                    default:
+                        fota_info("fota upg task parid[%d] unknown", parid);
+                        res = -1;
+                        break;
+                }
+                pdat += parlen;
+                fota_info("\r\n");
+            }
+        }
+
+        if (!res)
+        {
+            if (task.tasktype == FOTA_TASK_CANCEL)
+            {
+                if (!fota_upg_task.taskst)
+                {
+                    fota_info("fota task notify tasktype[%d] is cancel, but upg task is idle", task.tasktype);
+                    goto task_exit;
+                }
+                if (fota_upg_task_taskst_get() >= FOTA_TASKST_UPGRADE ||
+                    strcmp((const char *)task.taskno, (const char *)fota_upg_task.taskno))
+                {
+                    fota_info("fota task notify tasktype[%d] is cancel, but upg task isn't idle or taskno isn't match",
+                                task.tasktype);
+                    goto task_exit;
+                }
+                fota_upg_task_tsp_cancel = 1;
+                fota_info("fota task notify tasktype[%d] is cancel", task.tasktype);
+                //TODO wait process
+            }
+            else if (task.tasktype == FOTA_TASK_UPGRADE)
+            {
+                fota_info("fota task notify tasktype[%d] is upgrade", task.tasktype);
+                if (fota_upg_task.taskst)
+                {
+                    fota_info("fota upg task is busy, taskst[%d]", fota_upg_task.taskst);
+                    goto task_exit;
+                }
+                fota_upgst_fail_file_del();
+                memcpy(&fota_upg_task, &task, sizeof(fota_upg_task));
+                fota_upgst_set_ecu_num(0xFF, 0xFF);
+                fota_upg_task_part_para_init();
+                fota_upgst_rpt_recv_ntfy();
+                fota_upg_task_taskst_set(FOTA_TASKST_DOWN_ING, 1);
+                fota_file_down_obs_key_err_reset(1);
+                fota_file_down_task_set(0, __FUNCTION__);
+            }
+            else if (task.tasktype == FOTA_TASK_SET_OBSKEY)
+            {
+                strcpy((char *)fota_upg_task.obsak, (char *)task.obsak);
+                strcpy((char *)fota_upg_task.obssk, (char *)task.obssk);
+                strcpy((char *)fota_upg_task.obsask, (char *)task.obsask);
+                fota_para_recv_save(1);
+                if (FOTA_TASKST_IDLE != fota_upg_task.taskst)
+                {
+                    fota_upgst_rpt_obskey_rcvd();
+                    if (FOTA_TASKST_DOWN_ING == fota_upg_task.taskst || FOTA_TASKST_DOWN_SUC == fota_upg_task.taskst)
+                    {
+                        fota_file_down_task_set(0, __FUNCTION__);
+                    }
+                }
+                fota_info("fota task notify tasktype[%d] is set obskey", task.tasktype);
+            }
+            else
+            {
+                fota_info("fota task notify tasktype[%d] is invalid", task.tasktype);
+            }
+        }
     }
-    memcpy(task.taskno, pdat, task.tasknolen);
-    pdat += task.tasknolen;
-    fota_info("fota task       taskno:%s", task.taskno);
-    if (task.tasktype != FOTA_TASK_UPGRADE)
+    else if (pdat[1] == FOTA_DOWN_FILE_TYPE_XML)
     {
-        task.tasknolen = fota_upg_task.tasknolen;
-        strcpy((char *)task.taskno, (const char *)fota_upg_task.taskno);
-    }
-    parcnt = *pdat++;
-    fota_info("fota task       parcnt:%d", parcnt);
-
-    if (parcnt)
-    {
-        int i, parlen, tmp, parid;
-        uint8_t tmpstr[256];
-        for (i = 0; i < parcnt && !res; i++)
+        xml_mask = 0;
+        memcpy(&ftpparam,&fota_upg_xml,sizeof(ftpparam));
+        ftpparam.tasktype = *pdat++;
+        fota_info("xml task     tasktype:%d", ftpparam.tasktype);
+        ftpparam.filetype = *pdat++;
+        fota_info("xml task     filetype:%d", ftpparam.filetype);
+        ftpparam.tasknolen = *pdat++;
+        fota_info("xml task    tasknolen:%d", ftpparam.tasknolen);
+        if (ftpparam.tasknolen > sizeof(ftpparam.taskno))
         {
-            memset(tmpstr, 0, sizeof(tmpstr));
-            parid = *pdat++;
-            parlen = *pdat++;
-            fota_info("fota task        parid:%d, parlen:%d", parid, parlen);
-            switch (parid)
+            fota_info("xml task no len(%d) error", ftpparam.tasknolen);
+            res = -1;
+            goto task_exit;
+        }
+        memcpy(ftpparam.taskno, pdat, ftpparam.tasknolen);
+        pdat += ftpparam.tasknolen;
+        fota_info("xml task       taskno:%s", ftpparam.taskno);
+        parcnt = *pdat++;
+        fota_info("xml task       parcnt:%d", parcnt);
+        if (parcnt)
+        {
+            int i = 0;
+            int j = 0;
+            int  parlen, parid;
+            char tmpbuf[256] = {0};
+            for (j = 0; j < parcnt && !res; j++)
             {
-            case 1:
-            {
-                task.chkcodelen = parlen;
-                if (task.chkcodelen >= sizeof(task.chkcode))
-                {
-                    fota_info("fota upgrade check code length(%d) error", task.chkcodelen);
-                    task.chkcodelen = sizeof(task.chkcode) - 1;
-                    res = -1;
-                }
-                memcpy(task.chkcode, pdat, task.chkcodelen);
-                fota_hex_to_str(task.chkcode, task.chkcodelen, tmpstr);
-                fota_info("fota task      chkcode:%s", tmpstr);
-            }
-            break;
-            case 2:
-            {
-                //example:http://obs.cn-north-1.myhuaweicloud.com;foton-ota-test;cd3bcd1749504f5a9de412f0cbb2196a/77b8afd488e14a1a9b2070d2f3937390;
-                memcpy(task.url, pdat, parlen >= sizeof(task.url) ? sizeof(task.url) - 1 : parlen);
-                fota_info("fota task          url:%s", task.url);
-                if (3 != sscanf((const char *)task.url, "http://%[^;];%[^;];%[^;]",
-                                task.obs_addr.req_path, task.obs_addr.bucket, task.obs_addr.kucket))
-                {
-                    fota_info("fota parse url parid[%d] failed", parid);
-                    res = -1;
-                }
-                else
-                {
-                    uint8_t tbox_vin[32] = {0};
-                    uint8_t tbox_sn[32] = {0};
-                    ft_uds_did_get_vin(tbox_vin,sizeof(tbox_vin));
-                    ft_uds_did_get_terminal_sn(tbox_sn, sizeof(tbox_sn));
-                    sprintf((char *)task.obs_addr.tbox_id, "%s-%s", tbox_vin, tbox_sn);
-                    sprintf((char *)task.obs_addr.kucket, "%s/%s", task.obs_addr.kucket, task.obs_addr.tbox_id);
-                    fota_info("fota task obs  tbox_id:%s", task.obs_addr.tbox_id);
-                    fota_info("fota task obs req_path:%s", task.obs_addr.req_path);
-                    fota_info("fota task obs   bucket:%s", task.obs_addr.bucket);
-                    fota_info("fota task obs   kucket:%s", task.obs_addr.kucket);
-                }
-            }
-            break;
-            case 3:
-            {
-                tmp = parlen;
-                // if (tmp > 32)
-                // {
-                //     fota_info("fota upgrade md5 length(%d) error", tmp);
-                //     tmp = 32;
-                // }
-                // memcpy(task.md5, pdat, tmp);
-                // fota_str_to_hex(task.md5, tmp, task.md5hex);
-                if (tmp > 16)
-                {
-                    fota_info("fota upgrade md5 length(%d) error", tmp);
-                    tmp = 16;
-                }
-                memcpy(task.md5hex, pdat, tmp);
-                fota_hex_to_str(task.md5hex, tmp, tmpstr);
-                memset(task.md5, 0, sizeof(task.md5));
-                memcpy(task.md5, tmpstr, 32);
-                fota_info("fota task          md5:%s", tmpstr);
-            }
-            break;
-            case 4:
-            {
-                fota_hex_to_str(pdat, 4, tmpstr);
-                task.pkgsize = (pdat[0] << 24) | (pdat[1] << 16) | (pdat[2] << 8) | pdat[3];
-                fota_info("fota task      pkgsize:%s(%d)", tmpstr, task.pkgsize);
-            }
-            break;
-            case 5:
-            {
-                task.cert = *pdat;
-                fota_info("fota task         cert:%d", task.cert);
-            }
-            break;
-            case 6:
-            {
-                int pi = 0;
-                tmp = 0;
-                fota_hex_to_str(pdat, 6, tmpstr);
-                fota_info("fota task       indate:%s", tmpstr);
-                task.indate[tmp++] = pdat[pi++];
-                task.indate[tmp++] = pdat[pi++];
-                task.indate[tmp++] = pdat[pi++];
-                task.indate[tmp++] = pdat[pi++];
-                task.indate[tmp++] = pdat[pi++];
-                task.indate[tmp++] = pdat[pi++];
-            }
-            break;
-            case 7:
-            {
-                char tmpbuf[512] = {0};
+                parid = *pdat++;
+                parlen = *pdat++;
+                fota_info("xml task parid:%d, parlen:%d", parid, parlen);
+                memset(tmpbuf,0,sizeof(tmpbuf));        //20241023
                 memcpy(tmpbuf, pdat, parlen);
-                fota_info("fota task    ecuinf[%d]:%s", task.ecucnt, tmpbuf);
-                if (6 == sscanf((const char *)tmpbuf, "%[^;];%[^;];%[^;];%[^;];%[^;];%s",
-                                task.ecuinf[task.ecucnt].name, task.ecuinf[task.ecucnt].partno,
-                                task.ecuinf[task.ecucnt].supplier, task.ecuinf[task.ecucnt].hwver,
-                                task.ecuinf[task.ecucnt].curswver, task.ecuinf[task.ecucnt].tarswver))
+                i = strlen(tmpbuf);
+                switch (parid)
                 {
-                    task.ecucnt++;
-                }
-                else
-                {
-                    fota_info("fota parse ecuinf parid[%d] failed", parid);
-                    res = -1;
-                }
-            }
-            break;
-            case 8:
-            {
-                char tmpbuf[512] = {0};
-                memcpy(tmpbuf, pdat, parlen);
-                fota_info("fota task    ecuinf[%d]:%s", task.ecucnt, tmpbuf);
-                if (6 == sscanf((const char *)tmpbuf, "%[^;];%[^;];%[^;];%[^;];%[^;];%s",
-                                task.ecuinf[task.ecucnt].name, task.ecuinf[task.ecucnt].partno,
-                                task.ecuinf[task.ecucnt].supplier, task.ecuinf[task.ecucnt].hwver,
-                                task.ecuinf[task.ecucnt].curswver, task.ecuinf[task.ecucnt].tarswver))
-                {
-                    task.ecucnt++;
-                }
-                else
-                {
-                    fota_info("fota parse ecuinf parid[%d] failed", parid);
-                    res = -1;
-                }
-            }
-            break;
-            case 9:
-            {
-                char tmpbuf[512] = {0};
-                memcpy(tmpbuf, pdat, parlen);
-                fota_info("fota task    ecuinf[%d]:%s", task.ecucnt, tmpbuf);
-                if (6 == sscanf((const char *)tmpbuf, "%[^;];%[^;];%[^;];%[^;];%[^;];%s",
-                                task.ecuinf[task.ecucnt].name, task.ecuinf[task.ecucnt].partno,
-                                task.ecuinf[task.ecucnt].supplier, task.ecuinf[task.ecucnt].hwver,
-                                task.ecuinf[task.ecucnt].curswver, task.ecuinf[task.ecucnt].tarswver))
-                {
-                    task.ecucnt++;
-                }
-                else
-                {
-                    fota_info("fota parse ecuinf parid[%d] failed", parid);
-                    res = -1;
-                }
-            }
-            break;
-            case 10:
-            {
-                char tmpbuf[512] = {0};
-                memcpy(tmpbuf, pdat, parlen);
-                fota_info("fota task    ecuinf[%d]:%s", task.ecucnt, tmpbuf);
-                if (6 == sscanf((const char *)tmpbuf, "%[^;];%[^;];%[^;];%[^;];%[^;];%s",
-                                task.ecuinf[task.ecucnt].name, task.ecuinf[task.ecucnt].partno,
-                                task.ecuinf[task.ecucnt].supplier, task.ecuinf[task.ecucnt].hwver,
-                                task.ecuinf[task.ecucnt].curswver, task.ecuinf[task.ecucnt].tarswver))
-                {
-                    task.ecucnt++;
-                }
-                else
-                {
-                    fota_info("fota parse ecuinf parid[%d] failed", parid);
-                    res = -1;
-                }
-            }
-            break;
-            case 11:
-            {
-                char tmpbuf[512] = {0};
-                memcpy(tmpbuf, pdat, parlen);
-                fota_info("fota task    ecuinf[%d]:%s", task.ecucnt, tmpbuf);
-                if (6 == sscanf((const char *)tmpbuf, "%[^;];%[^;];%[^;];%[^;];%[^;];%s",
-                                task.ecuinf[task.ecucnt].name, task.ecuinf[task.ecucnt].partno,
-                                task.ecuinf[task.ecucnt].supplier, task.ecuinf[task.ecucnt].hwver,
-                                task.ecuinf[task.ecucnt].curswver, task.ecuinf[task.ecucnt].tarswver))
-                {
-                    task.ecucnt++;
-                }
-                else
-                {
-                    fota_info("fota parse ecuinf parid[%d] failed", parid);
-                    res = -1;
-                }
-            }
-            break;
-            case 12:
-            {
-                char tmpbuf[512] = {0};
-                memcpy(tmpbuf, pdat, parlen);
-                fota_info("fota task       obskey:%s", tmpbuf);
-                if (3 != sscanf(tmpbuf, "%[^;];%[^;];%[^;]", task.obsak, task.obssk, task.obsask))
-                {
-                    fota_info("fota parse obakey parid[%d] failed", parid);
-                    res = -1;
-                }
-            }
-            break;
+                    case FOTA_PARAM_ID_DOWN_METHOD:     //20241023
+                    {
+                        if(i)
+                        {
+                            fota_info("down method:%d",tmpbuf[0]);
+                        }
+                    }
+                    break;
+                    case FOTA_PARAM_ID_FTP_HOST:
+                    {   //ftp_host
+                        fota_info("xml task ftp_host:%s",tmpbuf);
+                        if ( (i > 1) && (i < sizeof(ftpparam.ftp_host)))
+                        {
+                            memset(ftpparam.ftp_host,0,sizeof(ftpparam.ftp_host));
+                            strcpy((char *)ftpparam.ftp_host,tmpbuf);
+                            xml_mask |= 1 << FOTA_PARAM_ID_FTP_HOST;
+                        }
+                        else
+                        {
+                            fota_info("fota parse ftp_host parid[%d] failed", parid);
+                            res = -1;
+                        }
+                    }
+                    break;
+                    case FOTA_PARAM_ID_FTP_PORT:   
+                    {   //ftp_port
+                        fota_info("xml task ftp_port:%s",tmpbuf);
+                        if ( (i > 1) && (i < sizeof(ftpparam.ftp_port)))
+                        {
+                            memset(ftpparam.ftp_port,0,sizeof(ftpparam.ftp_port));
+                            strcpy((char *)ftpparam.ftp_port,tmpbuf);
+                            xml_mask |= 1 << FOTA_PARAM_ID_FTP_PORT;
+                        }
+                        else
+                        {
+                            fota_info("fota parse ftp_port[%d] failed", parid);
+                            res = -1;
+                        }
+                    }
+                    break;
+                    case FOTA_PARAM_ID_FTP_USER:  
+                    {   //ftp_user 
+                        fota_info("xml task ftp_user:%s",tmpbuf);
+                        if ( (i > 1) && (i < sizeof(ftpparam.ftp_user)))
+                        {
+                            memset(ftpparam.ftp_user,0,sizeof(ftpparam.ftp_user));
+                            strcpy((char *)ftpparam.ftp_user,tmpbuf);
+                            xml_mask |= 1 << FOTA_PARAM_ID_FTP_USER;
+                        }
+                        else
+                        {
+                            fota_info("fota parse ftp_user parid[%d] failed", parid);
+                            res = -1;
+                        }
+                    }
+                    break;
+                    case FOTA_PARAM_ID_FTP_PSWD:   
+                    {   //ftp_pswd
+                        fota_info("xml task ftp_pswd:%s",tmpbuf);
+                        if ( (i > 1) && (i < sizeof(ftpparam.ftp_pswd)))
+                        {
+                            memset(ftpparam.ftp_pswd,0,sizeof(ftpparam.ftp_pswd));
+                            strcpy((char *)ftpparam.ftp_pswd,tmpbuf);
+                            xml_mask |= 1 << FOTA_PARAM_ID_FTP_PSWD;
+                        }
+                        else
+                        {
+                            fota_info("fota parse ftp_pswd parid[%d] failed", parid);
+                            res = -1;
+                        }
+                    }
+                    break;
+                    case FOTA_PARAM_ID_FTP_PATH:    
+                    {   //ftp_path
+                        fota_info("xml task ftp_path:%s,i=%d,savelen=%d", tmpbuf,i);
+                        if ( (i >= 61) && (i < sizeof(ftpparam.ftp_path)))
+                        {   //VIN[17]+TERMID[12]+XMLVER[32] [20241106]
+                            memset(ftpparam.ftp_path,0,sizeof(ftpparam.ftp_path));
+                            xml_mask |= 1 << FOTA_PARAM_ID_FTP_PATH;
+                            strcpy((char *)ftpparam.ftp_path,tmpbuf);
+                        }
+                        else
+                        {
+                            fota_info("fota parse ftp_path parid[%d] failed", parid);
+                            res = -1;
+                        }
+                    }
+                    break;
 
-            default:
-                fota_info("fota upg task parid[%d] unknown", parid);
-                res = -1;
-                break;
+                    default:
+                        fota_info("fota upg task parid[%d] unknown len=%d", parid,i);
+                        break;
+                }
+                pdat += parlen;
+                fota_info("\r\n");
             }
-            pdat += parlen;
-            fota_info("\r\n");
+            fota_info("fota upg type=%d(%d),xml mask=%X(%X)",ftpparam.tasktype,FOTA_TASK_UPGRADE,xml_mask,FOTA_PARAM_FTP_MASK);
+        }
+        if((ftpparam.tasktype == FOTA_TASK_UPGRADE)&&((xml_mask & FOTA_PARAM_FTP_MASK) == FOTA_PARAM_FTP_MASK)) 
+        {   //[CARXML_STEP5:fetch_ftp_file]
+            if(file_exists(XML_CFG_BUS_DOWN))
+            {
+                unlink(XML_CFG_BUS_DOWN);
+                fota_info("delete xml at first");
+            }
+            memcpy(&fota_upg_xml,&ftpparam,sizeof(ftpparam));
+            ft_ftp_request(&fota_upg_xml);
         }
     }
-
-    if (!res)
-    {
-        if (task.tasktype == FOTA_TASK_CANCEL)
-        {
-            if (!fota_upg_task.taskst)
-            {
-                fota_info("fota task notify tasktype[%d] is cancel, but upg task is idle", task.tasktype);
-                goto task_exit;
-            }
-            if (fota_upg_task_taskst_get() >= FOTA_TASKST_UPGRADE ||
-                strcmp((const char *)task.taskno, (const char *)fota_upg_task.taskno))
-            {
-                fota_info("fota task notify tasktype[%d] is cancel, but upg task isn't idle or taskno isn't match",
-                            task.tasktype);
-                goto task_exit;
-            }
-            fota_upg_task_tsp_cancel = 1;
-            fota_info("fota task notify tasktype[%d] is cancel", task.tasktype);
-            //TODO wait process
-        }
-        else if (task.tasktype == FOTA_TASK_UPGRADE)
-        {
-            fota_info("fota task notify tasktype[%d] is upgrade", task.tasktype);
-            if (fota_upg_task.taskst)
-            {
-                fota_info("fota upg task is busy, taskst[%d]", fota_upg_task.taskst);
-                goto task_exit;
-            }
-            fota_upgst_fail_file_del();
-            memcpy(&fota_upg_task, &task, sizeof(fota_upg_task));
-            fota_upgst_set_ecu_num(0xFF, 0xFF);
-            fota_upg_task_part_para_init();
-            fota_upgst_rpt_recv_ntfy();
-            fota_upg_task_taskst_set(FOTA_TASKST_DOWN_ING, 1);
-            fota_file_down_obs_key_err_reset(1);
-            fota_file_down_task_set(0, __FUNCTION__);
-        }
-        else if (task.tasktype == FOTA_TASK_SET_OBSKEY)
-        {
-            strcpy((char *)fota_upg_task.obsak, (char *)task.obsak);
-            strcpy((char *)fota_upg_task.obssk, (char *)task.obssk);
-            strcpy((char *)fota_upg_task.obsask, (char *)task.obsask);
-            fota_para_recv_save(1);
-            if (FOTA_TASKST_IDLE != fota_upg_task.taskst)
-            {
-                fota_upgst_rpt_obskey_rcvd();
-                if (FOTA_TASKST_DOWN_ING == fota_upg_task.taskst || FOTA_TASKST_DOWN_SUC == fota_upg_task.taskst)
-                {
-                    fota_file_down_task_set(0, __FUNCTION__);
-                }
-            }
-            fota_info("fota task notify tasktype[%d] is set obskey", task.tasktype);
-        }
-        else
-        {
-            fota_info("fota task notify tasktype[%d] is invalid", task.tasktype);
-        }
-    }
-
 task_exit:
     fota_tsp_general_reply(state, res ? 0x02 : 0x01, data, len);
-
+    fota_info("tsp general reply res=%d len=%d file=%d task=%d",res,len,ftpparam.filetype,ftpparam.tasktype);
+    if((ftpparam.tasktype == FOTA_TASK_UPGRADE)&&((xml_mask & FOTA_PARAM_FTP_MASK) != FOTA_PARAM_FTP_MASK)){
+        fota_upgxmlst_pack_gen_put(OTA_ST_FTP_DOWN_ERR,0);
+        fota_info("xml ftp param erro=%X",xml_mask);
+    }
     return res;
 }
 
@@ -1280,8 +1589,11 @@ int fota_upgst_init(int phase)
 	        break;
 	    case INIT_PHASE_OUTSIDE:
             fota_upgst_fail_read();
+            fota_self_upgst_read();
+            fota_info("init---->load upst file");
             ret |= shell_cmd_register("fotaupgst", fota_uptst_test, "fota upgst test");
             ret |= shell_cmd_register("fotaupginf", fota_upg_task_show, "fota upg task info show");
+            ret |= shell_cmd_register("fotaftpxml", fota_ftpxml_test, "fota ftp get xml test");
 	        break;
 	    default:
 	        break;
@@ -1386,6 +1698,15 @@ int fota_upgst_data_put(fota_upgst_t *data, int (*ack_proc)(int))
     upgst_put_idx = fota_upgst_get_put_idx();
     memset(fota_upgst_list + upgst_put_idx, 0, sizeof(fota_upgst_t));
     memcpy(&fota_upgst_list[upgst_put_idx].data, data, sizeof(fota_upgst_t));
+
+    fota_error("name     : %s",data->ecuname);
+    fota_error("otast    : %02X",data->otast);
+    fota_error("ecust    : %02X",data->ecust);
+    fota_error("errcnt   : %02X",data->errcnt);
+    fota_error("ecucnt[0]: %02X",data->ecucnt[0]);
+    fota_error("ecucnt[1]: %02X",data->ecucnt[1]);
+    fota_error("ecuprog  : %d",data->ecuprog);
+    fota_error("totalprog: %d",data->totalprog);
     fota_upgst_list[upgst_put_idx].used = 1;
     fota_upgst_list[upgst_put_idx].ack_proc = ack_proc ? ack_proc : fota_upgst_general_ack;
     if (!data->time[0])
@@ -1454,6 +1775,32 @@ int fota_upgst_pack_gen_put(fota_upgst_t *data, const char *func)
 
     return fota_upgst_data_put(&upgst, NULL);
 }
+
+
+int fota_xmlst_pack_gen_put(fota_ftp_param_t *ftpst, const char *func)
+{   //[CARXML_STEP5.3:ack_ftp_result pack]
+    fota_upgst_t upgst;
+    if(ftpst == NULL)
+    {
+        fota_info("ftpst error");
+        return -1;
+    }
+    fota_info("put ftpxml data by %s, len=%d", func,ftpst->tasknolen);
+    memset(&upgst, 0, sizeof(upgst));
+    upgst.filetype = ftpst->filetype;
+    fota_get_bcd_time(upgst.time);
+    upgst.tasknolen = ftpst->tasknolen;
+    if(upgst.tasknolen)
+    {
+        memcpy(upgst.taskno,ftpst->taskno,sizeof(upgst.taskno));
+    }
+    upgst.otast = ftpst->otast;
+    upgst.totalprog = ftpst->totalprog;
+    upgst.ecust = 0xFF;
+    upgst.ecuprog = 0xFF;
+    return fota_upgst_data_put(&upgst, NULL);
+}
+
 
 int fota_get_monitor_time(uint64_t offset, RTCTIME *time)
 {
@@ -1658,7 +2005,7 @@ static int fota_upgst_rpt(ft_stat_t *state)
             data[len++] = FOTA_CUST_PROT_MAJ_VER;
             //revised version number
             data[len++] = FOTA_CUST_PROT_RVS_VER;
-
+            //[CARXML_STEP4:up_0x8788]
             //custom message ID
             data[len++] = FOTA_CUST_MSGID_UPGST_RPT >> 8;
             data[len++] = FOTA_CUST_MSGID_UPGST_RPT & 0xFF;
@@ -1713,7 +2060,7 @@ static int fota_upgst_rpt(ft_stat_t *state)
             data[len] = ft_checksum(data + 2, len - 2);
             len++;
 
-            ret = socks_send(state->socket, data, len, NULL);
+            ret = sock_send(state->socket, data, len, NULL);
 
             fota_dump("fota upgst data rpt", data, len, 1);
 
@@ -1754,7 +2101,7 @@ int fota_tsp_recv_proc(ft_stat_t *state, uint8_t *data, int len, int ack)
     switch (cust_msgid)
     {
     case FOTA_CUST_MSGID_TASK_NTFY:
-    {
+    {   // [CARXML_STEP3:down_0x079E]
         fota_info("fota recv an cmd data for upgrade task info");
         fota_upg_task_notify(state, data, len);
     }

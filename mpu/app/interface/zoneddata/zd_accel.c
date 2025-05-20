@@ -20,7 +20,7 @@ float tempmileage3[SPEED_ZONES][ACCEL_ZONES];
 unsigned int temptimes3[SPEED_ZONES][ACCEL_ZONES];
 float temptimeLen3[SPEED_ZONES][ACCEL_ZONES];
 static unsigned int accelFlag, lostFlag;
-static float lastSpeed, startSpeed, averAcc, sumAcc, t, tempMileage1;
+static float preSpd0, preSpd1, lastSpeed, startSpeed, averAcc, sumAcc, t, tempMileage1, llastAcc, lastAcc, acc0, acc1, acc2;
 
 static unsigned int signal_on_time(ZONEDDATA * zd)
 {
@@ -171,7 +171,8 @@ static void start_accel(ZONEDDATA * zd, VEHIWORK_STATE state)
 
         memset(&sub->startUpTime, 0, sizeof(ACCEL) - FIELD_OFFSET(ACCEL, startUpTime));    
         sub->started = 1;
-        accelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, averAcc = 0, sumAcc = 0, t = 0, tempMileage1 = 0;
+        accelFlag = 0, lostFlag = 0, preSpd0 = 0, preSpd1 = 0, lastSpeed = 0, startSpeed = 0;
+        averAcc = 0, sumAcc = 0, t = 0, tempMileage1 = 0, llastAcc = 0, lastAcc = 0, acc2 = 0, acc1 = 0, acc0 = 0;
         memset(tempmileage3, 0, sizeof(tempmileage3));
         memset(temptimes3, 0, sizeof(temptimes3));
         memset(temptimeLen3, 0, sizeof(temptimeLen3));
@@ -196,14 +197,15 @@ static unsigned int stop_accel(ZONEDDATA * zd, VEHIWORK_STATE state)
     
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "accel not started");
+        //log_e(LOG_ZONEDDATA, "accel not started");
         return 0;
     }
 
-    //log_o(LOG_ZONEDDATA, "startspeed(%f) averacc(%f)", startSpeed, averAcc);
+    //log_o(LOG_ZONEDDATA, "startspeed(%f) averacc(%f) accelFlag(%u)", startSpeed, averAcc, accelFlag);
     if(accelFlag == 1)
     {
         unsigned int ii,jj;
+
         for(ii = 0; ii < SPEED_ZONES; ii++)
         {
             for(jj = 0; jj < ACCEL_ZONES; jj++)
@@ -262,7 +264,8 @@ static unsigned int stop_accel(ZONEDDATA * zd, VEHIWORK_STATE state)
     sub->stopUpTime = zd_get_uptime();
     log_o(LOG_ZONEDDATA, "accel stopped at(%u)", sub->stopUpTime);
     sub->started = 0;
-    accelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, averAcc = 0, sumAcc = 0, t = 0, tempMileage1 = 0;
+    accelFlag = 0, lostFlag = 0, preSpd0 = 0, preSpd1 = 0, lastSpeed = 0, startSpeed = 0;
+    averAcc = 0, sumAcc = 0, t = 0, tempMileage1 = 0, llastAcc = 0, lastAcc = 0, acc2 = 0, acc1 = 0, acc0 = 0;
     memset(tempmileage3, 0, sizeof(tempmileage3));
     memset(temptimes3, 0, sizeof(temptimes3));
     memset(temptimeLen3, 0, sizeof(temptimeLen3));
@@ -272,15 +275,26 @@ static unsigned int stop_accel(ZONEDDATA * zd, VEHIWORK_STATE state)
 static void tick_accel(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int tc)
 {
     ACCEL * sub = (ACCEL *)zd->part;
+    //static unsigned int lastSpdtt, lSpd, lastTick;
+    
     if(state != VEHICLE_READY)
     {
         return;
     }
+    
     if( ((tick += tc) % (subobj3.samplePeriod * 10) == 0) || (sub->waitmore && (++sub->waittick <= sub->rightTolerance)) )
     {
         float speed = zd_get_speed(&spdtt);
         float acc = 0;
-        //log_o(LOG_ZONEDDATA, "tick(%u) speed(%f) spdtt(%u)", tick, speed, spdtt);
+
+        if(speed > 220.0)
+        {
+            speed = 220.0;
+        }
+        
+        //log_i(LOG_ZONEDDATA, "tick(%u) tickdif(%u) speed(%f) spdtt(0x%x) spddif(%x)", tick, tick - lastTick, speed, spdtt, spdtt - lSpd);
+        //lSpd = spdtt; lastTick = tick;
+        
         if(signal_on_time(zd))
         {
             if(lostFlag != 0)
@@ -293,21 +307,32 @@ static void tick_accel(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int tc)
                     tick = 0;
                 return;
             }
-            if(lastSpeed || (1 ==accelFlag))
+            
+            if(lastSpeed || (1 == accelFlag))
             {
-                acc = ((int)((speed - lastSpeed) * 5.0 / 3.6 * 100.0 + 0.05)) / 100.0;      //m/s2
+                acc = ((int)((speed - lastSpeed) * 5.0 / 3.6 * 100.0 + 0.05)) / 100.0;
             }
-            //log_o(LOG_ZONEDDATA, "speed(%f) acc(%f)", speed, acc);
-            if(lastSpeed >= 3 && acc >= 0.3 && accelFlag == 0)
+            
+            if(lastSpeed >= 3 && (lastAcc + 0.02) >= 0.3 && (acc + 0.02) >= 0.3 && accelFlag == 0)
             {
                 accelFlag = 1;
                 startSpeed = lastSpeed;
+                
+                preSpd0 = lastSpeed;
+                preSpd1 = speed;
             }
+
+            #if 0
+            log_o(LOG_ZONEDDATA, " [ACC] sspd (%f) lspd(%f) spd(%f) llacc(%f) lacc(%f) acc(%f), averAcc (%f), accelFlag %u, lostFlag %u, preSpd0(%f) preSpd1(%f), acc2(%f) acc1(%f) acc0(%f)", \
+                                  startSpeed, lastSpeed, speed, llastAcc, lastAcc, acc, averAcc, accelFlag, lostFlag, preSpd0, preSpd1, acc2, acc1, acc0);
+            #endif
+            //lastSpdtt = spdtt;
+            
             lastSpeed = speed;
-            if(accelFlag == 1 && acc <= 0.2)
+            if(accelFlag == 1 && lastAcc <= 0.2 && acc <= 0.2)
             {
                 unsigned int ii,jj;
-                //log_o(LOG_ZONEDDATA, "startspeed(%f) averacc(%f)", startSpeed, averAcc);
+                //log_o(LOG_ZONEDDATA, " [ACC] sspd(%f) averAcc(%f)", startSpeed, averAcc);
                 for(ii = 0; ii < SPEED_ZONES; ii++)
                 {
                     for(jj = 0; jj < ACCEL_ZONES; jj++)
@@ -316,10 +341,26 @@ static void tick_accel(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int tc)
                         {
                             if((startSpeed > subobj3.thresholds3[ii]) && (startSpeed <= subobj3.thresholds3[ii + 1]) && (averAcc >= subobj3.thresholds13[jj]) && (averAcc <= subobj3.thresholds13[jj + 1]))
                             {
-                                tempmileage3[ii][jj] += tempMileage1;
+                                float mileageTick0, mileageTick1;
+                                
                                 temptimes3[ii][jj] += 1;
-                                temptimeLen3[ii][jj] += 0.2 * t;
-                                //log_o(LOG_ZONEDDATA, "mileage[%d][%d] mileage(%f)", ii, jj, tempmileage3[ii][jj]);
+
+                                mileageTick0 = (preSpd0 / 3.6 * 0.001 * 0.2 * 10.0);
+                                mileageTick1 = (preSpd1 / 3.6 * 0.001 * 0.2 * 10.0);
+                                
+                                if(llastAcc <= 0.2)
+                                {
+                                    tempmileage3[ii][jj] += (tempMileage1 + mileageTick0 + mileageTick1);
+                                    temptimeLen3[ii][jj] += 0.2 * (t + 2);
+                                    //log_o(LOG_ZONEDDATA, " [ACC] mileage[%d][%d] mileage(%f), t(%u), tick0(%f) tick1(%f)", ii, jj, tempmileage3[ii][jj], (t + 2), mileageTick0, mileageTick1);
+                                }
+                                else
+                                {
+                                    tempmileage3[ii][jj] += (tempMileage1 + mileageTick1);
+                                    temptimeLen3[ii][jj] += 0.2 * (t + 1);
+                                    //log_o(LOG_ZONEDDATA, " [ACC] mileage[%d][%d] mileage(%f), t(%u), tick1(%f)", ii, jj, tempmileage3[ii][jj], (t + 1), mileageTick1);
+                                }
+                                
                                 break;
                             }
                         }
@@ -327,10 +368,26 @@ static void tick_accel(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int tc)
                         {
                             if((startSpeed > subobj3.thresholds3[ii]) && (startSpeed <= subobj3.thresholds3[ii + 1]) && (averAcc > subobj3.thresholds13[jj]) && (averAcc <= subobj3.thresholds13[jj + 1]))
                             {
-                                tempmileage3[ii][jj] += tempMileage1;
+                                float mileageTick0, mileageTick1;
+                                
                                 temptimes3[ii][jj] += 1;
-                                temptimeLen3[ii][jj] += 0.2 * t;
-                                //log_o(LOG_ZONEDDATA, "mileage[%d][%d] mileage(%f)", ii, jj, tempmileage3[ii][jj]);
+
+                                mileageTick0 = (preSpd0 / 3.6 * 0.001 * 0.2 * 10.0);
+                                mileageTick1 = (preSpd1 / 3.6 * 0.001 * 0.2 * 10.0);
+                                
+                                if(llastAcc <= 0.2)
+                                {
+                                    tempmileage3[ii][jj] += (tempMileage1 + mileageTick0 + mileageTick1);
+                                    temptimeLen3[ii][jj] += 0.2 * (t + 2);
+                                    //log_o(LOG_ZONEDDATA, " [ACC] mileage[%d][%d] mileage(%f), t(%u), tick0(%f) tick1(%f)", ii, jj, tempmileage3[ii][jj], (t + 2), mileageTick0, mileageTick1);
+                                }
+                                else
+                                {
+                                    tempmileage3[ii][jj] += (tempMileage1 + mileageTick1);
+                                    temptimeLen3[ii][jj] += 0.2 * (t + 1);
+                                    //log_o(LOG_ZONEDDATA, " [ACC] mileage[%d][%d] mileage(%f), t(%u), tick1(%f)", ii, jj, tempmileage3[ii][jj], (t + 1), mileageTick1);
+                                }
+                                
                                 break;
                             }
                         }
@@ -345,19 +402,31 @@ static void tick_accel(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int tc)
                         subobj3.timeLen3[ii][jj] += temptimeLen3[ii][jj]; 
                     }
                 }
-                accelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, averAcc = 0, sumAcc = 0, t = 0, tempMileage1 = 0;
+                accelFlag = 0, lostFlag = 0, preSpd0 = 0, preSpd1 = 0, lastSpeed = 0, startSpeed = 0;
+                averAcc = 0, sumAcc = 0, t = 0, tempMileage1 = 0, llastAcc = 0, lastAcc = 0, acc2 = 0, acc1 = 0, acc0 = 0;
                 memset(tempmileage3, 0, sizeof(tempmileage3));
                 memset(temptimes3, 0, sizeof(temptimes3));
                 memset(temptimeLen3, 0, sizeof(temptimeLen3));
             }
+            
             if(accelFlag == 1)
             {
                 t++;
-                sumAcc += acc;
-                averAcc = ((int)(sumAcc / t * 100.0 + 0.05)) / 100.0;
+                acc2 = acc1;
+                acc1 = acc0;
+                acc0 = acc;
+                sumAcc += acc2;
+                if(t > 2)
+                {
+                    averAcc = ((int)(sumAcc / (t - 2) * 100.0 + 0.05)) / 100.0;
+                }
                 tempMileage1 += (speed / 3.6 * 0.001 * 0.2 * 10.0);      //0.1km
-                //log_o(LOG_ZONEDDATA, "tempmileage(%f)", tempMileage1);
+                //log_o(LOG_ZONEDDATA, " [ACC] sumAcc(%f) t(%f) averAcc (%f) tempMileage1(%f)", sumAcc, t, averAcc, tempMileage1);
             }
+
+            llastAcc = lastAcc;
+            lastAcc = acc;
+            
             if(sub->waitmore)
             {
                 sub->curUpTime = sub->curUpTime1;
@@ -397,7 +466,8 @@ static void tick_accel(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int tc)
                     tempMileage1 += (lastSpeed / 3.6 * 0.001 * 0.2 * 10.0);      //0.1km
                     if(lostFlag == 5)
                     {
-                        accelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, averAcc = 0, sumAcc = 0, t = 0, tempMileage1 = 0;
+                        accelFlag = 0, lostFlag = 0, preSpd0 = 0, preSpd1 = 0, lastSpeed = 0, startSpeed = 0;
+                        averAcc = 0, sumAcc = 0, t = 0, tempMileage1 = 0, llastAcc = 0, lastAcc = 0, acc2 = 0, acc1 = 0, acc0 = 0;
                         memset(tempmileage3, 0, sizeof(tempmileage3));
                         memset(temptimes3, 0, sizeof(temptimes3));
                         memset(temptimeLen3, 0, sizeof(temptimeLen3));
@@ -424,7 +494,7 @@ static void split_accel(ZONEDDATA * zd, VEHIWORK_STATE state)
     
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "accel not started");
+        //log_e(LOG_ZONEDDATA, "accel not started");
         return;
     }
     
@@ -490,7 +560,8 @@ static void split_accel(ZONEDDATA * zd, VEHIWORK_STATE state)
         // refresh for a new start
         memset(&sub->startUpTime, 0, sizeof(ACCEL) - FIELD_OFFSET(ACCEL, startUpTime));    
         sub->started = 1;
-        accelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, averAcc = 0, sumAcc = 0, t = 0, tempMileage1 = 0;
+        accelFlag = 0, lostFlag = 0, preSpd0 = 0, preSpd1 = 0, lastSpeed = 0, startSpeed = 0;
+        averAcc = 0, sumAcc = 0, t = 0, tempMileage1 = 0, llastAcc = 0, lastAcc = 0, acc2 = 0, acc1 = 0, acc0 = 0;
         memset(tempmileage3, 0, sizeof(tempmileage3));
         memset(temptimes3, 0, sizeof(temptimes3));
         memset(temptimeLen3, 0, sizeof(temptimeLen3));
@@ -614,8 +685,8 @@ ZONEDDATA * zd_get_accel(void)
     obj.inited = 1;
     
     subobj3.samplePeriod = ONE_SEC / 5;
-    subobj3.leftTolerance = 10;
-    subobj3.rightTolerance = 10; /* 100 milliseconds */
+    subobj3.leftTolerance = 5;
+    subobj3.rightTolerance = 5; /* 50 milliseconds */
     memcpy(subobj3.thresholds3, thresholds3, sizeof(thresholds3));
     memcpy(subobj3.thresholds13, thresholds13, sizeof(thresholds13));
     

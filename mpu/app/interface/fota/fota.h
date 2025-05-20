@@ -5,14 +5,45 @@
 #include "fota_api.h"
 #include "fota_foton.h"
 
-#define FOTA_TASK_DIR       COM_SDCARD_DIR "/fota"
-#define FOTA_REQ_ROOT       FOTA_TASK_DIR "/fotareq"
-#define FOTA_REQ_FILE       FOTA_REQ_ROOT ".zip"
-#define FOTA_REQ_FILE_INV   FOTA_REQ_FILE ".inv"
-#define FOTA_PRECOND_FILE   FOTA_TASK_DIR "/fota_precondition_record.txt"
+// 字符串化宏
+#define STR_HELPER(x) #x
+#define STR(x) STR_HELPER(x)
+
+#if FOTON_FIRMWARE_AMT
+#define OTA_APP_FW_VER          AMT
+#elif FOTON_FIRMWARE_INTB
+#define OTA_APP_FW_VER          INTB
+#endif
+#define OTA_APP_MAIN_VER        "OTA_EV_"STR(OTA_APP_FW_VER)"_7.0.0"
+#define OTA_APP_SYS_VER 		(OTA_APP_MAIN_VER "\\" __DATE__ "\\" __TIME__)
+
+#define FOTA_TASK_DIR           COM_SDCARD_DIR "/fota"
+#define FOTA_BACK_DIR           COM_USRDATA_DIR "/fota/backup"
+#define FOTA_REQ_ROOT           FOTA_TASK_DIR "/fotareq"
+#define FOTA_REQ_ROOT_PKI       FOTA_TASK_DIR "/fotareqpki"
+#define FOTA_REQ_FILE           FOTA_REQ_ROOT ".zip"
+#define FOTA_REQ_FILE_INV       FOTA_REQ_FILE ".inv"
+#define FOTA_PRECOND_FILE       FOTA_TASK_DIR "/fota_precondition_record.txt"
+#define XML_BACK_BUS_FILE       FOTA_TASK_DIR "/bus_info.xml"
+#define BACKUP_UPGST_FILE       FOTA_BACK_DIR "/fota_self_upgst.txt"
+#define FOTA_HMI_PRI_FILE       FOTA_BACK_DIR "/Hmi_priority.txt"
+#if FOTON_FIRMWARE_AMT
+#define XML_BUS_FILE            "/oemapp/ota/bus_info.xml"
+#elif FOTON_FIRMWARE_INTB
+#define  XML_BUS_FILE           "/usrapp/current/data/image/bus_info.xml"
+#endif
+#define XML_CFG_BUS_FILE       "/usrapp/current/data/image/cfg_bus_info.xml"
+#define XML_BACK_CFG_BUS_FILE  "/usrdata/current/data/image/cfg_bus_info.xml"
+#define XML_CFG_BUS_DOWN       "/usrdata/current/data/image/cfg_bus_info_down.xml"
+
+typedef enum
+{
+    XML_BUS_FILE_INTER = 0,
+    XML_BUS_FILE_CFG = 1,
+} FOTA_XML_BUS_FILE_TYPE;
 
 #define FOTA_MAX_BUS        5
-#define FOTA_MAX_ECU        8
+#define FOTA_MAX_ECU        64
 #define FOTA_MAX_REL_VER    4
 #define FOTA_MAX_KEY_PAR    4
 #define FOTA_MAX_CON_PAR    8
@@ -230,6 +261,21 @@ typedef struct
 
 typedef struct
 {
+    int pid;           // 物理ID
+    int rid;           // 响应ID
+    int fid;           // 功能ID
+    int port;          // CAN通道
+    int partno_did;    // 零部件号DID
+    int name_did;      // ECU名称DID
+    int supply_did;    // 供应商编号DID
+    int system_hw_did; // 主机厂硬件版本号DID
+    int system_sw_did; // 主机厂软件版本号DID
+    int vendor_hw_did; // 供应商硬件版本号DID
+    int vendor_sw_did; // 供应商软件版本号DID
+} item_info_t;
+
+typedef struct
+{
     int port;
     int baud;
     int fid;
@@ -268,6 +314,7 @@ struct _fota_ecu
     fota_t *fota;
     int  rback;
 	char upgtime[2];
+    int upgtype;
 };
 
 struct _fota
@@ -281,13 +328,14 @@ struct _fota
     int  (*security)(uint8_t *seed, int *par, uint8_t *key, int ksz,char select_ecu);
     int  (*erase)(uint32_t base, int size,char select_ecu);
     int  (*check[3])(char select_ecu);    
-    int  (*hwver)(uint8_t *buff, int size);
-    int  (*swver)(uint8_t *buff, int size);
+    int  (*hwver)(uint8_t *buff, int size, int system_did, int vendor_did);
+    int  (*swver)(uint8_t *buff, int size, int system_did, int vendor_did);
     const char* (*verstr)(uint8_t *buff, int size);
     int  curr, total,hex_size[FOTA_MAX_ECU];
     bus_inf_t  bus[FOTA_MAX_BUS];
     int ecu_cnt;
     fota_ecu_t ecu[FOTA_MAX_ECU];
+    item_info_t item[FOTA_MAX_ECU];
 };
 #if 1
 typedef struct 
@@ -312,11 +360,15 @@ extern int fota_hu_run(void);
 extern int fota_load(char *root, fota_t *fota);
 extern void fota_show(fota_t *fota);
 extern void fota_show_bus(fota_t *fota);
+extern void fota_show_item(fota_t *fota);
 extern int fota_excute(fota_t *fota, int (*cb)(int, int));
+extern int fota_excute_continue(fota_t *fota);
+extern void fota_set_tbox_precent(fota_t *fota, int progress, int total);
 
 extern int fota_uds_rsrc_req(int tmo);
 extern int fota_uds_rsrc_rls(void);
-extern int fota_uds_open(int port, uint32_t fid, uint32_t rid, uint32_t pid);
+extern int fota_uds_open(int port, uint32_t fid, uint32_t rid, uint32_t pid, uint8_t FillValue);
+extern int fota_uds_open_check(void);
 extern void fota_uds_close(void);
 extern int fota_uds_request(int bc, int sid, int sub, uint8_t *data, int len, int timeout);
 extern int fota_uds_result(uint8_t *buf, int siz);
@@ -339,4 +391,21 @@ extern int32_t ud_Img_LoadHexToFile(const char *fpath, ud_ImgLtf_t *img);
 
 extern void fota_show_img(ud_ImgLtf_t *pImg, int cnt);
 extern int fota_load_bus(bus_inf_t *bus);
+extern int fota_load_fota_bus(item_info_t *ecu_info);
+
+/********************************for sign verify called********************************/
+extern int fota_sha256(const char *path, uint8_t *sha256hex);
+extern int fota_sign_verify(const char *signpath, uint8_t *pkgsha256hex);
+extern int fota_pkg_sign_verify(const char *signpath, const char *pkgpath);
+extern int fota_dir_file_read(const char *path, char *tbl, int tblsz, int tblno);
+extern int fota_upgpkg_sign_file_find(const char *path, char *pkg, char *sign);
+extern int fota_pkg_pki_verify(const char *path, char *pkgpath);
+
+extern int fota_sha256_test(int argc, const char **argv);
+extern int fota_sign_load(int argc, const char **argv);
+extern int fota_dfr_test(int argc, const char **argv);
+
+extern int fota_sign_verify_init(void);
+/********************************for sign verify called********************************/
+
 #endif

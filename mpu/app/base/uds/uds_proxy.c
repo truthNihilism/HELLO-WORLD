@@ -10,7 +10,7 @@
 #include "uds_server.h"
 #include "uds_client.h"
 #include "uds_stack_def.h"
-
+#include "dev.h"
 
 void UDS_SetDTCOn(void);
 
@@ -53,6 +53,11 @@ int uds_proxy_init(void)
     memset(&uds_client, 0, sizeof(uds_client));
     uds_client.mode = UDS_TYPE_CLIENT;
     uds_client.canport = 0;
+    if(dev_get_part_no() == L179400000092)
+    {
+        uds_client.canport = 1;
+    }
+    
     uds_client.can_id_phy = 0;
     uds_client.can_id_fun = 0;
     uds_client.can_id_res = 0;
@@ -143,6 +148,11 @@ int uds_set_client(void)
     UDS_TL_CFG_T client_cfg;
 
     client_cfg.canport = 0;
+    if(dev_get_part_no() == L179400000092)
+    {
+        client_cfg.canport = 1;
+    }
+    
     client_cfg.fill_value = 0x00;
     client_cfg.fc_stmin = 1;
     client_cfg.fc_bs = 8;
@@ -165,7 +175,7 @@ int uds_set_client(void)
 
 
 
-extern int fota_can_cansend2(unsigned char *can_data, unsigned int times,int val);
+extern int fota_can_cansend(unsigned char *can_data, int port, unsigned int id, unsigned int times, int val);
 /****************************************************************
 function:     uds_timeout
 description:  uds module timeout handle
@@ -175,7 +185,7 @@ return:       NULL
 ****************************************************************/
 void uds_timeout(UDS_TIMER_E timer_id, uint16_t seq)
 {
-    // unsigned char data[8]={0x00};
+    unsigned char data[8]={0x00};
     UDS_T *uds = (timer_id == P2SERVER || timer_id == P2EXT_SERVER ||
                   timer_id == S3SERVER || timer_id == SERVER_SET) ? 
                  &uds_server : &uds_client;
@@ -244,9 +254,10 @@ void uds_timeout(UDS_TIMER_E timer_id, uint16_t seq)
 			 #if 0
             uds_data_request(&uds_client, MSG_ID_UDS_REQ, 0x7DF, (uint8_t *)"\x3E\x80", 2);
             #endif
-		    // data[0] = 0x02;data[1] = 0x3E;data[2] = 0x80;data[3] = 0x00;
-			// data[4] = 0x00;data[5] = 0x00;data[6] = 0x00;data[7] = 0x00;
-            // fota_can_cansend2(data,1,200);	
+            log_e(LOG_UDS, "[%d][0x%X]send 3E 80", uds_client.canport, uds_client.can_id_fun);
+		    data[0] = 0x02;data[1] = 0x3E;data[2] = 0x80;data[3] = 0x00;
+			data[4] = 0x00;data[5] = 0x00;data[6] = 0x00;data[7] = 0x00;
+            fota_can_cansend(data, uds_client.canport, uds_client.can_id_fun, 1, 200);
             uds_set_timer(&uds_client, S3CLIENT, 1);
         default:
             break;
@@ -338,6 +349,7 @@ void uds_proxy(uint8_t *msg, uint16_t len)
     int msg_id;
     int can_id;
     //int dlc;
+    unsigned short data_len;
 
     if (len < 1)
     {
@@ -367,7 +379,7 @@ void uds_proxy(uint8_t *msg, uint16_t len)
             /* confirm of data request */
             if (len < 5)
             {
-                log_e(LOG_UDS, "message length invalid");
+                log_e(LOG_UDS, "cfm message length invalid %u",len);
                 break;
             }
 
@@ -386,9 +398,11 @@ void uds_proxy(uint8_t *msg, uint16_t len)
             break;
         case MSG_ID_UDS_IND:
             /* data receive indication */
-            if (len < 6 || len - 6 != msg[4] + msg[5] * 0xff)
+            data_len = (unsigned short)(msg[4] |(msg[5] << 8));
+
+            if (len < 6 || len - 6 != data_len)//msg[4] + (msg[5]<<8 & 0xff))
             {
-                log_e(LOG_UDS, "message length invalid");
+                log_e(LOG_UDS, "ind message length invalid %u %x,msg[4]:%x msg[5]:%x",len,data_len,msg[4],msg[5]);
                 break;
             }
             
@@ -541,13 +555,18 @@ void uds_proxy(uint8_t *msg, uint16_t len)
     #endif
 }
 
-int uds_set_client_ex(int port, int pid, int fid, int rid, void *cb)
+int uds_set_client_ex(int port, int pid, int fid, int rid, uint8_t FillValue, void *cb)
 {
     UDS_TL_CFG_T client_cfg;
 
+    if(dev_get_part_no() == L179400000092)
+    {
+        port = 1;
+    }
+    
     client_cfg.canport = port;
    // client_cfg.fill_value = 0x00;
-    client_cfg.fill_value = 0x55;
+    client_cfg.fill_value = (FillValue ? 0xCC : 0x55);
     client_cfg.fc_stmin = 0;
     client_cfg.fc_bs = 0;
     client_cfg.n_bs = 150;
@@ -574,6 +593,11 @@ int uds_set_client_clc(int port,void *cb)
 {
     UDS_TL_CFG_T client_cfg;
 
+    if(dev_get_part_no() == L179400000092)
+    {
+        port = 1;
+    }
+    
     client_cfg.canport = port;
     client_cfg.fill_value = 0x00;
     client_cfg.fc_stmin = 1;

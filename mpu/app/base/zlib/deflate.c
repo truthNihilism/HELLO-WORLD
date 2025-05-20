@@ -1461,7 +1461,7 @@ local void check_match(s, start, match, length)
         z_error("invalid match");
     }
     if (z_verbose > 1) {
-        fprintf(stderr,"\\[%d,%d]", start-match, length);
+        fprintf(stderr,"\\[%d,%d]", (int)(start-match), length);
         do { putc(s->window[start++], stderr); } while (--length != 0);
     }
 }

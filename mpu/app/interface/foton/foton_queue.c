@@ -90,7 +90,6 @@ bool foton_queue_is_full(P_FOTON_QUEUE q)
  ****************************************************************/
 bool foton_enqueue(P_FOTON_QUEUE q, acc_dec_cache_data_t *data, int num)
 {
-#if 0
     if (NULL == q)
     {
         return false;
@@ -107,7 +106,6 @@ bool foton_enqueue(P_FOTON_QUEUE q, acc_dec_cache_data_t *data, int num)
         q->tail = (q->tail + num) % FOTON_BUFF_MAXSIZE;
         return true;
     }
-#endif
 }
 
 /****************************************************************
@@ -121,7 +119,6 @@ bool foton_enqueue(P_FOTON_QUEUE q, acc_dec_cache_data_t *data, int num)
  ****************************************************************/
 bool foton_dequeue(P_FOTON_QUEUE q, acc_dec_cache_data_t *data, int num)
 {
-#if 0
     if (NULL == q)
     {
         return false;
@@ -138,7 +135,6 @@ bool foton_dequeue(P_FOTON_QUEUE q, acc_dec_cache_data_t *data, int num)
         q->head = (q->head + num) % FOTON_BUFF_MAXSIZE;
         return true;
     }
-#endif
 }
 
 
@@ -151,7 +147,7 @@ bool foton_dequeue(P_FOTON_QUEUE q, acc_dec_cache_data_t *data, int num)
  ****************************************************************/
 void foton_clear_queue(P_FOTON_QUEUE q)
 {
-    //_foton_init_queue_(q);
+    _foton_init_queue_(q);
 }
 
 /****************************************************************
@@ -187,9 +183,7 @@ int foton_queue_get_len(P_FOTON_QUEUE q)
  ****************************************************************/
 void foton_init_queue(void)
 {
-#if 0
     _foton_init_queue_(&acc_queue);
 	_foton_init_queue_(&dec_queue);
-#endif
 }
 

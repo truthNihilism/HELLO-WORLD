@@ -30,18 +30,37 @@
 #ifdef FOTON_AUTO_OFF_REMOTELOG
 #include "curl.h"
 #endif
+#include "udef_cfg_api.h"
+
+typedef struct
+{
+  union
+    {
+      unsigned int id;
+    struct 
+        {
+        unsigned int SN     :   13;
+        unsigned int day    :   5;
+        unsigned int month  :   4;
+        unsigned int year   :   5;
+        unsigned int type   :   5;
+        };
+   };
+}ECM_LOCKID_STR;
 
 static timer_t       dev_fault_sync_timer;
 static pthread_t     dev_tid; /* thread id */
 static unsigned char dev_msgbuf[TCOM_MAX_MSG_LEN];
 static unsigned int  dev_reboot;
-int log_disk_stat = LOG_DISK_OK;
+int log_disk_stat = LOG_DISK_ERROR;
 
 static timer_t dev_fault_diag_timer;
 static timer_t dev_print_ver_timer;
 static timer_t dev_diag_logdir_timer;
 
 static unsigned long long off2on_time = 0;      //off->on time
+
+static unsigned char hw_ver_st;/* 1: support ATGM332U */
 
 #ifdef FOTON_AUTO_OFF_REMOTELOG
 extern int  inRam;
@@ -123,6 +142,20 @@ static void logdata(unsigned char * data, unsigned int dlen)
     }    
 }
 #endif
+
+unsigned char dev_get_hw_ver_status()
+{
+    return hw_ver_st;
+}
+
+void dev_set_hw_ver_status(unsigned char value)
+{
+    if( hw_ver_st != value )
+    {
+        hw_ver_st = value;
+        cfg_set_para( CFG_ITEM_GPS_HARDWARE_STATUS , &hw_ver_st , sizeof(unsigned char ));
+    }
+}
 
 /****************************************************************
  * function:     dev_info_save
@@ -349,7 +382,34 @@ int dev_scom_msg_proc(unsigned char *msg, unsigned int len)
             scom_forward_msg(MPU_MID_DEV, DEV_SCOM_MSG_MCU_SHELL,
                              msg + sizeof(SCOM_TL_MSG_HDR), len - sizeof(SCOM_TL_MSG_HDR));
             break;
+		case SCOM_TL_MCU2MPU_SPI_HEART:
+            {
+                unsigned int hsn = 0;
+                if(tl_hdr->flen != 4)
+                {
+                    log_e(LOG_DEV,"MCU SPI heart data len error:%d",tl_hdr->flen);
+                    break;
+                }
+                hsn += (msg[6]);
+                hsn += (msg[7] << 8);
+                hsn += (msg[8] << 16);
+                hsn += (msg[9] << 24);
+                log_i(LOG_DEV,"Recv MCU SPI heart,hsn:%u",hsn);
+                hsn += 1;
+                scom_tl_send_frame(SCOM_TL_MPU2MCU_SPI_HEART, SCOM_TL_SINGLE_FRAME, 0,
+                       (unsigned char *) &hsn, sizeof(hsn));
+            }
+            break;
+        case SCOM_TL_CMD_HW_VER_SYN:
+            {
+                unsigned char hw_v = msg[6];
 
+                if( dev_get_hw_ver_status() != hw_v)
+                {
+                    dev_set_hw_ver_status( hw_v );
+                }
+            }
+            break;
         default:
             log_e(LOG_DEV, "invalid message,msgtype:%02x", tl_hdr->msg_type);
             break;
@@ -381,7 +441,22 @@ unsigned long long get_on_changed_time(void)
 {
     return off2on_time;
 }
-   
+
+DEV_PART_NO dev_get_part_no(void)
+{
+    char partNo[16] = {0};
+    unsigned int datalen = 14;
+    
+    if(!cfg_get_eol_para(EOL_CFG_ITEM_PART_NUM, partNo, &datalen))
+    {
+        if(!strncmp(partNo, "L179400000092", 13))
+        {
+            return L179400000092;
+        }
+    }
+
+    return L179400000038;
+}
 
 /****************************************************************
  * function:     dev_init
@@ -405,6 +480,7 @@ int dev_init(INIT_PHASE phase)
             st_init();
             flt_sync_init();
             upg_init_startup();
+            set_emmc_status(dev_diag_get_emmc_status());
             break;
 
         case INIT_PHASE_RESTORE:
@@ -419,6 +495,9 @@ int dev_init(INIT_PHASE phase)
         case INIT_PHASE_OUTSIDE:
             dev_log_save_init();
             dev_time_init();
+
+            int length = 1;
+            cfg_get_para(CFG_ITEM_GPS_HARDWARE_STATUS, &hw_ver_st, (unsigned int*)&length);//get hareware cfg
 
             ret = pm_reg_handler(MPU_MID_DEV, dev_sleep_available);
 
@@ -483,7 +562,17 @@ int dev_init(INIT_PHASE phase)
                 log_e(LOG_DEV, "reg upg scom proc failed, ret:0x%08x", ret);
                 return ret;
             }
-			
+
+#if FOTON_UPG_MCUBTL
+            ret = scom_tl_reg_proc_fun(SCOM_TL_CHN_MCU_UPG, upg_ctl_mcubtl_scom_msg_proc);
+
+            if (ret != 0)
+            {
+                log_e(LOG_DEV, "reg mcu btl upg scom proc failed, ret:0x%08x", ret);
+                return ret;
+            }
+#endif
+            
 			ret = st_register(ST_ITEM_KL15_SIG, on_mode_proc);
             if (ret != 0)
             {
@@ -590,7 +679,7 @@ void dev_print_ver_timeout(void)
     }
     else
     {
-        log_o(LOG_DEV, "MCU App Upg Ver: no upgrade version");
+        log_o(LOG_DEV, "MCU App Upg Ver: no upgrade version,ret=%d",ret);
     }
 
     log_o(LOG_DEV, "cnt: %u", dev_get_reboot_cnt());
@@ -627,6 +716,7 @@ void dev_diag_logdir_timeout(void)
         if (LOG_DISK_ERROR == log_disk_stat)
         {
             log_e(LOG_DEV, "disk error");
+            log_reset_precondition_disk();
             return;
         }
 
@@ -636,7 +726,8 @@ void dev_diag_logdir_timeout(void)
             log_o(LOG_DEV, "disk full, delete old file");
             log_do_diskfull();
         }
-
+        
+        log_set_precondition_disk_ok();
         if(LOG_DISK_OK == log_disk_stat)
         {
             log_dir_do_full();
@@ -866,13 +957,15 @@ static void *dev_main(void)
                             || PM_MSG_OFF == msgheader.msgid)
                         {
                             dev_log_save_suspend();
-                            dev_diag_stop();
+                            //dev_diag_stop();
+                            //set_emmc_status(DIAG_EMMC_UNKNOWN);
                         }
                         else if (PM_MSG_EMERGENCY  == msgheader.msgid
                                  || PM_MSG_RUNNING == msgheader.msgid)
                         {
                             dev_log_save_resume();
                             dev_diag_start();
+                            //set_emmc_status(DIAG_EMMC_UNKNOWN);
                         }
                         else
                         {
@@ -931,5 +1024,89 @@ int dev_run(void)
 char *dev_get_version(void)
 {
     return COM_APP_SYS_VER;
+}
+
+static unsigned char devsn_year[30]={'Y','1','2','3','4','5','6','7','8','9','A','B','C','D','E','F','G','H','J','K','L','M','N','P','R','S','T','V','W','X'};
+static unsigned char devsn_month[12]={'1','2','3','4','5','6','7','8','9','A','B','C'};
+
+unsigned int cal_lockid_by_devsn(unsigned char * data,unsigned char len)
+{
+  ECM_LOCKID_STR lockid;
+  unsigned int tmpid=0;
+  unsigned int i = 0;
+
+  memset(&lockid,0x00,sizeof(ECM_LOCKID_STR));
+  
+  if((len != 13)||(strlen((const char *)data)==0))
+    {
+    lockid.id =(unsigned int ) 0xFFFFFFFF;
+    }
+  else
+    {
+     if(((data[9] >= '0')&&(data[9] <= '9'))&&((data[10] >= '0')&&(data[10] <= '9'))&&((data[11] >= '0')&&(data[11] <= '9'))&&((data[12] >= '0')&&(data[12] <= '9')))
+        {
+         tmpid =(data[9] - 0x30)*1000+(data[10] - 0x30)*100+(data[11] - 0x30)*10+(data[12] - 0x30);
+         lockid.SN = (tmpid % 8192);
+        }
+     else
+        {
+         lockid.SN = 0;
+        }
+
+     if(((data[7] >= '0')&&(data[7] <= '9'))&&((data[8] >= '0')&&(data[8] <= '9')))
+        {
+         lockid.day = (data[7] - 0x30)*10 + (data[8] - 0x30);
+        }
+     else
+        {
+         lockid.day=0;
+        }
+
+        for(i=0;i < 12;i++)
+          {
+           if(data[6]==devsn_month[i]) 
+              {
+               lockid.month=i+1;
+               break;
+              }
+          }
+        
+          for(i=0;i < 30;i++)
+              {
+               if(data[5]==devsn_year[i])
+                  {
+                   lockid.year=(2000 + i) % 30;
+                   break;
+                  }
+              }
+          lockid.type = 0;
+    }
+
+//  log_o(LOG_KMSOTA, "type=%d year=%d mon=%d day=%d sn=%d",lockid.type,lockid.year,lockid.month,lockid.day,lockid.SN);
+
+    return lockid.id;
+  
+}
+
+int dev_create_lockid(unsigned char* data,int length)
+{
+    if(data == NULL && length != 13)
+    {
+        log_e(LOG_DEV,"data is null,length %d",length);
+        return -1;
+    }
+    unsigned int lockid = 0;
+    int ret = 0;
+    lockid = cal_lockid_by_devsn(data,13);
+    
+    ret = dev_set_from_mpu(MCU_CFG_ID_LOCK_ID, &lockid, sizeof(lockid));
+    
+    if (0 != ret)
+    {
+        shellprintf(" set lockid number failed\r\n");
+        return ret;
+    }
+    
+    return 0;
 }
 

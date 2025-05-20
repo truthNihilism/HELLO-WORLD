@@ -14,7 +14,7 @@ author        liuzhongwen
 #define CFG_PARA_MAX_MEMBER_CNT   (6)
 #define CFG_MAX_PARA_LEN          (512)
 #define CFG_PARA_NAME_LEN         (32)
-#define CFG_PARA_BUF_LEN          (5*1024)
+#define CFG_PARA_BUF_LEN          (6*1024)
 
 #define CFG_MAX_CFG_CB_NUM        (8)
 

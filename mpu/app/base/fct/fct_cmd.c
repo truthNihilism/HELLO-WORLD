@@ -572,7 +572,7 @@ int fct_save_log(unsigned char *msg, unsigned int len)
     RTCTIME time;
 
     /* emmc is umount */
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    if (DIAG_EMMC_OK != get_emmc_status())
     {
         log_e(LOG_FCT, "emmc is can not save log");
         return 0;

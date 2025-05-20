@@ -19,6 +19,8 @@
 
 static unsigned int erasememoryflag;
 
+extern int ft_lockcar_can_bind(unsigned int type);
+
 void UDS_SRV_RoutineControl(UDS_T *tUDS, uint8_t *p_u8PDU_Data, uint16_t u16PDU_DLC)
 {
     uint8_t  Ar_u8RePDU_DATA[6], i;
@@ -37,7 +39,7 @@ void UDS_SRV_RoutineControl(UDS_T *tUDS, uint8_t *p_u8PDU_Data, uint16_t u16PDU_
         if (p_u8PDU_Data[1] == StartRoutine)
         {
             funvalue = (p_u8PDU_Data[2] << 8) + p_u8PDU_Data[3];
-
+            log_i(LOG_UDS,"%x",funvalue);
             switch (funvalue)
             {
             	case SET_TUKEY_CONFIG:				
@@ -61,7 +63,7 @@ void UDS_SRV_RoutineControl(UDS_T *tUDS, uint8_t *p_u8PDU_Data, uint16_t u16PDU_
                     Ar_u8RePDU_DATA[2] = p_u8PDU_Data[2];
                     Ar_u8RePDU_DATA[3] = p_u8PDU_Data[3];			
 
-					Ar_u8RePDU_DATA[4] = 2;		/*（若车型配置为新能源，则返回02）*/
+					Ar_u8RePDU_DATA[4] = ft_lockcar_can_bind(funvalue);		///*（若车型配置为新能源，则返回02）*/
 					
 					uds_positive_response(tUDS, tUDS->can_id_res, 5, Ar_u8RePDU_DATA);
 					break;

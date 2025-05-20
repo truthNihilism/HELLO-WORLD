@@ -26,6 +26,9 @@ author        liuzhongwen
 
 #define NM_MAX_REG_OTA_TBL                 6
 
+#define  NM_MAX_3G_DIAG_INTERVAL      (5*60*1000)
+#define  NM_MAX_CFUN_DIAG_INTERVAL     (20*60*1000)
+
 typedef struct NM_REG_OTA_TBL
 {
     unsigned char     used_num;
@@ -42,13 +45,19 @@ typedef enum
 typedef struct
 {
     NET_STATUS_TYPE     status;          /* the current network status */
-    unsigned long long
-    start_time;      /* if network is normal, it is not used, otherwise it is the starttime of the fault omit */
+    unsigned long long start_time;      /* if network is normal, it is not used, otherwise it is the starttime of the fault omit */
     unsigned int        diag_times;      /* diagnose times */
 } NM_DIAG_CTL;
 
+typedef struct
+{
+    unsigned long long  first_3G_time;      /* if network is normal, it is not used, otherwise it is the starttime of the fault omit */
+    unsigned int        _3G_flag;      /* diagnose times */
+} NM_DIAG_3G_CTL;
+
 int  nm_diag_init(INIT_PHASE phase);
 void nm_diag_msg_proc(TCOM_MSG_HEADER *msghdr, unsigned char *msgbody);
+void nm_diag_3G_msg_proc(TCOM_MSG_HEADER *msghdr, unsigned char *msgbody);
 
 #endif
 

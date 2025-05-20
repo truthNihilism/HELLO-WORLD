@@ -50,6 +50,7 @@
 /* connection modes */
 #define FTPLIB_PASSIVE 1
 #define FTPLIB_PORT 2
+#define FTPLIB_EPSV     3
 
 /* connection option names */
 #define FTPLIB_CONNMODE 1
@@ -70,6 +71,25 @@ typedef uint32_t fsz_t;
 
 typedef struct NetBuf netbuf;
 typedef int (*FtpCallback)(netbuf *nControl, fsz_t xfered, void *arg);
+#define RESPONSE_BUFSIZ 1024
+struct NetBuf
+{
+    char *cput, *cget;
+    int handle;
+    int cavail, cleft;
+    char *buf;
+    int dir;
+    struct NetBuf *ctrl;
+    struct NetBuf *data;
+    int cmode;
+    struct timeval idletime;
+    FtpCallback idlecb;
+    void *idlearg;
+    unsigned long int xfered;
+    unsigned long int cbbytes;
+    unsigned long int xfered1;
+    char response[RESPONSE_BUFSIZ];
+};
 
 typedef struct FtpCallbackOptions
 {
@@ -87,7 +107,7 @@ GLOBALREF int FtpOptions(int opt, long val, netbuf *nControl);
 GLOBALREF int FtpSetCallback(const FtpCallbackOptions *opt, netbuf *nControl);
 GLOBALREF int FtpClearCallback(netbuf *nControl);
 GLOBALREF int FtpLogin(const char *user, const char *pass, netbuf *nControl);
-GLOBALREF int FtpAccess(const char *path, int typ, int mode, netbuf *nControl,
+GLOBALREF int FtpAccess(const char *path, const char *host, int typ, int mode, netbuf *nControl,
                         netbuf **nData);
 GLOBALREF int FtpRead(void *buf, int max, netbuf *nData);
 GLOBALREF int FtpWrite(const void *buf, int len, netbuf *nData);

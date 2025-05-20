@@ -69,22 +69,23 @@ void test_url_auth(){
 
 int make_date_str(char* date)
 {
-        struct tm *ptr;
+        struct tm ptr;
         time_t lt;
-        char str[80]={0};
+        char str[100]={0};
         lt=time(NULL);
-        ptr=localtime(&lt);
+        //ptr=localtime(&lt);
+        localtime_r(&lt,&ptr);
         //strftime(str,100,"%a, %e %h %Y %T GMT",ptr);
-        strftime(str,100,"%a, %e %h %Y",ptr);
+        strftime(str,100,"%a, %e %h %Y",&ptr);
 
-        int hour = ptr->tm_hour;
+        int hour = ptr.tm_hour;
         if(hour<8){
             hour = hour+24-8;
         }
         else{
             hour -=8;
         }
-        sprintf(str + strlen("Mon, 04 Jan 2021")," %2d:%02d:%02d GMT",hour,ptr->tm_min,ptr->tm_sec);
+        sprintf(str + strlen("Mon, 04 Jan 2021")," %2d:%02d:%02d GMT",hour,ptr.tm_min,ptr.tm_sec);
 
         printf("%s\n",str);
         memcpy(date,str,strlen(str));
@@ -146,7 +147,8 @@ int make_sign(char* sk,char* range,char *date ,char* bucket,char* object,char* o
         printf("------------------------->line=%d\n",__LINE__);
 
         //free(sta_addr);
-        free_c(&sta_addr);
+        //free_c(&sta_addr);
+        free_c(&signature);
         printf("------------------------->line=%d\n",__LINE__);
 
         //free(string_to_sign);
@@ -240,7 +242,8 @@ int obs_make_auth(char *ak, char *sk, char *bucket, char *object, char *auth, ch
     printf("------------date------------>line=%d\n", __LINE__);
     printf("%s\n", outdate);
 
-    free(sta_addr);
+    //free(sta_addr);
+    free(signature);
     free(str_to_sign);
     destory(kvlst);
 

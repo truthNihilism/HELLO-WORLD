@@ -11,6 +11,8 @@
 #include "gps_dev.h"
 #include "gps_decode.h"
 #include "shell_api.h"
+#include "gps_atgm.h"
+#include "tcom_api.h"
 
 /****************************************************************
  function:     gps_shell_clean_distance
@@ -89,11 +91,12 @@ static int gps_shell_show_data(int argc, const char **argv)
     GPS_DATA snap;
     char dir[] = {'N', 'S', 'E', 'W'};
     gps_get_snap(&snap);
-    shellprintf(" date=%u, time=%lf, Lat=(%c)%lf, Lng=(%c)%lf, Dir=%lf, knots=%lf,kms=%lf,state=%d, msl=%lf\r\n",
+    shellprintf(" date=%u, time=%lf, Lat=(%c)%lf, Lng=(%c)%lf, Dir=%lf, knots=%lf,kms=%lf,state=%d, msl=%lf \r\n",
                 snap.date, snap.time,
                 snap.is_north ? dir[0] : dir[1], snap.latitude,
                 snap.is_east ? dir[2] : dir[3], snap.longitude,
                 snap.direction, snap.knots, snap.kms, snap.stateUsed, snap.msl);
+    shellprintf(" gps fix status : %d \r\n" , gps_get_fix_status() );
     return 0;
 }
 
@@ -118,6 +121,50 @@ static int gps_shell_ubx_init(int argc, const char **argv)
 
     return 0;
 }
+int gps_shell_ext_upgrade( int argc, const char **argv )
+{
+    if( gps_get_gnss_type() == GNSS_EXTERNAL)
+    {
+        shellprintf(" gps gnss type is extenal , upgrade\r\n");
+        TCOM_MSG_HEADER msg;
+        msg.msgid    = GPS_MSG_ID_DEV_EXT_UPG;
+        msg.sender   = MPU_MID_GPS;
+        msg.receiver = MPU_MID_GPS;
+        msg.msglen = 0;
+        tcom_send_msg(&msg, NULL);
+    }
+    else
+    {
+        shellprintf(" gps gnss type is 4G mode,cannot upgrade\r\n");
+    }
+    return 0;
+}
+
+int gps_shell_req_cas06(int argc, const char **argv)
+{
+    gps_atgm_msg_castxt_06(0);
+    gps_atgm_msg_castxt_06(1);
+    gps_atgm_msg_castxt_06(2);
+    gps_atgm_msg_castxt_06(4);
+    gps_atgm_msg_castxt_06(6);
+    return 0;
+}
+
+//int gps_shell_reset_atgm(int argc, const char **argv)
+//{
+    //Set_GPS_RESET_level();
+    //gpio_set_level(GPIO_GPS_RESET, PINLEVEL_HIGH);
+    //usleep(10000);
+    //gpio_set_level(GPIO_GPS_RESET, PINLEVEL_LOW);
+    //return 0;
+//}
+
+int gps_shell_req_cas04(int argc, const char **argv)
+{
+    gps_atgm_msg_castxt_04(ATGM_CAS_04_BD);
+    return 0;
+}
+
 
 int gps_shell_init(void)
 {
@@ -136,6 +183,12 @@ int gps_shell_init(void)
                                  "get gps distance");
     ret |= shell_cmd_register_ex("gpsdata",     "gpsdata",      gps_shell_show_data,
                                  "show gps data.");
+    ret |= shell_cmd_register_ex("gpsextupg",     "gpsextupg",  gps_shell_ext_upgrade,
+                                 "extenal gnss modle goto upgrade.");
+
+    ret |= shell_cmd_register("gpscas06", gps_shell_req_cas06, "cas 06");
+    //ret |= shell_cmd_register("gpscasreset", gps_shell_reset_atgm, "gps reset");
+    ret |= shell_cmd_register("gpscas04", gps_shell_req_cas04, "cas 04");
 
     return ret;
 }

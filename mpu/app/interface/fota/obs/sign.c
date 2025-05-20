@@ -203,7 +203,13 @@ int get_signature_for_header_auth(char const *sk, char const *string_to_sign, ch
 	unsigned char hmac[20] = {0};
 	hmac_sha1(hmac, (unsigned char*)sk, strlen(sk), (unsigned char*)string_to_sign, strlen(string_to_sign));
 
+    char* ptr = *output;
 	*output = (char*) malloc(1024);
+    if( *output == NULL )
+    {
+        *output = ptr;
+        return -1;
+    }
 	sta_addr = *output;
 	base64_encode(hmac, 20, *output);
 	trim_string(*output);

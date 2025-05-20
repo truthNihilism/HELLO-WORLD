@@ -196,7 +196,7 @@ static unsigned int stop_turn(ZONEDDATA * zd, VEHIWORK_STATE state)
     unsigned int ii,jj;
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "turn not started");
+        //log_e(LOG_ZONEDDATA, "turn not started");
         return 0;
     }
     
@@ -309,12 +309,12 @@ static void tick_turn(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int tc)
     }
     if( ( (tick += tc) % (subobj7.samplePeriod * 10) == 0 ) || ( sub->waitmore && (++sub->waittick <= sub->rightTolerance) ) )
     {
-        
         float radian = zd_get_steeAngle(&turtt);
         float speed = zd_get_speed(&spdtt);
         float direction = zd_get_turnDirection(&dirtt);
-        int averAngle2 = 0;
+        int averAngle2 = 0, averAngle2Valid = 0;
         int turnAngle = 0;
+        
         if(carType == 1)
         {
             turnAngle = (int)(radian * (180 / 3.1415926) + 0.5);
@@ -339,15 +339,17 @@ static void tick_turn(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int tc)
                 turnAngle = -(int)(radian + 0.5);
             }
         }
+        
         if(signal_on_time(zd))
         {
             lostFlag = 0;
             if(lastTurnAngle || (1 == turnFlag))
             {
                 averAngle2 = (turnAngle + lastTurnAngle) / 2;
+                averAngle2Valid = 1;
             }
-            //log_o(LOG_ZONEDDATA, "radian(%f) turtt(%u) speed(%f) spdtt(%u)", radian, turtt, speed, spdtt);
-            //log_o(LOG_ZONEDDATA, "speed(%f) radian(%f) turnAngle(%d)", speed, radian, turnAngle);
+
+            //log_o(LOG_ZONEDDATA, "radian(%f) speed(%f) turnAngle(%d) averAngle2(%d) turnFlag(%u) lastTurnAngle(%d)", radian, speed, turnAngle, averAngle2, turnFlag, lastTurnAngle );
             //log_o(LOG_ZONEDDATA, "carType(%u)", carType);
             lastTurnAngle = turnAngle;
             if(speed >= 30 && ABS1(turnAngle) >= 20 && turnFlag == 0)
@@ -369,7 +371,7 @@ static void tick_turn(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int tc)
             }
             
             //log_o(LOG_ZONEDDATA, "averAngle2(%d)", averAngle2);
-            if(turnFlag == 1 && ABS1(averAngle2) <= 10)
+            if(turnFlag == 1 && averAngle2Valid && ABS1(averAngle2) <= 10)
             {
                 unsigned int ii,jj;
                 for(ii = 0; ii < SPEED_ZONES; ii++)
@@ -483,7 +485,7 @@ static void split_turn(ZONEDDATA * zd, VEHIWORK_STATE state)
     unsigned int ii,jj;
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "turn not started");
+        //log_e(LOG_ZONEDDATA, "turn not started");
         return;
     }
     if(state == VEHICLE_READY)
@@ -668,8 +670,8 @@ ZONEDDATA * zd_get_turn(void)
     obj.inited = 1;
     
     subobj7.samplePeriod = ONE_SEC / 5;
-    subobj7.leftTolerance = 10;
-    subobj7.rightTolerance = 10; /* 100 milliseconds */
+    subobj7.leftTolerance = 5;
+    subobj7.rightTolerance = 5; /* 100 milliseconds */
     memcpy(subobj7.thresholds7, thresholds7, sizeof(thresholds7));
     memcpy(subobj7.thresholds17, thresholds17, sizeof(thresholds17));
     

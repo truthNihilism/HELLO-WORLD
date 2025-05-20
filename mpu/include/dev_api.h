@@ -10,6 +10,7 @@ author        wangqinglong
 #include "mid_def.h"
 #include "init.h"
 #include "tbox_limit.h"
+#include "diag.h"
 
 #define  DEV_SYNC_INTERVAL          (1*1000)
 #define  DEV_DIAG_INTERVAL          (1*1000)
@@ -19,6 +20,8 @@ author        wangqinglong
 typedef enum 
 {
 	VIRON_WAKEUP,		//÷’∂À∂® ±ªΩ–—
+	VIRON_MESSAGE_WAKEUP,//÷’∂À∂Ã–≈ªΩ–—
+    VIRON_DOORLOCK_WAKEUP,//÷’∂À√≈À¯◊¥Ã¨Ã¯±‰
 	VIRON_MAX,
 }DEV_VIR_ON_TYPE;
 
@@ -115,6 +118,25 @@ typedef enum DEV_UPG_STATUS
 	DEV_UPG_BUSY,     /* the tbox is in upgrade status */	
 }DEV_UPG_STATUS;
 
+#define EMMC_MAX_REG_TBL     8
+
+typedef int (*emmc_status_changed)(DIAG_EMMC_STATUS status);
+
+
+typedef struct _EMMC_REG_TBL
+{
+    unsigned char used_num;
+    emmc_status_changed changed[EMMC_MAX_REG_TBL];
+}EMMC_REG_TBL;
+
+/* upgrade mode */
+typedef enum DEV_UPGRADE_MODE
+{
+	DEV_UPG_DIFF = 0,       /* the tbox is in diff upgrade */
+	DEV_UPG_FULL,           /* the tbox is in full upgrade  */	
+} DEV_UPGRADE_MODE;
+
+int upg_get_upgrade_type();
 
 int upg_app_start(char *path);
 int upg_fw_start(char *path);
@@ -228,6 +250,20 @@ char *dev_get_version(void);
 void dev_sync_timeout(void);
 void dev_para_timeout(void);
 
+void dev_emmc_init(INIT_PHASE phase);
+DIAG_EMMC_STATUS get_emmc_status(void);
+void set_emmc_status(DIAG_EMMC_STATUS status);
+int emmc_status_notify_changed(DIAG_EMMC_STATUS           status);
+int emmc_register_status_changed(emmc_status_changed callback);
+extern int dev_get_mount_enable(void);
+
+extern int st_set_vir_on(DEV_VIR_ON_TYPE type);
+extern int st_clean_vir_on(DEV_VIR_ON_TYPE type);
+extern int st_get_vir_on(DEV_VIR_ON_TYPE type);
+
+extern int dev_create_lockid(unsigned char*,int length);
+extern unsigned char dev_get_hw_ver_status();
+extern void dev_set_hw_ver_status(unsigned char value);
 
 #endif
 

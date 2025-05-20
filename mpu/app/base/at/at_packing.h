@@ -12,6 +12,8 @@
 void at_atd(AT_CMD_T *at, char *num);
 void at_ata(AT_CMD_T *at);
 void at_chup(AT_CMD_T *at);
+void at_vts(AT_CMD_T *at, char *num);
+void at_chld(AT_CMD_T *at, unsigned char op, int call_no);
 void at_cops(AT_CMD_T *at, unsigned char op);
 void at_csq(AT_CMD_T *at);
 void at_clcc(AT_CMD_T *at);
@@ -35,5 +37,6 @@ void at_qfotal(AT_CMD_T *at);
 void at_qoos(AT_CMD_T *at, unsigned char op);
 void at_cid(AT_CMD_T *at);
 void at_cmgs(AT_CMD_T *at);
-
+void at_cmgd_all(AT_CMD_T *at);
+void at_gpscfg_smd( AT_CMD_T *at);
 #endif

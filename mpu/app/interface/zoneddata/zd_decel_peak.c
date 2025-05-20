@@ -18,7 +18,7 @@ static unsigned int tick;
 static unsigned int spdtt; /* time tag of the last reception of this signal */
 static unsigned int bratt;
 static unsigned int decelFlag, lostFlag, braTick;
-static float lastSpeed, startSpeed, t, tempMileage, peakDec, pFlag, braSig;
+static float lastSpeed, startSpeed, t, tempMileage, peakDec, pFlag, braSig, lastDec;
 
 static unsigned int signal_on_time(ZONEDDATA * zd)
 {
@@ -165,7 +165,7 @@ static unsigned int start_decel_peak(ZONEDDATA * zd, VEHIWORK_STATE state)
         }
         memset(&sub->startUpTime, 0, sizeof(DECEL_PEAK) - FIELD_OFFSET(DECEL_PEAK, startUpTime));    
         sub->started = 1;
-        decelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, t = 0, tempMileage = 0, peakDec = 0, pFlag = 0, braTick = 0, braSig = 0;
+        decelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, t = 0, tempMileage = 0, peakDec = 0, pFlag = 0, braTick = 0, braSig = 0, lastDec = 0;
 
         sub->startUpTime = zd_get_uptime();
         sub->curUpTime = sub->startUpTime;
@@ -176,7 +176,7 @@ static unsigned int start_decel_peak(ZONEDDATA * zd, VEHIWORK_STATE state)
 }
 
 
-static void stop_decel_peak(ZONEDDATA * zd, VEHIWORK_STATE state)
+static unsigned int stop_decel_peak(ZONEDDATA * zd, VEHIWORK_STATE state)
 {
     DECEL_PEAK * sub = (DECEL_PEAK *)zd->part;
     static char printbuf[1024 * 64];
@@ -185,8 +185,8 @@ static void stop_decel_peak(ZONEDDATA * zd, VEHIWORK_STATE state)
 
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "decel not started");
-        return;
+        //log_e(LOG_ZONEDDATA, "decel not started");
+        return 0;
     }
     //log_o(LOG_ZONEDDATA, "startspeed(%f) peakdec(%f)", startSpeed, peakDec);
     if(decelFlag == 1)
@@ -238,31 +238,40 @@ static void stop_decel_peak(ZONEDDATA * zd, VEHIWORK_STATE state)
     }
     // save to local file
     zd->save((unsigned char *)printbuf, strlen(printbuf));
-    decelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, t = 0, tempMileage = 0, peakDec = 0, pFlag = 0, braTick = 0, braSig = 0;
+    decelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, t = 0, tempMileage = 0, peakDec = 0, pFlag = 0, braTick = 0, braSig = 0, lastDec = 0;
     sub->stopUpTime = zd_get_uptime();
     log_o(LOG_ZONEDDATA, "decel_peak stopped at(%u)", sub->startUpTime);
     sub->started = 0;
-    return;
+    return 0;
 }
 
 static void tick_decel_peak(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int tc)
 {
     DECEL_PEAK * sub = (DECEL_PEAK *)zd->part;
-
+    //static unsigned int lastSpdtt;
+    
     if(state != VEHICLE_READY)
     {
         return;
     }
+    
     if( ((tick += tc) % (subobj6.samplePeriod * 10) == 0) || (sub->waitmore && (++sub->waittick <= sub->rightTolerance)) )    //以0.2s为周期采集一次信号
     {
         float speed = zd_get_speed(&spdtt);
         float dec = 0;
-        if((braTick += 1) > 9)
+
+        if(speed > 220.0)
+        {
+            speed = 220.0;
+        }
+
+        if(!braSig || (braTick += 1) > 9)
         {
             braSig = zd_get_braking(&bratt);
             //log_o(LOG_ZONEDDATA, "brasig(%f) bratick(%u) bratt(%u)", braSig, braTick, bratt);
             braTick = 0;
         }
+        
         if(braSig)
         {
             if(signal_on_time(zd))
@@ -279,9 +288,12 @@ static void tick_decel_peak(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int t
                 {
                     dec = ((int)((lastSpeed - speed) * 5.0 / 3.6 * 100.0 + 0.05)) / 100.0;      //m/s2
                 }
+
+                //log_i(LOG_ZONEDDATA, "lSpd(%f) spd(%f) dif(%f) dec(%f), decelFlag %u, tmdif:%x, t%f, mileage:%f", lastSpeed, speed, speed - lastSpeed, dec, decelFlag, spdtt - lastSpdtt, t, tempMileage );
+                //lastSpdtt = spdtt;
                 //log_o(LOG_ZONEDDATA, "speed(%f) dec(%f)", speed, dec);
                 //log_o(LOG_ZONEDDATA, "startspeed(%f) peakDec(%f)", startSpeed, peakDec);
-                if(lastSpeed >= 10 && dec >= 0.5 && decelFlag == 0)
+                if(lastSpeed >= 10 && lastDec >= 0.5 && dec >= 0.5 && decelFlag == 0)
                 {
                     decelFlag = 1;
                     startSpeed = lastSpeed;
@@ -319,34 +331,40 @@ static void tick_decel_peak(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int t
                             }
                         }
                     }
-                    decelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, t = 0, tempMileage = 0, peakDec = 0, pFlag = 0, braTick = 0, braSig = 0;
+                    decelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, t = 0, tempMileage = 0, peakDec = 0, pFlag = 0, braTick = 0, braSig = 0, lastDec = 0;
                 }
+                
                 if(decelFlag == 1)
                 {
-                    if(dec == peakDec)
-                    {
-                        pFlag = 1;
+                    float meanDec = (dec + lastDec) / 2;
+
+                    if(peakDec >= 0.6){
+                        if((meanDec >= peakDec - 0.02) && (meanDec <= peakDec + 0.02)){
+                            pFlag = 1;
+                        }else if(meanDec > peakDec + 0.02){
+                            peakDec = meanDec;
+                            pFlag = 0;
+                        }else{
+                            pFlag = 2;
+                        }
+                    }else{
+                        peakDec = meanDec;
                     }
-                    if(dec > peakDec)
-                    {
-                        peakDec = dec;
-                        pFlag = 0;
-                    }
-                    if(dec < peakDec)
-                    {
-                        pFlag = 2;
-                    }
+                    
                     if(pFlag == 1)
                     {
                         t++;
                         tempMileage += speed / 3.6 * 0.001 * 0.2 * 10.0;
                     }
+                    
                     if(pFlag == 0)
                     {
                         t = 1;
                         tempMileage = 0;
                     }
                 }
+                lastDec = dec;
+                
                 if(sub->waitmore)
                 {
                     sub->curUpTime = sub->curUpTime1;
@@ -383,7 +401,7 @@ static void tick_decel_peak(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int t
                         lostFlag++;
                         if(lostFlag == 5)
                         {
-                            decelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, t = 0, tempMileage = 0, peakDec = 0, pFlag = 0, braTick = 0, braSig = 0;
+                            decelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, t = 0, tempMileage = 0, peakDec = 0, pFlag = 0, braTick = 0, braSig = 0, lastDec = 0;
                         }
                     }
                 }
@@ -426,7 +444,7 @@ static void tick_decel_peak(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int t
                         }
                     }
                 }
-                decelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, t = 0, tempMileage = 0, peakDec = 0, pFlag = 0, braTick = 0, braSig = 0;
+                decelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, t = 0, tempMileage = 0, peakDec = 0, pFlag = 0, braTick = 0, braSig = 0, lastDec = 0;
             }
         }
     }
@@ -444,7 +462,7 @@ static void split_decel_peak(ZONEDDATA * zd, VEHIWORK_STATE state)
     
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "decel_peak not started");
+        //log_e(LOG_ZONEDDATA, "decel_peak not started");
         return;
     }
 
@@ -501,7 +519,7 @@ static void split_decel_peak(ZONEDDATA * zd, VEHIWORK_STATE state)
         // refresh for a new start
         memset(&sub->startUpTime, 0, sizeof(ACCEL) - FIELD_OFFSET(ACCEL, startUpTime));    
         sub->started = 1;
-        decelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, t = 0, tempMileage = 0, peakDec = 0, pFlag = 0, braTick = 0, braSig = 0;
+        decelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, t = 0, tempMileage = 0, peakDec = 0, pFlag = 0, braTick = 0, braSig = 0, lastDec = 0;
         sub->startUpTime = zd_get_uptime();
         sub->curUpTime = sub->startUpTime;
         tick = 0;
@@ -622,8 +640,8 @@ ZONEDDATA * zd_get_decel_peak(void)
     obj.inited = 1;
     
     subobj6.samplePeriod = ONE_SEC / 5;
-    subobj6.leftTolerance = 10;
-    subobj6.rightTolerance = 10; /* 200 milliseconds */
+    subobj6.leftTolerance = 5;
+    subobj6.rightTolerance = 5; /* 200 milliseconds */
     memcpy(subobj6.thresholds6, thresholds6, sizeof(thresholds6));
     memcpy(subobj6.thresholds16, thresholds16, sizeof(thresholds16));
     

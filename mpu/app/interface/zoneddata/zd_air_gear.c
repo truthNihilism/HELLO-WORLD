@@ -47,6 +47,44 @@ static unsigned int signal_on_time(ZONEDDATA * zd)
     return 0;
 }
 
+static unsigned int get_x(char * str)
+{
+    char * substr;
+    char * comma;
+    char   valstr[32] = {0};
+    unsigned int val = 0;
+    
+    substr = strstr(str, "\"x\"");
+    comma  = strstr(substr, "}");
+
+    if(comma - substr - 4 > 0)
+    {
+        memcpy(valstr, substr + 4, comma - substr - 4);
+        sscanf(valstr, "%u", &val);
+    }
+
+    return val;
+}
+
+static float get_timelen(char * str)
+{
+    char * substr;
+    char * comma;
+    char   valstr[32] = {0};
+    float  val = 0;
+    
+    substr = strstr(str, "timeLen");
+    comma  = strstr(substr, ",");
+
+    if(comma - substr - 9 > 0)
+    {
+        memcpy(valstr, substr + 9, comma - substr - 9);
+        sscanf(valstr, "%f", &val);
+    }
+
+    return val;
+}
+
 static void start_air_gear(ZONEDDATA * zd, VEHIWORK_STATE state)
 {
     AIR_GEAR * sub = (AIR_GEAR *)zd->part;
@@ -83,7 +121,7 @@ static unsigned int stop_air_gear(ZONEDDATA * zd, VEHIWORK_STATE state)
     
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "air_gear not started");
+        //log_e(LOG_ZONEDDATA, "air_gear not started");
         return 0;
     }
 
@@ -230,7 +268,7 @@ static void split_air_gear(ZONEDDATA * zd, VEHIWORK_STATE state)
     
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "air_gear not started");
+        //log_e(LOG_ZONEDDATA, "air_gear not started");
         return;
     }
     
@@ -266,6 +304,86 @@ static void split_air_gear(ZONEDDATA * zd, VEHIWORK_STATE state)
     return;
 }
 
+static unsigned int aggr_air_gear(ZONEDDATA * zd, AGGR_EVT evt, char * str, unsigned int * len)
+{
+    static unsigned int timeLen9[GEAR_ZONE];
+    static char localbuf[1024];
+    unsigned int ii, limit = 0;
+    
+    switch(evt)
+    {
+        case AGGR_CLEAR:
+        {
+            memset(timeLen9, 0, sizeof(timeLen9));
+        }
+        break;
+
+        case AGGR_LINE:
+        {            
+            if(*len >= sizeof(localbuf))
+            {
+                log_e(LOG_ZONEDDATA, " src data size overflow");
+                return 0;
+            }
+            
+            memset(localbuf, 0, sizeof(localbuf));
+            memcpy(localbuf, str, *len);
+            
+            if(strstr(localbuf, "AIR_GEAR"))
+            {
+                unsigned int x = get_x(localbuf);
+                
+                if(x < GEAR_ZONE)
+                {
+                    timeLen9[x] += get_timelen(localbuf);
+                }
+                return 1;
+            }
+        }
+        break;
+
+        case AGGR_RESULT:
+        {
+            unsigned int cnt = 0;
+
+            if(len)
+                limit = *len;
+
+            /* {"type":"AIR_GEAR","timeLen":64,"x":3}, */
+            for(ii = 0; ii < GEAR_ZONE; ii++)
+            {
+                if(timeLen9[ii])
+                {
+                    memset(localbuf, 0, sizeof(localbuf));
+                    sprintf(localbuf, "{\"type\":\"AIR_GEAR\",\"timeLen\":%u,\"x\":%u},\n", timeLen9[ii], ii);
+
+                    if(cnt + strlen(localbuf) < limit)
+                    {
+                        strcat(str, localbuf);
+                        cnt += strlen(localbuf);
+                    }
+                    else
+                    {
+                        log_o(LOG_ZONEDDATA, " buf overflow");
+                    }
+                }
+            }
+
+            if(len)
+            {
+                *len = strlen(str);
+                log_o(LOG_ZONEDDATA, " %u commited to extbuf", *len);
+            }
+        }
+        break;
+
+        default:
+        break;
+    }
+
+    return 0;
+}
+
 ZONEDDATA * zd_get_air_gear(void)
 {
     unsigned int thresholds9[GEAR_ZONE] = {1, 2, 3, 4, 5, 6, 7, 8};
@@ -277,6 +395,7 @@ ZONEDDATA * zd_get_air_gear(void)
     obj.stop  = (ZD_STOP)&stop_air_gear;
     obj.tick  = (ZD_TICK)&tick_air_gear;
     obj.split = (ZD_SPLIT)&split_air_gear;
+    obj.aggr  = (ZD_AGGR)&aggr_air_gear;
     obj.name = "air_gear";
     obj.part = &subobj11;
     obj.inited = 1;

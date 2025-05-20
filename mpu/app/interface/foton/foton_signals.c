@@ -3,7 +3,9 @@
 #include <stdio.h>
 #include <ctype.h>
 #include "com_app_def.h"
+#include "init.h"
 #include "log_038.h"
+#include "list.h"
 #include "can_api.h"
 #include "gps_api.h"
 #include "foton.h"
@@ -11,6 +13,7 @@
 #include "cfg_api.h"
 #include "shell_api.h"
 #include "timer.h"
+#include "../support/protocol.h"
 #include "dev_rw.h"
 #include "dir.h"
 #include "diag.h"
@@ -19,6 +22,7 @@
 #include "foton_data.h"
 #include "foton_queue.h"
 #include "sock_api.h"
+#include "dev.h"
 
 static int determined;
 static int failed;
@@ -243,8 +247,8 @@ double foton_dynainfo_getval(ft_info_t *ftinf, int mcuIdx, int id)
 void foton_dynainfo_dumpall(ft_info_t *ftinf)
 {    
     printf(" ---------------------- MCU DYNA INFO ------------------------ \n");
-    printf(" switchON:%u  determined:%u  accuracyRecv:%s\n", switchON, determined, failed?"no":"yes");
-    printf(" MCU Number: %s %u (GB Value)\n", sig_received(ftinf, 0, FT_MINF_MCUNUM)?"real":"default", (int)foton_dynainfo_getval(ftinf, 0, FT_MINF_MCUNUM));
+    printf(" switchON:%u  determined:%u  accuracyRecv:%s\n", switchON, (unsigned int)determined,failed?"no":"yes");
+    printf(" MCU Number: %s %u (GB Value)\n", sig_received(ftinf, 0, FT_MINF_MCUNUM)?"real":"default", (unsigned int)foton_dynainfo_getval(ftinf, 0, FT_MINF_MCUNUM));
     printf(" MCU SEQ   : %s %d %s %d (GB Value)\n", sig_received(ftinf, 0, FT_MINF_MCUSEQ)?"real":"default", (int)foton_dynainfo_getval(ftinf, 0, FT_MINF_MCUSEQ), \
                                           sig_received(ftinf, 1, FT_MINF_MCUSEQ)?"real":"default", (int)foton_dynainfo_getval(ftinf, 1, FT_MINF_MCUSEQ));
     printf(" MCU State : %s %d %d \n", sig_received(ftinf, 0, FT_MINF_STATE)?"0x220":(sig_received(ftinf, 2, FT_MINF_STATE)?"0x225":"default"), \
@@ -256,4 +260,73 @@ void foton_dynainfo_dumpall(ft_info_t *ftinf)
     printf(" MCU Temp  : mcu0 %d, mcu1 %d \n", (int)sig_value(ftinf, 0, FT_MINF_MCUTMP), (int)sig_value(ftinf, 1, FT_MINF_MCUTMP));
     printf(" Voltage Accuracy: %s \n", (cellVoltAccuracy==2) ? "0.001":"0.01");
 }
+
+// foton total electricity offset standardization
+int ft_total_elec_offset_std( ft_info_t *ftinf , unsigned int elec)
+{
+    static unsigned long long on_time = 0;
+    static char on_last = 0;
+    static char std_flag = 0;
+
+    /*
+        1 only support by L179400000092 
+        2 speed check CANID 0xCFE6CEE , this canid is only available in M4
+        3 no more calibration after calibration
+    */
+    if( (dev_get_part_no() != L179400000092 && dev_get_part_no() != L179400000038)|| \
+        (ft_get_cartype() != FT_M4_EV_VEHICLE && ft_get_cartype() != FT_M4_FUEL_VEHICLE))
+    {
+        return -1;
+    }
+
+    /* sign need definition */
+    if( ( !ftinf || !ftinf->vehi.info[FT_VINF_CHARGE] ) || \
+        ( !ftinf->vehi.info[FT_VINF_ACCPEDALST] ) || \
+        ( !ftinf->vehi.info[FT_VINF_CURRENT] ) || \
+        ( !ftinf->vehi.info[FT_VINF_SPEED_REAL_TIME_DATA] ) )
+    {
+        return -1;
+    }
+
+    //log_i( LOG_FOTON ,"total_elec_std input 0x%x",elec);
+    int on_current = dev_get_KL15_signal();
+
+    if( on_last != on_current )
+    {
+        on_last = on_current;
+        if( on_current )
+        {
+            log_o( LOG_FOTON ,"total_elec_std set ON time");
+            on_time = tm_get_time();
+        }
+        else
+        {
+            log_o( LOG_FOTON ,"total_elec_std clean ON time");
+            on_time = 0;
+        }
+    }
+
+    if( on_current )// ig ON 
+    {
+        if( ( ( tm_get_time() - on_time ) >= 1000 ) && on_time != 0 && std_flag == 0)
+        {
+            if( ( dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_SPEED_REAL_TIME_DATA])->value == 0 ) && \
+                ( dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_ACCPEDALST])->value == 0 ) && \
+                ( dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_CHARGE])->value == 0 ) )
+            {
+                if( elec > 0x251C )// 0x550A
+                {
+                    log_o( LOG_FOTON , "total elec stand -3000");
+                    double elec_offset = -3000;//,elec_max = 3000,elec_min=-3000;
+                    dbc_set_offset_signal_from_id( ftinf->vehi.info[FT_VINF_CURRENT] , elec_offset );
+                    //dbc_set_max_signal_from_id( ftinf->vehi.info[FT_VINF_CURRENT] , elec_max);
+                    //dbc_set_min_signal_from_id( ftinf->vehi.info[FT_VINF_CURRENT] , elec_min);
+                    std_flag = 1;
+                }
+            }
+        }
+    }
+    return 0;
+}
+// foton total electricity offset standardization
 

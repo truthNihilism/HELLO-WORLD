@@ -15,7 +15,7 @@
 #include "dev.h"
 #include "file.h"
 #include "dir.h"
-#include "log_038.h"
+#include "log.h"
 #include "nm_api.h"
 #include "scom_api.h"
 #include "dev_mcu_cfg.h"
@@ -77,9 +77,11 @@ static int dev_shell_show_verion(int argc, const char **argv)
     cfg_get_para(CFG_ITEM_FT_UDS_HW, version, &length);
     shellprintf(" custom hw version                : %s\r\n", version);
 
+#ifdef FUNC_CAR_38
     memset(version, 0, sizeof(version));
     get_uds_sw_ver((UDS_DID_VER*)version);
     shellprintf(" custom sw version                : %s\r\n", version);
+#endif
 
     memset(version, 0, sizeof(version));
     cfg_get_para(CFG_ITEM_FTZK_HW_VERSION, version, &length);
@@ -526,7 +528,7 @@ static int dev_shell_format_emmc(int argc, const char **argv)
     memset(buf, '\0', sizeof(buf));
     base = tm_get_systick();
     log_o(LOG_SHELL, "[%llu]umount start!", base);
-    ptream = popen("umount -l /media/sdcard/", "r");
+    ptream = popen("umount -l /mnt/sdcard/", "r");
 
     if (!ptream)
     {
@@ -552,7 +554,7 @@ static int dev_shell_format_emmc(int argc, const char **argv)
     pclose(ptream);
     sleep(2);
     log_o(LOG_SHELL, "[%llu]mount start!", tm_get_systick() - base);
-    ptream = popen("mount /dev/mmcblk0p1 /media/sdcard/", "r");
+    ptream = popen("mount /dev/mmcblk0p1 /mnt/sdcard/", "r");
 
     if (!ptream)
     {
@@ -694,7 +696,7 @@ static int dev_shell_dump_status(int argc, const char **argv)
             break;
     }
 
-    switch (dev_diag_get_emmc_status())
+    switch (get_emmc_status())
     {
         case DIAG_EMMC_OK:
             shellprintf(" eMMC OK!\r\n");
@@ -1251,16 +1253,16 @@ static int dev_shell_set_bat(int argc, const char **argv)
     if (argc != 1)
     {
         shellprintf(" usage: setbat <x>\r\n");
-        shellprintf(" 0:default,PANASONIC(500) 1:VARTA(450) 2:VARTA(500) 3:PANASONIC(500)\r\n");
+        shellprintf(" 0:default,PANASONIC(500) 1:VARTA(450) 2:VARTA(500) 3:PANASONIC(500) 4:EPT(AAA600 S3)\r\n");
         return DEV_INVALID_PARA;
     }
 
     bat_types = atoi(argv[0]);
 
-    if (bat_types > 3)
+    if (bat_types > 4)
     {
         shellprintf(" invalid parameter: %u\r\n", bat_types);
-        shellprintf(" 0:default,PANASONIC(500) 1:VARTA(450) 2:VARTA(500) 3:PANASONIC(500)\r\n");
+        shellprintf(" 0:default,PANASONIC(500) 1:VARTA(450) 2:VARTA(500) 3:PANASONIC(500) 4:EPT(AAA600 S3)\r\n");
         return DEV_INVALID_PARA;
     }
 
@@ -1625,6 +1627,30 @@ int dev_shell_fteol_sw_set(int argc, const char **argv)
     return ret;
 }
 
+extern void dev_set_mount_flag(void);
+extern void dev_set_umount_flag(void);
+static int dev_shell_set_mount_mode(int argc, const char **argv)
+{
+    if (argc != 1)
+    {
+        shellprintf(" usage:set mode umount or mount\r\n");
+        return -1;
+    }
+    int len = strlen(argv[0]);
+    shellprintf(" argv len is %d\r\n",len);
+    if(strncmp(argv[0],"mount",len)==0)
+    {
+        shellprintf(" set mount flag\r\n");
+        dev_set_mount_flag();
+        shellprintf(" set mount flag success!\r\n");
+    }
+    if(strncmp(argv[0],"umount",len)==0)
+    {
+        dev_set_umount_flag();
+        shellprintf(" set umount flag success!\r\n");
+    }
+    return 0;
+}
 
 /****************************************************************
  function:     dev_shell_init
@@ -1685,6 +1711,8 @@ int dev_shell_init(INIT_PHASE phase)
 #ifdef FOTON_AUTO_OFF_REMOTELOG
             shell_cmd_register("aolog",   dev_shell_start_aolog, "auto off log");
 #endif
+            shell_cmd_register("setemmcmode",dev_shell_set_mount_mode , "set mount mode");
+            
             break;
 
         default:

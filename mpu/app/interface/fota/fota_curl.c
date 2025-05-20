@@ -30,6 +30,10 @@
 #include <sys/stat.h> 
 #include "file.h"
 #include "fota.h"
+#include "nm_api.h"
+#include "openssl/x509.h"
+#include "openssl/ssl.h"
+#include "openssl/err.h"
 
 #if LIBCURL_VERSION_NUM >= 0x073d00
 /* In libcurl 7.61.0, support was added for extracting the time in plain
@@ -293,6 +297,76 @@ int fota_cali_file_len_get(char *url)
     return len;
 }
 
+#if 0
+#define COM_OTHER_LOG_DIR "/usrdata/"
+static int curl_dbg_info(CURL *curl, curl_infotype itype, char * pData, size_t size, void *usrp)
+{
+    char fname[128] = {0};
+    char buf[128*1024] = {0};
+    RTCTIME rtc;
+    tm_get_abstime(&rtc);
+    snprintf(fname,sizeof(buf), "%scurllog.log",COM_OTHER_LOG_DIR);
+    snprintf(buf,sizeof(buf),"[%04d%02d%02d_%02d:%02d:%02d.%03d] ", rtc.year, rtc.mon, rtc.mday, rtc.hour, rtc.min, rtc.sec, rtc.mday);
+    
+    FILE* fp = fopen(fname, "a+");
+    if(fp)
+    {
+        if(itype == CURLINFO_TEXT)
+        {
+            strcat(buf, "[TEXT]:\n");
+        }
+        else if(itype == CURLINFO_HEADER_IN)
+        {
+            strcat(buf, "[HEADER_IN]:\n");
+        }
+        else if(itype == CURLINFO_HEADER_OUT)
+        {
+            strcat(buf, "[HEADER_OUT]:\n");
+        }
+        else if(itype == CURLINFO_DATA_IN)
+        {
+            strcat(buf, "[DATA_IN]:\n");
+        }
+        else if(itype == CURLINFO_DATA_OUT)
+        {
+            strcat(buf, "[DATA_OUT]:\n");
+        }
+        strcat(buf, pData);
+        strcat(buf,"\r\n");
+        fwrite((const void*)buf, 1, strlen(buf), fp);
+        fflush(fp);
+        fclose(fp);
+    }
+	return 0;
+}
+#endif
+
+
+// #define FOTA_CIPHER_LIST       "AES128-SHA"
+#define FOTA_CIPHER_LIST       "AES128-SHA256"
+#define FOTA_CACERT_DIR        COM_APP_CUR_IMAGE_DIR // "/usrapp/current/data/image"
+#define FOTA_CACERT_PATH       FOTA_CACERT_DIR "/cacert.pem"
+
+//#define FOTA_CACERT_DIR        "/mnt"
+//#define FOTA_CACERT_PATH       FOTA_CACERT_DIR "/CA.crt"
+
+static CURLcode fota_sslctx_function(CURL *curl, void *sslctx, void *parm)
+{
+    if (!sslctx)
+    {
+        fota_error("fota curl sslctx is NULL.\r\n\r\n");
+        return -1;
+    }
+
+    if (SSL_CTX_set_cipher_list(sslctx, FOTA_CIPHER_LIST) <= 0)
+    {
+        fota_error("Error setting the cipher list.\r\n\r\n");
+        return -1;
+    }
+
+    return 0;
+}
+
 static int curl_dld(void *par)
 {
     CURL *curl;
@@ -365,6 +439,22 @@ static int curl_dld(void *par)
     curl_easy_setopt(curl, CURLOPT_VERBOSE, 1L);    /* 打开调试信息*/
     curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, curl_get_down_header);
     curl_easy_setopt(curl, CURLOPT_HEADERDATA, (void* )info); //输出返回头信息
+    //curl_easy_setopt(curl, CURLOPT_DEBUGFUNCTION, curl_dbg_info);
+#if 1
+    if (!strncmp(info->url, "https", 5))
+    {
+        //设置TLSv1.2
+        curl_easy_setopt(curl, CURLOPT_SSLVERSION, CURL_SSLVERSION_TLSv1_2);
+        fota_info("CURLOPT_SSL_VERIFYPEER:true, CURLOPT_SSL_VERIFYHOST:2");
+        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, true);
+        curl_easy_setopt(curl, CURLOPT_CAINFO, FOTA_CACERT_PATH);
+        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2);
+        curl_easy_setopt(curl, CURLOPT_CAPATH, FOTA_CACERT_DIR);
+        //主要是设置加密机套件，OBS不支持GM的加密算法，不设置会报错
+        //error:100B3090:elliptic curve routines:ec_GFp_simple_oct2point:invalid encoding
+        curl_easy_setopt(curl, CURLOPT_SSL_CTX_FUNCTION, fota_sslctx_function);
+    }
+#endif
 
     memset(headval, 0, sizeof(headval));
     if (fota_curl_get_auth(headval[0], headval[1]))
@@ -372,6 +462,7 @@ static int curl_dld(void *par)
         fota_error("Download OBS-KEY is empty!");
         if (info->callback)
             info->callback(CURL_EVT_FAIL_OBS_KEY, 0x42, "Download OBS-KEY is empty!");
+        fclose(info->fp);
         goto exit2;
     }
     hlist = curl_slist_append(hlist, headval[0]);
@@ -379,6 +470,22 @@ static int curl_dld(void *par)
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, hlist);
     // fota_info("headval[0]:%s", headval[0]);
     // fota_info("headval[1]:%s", headval[1]);
+
+#if 1
+    char nm_dev_name[128]; //net devices name
+    /* set interface */
+    memset(nm_dev_name, 0, sizeof(nm_dev_name));
+    nm_get_interface(NM_PRIVATE_NET, nm_dev_name);
+    res = curl_easy_setopt(curl, CURLOPT_INTERFACE, nm_dev_name);
+    if (CURLE_OK != res)
+    {
+        fota_error("Fail to bind device[%s]", nm_dev_name);
+        if (info->callback)
+            info->callback(CURL_EVT_FAIL_INF, info->lastpct, "Fail to bind device");
+        fclose(info->fp);
+        goto exit2;
+    }
+#endif
 
     /* start download */
     res = curl_easy_perform(curl);

@@ -15,10 +15,118 @@
 #include "scom_tl.h"
 #include "scom_api.h"
 #include "upg_ctl.h"
+#if FOTON_UPG_MCUBTL
+#include <sys/file.h>
+#endif
 
 static unsigned char rawData[1024 * 1024 * 5];
 static unsigned char upg_file_data[2 * 1024 * 1024];
+#if FOTON_UPG_MCUBTL
+static unsigned int  mcubtl_upg;
+static unsigned char mcubtl_path[128];
+static unsigned char stateFbPath[128]; /* state feedback path */
+static unsigned char queryFbPath[128]; /* query feedback path */
 
+static void write_mcu_btl_progress(char * path, SCOM_TL_BTLUPG_PROG_MSG * pMsg)
+{
+    int fd;
+    int ret;
+    char content[256];
+
+    log_o(LOG_DEV, " saving mcu progress to (%s)", path);
+
+    if(strlen(path) < 4)
+    {
+        return;
+    }
+    
+    if ((fd = open(path, O_RDWR | O_TRUNC | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
+    {
+        log_e(LOG_DEV, " truncate %s fail (%s)", path, strerror(errno));
+        return;
+    }
+
+    ret = flock(fd, LOCK_EX | LOCK_NB);
+    if(!ret)
+    {
+        log_o(LOG_DEV, " lock success (%s)", path);
+    }
+    else
+    {
+        log_o(LOG_DEV, " lock failed (%s)", path);
+    }
+    
+    memset(content, 0, sizeof(content));
+    snprintf(content, sizeof(content) - 1, " curState: %u\n protocolver: %u\n new_btl_size: %u\n adapted_size: 0x%08x\n adapted_crc32: 0x%08x\n", \
+                        pMsg->curState, pMsg->protocol_ver, pMsg->new_btl_size, pMsg->adapted_size, pMsg->adapted_crc32);
+
+    write(fd, content, strlen(content));
+    
+    /* unlock file */
+    if(!ret)
+    {
+        flock(fd, LOCK_UN);
+        log_o(LOG_DEV, " unlock success (%s)", path);
+    }
+    
+    /* close fd */
+    close(fd);
+}
+
+static void write_mcu_btl_query_result(char * path, SCOM_TL_BTLUPG_QUERY_RES_MSG * pMsg)
+{
+    int fd;
+    int ret;
+    char content[256];
+    
+    log_o(LOG_DEV, " saving mcu query resp to (%s)", path);
+    
+    if(strlen(path) < 4)
+    {
+        return;
+    }
+    
+    if ((fd = open(path, O_RDWR | O_TRUNC | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
+    {
+        log_e(LOG_DEV, " truncate %s fail (%s)", path, strerror(errno));
+        return;
+    }
+
+    ret = flock(fd, LOCK_EX | LOCK_NB);
+    if(!ret)
+    {
+        log_o(LOG_DEV, " lock success (%s)", path);
+    }
+    else
+    {
+        log_o(LOG_DEV, " lock failed (%s)", path);
+    }
+    
+    memset(content, 0, sizeof(content));
+    snprintf(content, sizeof(content) - 1, " queryCnt: %u\n supportedVer: %u\n curState: %u\n", \
+                                           pMsg->queryCnt, pMsg->supportedVer, pMsg->curState);
+    write(fd, content, strlen(content));
+
+    memset(content, 0, sizeof(content));
+    snprintf(content, sizeof(content) - 1, " storedCrc32: 0x%08x\n backupCrc32: 0x%08x\n dstCrc32: 0x%08x\n", \
+                                           pMsg->storedCrc32, pMsg->backupCrc32, pMsg->dstCrc32);
+    write(fd, content, strlen(content));
+
+    memset(content, 0, sizeof(content));
+    snprintf(content, sizeof(content) - 1, " btlVer: %s\n mcuVer: %s\n", pMsg->info,  pMsg->info2);
+    write(fd, content, strlen(content));
+    
+    /* unlock file */
+    if(!ret)
+    {
+        flock(fd, LOCK_UN);
+        log_o(LOG_DEV, " unlock success (%s)", path);
+    }
+    
+    /* close fd */
+    close(fd);
+}
+#endif
 
 /****************************************************************
 function:     upg_scom_msg_proc
@@ -55,7 +163,11 @@ int upg_ctl_scom_msg_proc(unsigned char *msg, unsigned int len)
     {
         case SCOM_TL_CMD_UPG_MCU_REQ:
             scom_tl_stop_server();
-            app_path = COM_APP_CUR_IMAGE_DIR"/"COM_MCU_APP;
+#if FOTON_FIRMWARE_AMT
+            app_path = OEM_APP_IMAGE_DIR"/"COM_MCU_APP;
+#elif FOTON_FIRMWARE_INTB
+			app_path = COM_APP_CUR_IMAGE_DIR"/"COM_MCU_APP;
+#endif
             log_o(LOG_DEV, "start upgrading mcu, upgrade times = %d, start time:%u",
                   msg[sizeof(SCOM_TL_MSG_HDR)], (unsigned int)tm_get_time());
 
@@ -117,6 +229,166 @@ int upg_ctl_scom_msg_proc(unsigned char *msg, unsigned int len)
 
     return 0;
 }
+
+#if FOTON_UPG_MCUBTL
+int upg_ctl_mcubtl_scom_msg_proc(unsigned char *msg, unsigned int len)
+{
+    int ret;
+    char *app_path = NULL;
+    unsigned int file_len = 0;
+    SCOM_TL_NG_RES_MSG res;
+    SCOM_TL_MSG_HDR *tl_hdr = (SCOM_TL_MSG_HDR *)msg;
+
+    if (len < sizeof(SCOM_TL_MSG_HDR))
+    {
+        log_e(LOG_DEV, "invalid message,len:%u", len);
+        return -1;
+    }
+
+    if (((tl_hdr->msg_type & 0xf0) >> 4) != SCOM_TL_CHN_MCU_UPG)
+    {
+        log_e(LOG_DEV, "invalid message,msgtype:%u, fct:%u", tl_hdr->msg_type, SCOM_TL_CHN_MGR);
+        return -1;
+    }
+
+    switch ((tl_hdr->msg_type))
+    {
+        case SCOM_TL_CMD_UPG_BTL_PROG:
+            {
+                SCOM_TL_BTLUPG_PROG_MSG progMsg;
+                memcpy((char *)&progMsg, msg + sizeof(SCOM_TL_MSG_HDR), sizeof(progMsg));
+                log_o(LOG_DEV, " btl upg progress: ver %u, len %u, crc32 0x%x, curState %u", \
+                                 progMsg.protocol_ver, progMsg.new_btl_size, progMsg.adapted_crc32, progMsg.curState);
+                write_mcu_btl_progress((char *)stateFbPath, &progMsg);
+            }
+            break;
+            
+        case SCOM_TL_CMD_UPG_BTL_REQ:
+            if(mcubtl_upg)
+            {
+                mcubtl_upg = 0;
+
+                scom_tl_stop_server();
+                //app_path = OEM_BTL_IMAGE_DIR"/"COM_MCU_BTL;
+                app_path = (char *)mcubtl_path;
+                log_o(LOG_DEV, "start upgrading btl, upgrade times = %d, start time:%u",
+                      msg[sizeof(SCOM_TL_MSG_HDR)], (unsigned int)tm_get_time());
+
+                file_len = sizeof(upg_file_data);
+    			memset(upg_file_data, 0, sizeof(upg_file_data));
+                ret = file_read(app_path, upg_file_data , &file_len);
+
+                log_o(LOG_DEV, "rx data length = %d", file_len);
+
+                if ((ret != 0) || (file_len > 56 * 1024) || (file_len < 32 * 1024))
+                {
+                    log_e(LOG_DEV, "read mcu btl failed, ret:0x%08x", ret);
+                    res.result = SCOM_TL_RET_READ_FAILED;
+                    res.reason = 0;
+                    scom_tl_send_msg(SCOM_TL_CMD_UPG_BTL_RES, (unsigned char *)&res, sizeof(res));
+                    return ret;
+                }
+
+                ret = scom_tl_start_server(upg_file_data, file_len);
+                log_o(LOG_DEV, "[btl] filepath=%s ret=%d",app_path,ret);//j_delete
+                if (ret != 0)
+                {
+                    log_e(LOG_DEV, "start upgrade btl, start scom server failed:%u", ret);
+                    res.result = SCOM_TL_RET_SERVER_START_FAILED;
+                    res.reason = 0;
+                    scom_tl_send_msg(SCOM_TL_CMD_UPG_BTL_RES, (unsigned char *)&res, sizeof(res));
+                    return ret;
+                }
+
+                res.result = SCOM_TL_RET_OK;
+                res.reason = 0;
+                scom_tl_send_msg(SCOM_TL_CMD_UPG_BTL_RES, (unsigned char *)&res, sizeof(res));
+            }
+            break;
+
+        case SCOM_TL_CMD_UPG_BTL_FIN:
+            {
+                log_o(LOG_DEV, "finish upgrading btl,end time:%u", (unsigned int)tm_get_time());
+                mcubtl_upg = 0;
+                memset(mcubtl_path, 0, sizeof(mcubtl_path));
+                res.result = SCOM_TL_RET_OK;
+                res.reason = 0;
+                scom_tl_send_msg(SCOM_TL_CMD_UPG_BTL_FIN_RES, (unsigned char *)&res, sizeof(res));
+            }
+            break;
+
+        case SCOM_TL_CMD_UPG_BTL_QUERY_RES:
+            {
+                SCOM_TL_BTLUPG_QUERY_RES_MSG queryResp;
+                memcpy((char *)&queryResp, msg + sizeof(SCOM_TL_MSG_HDR), sizeof(queryResp));
+                write_mcu_btl_query_result((char *)queryFbPath, &queryResp);
+            }
+            break;
+            
+        default:
+            log_e(LOG_DEV, "invalid message,msgtype:%u", tl_hdr->msg_type);
+            break;
+    }
+
+    return 0;
+}
+
+extern uint32_t calccrc(uint32_t base, const uint8_t *data, int len);
+
+void upg_ctl_mcubtl_trig(uint8_t * path, uint8_t * feedbackPath)
+{
+    SCOM_TL_BTLUPG_TRIG_MSG trig;
+    unsigned int fileLen;
+    int ret;
+    
+    fileLen = sizeof(upg_file_data);
+	memset(upg_file_data, 0xff, sizeof(upg_file_data));
+    ret = file_read((const char *)path, upg_file_data , &fileLen);
+    if ((ret != 0) || (fileLen > 56 * 1024) || (fileLen < 32 * 1024))
+    {
+        log_e(LOG_DEV, " trig mcu btl upg failed, ret:0x%08x", ret);
+        return;
+    }
+    
+    memset((uint8_t *)&trig,  0, sizeof(trig));
+    trig.protocol_ver = 1;
+    trig.new_btl_size = fileLen;
+    trig.adapted_size = 56 * 1024;
+    trig.adapted_crc32 = calccrc(0xFFFFFFFF, upg_file_data, 56 * 1024);
+    //trig.adapted_crc32 = 0x12345678;
+    
+    if(!feedbackPath)
+    {
+        feedbackPath = (uint8_t *)"/media/ram/McuBtlUpg.state";
+    }
+    
+    strncpy((char *)stateFbPath, (char *)feedbackPath, sizeof(stateFbPath) - 1);
+    strncpy((char *)mcubtl_path, (char *)path, sizeof(mcubtl_path) - 1);
+    mcubtl_upg = 1;
+    
+    log_o(LOG_DEV, " trig mcu btl upg success, on path (%s), fileLen %u, crc32 0x%x", path, fileLen, trig.adapted_crc32);
+    scom_tl_send_msg(SCOM_TL_CMD_UPG_BTL_TRIG, (unsigned char *)&trig, sizeof(trig));
+}
+
+void upg_ctl_mcubtl_query(uint8_t * feedbackPath, unsigned int seq)
+{
+    SCOM_TL_BTLUPG_QUERY_MSG query;
+
+    if(!feedbackPath)
+    {
+        feedbackPath = (uint8_t *)"/media/ram/McuBtlUpg.query";
+    }
+
+    memset((char *)&query, 0, sizeof(query));
+    query.protocol_ver = 1;
+    query.queryCnt = seq;
+    
+    strncpy((char *)queryFbPath, (char *)feedbackPath, sizeof(queryFbPath) - 1);
+    
+    log_o(LOG_DEV, " query mcu btl upg , feedback path (%s)", queryFbPath);
+    scom_tl_send_msg(SCOM_TL_CMD_UPG_BTL_QUERY, (unsigned char *)&query, sizeof(query));
+}
+#endif
 
 /****************************************************************
  function:     upg_ctl_init
@@ -436,7 +708,9 @@ unsigned int upg_ctl_fwsave(int fd, unsigned int offset)
 	unsigned int length = 0;
 	unsigned int w_pos = 0;
 	unsigned long uncompress_len = sizeof(rawData);
-	const char *fwpath = COM_APP_UPG_FW_DIR"/"COM_FW_UPDATE;
+	//const char *fwpath = COM_APP_UPG_FW_DIR"/"COM_FW_UPDATE;
+    const char *fwpath = COM_APP_UPG_FW_ALL_DIR"/"COM_FW_UPDATE;
+
 
 	/*whether the data is compress */
 	r_pos = offset;
@@ -597,8 +871,27 @@ unsigned int upg_ctl_fwsave(int fd, unsigned int offset)
 		
 		w_pos += uncompress_len;
 	}
+    sync();
 	
 	return close(fw_fd);
+}
+
+/****************************************************************
+ function:     upg_get_upgrade_type
+ description:  check file to choose upgrade mode
+ input:        none
+ output:       none
+ return:       0 indicates diff;
+               others indicates full
+ *****************************************************************/
+int upg_get_upgrade_type()
+{
+    if (file_exists(COM_APP_UPG_FW_ALL_DIR"/"COM_FW_UPDATE_FULL))
+    {
+        log_e(LOG_DEV, "full update file is exist");
+        return DEV_UPG_FULL;
+    }
+    return DEV_UPG_DIFF;
 }
 
 /****************************************************************
@@ -611,7 +904,7 @@ unsigned int upg_ctl_fwsave(int fd, unsigned int offset)
  *****************************************************************/
 int upg_ctl_proc( int fd, unsigned int pos)
 {
-    int ret, i;	
+    int ret, i, fw_flag = 0;	
 	int  ver_mid = 0,ver_sid = 0;
     char version[UPG_PKG_VER_LEN] = {0};
 	unsigned int  r_pos = 0;
@@ -622,6 +915,10 @@ int upg_ctl_proc( int fd, unsigned int pos)
     unsigned int  cmdlength = 0;
     unsigned char cmd_table[DEV_UPG_NUM_MAX] = {0};
     const char *fwpath = COM_APP_UPG_FW_DIR"/"COM_FW_UPDATE;
+    
+    /* liu binkui add for geely 20181023 ,start */
+    int bincmd_cnt = 0, binsamever_cnt = 0;
+    /* liu binkui add for geely 20181023 ,end */
 
     if (fd < 0)
     {
@@ -636,6 +933,16 @@ int upg_ctl_proc( int fd, unsigned int pos)
     {
         log_e(LOG_DEV, "remove data dir failed,path:%s, ret:0x%08x",
               COM_APP_UPG_DIR, ret);
+        return ret;
+    }
+    
+    /* remove the full_fw dir */
+    ret = dir_remove_path(COM_APP_UPG_FW_ALL_DIR);
+
+    if (ret != 0)
+    {
+        log_e(LOG_DEV, "remove data dir failed,path:%s, ret:0x%08x",
+              COM_APP_UPG_FW_ALL_DIR, ret);
         return ret;
     }
 
@@ -763,6 +1070,7 @@ int upg_ctl_proc( int fd, unsigned int pos)
 		if((MPU_FIRMWARE == cmdtype) && (ver_mid >= 3))
 		{
 			ret = upg_ctl_fwsave(fd, cmdoffset + sizeof(cmdtype));
+            fw_flag = 1;
 		}
 		else
 		{
@@ -788,13 +1096,63 @@ int upg_ctl_proc( int fd, unsigned int pos)
 			}
 
         	ret = upg_ctl_save(cmdtype, upg_file_data);
+			/* liu binkui add for geely 20181023 ,start */
+			if(MCU_APP_BIN == cmdtype || MPU_APP_BIN == cmdtype)
+        	{
+        		bincmd_cnt++;
+        	}
+			/* liu binkui add for geely 20181023 ,end */
+
 		}
         if (ret != 0)
         {
+        	/* liu binkui add for geely 20181023 ,start */
+        	if(DEV_SAME_VER == ret)
+        	{
+        		binsamever_cnt++;
+        		continue;
+        	}
+			/* liu binkui add for geely 20181023 ,end */
+
             log_e(LOG_DEV, "save file:%d failed", cmdtype);
             return ret;
         }
     }
+    
+    if(1 == fw_flag)
+    {
+        if(DEV_UPG_DIFF == upg_get_upgrade_type())
+        {
+            log_o(LOG_DEV, "current is diff update copy");
+            ret = file_copy(COM_APP_UPG_FW_ALL_DIR"/"COM_FW_UPDATE, COM_APP_UPG_FW_DIR"/"COM_FW_UPDATE);
+            
+            if (ret != 0)
+            {
+                file_delete(COM_APP_UPG_FW_ALL_DIR"/"COM_FW_UPDATE);
+                file_delete(COM_APP_UPG_FW_DIR"/"COM_FW_UPDATE);
+                log_e(LOG_DEV, "copy file failed,ret:%u", ret);
+                return ret;
+            }
+        }
+        else
+        {
+            //如果是全量升级，将升级包内verInfo版本文件更新到/usrapp/current下,更新版本信息
+            ret = file_copy(COM_APP_UPG_FW_ALL_DIR"/"COM_FW_UPDATE_FULL, COM_APP_CUR_DIR"/"COM_FW_UPDATE_FULL);
+            
+            if (ret != 0)
+            {
+                log_e(LOG_DEV, "copy file failed,ret:%u", ret);
+            }
+        }
+    }
+
+	/* liu binkui add for geely 20181023 ,start */
+	if((bincmd_cnt == binsamever_cnt) && (cmdtotal == bincmd_cnt))
+	{
+		log_e(LOG_DEV,"All upgrade app version is same to current runing app!");
+		return DEV_SAME_VER;
+	}
+	/* liu binkui add for geely 20181023 ,end */
 
     ret = dir_update_commit(COM_APP_UPG_DIR);
 
@@ -819,9 +1177,11 @@ int upg_ctl_proc( int fd, unsigned int pos)
         }
     }
 
+    sync(); //makesure file has been save
     pm_send_evt(MPU_MID_DEV, PM_EVT_RING);
     upg_set_status( DEV_UPG_BUSY );
-	
+    
+    sleep(5);
     /* if there is fota update, priority processing */
     for (i = 0; i < cmdtotal; i++)
     {
@@ -1180,9 +1540,11 @@ int upg_is_mcu_exist(void)
 {
     char *app_path = NULL;
     int size;
-
-    app_path = COM_APP_CUR_IMAGE_DIR"/"COM_MCU_APP;
-
+#if FOTON_FIRMWARE_AMT
+    app_path = OEM_APP_IMAGE_DIR"/"COM_MCU_APP;
+#elif FOTON_FIRMWARE_INTB
+	app_path = COM_APP_CUR_IMAGE_DIR"/"COM_MCU_APP;
+#endif
     size = file_size(app_path);
 
     return (file_exists(app_path) && (size > APP_BIN_LEN));
@@ -1209,7 +1571,7 @@ int upg_set_status( DEV_UPG_STATUS status )
 
 unsigned int read_report_url_file(char *url)
 {
-    //const char url_file[]="/media/sdcard/fota/url_report.txt";
+    //const char url_file[]="/mnt/sdcard/fota/url_report.txt";
     const char url_file[]="/usrdata/fota/url_report.txt";
     int ret = 0;
     unsigned int total_len = 0;
@@ -1233,7 +1595,7 @@ unsigned int read_report_url_file(char *url)
 }
 
 unsigned char mpu_self_upgrade_finish_report_flag = 0;
-//const char mpu_selfupgrade_flag_file[]="/media/sdcard/fota/mpu_upgrade_flag_file.txt";
+//const char mpu_selfupgrade_flag_file[]="/mnt/sdcard/fota/mpu_upgrade_flag_file.txt";
 const char mpu_selfupgrade_flag_file[]="/usrdata/fota/mpu_upgrade_flag_file.txt";
 
 void mpu_self_file_exists(void)
@@ -1259,7 +1621,7 @@ void selfupgrade_mpu_only_report(void)
     }
 }
 #if 0
-static char eol_tukey_file[]="/media/sdcard/fota/eol_tukey_file.txt";
+static char eol_tukey_file[]="/mnt/sdcard/fota/eol_tukey_file.txt";
 void eol_tukey_write_file(void)
 {
    int ret = 0;  
@@ -1299,7 +1661,7 @@ void eol_tukey_file_delete(void)
 
 /********download request*****/
 #if 0
-static char fota_down_req_file[]="/media/sdcard/fota/fota_down_req_cnt_record.txt";
+static char fota_down_req_file[]="/mnt/sdcard/fota/fota_down_req_cnt_record.txt";
 unsigned char fota_down_req_file_exists_flag = 0;
 void fota_download_request_file_exists(void)
 {   
@@ -1317,7 +1679,7 @@ void fota_download_request_file_exists(void)
 /*
 unsigned int fota_download_request_read_file(char *url)
 {
-    const char req_cnt_file[]="/media/sdcard/fota/fota_down_req_cnt_record.txt";
+    const char req_cnt_file[]="/mnt/sdcard/fota/fota_down_req_cnt_record.txt";
     int ret = 0;
   
     if (!file_exists(req_cnt_file))
@@ -1336,9 +1698,9 @@ extern char  fota_request_download_url[256];
 
 void fota_download_request_detele_file(void)
 {   
-    const char req_cnt_file[]="/media/sdcard/fota/fota_down_req_cnt_record.txt";
-	const char req_url_file[]="/media/sdcard/fota/fota_down_req_url_record.txt";
-	//const char req_md5_file[]="/media/sdcard/fota/fota_down_req_md5_record.txt";
+    const char req_cnt_file[]="/mnt/sdcard/fota/fota_down_req_cnt_record.txt";
+	const char req_url_file[]="/mnt/sdcard/fota/fota_down_req_url_record.txt";
+	//const char req_md5_file[]="/mnt/sdcard/fota/fota_down_req_md5_record.txt";
 	
     file_delete(req_cnt_file);
 	file_delete(req_url_file);
@@ -1352,9 +1714,9 @@ void fota_download_request_write_file(void)
    int ret = 0;  
    unsigned int total_len = 0;
    char cnt[5]={0};
-   const char req_cnt_file[]="/media/sdcard/fota/fota_down_req_cnt_record.txt";
-   const char req_url_file[]="/media/sdcard/fota/fota_down_req_url_record.txt";
- //  const char req_md5_file[]="/media/sdcard/fota/fota_down_req_md5_record.txt";
+   const char req_cnt_file[]="/mnt/sdcard/fota/fota_down_req_cnt_record.txt";
+   const char req_url_file[]="/mnt/sdcard/fota/fota_down_req_url_record.txt";
+ //  const char req_md5_file[]="/mnt/sdcard/fota/fota_down_req_md5_record.txt";
    
     if (!file_exists(req_cnt_file))
     {    

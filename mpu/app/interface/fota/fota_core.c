@@ -18,6 +18,10 @@
 #include "fota_log.h"
 #include "fota_prot.h"
 #include "fota_upgst_dat.h"
+#include "dev_api.h"
+#include "cfg_api.h"
+#include "minizip.h"
+#include "bcd.h"
 
 #define FOR_EACH_FOTAECU(ecu, fota) \
     for (ecu = (fota)->ecu; ecu->fota && ecu < (fota)->ecu + FOTA_MAX_ECU; ecu++)
@@ -27,9 +31,9 @@
     for (bus = (fota)->bus; bus->port && bus < (fota)->bus + FOTA_MAX_BUS; bus++)
 #define FOR_EACH_BUSECU(ecu, bus) \
     for (ecu = (bus)->ecu; ecu->name[0] && ecu < (bus)->ecu + FOTA_MAX_ECU; ecu++)
+#define FOR_EACH_FOTAITEM(item, fota) \
+    for (item = (fota)->item; item->port && item < (fota)->item + FOTA_MAX_ECU; item++)
 
-
-    
 #define ECU_VALID(ecu)  ((ecu)->fota)
 #define VER_VALID(ver)  ((ver)->ecu)
 int ecu_percent = 0;
@@ -59,67 +63,129 @@ int sizeofcgw = 0;
  * The pre-programming and post-programming steps are the same as standard brush specifications
  * Programming steps differ from standard brush specifications
  */
-#define ECU_NAME_ECM_8AT        "E4F20TC12CN6"
+#define ECU_NAME_ECM_8AT        "E04F20TC17CN6"//"E4F20TC12CN6"
 //plaintext from Core_Tprot_SymmetricAuth_customer_p2256.pdf
 #define HASH_PLAINTEXT_ECM_8AT  "\x73\x0B\x64\x34\xF2\xC3\x91\xBD\x1D\x39\x0A\x66\xD3\x89\x8E\x5C"
 int block_size[5] = {0x1C000, 0x200000, 0x180000, 0x200000, 0x40000};
 int ecm_8at_app_size = 0x5DC000;
 
 #if 1
-static int fota_ecu_match(fota_ecu_t *ecu)
+static int fota_ecu_match(fota_ecu_t *ecu, item_info_t *item)
 {
-    char ver[128];
-    int  len;
-    const char *verstr;
-    
-    if ((len = ecu->fota->hwver((uint8_t*)ver, sizeof(ver))) <= 0)
+    char ver[128] = {0};
+    int len = 0;
+    const char *verstr = NULL;
+    char *pstr = NULL;
+    int pidx = 0;
+
+    if ((len = ecu->fota->hwver((uint8_t *)ver, sizeof(ver), item->system_hw_did, item->vendor_hw_did)) <= 0)
     {
-		fota_error("get HW version of ECU(%s) fail", ecu->name);
+        fota_error("get HW version of ECU(%s) fail", ecu->name);
         return -1;
     }
 
-    verstr = ecu->fota->verstr((uint8_t*)ver, len);
-    
-    //Compare the hardware version numbers read from THE XML and UDS
+    verstr = ecu->fota->verstr((uint8_t *)ver, len);
+
+    // Compare the hardware version numbers read from THE XML and UDS
     if (strcmp(ecu->hw_ver, verstr) != 0)
     {
-		fota_error("can't match HW version of ECU(%s), need: %s, read: %s", 
-            ecu->name, ecu->hw_ver, verstr);
+        fota_info("ecu %s src hw version:%s, ecu %s real hw version:%s", ecu->name, ecu->hw_ver, ecu->name, verstr);
+
+        if ((pstr = strchr((const char *)verstr, '*')) != NULL)
+        {
+            pidx = (int)(pstr - verstr);
+            if (pidx > 0 && pidx < strlen(verstr))
+            {
+                if (strncmp((const char *)ecu->hw_ver, (const char *)verstr, pidx) == 0 ||
+                    strcmp((const char *)ecu->hw_ver, (const char *)verstr + pidx + 1) == 0)
+                {
+                    fota_info("hw re-check success");
+                    goto swver_check;
+                }
+            }
+            else if (pidx == 0)
+            {
+                if (strcmp((const char *)ecu->hw_ver, (const char *)verstr + 1) == 0)
+                {
+                    fota_info("hw re-check success");
+                    goto swver_check;
+                }
+            }
+        }
+
+        fota_error("can't match HW version of ECU(%s), need: %s, read: %s",
+                   ecu->name, ecu->hw_ver, verstr);
         return -1;
     }
 
-    if ((len = ecu->fota->swver((uint8_t*)ver, sizeof(ver))) <= 0)
+swver_check:
+    // if ecu not support rollback,don't need match SW version
+    if (rollback_flag != 0)
     {
-		fota_error("get SW version of ECU(%s) fail", ecu->name);
-		
+        return 0;
+    }
+
+    memset(ver, 0, sizeof(ver));
+    if ((len = ecu->fota->swver((uint8_t *)ver, sizeof(ver), item->system_sw_did, item->vendor_sw_did)) <= 0)
+    {
+        fota_error("get SW version of ECU(%s) fail", ecu->name);
         return -1;
     }
 
-    verstr = ecu->fota->verstr((uint8_t*)ver, len);
-    //Matches the ECU name of XML and UDS, and compares the current software version number of UDS and XML
-    if (strcmp(ecu->src.ver, verstr) != 0)
+    verstr = ecu->fota->verstr((uint8_t *)ver, len);
+    // Matches the ECU name of XML and UDS, and compares the current software version number of UDS and XML
+    if (strcmp((const char *)ecu->src.ver, (const char *)verstr) != 0)
     {
-		fota_error("can't match SW version of ECU(%s), need: %s, read: %s", 
-            ecu->name, ecu->src.ver, verstr);
+        fota_info("ecu %s src sw version:%s, ecu %s real sw version:%s", ecu->name, ecu->src.ver, ecu->name, verstr);
+
+        if ((pstr = strchr((const char *)verstr, '*')) != NULL)
+        {
+            pidx = (int)(pstr - verstr);
+            if (pidx > 0 && pidx < strlen(verstr))
+            {
+                if (strncmp((const char *)ecu->src.ver, (const char *)verstr, pidx) == 0 ||
+                    strcmp((const char *)ecu->src.ver, (const char *)verstr + pidx + 1) == 0)
+                {
+                    fota_info("sw re-check success");
+                    return 0;
+                }
+            }
+            else if (pidx == 0)
+            {
+                if (strcmp((const char *)ecu->src.ver, (const char *)verstr + 1) == 0)
+                {
+                    fota_info("sw re-check success");
+                    return 0;
+                }
+            }
+        }
+
+        fota_error("can't match SW version of ECU(%s), need: %s, read: %s",
+                   ecu->name, ecu->src.ver, verstr);
         return -1;
     }
+
     return 0;
 }
 #endif
+
 int foton_ecm_percent_proc(fota_ecu_t *ecu, int txlen, int *load_size)
 {
     int total_percent = 0;
     static int tmp_per = -1;
+    double temp = 0;
 
     *load_size += txlen;
-    ecu_percent = (*load_size) * 100 / ecu->fota->hex_size[ecu_count];
+    temp = (*load_size) * 1.0 /ecu->fota->hex_size[ecu_count] *100;
+    ecu_percent = (int)temp;
 
     if (ecu_load_size == 0 || *load_size > ecu_load_size)
     {
         ecu_load_size = *load_size;
         ecu->fota->curr += (ecu_is_rollback ? 0 : txlen);
     }
-    total_percent = ecu->fota->curr * 100 / ecu->fota->total;
+    temp = ecu->fota->curr * 1.0 / ecu->fota->total *100;
+    total_percent = (int)temp;
     if (tmp_per != ecu_percent)
     {
         fota_info("percent show ecu_per:%d--%d total_per:%d ecu_size[%d]:%d-%d total_size:%d-%d",
@@ -566,6 +632,8 @@ static int fota_ecu_program(fota_ecu_t *ecu, fota_ver_t *ver, int erase, int *lo
     FILE *pTempFile;
     ud_ImgSegLtf_t *pSeg;
     unsigned int offset_ecm = 0;
+    double temp = 0;
+    
     if (strlen(ecu->fota->root) + strlen(ver->fpath) >= sizeof(fpath))
     {
 	    fota_error("file path \"%s\" + \"%s\" is too long(max %d)",
@@ -582,28 +650,6 @@ static int fota_ecu_program(fota_ecu_t *ecu, fota_ver_t *ver, int erase, int *lo
 	    fota_error("load image file \"%s\" fail", fpath);
         return -1;
     }
-    if (strcmp(ecu->name, ECU_NAME_ECM_PDV1) == 0)
-    {
-        pImg.segs[0].base   = 0x04000;
-        pImg.segs[0].size   = 0x010000;
-  	    pImg.segs[0].offset = 0x04000;
-  	    pImg.segs[1].base   = 0x0000;
-  	    pImg.segs[1].size   = 0x4000;
-  	    pImg.segs[1].offset = 0x0000;
-  	    pImg.segs[2].base   = 0x100000;
-  	    pImg.segs[2].size   = 0x180000;
-  	    pImg.segs[2].offset = 0x100000;
-  	    pImg.segs[3].base   = 0x020000;
-        pImg.segs[3].size   = 0x020000;
-  	    pImg.segs[3].offset = 0x020000;
-        pImg.segs[4].base   = 0x040000;
-        pImg.segs[4].size   = 0x0C0000;
-  	    pImg.segs[4].offset = 0x040000;
-    }
-    if (strcmp(ecu->name, ECU_NAME_ECM_8AT) == 0)
-    {
-        fota_ecm_seg_proc(&pImg);
-    }
 
     if ((pTempFile = fopen(pImg.tmpfpath, "r")) == NULL)
     {
@@ -612,73 +658,44 @@ static int fota_ecu_program(fota_ecu_t *ecu, fota_ver_t *ver, int erase, int *lo
     }
 
     fota_show_img(&pImg, 0);
-    if (strcmp(ecu->name, ECU_NAME_ECM_8AT) == 0)
+
+
+    i = 0;
+    FOR_EACH_IMGSECT(pSeg, &pImg, erase && ecu->fota->erase)
     {
-        return foton_ecm_upgrade(ecu, pTempFile, &pImg);
+        fota_info("erasing section %d, base=%X, size=%d...", ++i, 
+            pSeg->base, pSeg->size);
+        ecu->rback = 1;
+        if(strcmp(ecu->name, "CGW") == 0)
+        {
+            cgw_31flag = 1;
+            fota_info("CGW 31 NEED DELAED!");
+        }
+        if (ecu->fota->erase(pSeg->base, pSeg->size,0) != 0)
+        {
+            fota_error("erase fail");
+            ret = -1;
+            goto ecu_exit;
+        }
     }
-    if (strcmp(ecu->name, ECU_NAME_ECM_PDV1) != 0)
-    {
-	    i = 0;
-	    FOR_EACH_IMGSECT(pSeg, &pImg, erase && ecu->fota->erase)
-	    {
-	         fota_info("erasing section %d, base=%X, size=%d...", ++i, 
-	            pSeg->base, pSeg->size);
-	        ecu->rback = 1;
-			if(strcmp(ecu->name, "CGW") == 0)
-			{
-				cgw_31flag = 1;
-				fota_info("CGW 31 NEED DELAED!");
-			}
-	        if (ecu->fota->erase(pSeg->base, pSeg->size,0) != 0)
-	        {
-				fota_error("erase fail");
-                ret = -1;
-                goto ecu_exit;
-            }
-    	}
-   }
+
     i = 0;
     FOR_EACH_IMGSECT(pSeg, &pImg, 1)
     {
        // uint8_t *data = sect->data;
         int dlen = pSeg->size;
         int plen;
-        if (strcmp(ecu->name, ECU_NAME_ECM_PDV1) == 0)
-        {
-            if (ecu->fota->erase(pSeg->base, pSeg->size,1) != 0)
-            {
-			    fota_error("erase fail");
-                ret = -1;
-                goto ecu_exit;
-            }
-	        ecu->rback = 1;
- 		    if (fota_uds_request(0, 0x31, 0x03, (uint8_t*)"\xFF\x00", 2, 3) != 0)
- 		    {
- 		        fota_error("enter program session for ECU(%s) fail", ecu->name);
- 			    ret = -1;
-                goto ecu_exit;
- 		    }
-        }
+
         fota_info("programing section %d, base=%X, size=%d...", ++i, 
             pSeg->base, pSeg->size);
-		if (strcmp(ecu->name, ECU_NAME_ECM_PDV1) == 0)
-		{
-            if ((plen = fota_uds_req_download(pSeg->base, pSeg->size, 1)) <= 0)
-            {
-                fota_error("request download for section %d fail", i);
-                ret = -1;
-                goto ecu_exit;
-            }
+
+        if ((plen = fota_uds_req_download(pSeg->base, pSeg->size,0)) <= 0)
+        {
+            fota_error("request download for section %d fail", i);
+            ret = -1;
+            goto ecu_exit;
         }
-		else
-		{
-            if ((plen = fota_uds_req_download(pSeg->base, pSeg->size,0)) <= 0)
-            {
-			    fota_error("request download for section %d fail", i);
-                ret = -1;
-                goto ecu_exit;
-            }
-		}
+
         check_sum_check = 0;
 		fota_info("wxw  pSeg->offset = 0x%x",pSeg->offset);
 		offset_ecm =  pSeg->offset;
@@ -699,13 +716,15 @@ static int fota_ecu_program(fota_ecu_t *ecu, fota_ver_t *ver, int erase, int *lo
             dlen -= tlen;
             offset_ecm += tlen ;
 			*load_size += tlen;
-			ecu_percent = (*load_size) *100 /ecu->fota->hex_size[ecu_count];
+			temp = (*load_size) * 1.0 /ecu->fota->hex_size[ecu_count] *100;
+            ecu_percent  = (int)temp;
             if (ecu_load_size == 0 || *load_size > ecu_load_size)
             {
                 ecu_load_size = *load_size;
                 ecu->fota->curr += (ecu_is_rollback ? 0 : tlen);
             }
-            total_percent = ecu->fota->curr * 100 / ecu->fota->total;
+            temp = ecu->fota->curr * 1.0 / ecu->fota->total *100;
+            total_percent = (int)temp;
             if (tmp_per != ecu_percent)
             {
                 fota_info("percent show ecu_per:%d--%d total_per:%d ecu_size[%d]:%d-%d total_size:%d-%d",
@@ -737,37 +756,20 @@ static int fota_ecu_program(fota_ecu_t *ecu, fota_ver_t *ver, int erase, int *lo
             ret = -1;
             goto ecu_exit;
         }
-        if (strcmp(ecu->name, ECU_NAME_ECM_PDV1) == 0)
-        {
-		    if (ecu->fota->check[1] && ecu->fota->check[1](1) != 0)
-            {
-		        fota_error("1st check fail");
-                ret = -1;
-                goto ecu_exit;
-            }
-		    if (fota_uds_request(0, 0x31, 0x03, (uint8_t*)"\xFF\x01", 2, 3) != 0)
-		    {
-			    fota_error("enter program session for ECU(%s) fail", ecu->name);
-			    ret = -1;
-                goto ecu_exit;
-		    }
-        }
     }
-    if (strcmp(ecu->name, ECU_NAME_ECM_PDV1) != 0)
-    {
-        if (ecu->fota->check[1] && ecu->fota->check[1](0) != 0)
-        {
-            fota_error("1st check fail");
-            ret = -1;
-            goto ecu_exit;
-        }
 
-        if (ecu->fota->check[2] && ecu->fota->check[2](0) != 0)
-        {
-            fota_error("2nd check fail");
-            ret = -1;
-            goto ecu_exit;
-        }
+    if (ecu->fota->check[1] && ecu->fota->check[1](0) != 0)
+    {
+        fota_error("1st check fail");
+        ret = -1;
+        goto ecu_exit;
+    }
+
+    if (ecu->fota->check[2] && ecu->fota->check[2](0) != 0)
+    {
+        fota_error("2nd check fail");
+        ret = -1;
+        goto ecu_exit;
     }
 
 ecu_exit:
@@ -785,31 +787,51 @@ int fota_open_cgw()
     return 0;
 }
 
+static int fota_ecu_write_fingerprints(void)
+{
+    time_t tmsec;
+    struct tm tmnow;
+    uint8_t udsData[16];
+
+    time(&tmsec);
+    localtime_r(&tmsec, &tmnow);
+    tmnow.tm_year += 1900;
+    tmnow.tm_mon += 1;
+    fota_info("local time: %04d-%02d-%02d %02d:%02d:%02d", tmnow.tm_year, tmnow.tm_mon, tmnow.tm_mday, tmnow.tm_hour, tmnow.tm_min, tmnow.tm_sec);
+
+    udsData[0]  = 0xf1;
+    udsData[1]  = 0x84;
+    udsData[2]  = bin2bcd_2dit(tmnow.tm_year / 100);
+    udsData[3]  = bin2bcd_2dit(tmnow.tm_year);
+    udsData[4]  = bin2bcd_2dit(tmnow.tm_mon);
+    udsData[5]  = bin2bcd_2dit(tmnow.tm_mday);
+    udsData[6]  = 0x66;
+    udsData[7]  = 0x6F;
+    udsData[8]  = 0x74;
+    udsData[9]  = 0x6F;
+    udsData[10] = 0x6E;
+    udsData[11] = 0x33;
+    udsData[12] = 0x32;
+    udsData[13] = 0x76;
+    udsData[14] = 0x63;
+    udsData[15] = 0x75;
+
+    if (fota_uds_request(0, 0x2E, 0, (uint8_t *)udsData, 16, 20) != 0)
+    {
+        return -1;
+    }
+
+    return 0;
+}
+
 static int fota_upgrade_prepare(fota_ecu_t *ecu)
 {
-	if (strcmp(ecu->name, ECU_NAME_ECM_PDV1) == 0)
-	{
-       return (fota_uds_request(0, 0x10, 0x01, NULL, 0, 2) != 0 ||
-		    fota_uds_request(0, 0x10, 0x03, NULL, 0, 2) != 0 ||
-            fota_uds_request(0, 0x85, 0x02, NULL, 0, 2) != 0 ||
-            fota_uds_request(0, 0x28, 0x03, (uint8_t*)"\x01", 1, 2) != 0);
-            #if 0
-            fota_uds_request(0, 0x10, 0x01, NULL, 0, 2);
-	   		fota_uds_request(0, 0x10, 0x03, NULL, 0, 2);
-			fota_uds_request(0, 0x85, 0x02, NULL, 0, 2);
-			fota_uds_request(0, 0x28, 0x03, (uint8_t*)"\x01", 1, 2);
-            return 0;
-			#endif
-	}
-	else
-	{
-        return (fota_uds_request(1, 0x10, 0x81, NULL, 0, 2) != 0 ||
-		    fota_uds_request(1, 0x10, 0x83, NULL, 0, 2) != 0 ||
-            (ecu->fota->check[0] && ecu->fota->check[0](0) != 0) ||
-        fota_uds_request(1, 0x85, 0x82, NULL, 0, 2) != 0 ||
-        fota_uds_request(1, 0x28, 0x83, (uint8_t*)"\x01", 1, 2) != 0 ) ||
-        fota_open_cgw();
-	}
+    return (fota_uds_request(1, 0x10, 0x81, NULL, 0, 2) != 0 ||
+        fota_uds_request(1, 0x10, 0x83, NULL, 0, 2) != 0 ||
+        (ecu->fota->check[0] && ecu->fota->check[0](0) != 0) ||
+    fota_uds_request(1, 0x85, 0x82, NULL, 0, 2) != 0 ||
+    fota_uds_request(1, 0x28, 0x83, (uint8_t*)"\x01", 1, 2) != 0 ) ||
+    fota_open_cgw();
 }
 
 static int fota_upgrade_excute(fota_ecu_t *ecu, fota_ver_t *ver)
@@ -824,13 +846,7 @@ static int fota_upgrade_excute(fota_ecu_t *ecu, fota_ver_t *ver)
         return -1;
     }
 	sleep(3);
-#if 1
-if (strcmp(ecu->name, ECU_NAME_ECM_8AT) != 0)
-{
-	if (strcmp(ecu->name, ECU_NAME_ECM_PDV1) == 0)
-	{
-        ecu->key_lvl = 0x09;
-	}
+
     if (fota_uds_request(0, 0x27, ecu->key_lvl, NULL, 0, 3) != 0 ||
         (seed_size = fota_uds_result(seed, sizeof(seed))) <= 0)
     {
@@ -838,46 +854,31 @@ if (strcmp(ecu->name, ECU_NAME_ECM_8AT) != 0)
         return -1;
     }
     
-	if (strcmp(ecu->name, ECU_NAME_ECM_PDV1) == 0)
-	{
-        if (ecu->fota->security &&
-            (key_size = ecu->fota->security(seed, ecu->key_par, key, sizeof(key), 1)) <= 0)
-        {
-            fota_error("calculate key for ECU(%s) fail", ecu->name);
-            return -1;
-        }
+    sleep(3);
+    if (ecu->fota->security && 
+    (key_size = ecu->fota->security(seed, ecu->key_par, key, sizeof(key),0)) <= 0)
+    {
+        fota_error("calculate key for ECU(%s) fail", ecu->name);
+        return -1;
     }
-	else
-	{
-	   sleep(3);
-		if (ecu->fota->security && 
-		(key_size = ecu->fota->security(seed, ecu->key_par, key, sizeof(key),0)) <= 0)
-		{
-		    fota_error("calculate key for ECU(%s) fail", ecu->name);
-			return -1;
-		}
-	}
     
     if (fota_uds_request(0, 0x27, ecu->key_lvl + 1, key, key_size, 3) != 0)
     {
         fota_error("send key to ECU(%s) fail", ecu->name);
         return -1;
     }
-//添加了写指纹
-    if (fota_uds_request(0, 0x2E, 0,(uint8_t *)"\xF1\x84\x20\x21\x10\x11\x66\x6F\x74\x6F\x6E\x33\x32\x76\x63\x75" ,16 , 20) != 0)
+
+    // 添加 2E F1 84 (写指纹) 前六位: F1 84 YY YY MM DD; 后十位: 设备序列号(暂自定义，待福田输入需求)
+    if (fota_ecu_write_fingerprints())
     {
-        fota_error("Send 2E F1 84  to ECU(%s) fail", ecu->name);
+        fota_error("write fingerprints to ECU(%s) fail", ecu->name);
         return -1;
     }
-}
-#endif
-    if (strcmp(ecu->name, ECU_NAME_ECM_PDV1) != 0)
+
+    if (VER_VALID(&ecu->drv) && fota_ecu_program(ecu, &ecu->drv, 0, &load_size) != 0)
     {
-	    if (VER_VALID(&ecu->drv) && fota_ecu_program(ecu, &ecu->drv, 0, &load_size) != 0)
-	    {
-	        fota_error("download flash driver to ECU(%s) fail", ecu->name);
-	        return -1;
-        }
+        fota_error("download flash driver to ECU(%s) fail", ecu->name);
+        return -1;
     }
 
     if (fota_ecu_program(ecu, ver, 1, &load_size) != 0)
@@ -891,12 +892,6 @@ if (strcmp(ecu->name, ECU_NAME_ECM_8AT) != 0)
 
 static int fota_upgrade_finish(fota_ecu_t *ecu)
 {
-    if (strcmp(ecu->name, ECU_NAME_ECM_PDV1) == 0)
-    {
-	    return (fota_uds_request(0, 0x11, 0x01, NULL, 0, 10) != 0);
-    }
-    else
-   	{
       fota_uds_request(0, 0x11, 0x01, NULL, 0, 10);
 	  sleep(3);
 	  return (fota_uds_request(1, 0x10, 0x83, NULL, 0, 2) != 0 ||
@@ -904,97 +899,114 @@ static int fota_upgrade_finish(fota_ecu_t *ecu)
         fota_uds_request(1, 0x85, 0x81, NULL, 0, 2) != 0 ||
         fota_uds_request(1, 0x10, 0x81, NULL, 0, 2) != 0 ||
         fota_uds_request(0, 0x14, 0, (uint8_t *)"\xff\xff\xff", 3, 3) != 0);
-   	}
 }
 
 static int fota_ecu_upgrade(fota_ecu_t *ecu, fota_ver_t *ver)
 {
-	if (strcmp(ecu->name, ECU_NAME_ECM_PDV1) != 0)
-	{
-    	uds_enable_session_maintenance();
-	}
+
+    uds_enable_session_maintenance();
+
 	fota_upg_done = 0;
     fota_ecu_uds_err_code = 1;
 
-	if (strcmp(ecu->name, ECU_NAME_ECM_PDV1) != 0)
-	{
-	    if (fota_upgrade_prepare(ecu) != 0)
-	    {
-            fota_ecu_uds_err_code = 0;
-	        fota_error("upgrade step 1 for ECU(%s) fail", ecu->name);
-			fota_upgrade_finish(ecu);
-			uds_disable_session_maintenance();
-	        return -1;
-	    }
-	}
+    if (fota_upgrade_prepare(ecu) != 0)
+    {
+        fota_ecu_uds_err_code = 0;
+        fota_error("upgrade step 1 for ECU(%s) fail", ecu->name);
+        fota_upgrade_finish(ecu);
+        uds_disable_session_maintenance();
+        return -1;
+    }
+
 	sleep(1);
     if (fota_upgrade_excute(ecu, ver) != 0)
     {
         fota_error("upgrade step 2 for ECU(%s) fail", ecu->name);
-		if (strcmp(ecu->name, ECU_NAME_ECM_PDV1) != 0)
-		{
-            fota_ecu_uds_err_code = 0;
-			fota_upgrade_finish(ecu);
-			uds_disable_session_maintenance();
-		}
+        fota_ecu_uds_err_code = 0;
+        fota_upgrade_finish(ecu);
+        uds_disable_session_maintenance();
         return -1;
     }
 
-	if (strcmp(ecu->name, ECU_NAME_ECM_PDV1) != 0)
-	{
-	    if (fota_upgrade_finish(ecu) != 0)
-	    {
-	        fota_error("upgrade step 3  for ECU(%s) fail", ecu->name);
-			//fota_upgrade_finish(ecu);
-			uds_disable_session_maintenance();
-	        return -1;
-	    }
-	}
-	if (strcmp(ecu->name, ECU_NAME_ECM_PDV1) != 0)
-	{
-	    uds_disable_session_maintenance();
-	}
+    if (fota_upgrade_finish(ecu) != 0)
+    {
+        fota_error("upgrade step 3  for ECU(%s) fail", ecu->name);
+        //fota_upgrade_finish(ecu);
+        uds_disable_session_maintenance();
+        return -1;
+    }
+
+	uds_disable_session_maintenance();
+
 	fota_upg_done = 1;
     return 0;
     
 }
 
-static int fota_sw_check(fota_ecu_t *ecu)
-{	
-	unsigned char swbuf[32];
-	int i = 0;
-    fota_info("fota_upg_task.ecucnt:%d,check ecu:%s", fota_upg_task.ecucnt, (const char *)ecu->name);
-	for(;i < fota_upg_task.ecucnt;i++)
-	{
-		if(strcmp((const char *)fota_upg_task.ecuinf[i].name,(const char *)ecu->name) == 0)
-		{
-			foton_swver((uint8_t *)swbuf,sizeof(swbuf));
-            fota_info("target ecu %s target sw version:%s ecu %s real sw version:%s",
-                   fota_upg_task.ecuinf[i].name, fota_upg_task.ecuinf[i].tarswver, ecu->name, swbuf);
-            if(strcmp((const char *)fota_upg_task.ecuinf[i].tarswver,(const char *)swbuf) == 0)
-			{
-				fota_info("sw check sucess");
-				break;
-			}
-			else
-			{
-				fota_info("sw check fail!!");
-				return -1;
-			}
-		}
-	}
-    return 0;   
+static int fota_sw_check(fota_ecu_t *ecu, item_info_t *item)
+{
+    char swbuf[128] = {0};
+    int i = 0;
+    char *pstr = NULL;
+    int pidx = 0;
+
+    fota_info("fota_upg_task.ecucnt:%d, check ecu:%s", fota_upg_task.ecucnt, (const char *)ecu->name);
+    for (; i < fota_upg_task.ecucnt; i++)
+    {
+        if (strcmp((const char *)fota_upg_task.ecuinf[i].name, (const char *)ecu->name) == 0)
+        {
+            foton_swver((uint8_t *)swbuf, sizeof(swbuf), item->system_sw_did, item->vendor_sw_did);
+            fota_info("target ecu %s target sw version:%s, ecu %s real sw version:%s", fota_upg_task.ecuinf[i].name, fota_upg_task.ecuinf[i].tarswver, ecu->name, swbuf);
+
+            if (strcmp((const char *)fota_upg_task.ecuinf[i].tarswver, (const char *)swbuf) == 0)
+            {
+                fota_info("sw check success");
+                break;
+            }
+            else
+            {
+                if ((pstr = strchr((const char *)swbuf, '*')) != NULL)
+                {
+                    pidx = (int)(pstr - swbuf);
+                    if (pidx > 0 && pidx < strlen(swbuf))
+                    {
+                        if (strncmp((const char *)fota_upg_task.ecuinf[i].tarswver, (const char *)swbuf, pidx) == 0 ||
+                            strcmp((const char *)fota_upg_task.ecuinf[i].tarswver, (const char *)swbuf + pidx + 1) == 0)
+                        {
+                            fota_info("sw re-check success");
+                            break;
+                        }
+                    }
+                    else if (pidx == 0)
+                    {
+                        if (strcmp((const char *)fota_upg_task.ecuinf[i].tarswver, (const char *)swbuf + 1) == 0)
+                        {
+                            fota_info("sw re-check success");
+                            break;
+                        }
+                    }
+                }
+
+                fota_error("sw check fail!!");
+                return -1;
+            }
+        }
+    }
+
+    return 0;
 }
 
 #if 1
-static int fota_ecu_resolve(fota_ecu_t *ecu)
+static int fota_ecu_resolve(fota_ecu_t *ecu, item_info_t *item)
 {
-    char ver[128];
-    int  len;
+    char ver[128] = {0};
+    int  len = 0;
     fota_ver_t *relv;
-    const char *verstr;
+    const char *verstr = NULL;
+    char *pstr = NULL;
+    int pidx = 0;
 
-    if ((len = ecu->fota->swver((uint8_t*)ver, sizeof(ver))) <= 0)
+    if ((len = ecu->fota->swver((uint8_t *)ver, sizeof(ver), item->system_sw_did, item->vendor_sw_did)) <= 0)
     {
         fota_error("get SW version of ECU(%s) fail", ecu->name);
         return -1;
@@ -1005,16 +1017,39 @@ static int fota_ecu_resolve(fota_ecu_t *ecu)
     FOR_EACH_VEROFLST(relv, ecu->rel, FOTA_MAX_REL_VER)
     {
         fota_info("upgrade ECU(%s) check \"%s\" to \"%s\"", ecu->name, verstr, relv->ver);
-        if (strcmp(verstr, relv->ver) >= 0)
+
+        if ((pstr = strchr((const char *)verstr, '*')) != NULL)
         {
-            continue;
+            pidx = (int)(pstr - verstr);
+            if (pidx > 0 && pidx < strlen(verstr))
+            {
+                if (strncmp((const char *)verstr, (const char *)relv->ver, pidx) >= 0 &&
+                    strcmp((const char *)verstr + pidx + 1, (const char *)relv->ver) >= 0)
+                {
+                    continue;
+                }
+            }
+            else if (pidx == 0)
+            {
+                if (strcmp((const char *)verstr + 1, (const char *)relv->ver) >= 0)
+                {
+                    continue;
+                }
+            }
         }
-        
-        fota_info( "upgrade ECU(%s) from \"%s\" to \"\%s\"", verstr, relv->ver);
+        else
+        {
+            if (strcmp(verstr, relv->ver) >= 0)
+            {
+                continue;
+            }
+        }
+
+        fota_info( "upgrade ECU(%s) from \"%s\" to \"%s\"", ecu->name, verstr, relv->ver);
 
         if (fota_ecu_upgrade(ecu, relv) != 0)
         {
-            fota_error("upgrade ECU(%s) to \"%s\" fail", relv->ver, ecu->name);
+            fota_error("upgrade ECU(%s) to \"%s\" fail", ecu->name, relv->ver);
             return -1;
         }
     }
@@ -1048,6 +1083,28 @@ void fota_show_bus(fota_t *fota)
     }
 }
 
+void fota_show_item(fota_t *fota)
+{
+    item_info_t *item;
+    int i = 0;
+
+    FOR_EACH_FOTAITEM(item, fota)
+    {
+        shellprintf(" ITEM[%d]\r\n", ++i);
+        shellprintf("     pid          : %X\r\n", item->pid);
+        shellprintf("     rid          : %X\r\n", item->rid);
+        shellprintf("     fid          : %X\r\n", item->fid);
+        shellprintf("     port         : %d\r\n", item->port);
+        shellprintf("     partno_did   : %X\r\n", item->partno_did);
+        shellprintf("     name_did     : %X\r\n", item->name_did);
+        shellprintf("     supply_did   : %X\r\n", item->supply_did);
+        shellprintf("     system_hw_did: %X\r\n", item->system_hw_did);
+        shellprintf("     vendor_hw_did: %X\r\n", item->vendor_hw_did);
+        shellprintf("     system_sw_did: %X\r\n", item->system_sw_did);
+        shellprintf("     vendor_sw_did: %X\r\n", item->vendor_sw_did);
+    }
+}
+
 void fota_show(fota_t *fota)
 {
     int i = 0;
@@ -1078,40 +1135,55 @@ void fota_show(fota_t *fota)
         
 }
 
-static ecu_inf_t* fota_find_ecu_info(fota_t *fota, const char *name)
-{
-    bus_inf_t *bus;
+// static ecu_inf_t* fota_find_ecu_info(fota_t *fota, const char *name)
+// {
+//     bus_inf_t *bus;
     
-    FOR_EACH_FOTABUS(bus, fota)
-    {
-        ecu_inf_t *ecu;
+//     FOR_EACH_FOTABUS(bus, fota)
+//     {
+//         ecu_inf_t *ecu;
         
-        FOR_EACH_BUSECU(ecu, bus)
-        {
-            if (strcmp(ecu->name, name) == 0)
-            {
-                return ecu;
-            }
-        }
-    }
+//         FOR_EACH_BUSECU(ecu, bus)
+//         {
+//             if (strcmp(ecu->name, name) == 0)
+//             {
+//                 return ecu;
+//             }
+//         }
+//     }
 
-    return NULL;
-}
+//     return NULL;
+// }
 
-static bus_inf_t* fota_find_ecu_bus(fota_t *fota, const char *name)
-{
-    bus_inf_t *bus;
+// static bus_inf_t* fota_find_ecu_bus(fota_t *fota, const char *name)
+// {
+//     bus_inf_t *bus;
     
-    FOR_EACH_FOTABUS(bus, fota)
-    {
-        ecu_inf_t *ecu;
+//     FOR_EACH_FOTABUS(bus, fota)
+//     {
+//         ecu_inf_t *ecu;
         
-        FOR_EACH_BUSECU(ecu, bus)
+//         FOR_EACH_BUSECU(ecu, bus)
+//         {
+//             if (strcmp(ecu->name, name) == 0)
+//             {
+//                 return bus;
+//             }
+//         }
+//     }
+
+//     return NULL;
+// }
+
+static item_info_t *fota_find_ecu_item(fota_t *fota, int pid)
+{
+    item_info_t *item;
+
+    FOR_EACH_FOTAITEM(item, fota)
+    {
+        if (item->pid == pid)
         {
-            if (strcmp(ecu->name, name) == 0)
-            {
-                return bus;
-            }
+            return item;
         }
     }
 
@@ -1249,11 +1321,12 @@ void fota_rollback(fota_t *fota)
     
     FOR_EACH_FOTAECU(ecu, fota)
     {
-        if (ecu->rback)
+        fota_info("ecu->rback: %d, upgcnt: %d", ecu->rback, fota_upg_task_upgcnt_get());
+        if (ecu->rback || fota_upg_task_upgcnt_get() > 0)
         {
-            bus_inf_t *bus  = fota_find_ecu_bus(fota, ecu->name);
-            ecu_inf_t *info = fota_find_ecu_info(fota, ecu->name);
-           // int baud;
+            // bus_inf_t *bus  = fota_find_ecu_bus(fota, ecu->name);
+            // ecu_inf_t *info = fota_find_ecu_info(fota, ecu->name);
+            item_info_t *item = fota_find_ecu_item(fota, ecu->uds_id.pid);
 
             if (strcmp(ecu->name, "TBOX") == 0)
             {
@@ -1262,34 +1335,23 @@ void fota_rollback(fota_t *fota)
             
             fota_info("starting to rollback ECU(%s) to \"%s\"", ecu->name, ecu->src.ver);        
             sleep(2);
-           // baud = can_get_baud(bus->port - 1);
-            
-            //if (baud != bus->baud && can_set_baud(bus->port - 1, bus->baud) != 0)
-            //{
-            //    fota_info("can't set baud rate of bus %d for ECU(%s)", bus->port, ecu->name);
-            //    error++;
-            //    continue;
-            //}
-        
-            if (fota_uds_open(bus->port - 1, bus->fid, info->rid, info->pid) != 0)
+
+            if (fota_uds_open(item->port - 1, item->fid, item->rid, item->pid, 0x00) != 0)
             {
                 fota_error("open UDS for ECU(%s) fail", ecu->name);
-                //can_set_baud(bus->port - 1, baud);
                 error++;
                 continue;;
             }
-            
+
             if (fota_ecu_upgrade(ecu, &ecu->src) != 0)
             {
                 fota_error("program ECU(%s) fail", ecu->name);
                 fota_uds_close();
-                //can_set_baud(bus->port - 1, baud);
                 error++;
                 break;
             }
 
             fota_uds_close();
-            //can_set_baud(bus->port - 1, baud);
             fota_info("ECU(%s) rollback done!", ecu->name);
         }
     }
@@ -1298,7 +1360,6 @@ void fota_rollback(fota_t *fota)
         fota_error("warnning: rollback failed for some ECU!");
     }
 
-    //fota_info("FOTA rollback done!");
     if(error)
     {
       fota_send_hu_upgrade_result_flag = 3;
@@ -1310,8 +1371,87 @@ void fota_rollback(fota_t *fota)
 	sleep(1);
 }
 
-static int fota_tbox_upgrade(fota_ver_t *ver)
+void fota_set_tbox_precent(fota_t *fota, int progress, int total)
 {
+    if (fota->callback)
+    {
+        ecu_percent = progress;
+        if (total >= 100 || progress == 100)
+            total = 100;
+        else
+            total = progress;
+        fota->callback(FOTA_EVENT_PROCESS, total);
+    }
+}
+
+static void fota_tbox_rpt_progress(fota_ecu_t *ecu, int progress, int total)
+{
+    if (ecu->fota->callback)
+    {
+        ecu_percent = progress;
+        if (total >= 100 || progress == 100)
+            total = 100;
+        else
+            total = progress;
+        ecu->fota->callback(FOTA_EVENT_PROCESS, total);
+    }
+}
+
+static int fota_tbox_upgrade(fota_ecu_t *ecu, fota_ver_t *ver)
+{
+    static char fpath[256];
+    int ret = 0;
+    int total = fota_upgst_totalprog();
+    if (total < 0) total = 0;
+    if (total > 90) total = 90;
+    fota_upgst_set_ecu_name(ecu->name, strlen(ecu->name));
+    fota_tbox_rpt_progress(ecu, 5, total);
+    sleep(5);
+    if (strlen(ver->ecu->fota->root) + strlen(ver->fpath) >= sizeof(fpath))
+    {
+        fota_error("file path \"%s\" + \"%s\" is too long(max %d)",
+            ver->ecu->fota->root, ver->fpath, sizeof(fpath) - 1);
+        return -1;
+    }
+    strcpy(fpath, ver->ecu->fota->root);
+    strcat(fpath, ver->fpath);
+    fota_tbox_rpt_progress(ecu, 30, total);
+    sleep(5);
+    fota_tbox_rpt_progress(ecu, 50, total);
+    fota_self_upgst_save();
+    fota_self_upgst_backup();
+    //TODO
+    /* 需要完善自升级流程，需要将zip压缩包解压出pkg文件，再调用升级接口。
+     * 需要增加自生级进度回调处理，需要上报升级进度值到平台。
+     */
+    fota_info("upg tbox fpath: %s", fpath);
+    remove("/usrdata/pkg/tbox/");
+    ret = miniunz(fpath, "/usrdata/pkg/tbox/");
+    if (ret)
+    {
+        fota_error("upg tbox unzip failed");
+        fota_self_upgst_del_file();
+        return -1;
+    }
+
+    ret = upg_app_start("/usrdata/pkg/tbox/TerminalUpdates.pkg");
+    //ret = upg_app_start("/usrdata/pkg_bak/TerminalUpdates.pkg");
+    if (ret)
+    {
+        fota_error("upg tbox failed");
+        fota_self_upgst_del_file();
+        return -1;
+    }
+    int tmo = tm_get_systick();
+    while(tm_get_systick() < tmo + 120000)
+    {
+        sleep(2);
+        fota_info("upg tbox wait for reboot.");
+    }
+    fota_error("upg tbox timeout");
+    fota_self_upgst_del_file();
+    return -1;
+#if 0
     static char fpath[256];
 
     if (strlen(ver->ecu->fota->root) + strlen(ver->fpath) >= sizeof(fpath))
@@ -1331,7 +1471,42 @@ static int fota_tbox_upgrade(fota_ver_t *ver)
     }
 
     return shell_cmd_exec("pkgupgrade", NULL, 0);
+#endif
 }
+
+static int fota_tbox_upgrade_continue(fota_ecu_t *ecu, fota_ver_t *ver)
+{
+    foton_ecu_info_t tbxinfo;
+    int total = fota_upgst_totalprog();
+    if (total < 0) total = 0;
+    if (total > 90) total = 90;
+    fota_tbox_rpt_progress(ecu, 90, total);
+    sleep(5);
+
+    int tmo = tm_get_systick();
+    while(tm_get_systick() < tmo + 900000)
+    {
+        if(fota_get_tbox_info((void*)&tbxinfo))
+        {
+            fota_error("Get tbox info error!!!");
+            return -1;
+        }
+        fota_info("fota ecu[%s]'s present! cur:%s, tar:%s", 
+            ecu->name, tbxinfo.swver, ver->ver);
+        //if (!strcmp(ecu->src.ver, tbxinfo.swver))
+        {
+            sleep(1);
+            cfg_set_para(CFG_ITEM_FTEOL_SW_VERSION, ver->ver, 17);
+            fota_tbox_rpt_progress(ecu, 100, total);
+            return 0;                        
+        }
+        sleep(1);
+    }
+
+    fota_error("upg tbox timeout");
+    return -1;
+}
+
 unsigned char ecu_version_compare = 0;
 int cgw_percent = 0;
 extern void hmi_install_cgw_flag_set(int flag);
@@ -1361,9 +1536,9 @@ int fota_excute(fota_t *fota, int (*cb)(int , int))
     fota_upgst_rpt_upg_ecu_start();
     FOR_EACH_FOTAECU(ecu, fota)
     {
-        bus_inf_t *bus  = fota_find_ecu_bus(fota, ecu->name);
-        ecu_inf_t *info = fota_find_ecu_info(fota, ecu->name);
-        //int baud;
+        // bus_inf_t *bus  = fota_find_ecu_bus(fota, ecu->name);
+        // ecu_inf_t *info = fota_find_ecu_info(fota, ecu->name);
+        item_info_t *item = fota_find_ecu_item(fota, ecu->uds_id.pid);
         fota_upgst_set_ecust(0);
         fota_info("starting upgrade ECU(%s) to \"%s\"", ecu->name, ecu->tar.ver);
 
@@ -1378,9 +1553,9 @@ int fota_excute(fota_t *fota, int (*cb)(int , int))
             continue;
         }
 
-        if (!bus || !info)
+        if (!item)
         {
-            fota_error("can't find ECU(%s) in bus", ecu->name);
+            fota_error("can't find ECU(%s) in item", ecu->name);
             error++;
             break;
         }
@@ -1392,26 +1567,17 @@ int fota_excute(fota_t *fota, int (*cb)(int , int))
             break;
         }
 
-       // baud = can_get_baud(bus->port - 1);
-        //if (baud != bus->baud && can_set_baud(bus->port - 1, bus->baud) != 0)
-        //{
-        //    fota_info("can't set baud rate of bus %d for ECU(%s)", bus->port, ecu->name);
-        //    error++;
-        //    break;
-        //}
-        
-        if (fota_uds_open(bus->port - 1, bus->fid, info->rid, info->pid) != 0)
+        if (fota_uds_open(item->port - 1, item->fid, item->rid, item->pid, 0x00) != 0)
         {
             fota_error("open UDS for ECU(%s) fail", ecu->name);
-            //can_set_baud(bus->port - 1, baud);
             error++;
             break;
         }
-        fota_info("ecu_version_compare:%d", ecu_version_compare);
-        if (ecu_version_compare == 0)
+        fota_info("ecu_version_compare: %d, upgcnt: %d", ecu_version_compare, fota_upg_task_upgcnt_get());
+        if (ecu_version_compare == 0 && fota_upg_task_upgcnt_get() == 0)
         {
             fota_info("do ecu match");
-            if (fota_ecu_match(ecu) != 0)
+            if (fota_ecu_match(ecu, item) != 0)
             {
                 fota_uds_close();
                 error++;
@@ -1421,7 +1587,7 @@ int fota_excute(fota_t *fota, int (*cb)(int , int))
             }
 
             fota_info("do ecu resolve");
-            if (fota_ecu_resolve(ecu) != 0)
+            if (fota_ecu_resolve(ecu, item) != 0)
             {
                 fota_error("resolve version-relative of ECU(%s) fail", ecu->name);
                 fota_uds_close();
@@ -1472,18 +1638,17 @@ int fota_excute(fota_t *fota, int (*cb)(int , int))
 
 		if(fota_upg_done == 1)
 		{
-			if (ecu_version_compare == 0 && fota_sw_check(ecu) != 0)
-			{
-	       		fota_uds_close();
+            if (ecu_version_compare == 0 && fota_sw_check(ecu, item) != 0)
+            {
+                fota_uds_close();
             	error++;
 				fota_error("ecu version not match, error code num:1");
                 // fota_upgst_rpt_errcode((uint8_t *)"\xFF\x02\x51\xFF\xFF\xFF\xFF", 1);
                 fota_upgst_rpt_ver_not_match();
 				break;
-			}
-	        fota_uds_close();
+            }
+            fota_uds_close();
 			ecu_count++;
-	        //can_set_baud(bus->port - 1, baud);
 	        sleep(2);
 			ecu->rback = 0;
 	        fota_info("ECU(%s) upgrading done!", ecu->name);
@@ -1492,7 +1657,7 @@ int fota_excute(fota_t *fota, int (*cb)(int , int))
 		}
     }
 
-    if (!error && tbox && (error = fota_tbox_upgrade(&tbox->tar)))
+    if (!error && tbox && (error = fota_tbox_upgrade(tbox, &tbox->tar)))
     {
         fota_error("upgrade ECU(tbox) fail");
     }
@@ -1548,7 +1713,7 @@ int fota_excute(fota_t *fota, int (*cb)(int , int))
 		}
 		if(fota_send_hu_upgrade_result_flag == 2)
 		{
-			fota_info("roll back sucess!!\n");
+			fota_info("roll back success!!\n");
 			fota_upgst_rpt_ecu_rollsuc();
 			rollback_flag = 0;
 			return -1;
@@ -1568,3 +1733,48 @@ int fota_excute(fota_t *fota, int (*cb)(int , int))
     return error;
 }
 
+int fota_excute_continue(fota_t *fota)
+{
+    int error = 0;
+    fota_ecu_t *ecu;
+    fota_ecu_t *tbox = NULL;
+    fota_info("continuing FOTA work");
+
+	ecu_count = 0;
+    fota_send_hu_upgrade_result_flag = 3;
+
+    FOR_EACH_FOTAECU(ecu, fota)
+    {
+        if (strcmp(ecu->name, "TBOX") == 0)
+        {
+            fota_upgst_set_ecu_name(ecu->name, strlen(ecu->name));
+            tbox = ecu;
+            break;
+        }
+    }
+
+    if (tbox == NULL) error = -1;
+    else
+    {
+        fota_upgst_errcode_reset();
+        //fota_upgst_period_rpt_set(1);
+        fota_info("tbox upgrade task src:%s, tag:%s", tbox->src.ver, tbox->tar.ver);
+        error = fota_tbox_upgrade_continue(tbox, &tbox->tar);
+        fota_upgst_errcode_reset();
+        //fota_upgst_period_rpt_set(0);
+    }
+
+    if (error)
+    {
+        fota_upgst_rpt_upg_fail();
+    }
+    else
+    {
+        //避免升级成功结果重复上报
+        //fota_upgst_rpt_upg_suc();
+    }
+    //fota_upgst_rpt_task_end();
+    fota_self_upgst_del_file();
+    fota_info("fota upg res(%d) %s", error, error ? "failed" : "succeed");
+    return error;
+}

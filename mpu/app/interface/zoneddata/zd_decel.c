@@ -21,7 +21,7 @@ float tempmileage5[SPEED_ZONES][DECEL_ZONES];
 unsigned int temptimes5[SPEED_ZONES][DECEL_ZONES];
 float temptimeLen5[SPEED_ZONES][DECEL_ZONES];
 static unsigned int decelFlag, lostFlag, braTick;
-static float lastSpeed, startSpeed, averDec, sumDec, t, tempMileage, braSig;
+static float llastSpeed, lastSpeed, startSpeed, averDec, sumDec, t, tempMileage, braSig, lastDec;
 
 static unsigned int signal_on_time(ZONEDDATA * zd)
 {
@@ -169,7 +169,8 @@ static void start_decel(ZONEDDATA * zd, VEHIWORK_STATE state)
 
         memset(&sub->startUpTime, 0, sizeof(DECEL) - FIELD_OFFSET(DECEL, startUpTime));    
         sub->started = 1;
-        decelFlag = 0, lostFlag = 0, braTick = 0, lastSpeed = 0, startSpeed = 0, averDec = 0, sumDec = 0, t = 0, tempMileage = 0, braSig = 0;
+        decelFlag = 0, lostFlag = 0, braTick = 0, llastSpeed = 0, lastSpeed = 0, startSpeed = 0;
+        averDec = 0, sumDec = 0, t = 0, tempMileage = 0, braSig = 0, lastDec = 0;
         memset(tempmileage5, 0, sizeof(tempmileage5));
         memset(temptimes5, 0, sizeof(temptimes5));
         memset(temptimeLen5, 0, sizeof(temptimeLen5));
@@ -192,7 +193,7 @@ static unsigned int stop_decel(ZONEDDATA * zd, VEHIWORK_STATE state)
     
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "decel not started");
+        //log_e(LOG_ZONEDDATA, "decel not started");
         return 0;
     }
 
@@ -255,7 +256,8 @@ static unsigned int stop_decel(ZONEDDATA * zd, VEHIWORK_STATE state)
     }
     // save to local file
     zd->save((unsigned char *)printbuf, strlen(printbuf));
-    decelFlag = 0, lostFlag = 0, braTick = 0, lastSpeed = 0, startSpeed = 0, averDec = 0, sumDec = 0, t = 0, tempMileage = 0, braSig = 0;
+    decelFlag = 0, lostFlag = 0, braTick = 0, llastSpeed = 0, lastSpeed = 0, startSpeed = 0;
+    averDec = 0, sumDec = 0, t = 0, tempMileage = 0, braSig = 0, lastDec = 0;
     memset(tempmileage5, 0, sizeof(tempmileage5));
     memset(temptimes5, 0, sizeof(temptimes5));
     memset(temptimeLen5, 0, sizeof(temptimeLen5));
@@ -270,23 +272,31 @@ static unsigned int stop_decel(ZONEDDATA * zd, VEHIWORK_STATE state)
 static void tick_decel(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int tc)
 {
     DECEL * sub = (DECEL *)zd->part;
-
+    //static unsigned int lastSpdtt;
+    
     if(state != VEHICLE_READY)
     {
         return;
     }
+    
     if( ((tick += tc) % (subobj5.samplePeriod * 10) == 0) || (sub->waitmore && (++sub->waittick <= sub->rightTolerance)) )    //以0.2s为周期采集一次信号
     {
         float speed = zd_get_speed(&spdtt);
         float dec = 0;
         //log_o(LOG_ZONEDDATA, "speed(%f) spdtt(%u) tick(%u)", speed, spdtt, tick);
+        
+        if(speed > 220.0)
+        {
+            speed = 220.0;
+        }
 
-        if((braTick += 1) > 9)
+        if(!braSig || (braTick += 1) > 9)
         {
             braSig = zd_get_braking(&bratt);
             //log_o(LOG_ZONEDDATA, "brasig(%f) bratick(%u) bratt(%u)", braSig, braTick, bratt);
             braTick = 0;
         }
+        
         if(braSig)
         {
             if(signal_on_time(zd))
@@ -301,18 +311,26 @@ static void tick_decel(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int tc)
                         tick = 0;
                     return;
                 }
+                
                 if(lastSpeed || decelFlag == 1)
                 {
                     dec = ((int)((lastSpeed - speed) * 5.0 / 3.6 * 100.0 + 0.05)) / 100.0;      //m/s2
                 }
-                //log_o(LOG_ZONEDDATA, "speed(%f) dec(%f)", speed, dec);
-                //log_o(LOG_ZONEDDATA, "startspeed(%f) averDec(%f)", startSpeed, averDec);
-                if(lastSpeed >= 10 && dec >= 0.5 && decelFlag == 0)
+
+                if(llastSpeed >= 10 && lastDec >= 0.5 && dec >= 0.5 && decelFlag == 0)
                 {
                     decelFlag = 1;
-                    startSpeed = lastSpeed;
+                    startSpeed = llastSpeed;
                 }
+
+                /*
+                            log_o(LOG_ZONEDDATA, "lastSpd(%f) llastSpd(%f,%u) lastDec(%f,%u) dec(%f,%u) decFlag (%u) startSpeed(%f)", \
+                                lastSpeed, llastSpeed, (llastSpeed >= 10), lastDec, (lastDec >= 0.5), dec, (dec >= 0.5), decelFlag, startSpeed);
+                         */
+
+                llastSpeed = lastSpeed;
                 lastSpeed = speed;
+                
                 if(decelFlag == 1 && speed <= 3)
                 {
                     unsigned int ii,jj;
@@ -354,7 +372,8 @@ static void tick_decel(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int tc)
                             subobj5.timeLen5[ii][jj] += temptimeLen5[ii][jj]; 
                         }
                     }
-                    decelFlag = 0, lostFlag = 0, braTick = 0, lastSpeed = 0, startSpeed = 0, averDec = 0, sumDec = 0, t = 0, tempMileage = 0, braSig = 0;
+                    decelFlag = 0, lostFlag = 0, braTick = 0, llastSpeed = 0, lastSpeed = 0;
+                    startSpeed = 0, averDec = 0, sumDec = 0, t = 0, tempMileage = 0, braSig = 0, lastDec = 0;
                     memset(tempmileage5, 0, sizeof(tempmileage5));
                     memset(temptimes5, 0, sizeof(temptimes5));
                     memset(temptimeLen5, 0, sizeof(temptimeLen5));
@@ -366,7 +385,9 @@ static void tick_decel(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int tc)
                     averDec = ((int)(sumDec / t * 100.0 + 0.05)) / 100.0;
                     tempMileage += (speed / 3.6 * 0.001 * 0.2 * 10.0);      //0.1km
                     //log_o(LOG_ZONEDDATA, "tempmileage(%f)", tempMileage1);
-                }
+                }      
+                lastDec = dec;
+                
                 if(sub->waitmore)
                 {
                     sub->curUpTime = sub->curUpTime1;
@@ -404,7 +425,8 @@ static void tick_decel(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int tc)
                         //log_o(LOG_ZONEDDATA, "lostTimes(%u)", lostFlag);
                         if(lostFlag == 5)
                         {
-                            decelFlag = 0, lostFlag = 0, braTick = 0, lastSpeed = 0, startSpeed = 0, averDec = 0, sumDec = 0, t = 0, tempMileage = 0, braSig = 0;
+                            decelFlag = 0, lostFlag = 0, braTick = 0, llastSpeed = 0, lastSpeed = 0;
+                            startSpeed = 0, averDec = 0, sumDec = 0, t = 0, tempMileage = 0, braSig = 0, lastDec = 0;
                             memset(tempmileage5, 0, sizeof(tempmileage5));
                             memset(temptimes5, 0, sizeof(temptimes5));
                             memset(temptimeLen5, 0, sizeof(temptimeLen5));
@@ -460,7 +482,8 @@ static void tick_decel(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int tc)
                         subobj5.timeLen5[ii][jj] += temptimeLen5[ii][jj]; 
                     }
                 }
-                decelFlag = 0, lostFlag = 0, braTick = 0, lastSpeed = 0, startSpeed = 0, averDec = 0, sumDec = 0, t = 0, tempMileage = 0, braSig = 0;
+                decelFlag = 0, lostFlag = 0, braTick = 0, llastSpeed = 0, lastSpeed = 0;
+                startSpeed = 0, averDec = 0, sumDec = 0, t = 0, tempMileage = 0, braSig = 0, lastDec = 0;
                 memset(tempmileage5, 0, sizeof(tempmileage5));
                 memset(temptimes5, 0, sizeof(temptimes5));
                 memset(temptimeLen5, 0, sizeof(temptimeLen5));
@@ -482,7 +505,7 @@ static void split_decel(ZONEDDATA * zd, VEHIWORK_STATE state)
     
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "decel not started");
+        //log_e(LOG_ZONEDDATA, "decel not started");
         return;
     }
     if(state == VEHICLE_READY)
@@ -547,7 +570,8 @@ static void split_decel(ZONEDDATA * zd, VEHIWORK_STATE state)
         // refresh for a new start
         memset(&sub->startUpTime, 0, sizeof(ACCEL) - FIELD_OFFSET(ACCEL, startUpTime));    
         sub->started = 1;
-        decelFlag = 0, lostFlag = 0, braTick = 0, lastSpeed = 0, startSpeed = 0, averDec = 0, sumDec = 0, t = 0, tempMileage = 0, braSig = 0;
+        decelFlag = 0, lostFlag = 0, braTick = 0, llastSpeed = 0, lastSpeed = 0;
+        startSpeed = 0, averDec = 0, sumDec = 0, t = 0, tempMileage = 0, braSig = 0, lastDec = 0;
         memset(tempmileage5, 0, sizeof(tempmileage5));
         memset(temptimes5, 0, sizeof(temptimes5));
         memset(temptimeLen5, 0, sizeof(temptimeLen5));
@@ -669,8 +693,8 @@ ZONEDDATA * zd_get_decel(void)
     obj.inited = 1;
     
     subobj5.samplePeriod = ONE_SEC / 5;
-    subobj5.leftTolerance = 10;
-    subobj5.rightTolerance = 10; /* 100 milliseconds */
+    subobj5.leftTolerance = 5;
+    subobj5.rightTolerance = 5; /* 100 milliseconds */
 
     memcpy(subobj5.thresholds5, thresholds5, sizeof(thresholds5));
     memcpy(subobj5.thresholds15, thresholds15, sizeof(thresholds15));

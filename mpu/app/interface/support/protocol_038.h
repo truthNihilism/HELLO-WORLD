@@ -1,10 +1,15 @@
 #ifndef __PROTOCOL_H__
 #define __PROTOCOL_H__
+#include <stdint.h>
 #include "tcom_api.h"
 
-#if 0
+#ifndef MIN
 #define MIN(a, b)           ((a) < (b) ? (a) : (b))
+#endif
+#ifndef MAX
 #define MAX(a, b)           ((a) > (b) ? (a) : (b))
+#endif
+#ifndef ABS
 #define ABS(d)              ((d) < 0 ? -(d) : (d))
 #endif
 

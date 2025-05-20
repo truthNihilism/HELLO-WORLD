@@ -166,13 +166,13 @@ int iwd_file_create(void)
                 snprintf(iwd_file.name, sizeof(iwd_file.name),
                          "%s/%04d%02d%02d_%02d%02d%02d(%u_%d).iwd", DSU_IWD_FILE_PATH, time->year,
                          time->mon, time->mday, time->hour, time->min, time->sec,
-                         dev_get_reboot_cnt() % DSU_TBOX_REBOOT_CNT_MAX, rebootIndex++);
+                         dev_get_reboot_cnt() % DSU_TBOX_REBOOT_CNT_MAX, (int)rebootIndex++);
                 log_i(LOG_DSU, "Create %s!", iwd_file.name);
             }
             else
             {
-                snprintf(iwd_file.name, sizeof(iwd_file.name), "%s/%d(%u@%d).iwd", DSU_IWD_FILE_PATH, sn,
-                         dev_get_reboot_cnt() % DSU_TBOX_REBOOT_CNT_MAX, rebootIndex++);
+                snprintf(iwd_file.name, sizeof(iwd_file.name), "%s/%d(%u@%d).iwd", DSU_IWD_FILE_PATH, (int)sn,
+                         dev_get_reboot_cnt() % DSU_TBOX_REBOOT_CNT_MAX, (int)rebootIndex++);
                 log_i(LOG_DSU, "Create %s!", iwd_file.name);
             }
 
@@ -197,7 +197,7 @@ int iwd_file_create(void)
 
 static int iwd_file_write(void)
 {
-    int ret;
+    int ret = 0;
     pthread_mutex_lock(&iwd_tmp.mutex);
 
     if (0 < iwd_tmp.len)

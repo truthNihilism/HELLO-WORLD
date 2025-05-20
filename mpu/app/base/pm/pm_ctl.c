@@ -54,7 +54,7 @@ int pm_reg_handler(unsigned short mid, sleep_handler handler)
     if (pm_regtbl.used_num >= PM_MAX_REG_ITEM_NUM)
     {
         pthread_mutex_unlock(&pm_regtbl_mutex);
-        log_e(LOG_PM, "pm register table overflow");
+        log_e(LOG_PM, "pm register table overflow 0x%x",mid);
         return PM_TABLE_OVERFLOW;
     }
 
@@ -114,13 +114,16 @@ int pm_is_sleep_ready(PM_EVT_ID id)
 
     for (i = 0; i < pm_regtbl.used_num; i++)
     {
-        if (1 == pm_regtbl.pmtbl[i].handler(id))
-        {
-            count++;
-        }
-        else
-        {
-            log_i(LOG_PM, "moudle %u is not ready for sleep", pm_regtbl.pmtbl[i].mid);
+		if(pm_regtbl.pmtbl[i].handler != NULL)//by liujian ,???¡§2??????????¡ì??????NULL
+		{
+	        if (1 == pm_regtbl.pmtbl[i].handler(id))
+	        {
+	            count++;
+	        }
+	        else
+	        {
+				log_e(LOG_PM, "moudle 0x%x is not ready for sleep", pm_regtbl.pmtbl[i].mid);
+			}
         }
     }
 
@@ -182,6 +185,7 @@ output:         none
 return:         0 indicates module can sleep
                 1 indicates module can not sleep
 *****************************************************************/
+#if FOTON_FIRMWARE_INTB
 int  pm_mcu_wakeup_check(void)
 {
     int ret;
@@ -213,5 +217,37 @@ int  pm_mcu_wakeup_check(void)
         return -1;
     }
 }
+#elif FOTON_FIRMWARE_AMT
+int pm_mcu_wakeup_check(void)
+{
+    static int fd = -1;
+    char st;
+
+    if (fd < 0 && (fd = open("/sys/devices/soc:quec,ql_lpm/wakeup_in_status", O_RDONLY)) < 0)
+    {
+        log_e(LOG_PM,"Failed to open signal file for wakeup_in_status");
+        return 0;
+    }
+    lseek(fd, 0, SEEK_SET);
+    if (!read(fd, &st, 1))
+    {
+        log_e(LOG_PM,"Fail to read");
+        return 0;
+    }
+    
+    if('0' == st)
+    {
+        return 1;
+    }
+    else if('1' == st)
+    {
+        return 0;
+    }
+    else
+    {
+        return -1;
+    }
+}
+#endif
 
 

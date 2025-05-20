@@ -1,11 +1,6 @@
 #ifndef __FOTON_INFO_H__
 #define __FOTON_INFO_H__
 
-#ifdef member_offset
-#undef member_offset
-#endif
-
-#define member_offset(type, member)     ((unsigned int)&(((type*)0)->member))
 
 typedef struct
 {
@@ -411,6 +406,10 @@ static inline void ft_disp_finf(const ft_fuelcell_t *fuel)
 
     for (i = 0; i < FT_FCINF_MAX; i++)
     {
+        if(i >= sizeof(disp_finf)/sizeof(disp_finf[0]))
+        {
+            break;
+        }
         shellprintf(" |-[%-22s]:", disp_finf[i].name);
 
         if ((sig = dbc_get_signal_from_id(fuel->info[i])) != NULL)

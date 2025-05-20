@@ -1,0 +1,1906 @@
+#include "foton_extend.h"
+#include "foton_ctrl.h"
+#include "cfg_api.h"
+#include "sock_api.h"
+#include "aes.h"
+#include "tcom_api.h"
+#include "lcctrl_api.h"
+#include "foton_api.h"
+#include "timer.h"
+#include "dev_api.h"
+#include "scom_msg_def.h"
+#include "foton_data.h"
+
+typedef struct
+{
+    unsigned char data[ FT_CTRL_PACK_DATA_LENGTH ];
+    unsigned int data_length;
+    list_t link;
+} FOTON_CTRL_DATA_ST;
+
+#define FOTON_LCCTRL_LIST_NODE_MAX      300
+
+static FT_LCCTRL_ST ft_ctrl[FT_CTRL_CMD_MOD_MAX];
+static FT_LCCTRLNEW_ST ft_newctrl[FT_CTRL_NEWCMD_MAX];
+//lcctrl send data list
+static list_t ft_ctrl_free;
+static list_t ft_ctrl_used;
+
+static FOTON_CTRL_DATA_ST ft_ctrl_rpt_mem[FOTON_LCCTRL_LIST_NODE_MAX];
+
+timer_t ft_ctrl_random_timer;
+
+extern pthread_mutex_t send_mutex;
+extern uint16_t Reverse16(uint16_t value);
+
+pthread_mutex_t ft_ctrl_listmtx;
+pthread_mutex_t ft_ctrl_datamtx;
+
+#define INST_CTRL_LOCK()          pthread_mutex_lock(&ft_ctrl_datamtx)
+#define INST_CTRL_UNLOCK()        pthread_mutex_unlock(&ft_ctrl_datamtx)
+
+#define INST_CTRL_DATA_LOCK()          pthread_mutex_lock(&ft_ctrl_listmtx)
+#define INST_CTRL_DATA_UNLOCK()        pthread_mutex_unlock(&ft_ctrl_listmtx)
+
+
+int ft_lcctrl_do_send ( unsigned char type , unsigned char* data , int length , unsigned short event_id ,unsigned char dir );
+
+/*  add foton remote control send platfrom messages on list  */
+
+//push send message in list
+static int foton_ctrl_rpt_msg_put(unsigned char* msg , unsigned int msg_length)
+{
+    list_t *node;
+    FOTON_CTRL_DATA_ST *rpt = NULL;
+    //RTCTIME time;
+
+    if( msg == NULL || msg_length > FT_CTRL_PACK_DATA_LENGTH )
+    {
+        log_e(LOG_FOTON ,"Input parameter error , length %d",msg_length);
+        return -1;
+    }
+
+    INST_CTRL_DATA_LOCK();
+
+    if (rpt == NULL)
+    {
+        if ((node = list_get_head(&ft_ctrl_free)) == NULL)
+        {
+            log_e(LOG_FOTON, "report buffer is overflow");
+        }
+        else
+        {
+            rpt = list_entry(node, FOTON_CTRL_DATA_ST, link);
+            rpt->data_length = msg_length;
+            memcpy( rpt->data , msg , msg_length);
+            list_add_tail(&ft_ctrl_used, node);
+        }
+    }
+
+    INST_CTRL_DATA_UNLOCK();
+
+    return rpt ? 1 : 0;
+}
+
+//get list message send
+static int foton_ctrl_rpt_msg_get_report( ft_stat_t *state )
+{
+    list_t *node = NULL;
+    FOTON_CTRL_DATA_ST *rpt = NULL;
+    int res = 0;
+
+    INST_CTRL_DATA_LOCK();
+
+    if ((node = list_get_head(&ft_ctrl_used)) == NULL)
+    {
+       //log_e(LOG_FOTON, "lcrptlst_used list is null"); 
+       //do nothing
+    }
+    else
+    {
+        rpt = list_entry(node, FOTON_CTRL_DATA_ST, link);
+        if(rpt)
+        {
+            pthread_mutex_lock(&send_mutex);
+
+            res = sock_send(state->socket, rpt->data , rpt->data_length, NULL);
+
+            protocol_dump(LOG_FOTON, "FOTON", rpt->data, rpt->data_length, 1);
+
+            if (res < 0)
+            {
+                log_e(LOG_FOTON, "socket send error, reset protocol");
+                list_add_tail(&ft_ctrl_used, node);
+                ft_reset(state);
+                pthread_mutex_unlock(&send_mutex);
+                INST_CTRL_DATA_UNLOCK();
+                return -1;
+            }
+            else if (res == 0)
+            {
+                list_add_tail(&ft_ctrl_used, node);
+                log_e(LOG_FOTON, "unack list is full, send is canceled");
+            }
+            else
+            {
+                list_add_tail(&ft_ctrl_free, &(rpt->link));     // free node
+                log_i( LOG_FOTON , " ft ctrl upload , put list free ");
+            }
+            pthread_mutex_unlock(&send_mutex);
+        }
+
+    }
+
+    INST_CTRL_DATA_UNLOCK();
+    
+    return rpt ? 1 : 0;
+}
+
+void foton_lcctrl_msg_report(ft_stat_t *state)
+{
+    if ((state->online == 1) && (state->login == 1))  //连接平台成功
+    {
+        foton_ctrl_rpt_msg_get_report(state);
+    }
+}
+
+/*  add end*/
+
+
+int ft_tcom_send_lcctrl( FT_LCCTRL_ST* re_cmd )
+{
+    TCOM_MSG_HEADER msg;
+    tsp_ctrl_msg send;
+    
+    memset( &send , 0 , sizeof(tsp_ctrl_msg) );
+
+    send.ctrlid = re_cmd->ctrl_cmd;                         //ID
+    send.other_para.ctrlpara = re_cmd->ctrl_para;           //参数
+    send.other_para.ctrlopt = re_cmd->ctrl_cmd_ex;          //子命令
+
+    //需要考虑是否有必要同步到LCCTRL
+    memcpy( send.flowid , re_cmd->flowid , FT_CTRL_FLOWID_LENGTH);//流水号
+    
+    msg.sender   = MPU_MID_FOTON;
+    msg.receiver = MPU_MID_LCCTRL;
+    msg.msgid    = LCCTRL_MSG_CTRLCMD;
+    msg.msglen   = sizeof(tsp_ctrl_msg);
+
+    if (tcom_send_msg(&msg, &send))
+    {
+        log_e(LOG_FOTON , "lcctrl tcom send fail");
+        return -1;
+    }
+
+    return 0;
+
+}
+//发送到LCCTRL远控模块去处理
+static int ft_tcom_send_lcctrl_cold( FT_LCCTRLNEW_ST* re_cmd )
+{
+    TCOM_MSG_HEADER msg;
+    tsp_ctrl_msg send;
+    
+    memset( &send , 0 , sizeof(tsp_ctrl_msg) );
+
+    send.ctrlid = re_cmd->ctrl_cmd;                         //ID
+    send.other_para.ctrlopt = re_cmd->ctrl_cmd_ex;          //子命令 
+
+    send.other_para.holdtime = re_cmd->ctrl_parameter.holdtime;//打冷持续时间 单位:s
+    send.other_para.temp = re_cmd->ctrl_parameter.temp;        //打冷设定温度 
+    send.other_para.defrost = re_cmd->ctrl_parameter.defrost;  //除霜开关 1：开，2：关
+    memcpy( send.flowid, re_cmd->flowid, FT_CTRL_FLOWID_LENGTH);//流水号
+    log_i(LOG_FOTON,"flowid[%x %x %x %x %x %x]",re_cmd->flowid[0],re_cmd->flowid[1],re_cmd->flowid[2],re_cmd->flowid[3],re_cmd->flowid[4],re_cmd->flowid[5]);
+    log_i(LOG_FOTON,"ctrl_cmd[%x],ctrl_cmd_ex[%x],holdtime[%d], temp[%d], defrost[%d]",re_cmd->ctrl_cmd, re_cmd->ctrl_cmd_ex, re_cmd->ctrl_parameter.holdtime, re_cmd->ctrl_parameter.temp, re_cmd->ctrl_parameter.defrost);
+
+    msg.sender   = MPU_MID_FOTON;
+    msg.receiver = MPU_MID_LCCTRL;
+    msg.msgid    = LCCTRL_MSG_CTRLCMD;
+    msg.msglen   = sizeof(tsp_ctrl_msg);
+    if (tcom_send_msg(&msg, &send))
+    {
+        log_e(LOG_FOTON , "lcctrl tcom send fail");
+        return -1;
+    }
+
+    return 0;
+}
+
+//发送到LCCTRL远控模块去处理
+static int ft_tcom_send_lcctrl_new( FT_LCCTRLNEW_ST* re_cmd )
+{
+    TCOM_MSG_HEADER msg;
+    tsp_ctrl_msg send;
+    
+    memset( &send , 0 , sizeof(tsp_ctrl_msg) );
+
+    send.ctrlid = re_cmd->ctrl_cmd;                         //ID
+    send.other_para.ctrlopt = re_cmd->ctrl_cmd_ex;          //子命令 
+    memcpy(send.other_para.ordertime, re_cmd->ctrl_parameter.ordertime, sizeof(re_cmd->ctrl_parameter.ordertime));//预约时间
+    send.other_para.orderRes = re_cmd->ctrl_parameter.orderheat_reset;           //预约重复标识
+    memcpy( send.flowid , re_cmd->flowid , FT_CTRL_FLOWID_LENGTH);//流水号
+    log_i(LOG_FOTON,"ctrl_cmd[%x],ctrl_cmd_ex[%x],ordertime[%d][%d]",re_cmd->ctrl_cmd,re_cmd->ctrl_cmd_ex,re_cmd->ctrl_parameter.ordertime[0],re_cmd->ctrl_parameter.ordertime[1]);
+    log_i(LOG_FOTON,"orderheat_reset[%x],flowid[%x %x %x %x %x %x]",re_cmd->ctrl_parameter.orderheat_reset,re_cmd->flowid[0],re_cmd->flowid[1],re_cmd->flowid[2],re_cmd->flowid[3],re_cmd->flowid[4],re_cmd->flowid[5]);
+    
+    msg.sender   = MPU_MID_FOTON;
+    msg.receiver = MPU_MID_LCCTRL;
+    msg.msgid    = LCCTRL_MSG_CTRLCMDNEW;
+    msg.msglen   = sizeof(tsp_ctrl_msg);
+
+    if (tcom_send_msg(&msg, &send))
+    {
+        log_e(LOG_FOTON , "lcctrl tcom send fail");
+        return -1;
+    }
+
+    return 0;
+}
+
+void copy_battheatbuf_to_struct(const char* data, FT_LCCTRLNEW_ST* st) 
+{
+    //预约加热格式：1预加热类型 + 1预约重复标识 + 6预约时间 + 6流水号
+    // 使用 memcpy 逐字节复制数据
+    memcpy(&(st->ctrl_cmd), data, sizeof(st->ctrl_cmd));
+    data += sizeof(st->ctrl_cmd);
+
+    memcpy(&(st->ctrl_parameter.orderheat_reset), data, sizeof(st->ctrl_parameter.orderheat_reset));
+    data += sizeof(st->ctrl_parameter.orderheat_reset);
+
+    memcpy(st->ctrl_parameter.ordertime, data, sizeof(st->ctrl_parameter.ordertime));
+    data += sizeof(st->ctrl_parameter.ordertime);
+ 
+    memcpy(st->flowid, data, sizeof(st->flowid));
+    data += sizeof(st->flowid);
+}
+
+ //启用定时器
+void ft_lcctrl_random_timer_start(unsigned int timeout)
+{
+    tm_start(ft_ctrl_random_timer, timeout , TIMER_TIMEOUT_REL_ONCE);
+}
+
+void ft_lcctrl_random_timer_stop()
+{
+    tm_stop(ft_ctrl_random_timer);
+}
+
+void Inst_ft_random_timeout()
+{
+    int i = 0;
+    unsigned int restart_time = 0;
+    FT_CTRL_MSG_85A1 re_dat;
+    unsigned long long time_diff = 0;
+
+    memset( &re_dat , 0 , sizeof( FT_CTRL_MSG_85A1 ) );
+
+    INST_CTRL_LOCK();
+    for ( i = 0 ; i < FT_CTRL_CMD_MOD_MAX ; i++)
+    {
+        time_diff = tm_get_time() - ft_ctrl[i].timestamp;
+
+        if ( ft_ctrl[i].mask == INST_LCCTRL_MASK_USE )
+        {
+            if( time_diff > FT_CTRL_CMD_ISSUE_TIMEOUT )// timeout 
+            {
+                log_e( LOG_FOTON , "wait tsp encry key More than 10s , time %llu  mod -> %d" , time_diff,i );
+
+                memcpy(re_dat.flowid , ft_ctrl[i].flowid , 6 );
+                re_dat.ident_st = FT_CTRL_AUTH_KEY_NO_RECV;
+                re_dat.cmd_st = FT_CTRL_RESULT_INVALID;
+                ft_lcctrl_do_send( FT_EXTEND_UP, (unsigned char*)&re_dat , sizeof( FT_CTRL_MSG_85A1 ) , TBOXTOTSP_CONTROL_RESULT , FT_EXTEND_UP_COMMAND );
+                memset( &ft_ctrl[i] , 0 , sizeof(FT_LCCTRL_ST) );
+            }
+            else
+            {
+                if( restart_time == 0 || restart_time > time_diff)
+                {
+                    restart_time = time_diff;
+                }
+            }
+        }
+    }
+    INST_CTRL_UNLOCK();
+
+    if( restart_time )
+    {
+        restart_time = ( restart_time < 10 )?restart_time : 10;
+        log_o( LOG_FOTON , "restart timer , set time %u s", restart_time);
+        ft_lcctrl_random_timer_start( restart_time*1000 );
+    }
+}
+
+void Inst_ft_ctrl_mask_set(unsigned char cmd , unsigned char set)
+{
+    int i = 0;
+    INST_CTRL_LOCK();
+    for ( i = 0 ; i < FT_CTRL_CMD_MOD_MAX ; i++)
+    {
+        if ( ft_ctrl[i].ctrl_cmd == cmd )
+        {
+            ft_ctrl[i].mask = set;
+        }
+    }
+    INST_CTRL_UNLOCK();
+}
+
+void Inst_ft_ctrlnew_mask_set(unsigned char cmd , unsigned char set)
+{
+    int i = 0;
+    INST_CTRL_LOCK();
+    for ( i = 0 ; i < FT_CTRL_NEWCMD_MAX ; i++)
+    {
+        if ( ft_newctrl[i].ctrl_cmd == cmd )
+        {
+            ft_newctrl[i].mask = set;
+        }
+    }
+    INST_CTRL_UNLOCK();
+}
+
+/****************************************************************
+function:     ft_ctrl_head_pack
+description:  foton remote control information receive
+input:        void
+output:       none
+return:       none
+****************************************************************/
+FT_LCCTRL_ST* ft_lcctrl_get_cmd( unsigned char* flowid)
+{
+    int i = 0;
+    for( i = 0 ; i < FT_CTRL_CMD_MOD_MAX ; i++)
+    {
+        if( ( ft_ctrl[i].mask == INST_LCCTRL_MASK_USE ) && (memcmp(flowid , ft_ctrl[i].flowid , 6) == 0 ) )
+        {
+            break;
+        }
+    }
+    if( i == FT_CTRL_CMD_MOD_MAX )
+    {
+        return NULL;
+    }
+    else
+    {
+        return &ft_ctrl[i];
+    }
+}
+FT_LCCTRLNEW_ST* ft_lcctrl_get_ctrlcmd(unsigned char cmd)
+{
+    int i = 0;
+    for( i = 0 ; i < FT_CTRL_NEWCMD_MAX ; i++)
+    {
+        if(ft_newctrl[i].ctrl_cmd == cmd )        
+        {
+            break;
+        }
+    }
+    if( i == FT_CTRL_NEWCMD_MAX )
+    {
+        return NULL;
+    }
+    else
+    {
+        return &ft_newctrl[i];
+    }
+}
+
+FT_LCCTRLNEW_ST* ft_lcctrl_get_newcmd( unsigned char* flowid)
+{
+    int i = 0;
+    for( i = 0 ; i < FT_CTRL_NEWCMD_MAX ; i++)
+    {
+        if(memcmp(flowid , ft_newctrl[i].flowid , 6) == 0 )
+        {
+            break;
+        }
+    }
+    if( i == FT_CTRL_NEWCMD_MAX )
+    {
+        return NULL;
+    }
+    else
+    {
+        return &ft_newctrl[i];
+    }
+}
+
+//根据控制命令获取流水号
+unsigned char* ft_lcctrl_get_flowid( unsigned char cmd)
+{
+    int i = 0;
+    for( i = 0 ; i < FT_CTRL_CMD_MOD_MAX ; i++)
+    {
+        if( ( ft_ctrl[i].mask == INST_LCCTRL_MASK_USE ) && (ft_ctrl[i].ctrl_cmd == cmd ) )
+        {
+            break;
+        }
+    }
+    if( i == FT_CTRL_CMD_MOD_MAX )
+    {
+        return NULL;
+    }
+    else
+    {
+        return ft_ctrl[i].flowid;
+    }
+}
+
+//根据控制命令获取流水号
+unsigned char* ft_newlcctrl_get_flowid( unsigned char cmd)
+{
+    int i = 0;
+    for( i = 0 ; i < FT_CTRL_NEWCMD_MAX ; i++)
+    {
+        if(ft_newctrl[i].ctrl_cmd == cmd )
+        {
+            break;
+        }
+    }
+    if( i == FT_CTRL_NEWCMD_MAX )
+    {
+        return NULL;
+    }
+    else
+    {
+        return ft_newctrl[i].flowid;
+    }
+}
+int ft_lcctrl_clean_ctrl_tbl(unsigned char cmd)
+{
+    int i = 0;
+    for( i = 0 ; i < FT_CTRL_CMD_MOD_MAX ; i++)
+    {
+        if( ( ft_ctrl[i].mask == INST_LCCTRL_MASK_USE ) && (ft_ctrl[i].ctrl_cmd == cmd ) )
+        {
+            break;
+        }
+    }
+    if ( i != FT_CTRL_CMD_MOD_MAX )
+    {
+        memset(&ft_ctrl[i] , 0 , sizeof(FT_LCCTRL_ST) );
+    }
+    return 0;
+}
+int ft_newlcctrl_clean_ctrl_tbl(unsigned char cmd)
+{
+    int i = 0;
+    for( i = 0 ; i < FT_CTRL_NEWCMD_MAX ; i++)
+    {    
+        if( ft_newctrl[i].ctrl_cmd == cmd )
+        {
+            break;
+        }
+    }
+    if ( i != FT_CTRL_NEWCMD_MAX )
+    {
+        memset(&ft_newctrl[i] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+    }
+    return 0;
+}
+//密钥检验
+int ft_lcctrl_secret_check(const unsigned char* recv_key , const FT_LCCTRL_ST* cmd)
+{
+    unsigned char id[6] = {0};
+    unsigned char key[16] = {0};
+    unsigned char msg[16] = {0};
+    unsigned char recv_msg[16] = {0};
+    int length  = 0;
+
+    memset( recv_msg , 0 , 16);
+    memcpy( recv_msg , recv_key , 16);
+    
+    memset( msg , 0xff , 16);
+
+    lcctrl_get_contact_key( key , 16);
+    lcctrl_get_contact_tsp_id( id , 6 );    //tsp vehicle id
+
+    ft_lcctrl_get_pass_code( cmd->ctrl_cmd , msg , 5);//获取指令密码
+    length+=5;
+    memcpy(msg + length, id , 6);//veicle ID
+    length+=6;
+    memcpy(msg + length , cmd->rand , 3);// rand number
+    length+=3;
+
+    log_buf_dump(LOG_FOTON,"tbox pack original data", msg, 16);
+    log_buf_dump(LOG_FOTON,"platform encrypt data",  recv_msg, 16);
+    AESdecrypt(recv_msg,16,key);
+    log_buf_dump(LOG_FOTON,"platform decrypt data",  recv_msg, 16);
+
+    return !memcmp(recv_msg , msg , 16);
+#if 0
+    if ( !memcmp(recv_msg , msg , 16) )
+    {
+        return 1;
+    }
+    else
+    {
+        return 0;
+    }
+#endif
+}
+
+
+#if 1
+
+/****************************************************************
+function:     ft_lcctrl_do_send
+description:  foton lcctrl message send to TSP
+input:        ft_stat_t, send data , send data length , event ID
+output:       none
+return:       none
+****************************************************************/
+int ft_lcctrl_do_send ( unsigned char type,unsigned char* data , int length , unsigned short event_id ,unsigned char dir )
+{
+    unsigned char sdata[ FT_CTRL_PACK_DATA_LENGTH ];
+    uint32_t flowid = 0 , len = 0 ,res = 0 , head_len = 0;
+    uint16_t len_tage = 0;
+    RTCTIME time;
+    
+    if( data == NULL && length > 0 )
+    {
+        log_e( LOG_FOTON ," Input para err %d", length );
+        return -1;
+    }
+    
+    memset( sdata , 0, FT_CTRL_PACK_DATA_LENGTH);
+    tm_get_abstime(&time);
+
+    len = ft_pack_head( type , dir , sdata);
+    
+    len_tage = len;
+    len += 2;
+    head_len = len;
+    
+    if(type == FT_EXTEND_DOWN_ACK_UP)
+    {
+        memcpy( sdata + len, data, FT_CTRL_FLOWID_LENGTH );
+        len += FT_CTRL_FLOWID_LENGTH;
+    }
+    else{
+        sdata[len++] = time.year - 2000;
+        sdata[len++] = time.mon;
+        sdata[len++] = time.mday;
+        sdata[len++] = time.hour;
+        sdata[len++] = time.min;
+        sdata[len++] = time.sec;
+    }
+
+    flowid = 0;//ft_get_extend_flowid();
+    sdata[len++] = flowid >>16;
+    sdata[len++] = flowid >>8;
+    sdata[len++] = flowid;
+
+    sdata[len++] = FT_EXTEND_PROCTOL_VERSION;
+    sdata[len++] = FT_EXTEND_PROCTOL_SUB_VERSION; 
+
+    sdata[len++] = event_id >> 8;
+    sdata[len++] = event_id ;
+
+    sdata[len++] = length >> 8;
+    sdata[len++] = length;
+
+    if(length > 0)
+    {
+        memcpy( sdata + len, data , length);
+        len += length;
+    }
+
+    sdata[ len_tage++ ] = ( len - head_len ) >> 8;
+    sdata[ len_tage++ ] = ( len - head_len );
+
+    sdata[len] = ft_checksum(sdata + 2, len - 2);
+    len++;
+
+    res = foton_ctrl_rpt_msg_put( sdata , len );
+
+#if 0
+    pthread_mutex_lock(&send_mutex);
+
+    res = sock_send(state->socket, sdata, len, NULL);
+
+    protocol_dump(LOG_FOTON, "FOTON", sdata, len, 1);
+
+    if (res < 0)
+    {
+        log_e(LOG_FOTON, "socket send error, reset protocol");
+        ft_reset(state);
+        pthread_mutex_unlock(&send_mutex);
+        return -1;
+    }
+
+    if (res == 0)
+    {
+        log_e(LOG_FOTON, "unack list is full, send is canceled");
+    }
+
+    pthread_mutex_unlock(&send_mutex);
+#endif
+    return res;
+}
+
+#endif
+/****************************************************************
+function:     Inst_ft_lcctrl_cmd_valid_check
+description:  check command validity and module idle status
+input:        FT_LCCTRL_ST* new_cmd
+output:       fill new_cmd parameter
+return:       command validity
+****************************************************************/
+int Inst_ft_lcctrl_cmd_valid_check( FT_LCCTRL_ST* new_cmd )
+{
+    int mod = 0;
+    
+    switch( new_cmd->ctrl_cmd )
+    {
+        case FT_CTRL_UNLOCK_DOOR:
+        case FT_CTRL_LOCK_DOOR:
+            mod = FT_CTRL_CMD_MOD_DCM;
+            break;
+        case FT_CTRL_CLOSE_ALARM:
+        case FT_CTRL_OPEN_ALARM:
+        case FT_CTRL_SEEK_VEHILE:
+            //log_o( LOG_FOTON , " valid command 0x%x " , new_cmd->ctrl_cmd);
+            mod = FT_CTRL_CMD_MOD_BCM;
+            break;
+        default:
+            log_e( LOG_FOTON , " invalid command 0x%x",new_cmd->ctrl_cmd);
+            return FT_CTRL_CMD_UNKNOWN;//command unknown
+    }
+
+    INST_CTRL_LOCK();
+
+    if( (ft_ctrl[mod].mask == INST_LCCTRL_MASK_USE) &&(tm_get_time() - ft_ctrl[mod].timestamp) > FT_CTRL_CMD_TTMEOUT_MAX )
+    {
+        log_e( LOG_FOTON , " clean command model table ");
+        memset( &ft_ctrl[mod] , 0 , sizeof(FT_LCCTRL_ST) );
+    }
+
+    //控制间隔小于10s 或 有指令执行就返回error
+    if ( ( (tm_get_time() - ft_ctrl[mod].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) || ( ft_ctrl[mod].mask == INST_LCCTRL_MASK_USE ))
+    {
+        log_e( LOG_FOTON , "Same command requset time interval less than 10s , mask %d", ft_ctrl[mod].mask );
+        INST_CTRL_UNLOCK();
+        return FT_CTRL_CMD_REQ_NO_OVERTIME;
+    }
+    else
+    {
+        ft_ctrl[mod].mask = INST_LCCTRL_MASK_USE;
+        ft_ctrl[mod].ctrl_cmd = new_cmd->ctrl_cmd;
+        ft_ctrl[mod].timestamp = tm_get_time();
+        memcpy(ft_ctrl[mod].flowid , new_cmd->flowid , 6);
+
+        srand((unsigned int)ft_ctrl[mod].timestamp);//reflesh rand
+        ft_ctrl[mod].rand[0] = rand() & 0xFF;
+        ft_ctrl[mod].rand[1] = rand() & 0xFF;
+        ft_ctrl[mod].rand[2] = rand() & 0xFF;
+
+        memcpy( new_cmd->rand , ft_ctrl[mod].rand , 3 );//get rand
+        
+        log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld  rand 0x%02x 0x%02x 0x%02x",\
+            ft_ctrl[mod].ctrl_cmd,ft_ctrl[mod].timestamp,ft_ctrl[mod].rand[0] ,ft_ctrl[mod].rand[1],ft_ctrl[mod].rand[2]);
+        log_o( LOG_FOTON , "Flowid time 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x",\
+            ft_ctrl[mod].flowid[0],ft_ctrl[mod].flowid[1],ft_ctrl[mod].flowid[2],ft_ctrl[mod].flowid[3],ft_ctrl[mod].flowid[4],ft_ctrl[mod].flowid[5]);
+    }
+    INST_CTRL_UNLOCK();
+    
+    return FT_CTRL_CMD_VALID;//command valid
+    
+}
+
+//指令有效校验
+extern char ft_platform_get_battery_preheat();
+extern char ft_platform_get_remote_cool();
+extern char ft_platform_get_timing_preheat();
+extern char ft_platform_get_charge_keepwarm();
+extern char ft_platform_get_bluetooth_key();
+int Inst_ft_battheart_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
+{
+    int mod = 0;
+
+    //车型配置字检查,检查车型是否开启预约加热功能
+    if (ft_platform_get_battery_preheat() != 0x1)
+    {
+        log_e(LOG_FOTON, "get battery type %d",ft_platform_get_battery_preheat());
+        return FT_CTRL_ERROR_INVALID_COMMAND;
+    }
+    //控制命令和控制参数检查
+    switch( new_cmd->ctrl_cmd )
+    {
+        case FT_CTRL_OPEN_BATTERY_HEART:
+            //远控任务重复检查，当前只检测预开启电池加热指令
+            if (new_cmd->ctrl_parameter.parid03 != 0x03)
+            {
+                return FT_CTRL_ERROR_INVALID_PARAMETER;
+            }
+            if (new_cmd->ctrl_parameter.parid04 != 0x04)
+            {
+                return FT_CTRL_ERROR_INVALID_PARAMETER;
+            }
+            if ((new_cmd->ctrl_parameter.ordertime[0] > 24) || (new_cmd->ctrl_parameter.ordertime[1] > 59))
+            {
+                return FT_CTRL_ERROR_INVALID_PARAMETER;
+            }
+            mod = FT_CTRL_CMD_MOD_BCM;
+            break;
+        case FT_CTRL_CLOSE_BATTERY_HEART:
+            mod = FT_CTRL_CMD_MOD_BCM;
+            break;
+        default:
+            log_e( LOG_FOTON , " invalid command 0x%x",new_cmd->ctrl_cmd);
+            return FT_CTRL_ERROR_INVALID_COMMAND;//command unknown
+    }
+
+    //控制间隔小于10s 或 有指令执行就返回error
+    if ( (ft_newctrl[1].ctrl_cmd != 0) && ((tm_get_time() - ft_newctrl[1].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT )) 
+    {
+        log_e( LOG_FOTON , "Same command requset time interval less than 10s [1]");
+        return FT_CTRL_ERROR_COMMAND_TOO_FAST;
+    }
+    
+    if ( (tm_get_time() - ft_newctrl[0].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
+    {
+        log_e( LOG_FOTON , "Same command requset time interval less than 10s [0]" );
+        return FT_CTRL_ERROR_COMMAND_TOO_FAST;
+    }
+    else
+    {
+        if (ft_newctrl[0].cmd_status == 1)
+        {
+            ft_newctrl[1].ctrl_cmd = new_cmd->ctrl_cmd;
+            ft_newctrl[1].timestamp = tm_get_time();
+            memcpy(ft_newctrl[1].flowid , new_cmd->flowid , 6);
+            memcpy(ft_newctrl[1].ctrl_parameter.ordertime , new_cmd->ctrl_parameter.ordertime , 2);
+            ft_newctrl[1].ctrl_parameter.orderheat_reset = new_cmd->ctrl_parameter.orderheat_reset; 
+            ft_newctrl[1].tasknolen = new_cmd->tasknolen;
+            memcpy(ft_newctrl[1].taskno , new_cmd->taskno , new_cmd->tasknolen);
+
+            log_e(LOG_FOTON,"ft_newctrl[1] set ctrl_cmd[%x],ctrl_cmd_ex[%x],ordertime[%d][%d]",ft_newctrl[1].ctrl_cmd,ft_newctrl[1].ctrl_cmd_ex,ft_newctrl[1].ctrl_parameter.ordertime[0],ft_newctrl[1].ctrl_parameter.ordertime[1]);
+            log_e(LOG_FOTON,"ft_newctrl[1] set orderheat_reset[%x],flowid[%x %x %x %x %x %x]",ft_newctrl[1].ctrl_parameter.orderheat_reset,ft_newctrl[1].flowid[0],ft_newctrl[1].flowid[1],ft_newctrl[1].flowid[2],ft_newctrl[1].flowid[3],ft_newctrl[1].flowid[4],ft_newctrl[1].flowid[5]);
+              
+        }
+        else
+        {
+            ft_newctrl[0].ctrl_cmd = new_cmd->ctrl_cmd;
+            ft_newctrl[0].timestamp = tm_get_time();
+            memcpy(ft_newctrl[0].flowid , new_cmd->flowid , 6);
+            memcpy(ft_newctrl[0].ctrl_parameter.ordertime , new_cmd->ctrl_parameter.ordertime , 2);
+            ft_newctrl[0].ctrl_parameter.orderheat_reset = new_cmd->ctrl_parameter.orderheat_reset; 
+            ft_newctrl[0].tasknolen = new_cmd->tasknolen;
+            memcpy(ft_newctrl[0].taskno , new_cmd->taskno , new_cmd->tasknolen);
+        }
+
+        log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[mod].ctrl_cmd,ft_newctrl[mod].timestamp);
+    }
+
+    return FT_CTRL_ERROR_NONE;
+}
+
+//打冷参数检查和赋值
+int Inst_ft_cold_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
+{
+
+    //车型配置字检查,检查车型是否开启打冷功能
+    if (ft_platform_get_remote_cool() != 0x1)
+    {
+        log_e(LOG_FOTON, "get cold type %d",ft_platform_get_remote_cool());
+        return FT_CTRL_ERROR_INVALID_COMMAND;
+    }
+    //控制命令和控制参数检查
+    switch( new_cmd->ctrl_cmd )
+    {
+        case FT_CTRL_OPEN_COLD_MACHINE:
+            if (new_cmd->ctrl_parameter.holdparid01 != 0x01)
+            {
+                return FT_CTRL_ERROR_INVALID_PARAMETER;
+            }
+            if (new_cmd->ctrl_parameter.holdparid06 != 0x06)
+            {
+                return FT_CTRL_ERROR_INVALID_PARAMETER;
+            }
+            break;
+        case FT_CTRL_CLOSE_COLD_MACHINE:
+            break;
+        case FT_CTRL_MANUAL_DEFROST:
+            if (new_cmd->ctrl_parameter.defrostparid05 != 0x05)
+            {
+                return FT_CTRL_ERROR_INVALID_PARAMETER;
+            }
+            if ((new_cmd->ctrl_parameter.defrost != 1) && (new_cmd->ctrl_parameter.defrost != 2))
+            {
+                return FT_CTRL_ERROR_INVALID_PARAMETER;
+            }        
+            break;
+        case FT_CTRL_TEMPERATURE_SET:
+            if (new_cmd->ctrl_parameter.holdparid06 != 0x06)
+            {
+                return FT_CTRL_ERROR_INVALID_PARAMETER;
+            }
+            break;
+            
+        default:
+            log_e( LOG_FOTON , " invalid command 0x%x",new_cmd->ctrl_cmd);
+            return FT_CTRL_ERROR_INVALID_COMMAND;//command unknown
+    }
+
+    if( (tm_get_time() - ft_newctrl[2].timestamp) > FT_CTRL_CMD_TTMEOUT_MAX )
+    {
+        log_e( LOG_FOTON , " clean command cold table ");
+        memset( &ft_newctrl[2] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+    }
+    
+    if ( (tm_get_time() - ft_newctrl[2].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
+    {
+        log_e( LOG_FOTON , "Same command requset time interval less than 10s [2]" );
+        return FT_CTRL_ERROR_COMMAND_TOO_FAST;
+    }
+    else
+    {
+        if (new_cmd->ctrl_cmd == FT_CTRL_OPEN_COLD_MACHINE)
+        {
+            ft_newctrl[2].ctrl_cmd = new_cmd->ctrl_cmd;
+            ft_newctrl[2].timestamp = tm_get_time();
+            memcpy(ft_newctrl[2].flowid , new_cmd->flowid , 6);
+            ft_newctrl[2].ctrl_parameter.holdtime = new_cmd->ctrl_parameter.holdtime; 
+            ft_newctrl[2].ctrl_parameter.temp = new_cmd->ctrl_parameter.temp; 
+            ft_newctrl[2].tasknolen = new_cmd->tasknolen;
+            memcpy(ft_newctrl[2].taskno , new_cmd->taskno , new_cmd->tasknolen);
+            log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[2].ctrl_cmd,ft_newctrl[2].timestamp);
+        }
+        else if (new_cmd->ctrl_cmd == FT_CTRL_CLOSE_COLD_MACHINE)
+        {
+            memset(&ft_newctrl[2] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+            ft_newctrl[2].ctrl_cmd = new_cmd->ctrl_cmd;
+            ft_newctrl[2].timestamp = tm_get_time();
+            memcpy(ft_newctrl[2].flowid , new_cmd->flowid , 6);
+            ft_newctrl[2].tasknolen = new_cmd->tasknolen;
+            memcpy(ft_newctrl[2].taskno , new_cmd->taskno , new_cmd->tasknolen);
+            log_o( LOG_FOTON , "ctrl command 0x%x",new_cmd->ctrl_cmd);
+        }
+        else if (new_cmd->ctrl_cmd == FT_CTRL_MANUAL_DEFROST)
+        {
+            ft_newctrl[2].ctrl_cmd = new_cmd->ctrl_cmd;
+            ft_newctrl[2].timestamp = tm_get_time();
+            memcpy(ft_newctrl[2].flowid , new_cmd->flowid , 6);
+            ft_newctrl[2].ctrl_parameter.defrost = new_cmd->ctrl_parameter.defrost; 
+            ft_newctrl[2].tasknolen = new_cmd->tasknolen;
+            memcpy(ft_newctrl[2].taskno , new_cmd->taskno , new_cmd->tasknolen);
+            log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[2].ctrl_cmd,ft_newctrl[2].timestamp);
+        }
+         else if (new_cmd->ctrl_cmd == FT_CTRL_TEMPERATURE_SET)
+        {
+            ft_newctrl[2].ctrl_cmd = new_cmd->ctrl_cmd;
+            ft_newctrl[2].timestamp = tm_get_time();
+            memcpy(ft_newctrl[2].flowid , new_cmd->flowid , 6);
+            ft_newctrl[2].ctrl_parameter.temp = new_cmd->ctrl_parameter.temp; 
+            ft_newctrl[2].tasknolen = new_cmd->tasknolen;
+            memcpy(ft_newctrl[2].taskno , new_cmd->taskno , new_cmd->tasknolen);
+            log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[2].ctrl_cmd,ft_newctrl[2].timestamp);
+        }
+        else{
+            log_e( LOG_FOTON , " invalid command 0x%x",new_cmd->ctrl_cmd);
+        }
+    }
+    return FT_CTRL_ERROR_NONE;
+}
+
+int Inst_ft_timing_preheat_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
+{
+    if (ft_platform_get_timing_preheat() != 0x1)
+    {
+        log_e(LOG_FOTON, "get timing preheat type %d",ft_platform_get_timing_preheat());
+        return FT_CTRL_ERROR_INVALID_COMMAND;
+    }
+
+    if ( (tm_get_time() - ft_newctrl[3].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
+    {
+        log_e( LOG_FOTON , "Same command requset time interval less than 10s" );
+        return FT_CTRL_ERROR_COMMAND_TOO_FAST;
+    }
+    else if ( (ft_newctrl[3].cmd_status == 1) && (new_cmd->ctrl_cmd == FT_CTRL_OPEN_TIMING_HEART)) 
+    {
+        log_e( LOG_FOTON , "ft_newctrl[3] cmd repeat" );
+        return FT_CTRL_ERROR_INVALID_COMMAND;
+    }
+    else
+    {       
+        if (ft_newctrl[3].ctrl_cmd != new_cmd->ctrl_cmd)
+        {
+            ft_data_ctrl_onechange_report(1, new_cmd->ctrl_cmd == FT_CTRL_OPEN_TIMING_HEART ?  0x01 : 0x00); //单次变化上报-定时加热
+        }
+        ft_newctrl[3].ctrl_cmd = new_cmd->ctrl_cmd;
+        ft_newctrl[3].timestamp = tm_get_time();
+        memcpy(ft_newctrl[3].flowid , new_cmd->flowid , 6);
+        ft_newctrl[3].tasknolen = new_cmd->tasknolen;
+        memcpy(ft_newctrl[3].taskno , new_cmd->taskno , new_cmd->tasknolen);
+        log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[3].ctrl_cmd,ft_newctrl[3].timestamp);
+    }
+    return FT_CTRL_ERROR_NONE;
+}
+int Inst_ft_charge_keepware_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
+{
+    if (ft_platform_get_charge_keepwarm() != 0x1)
+    {
+        log_e(LOG_FOTON, "get charge_keepwarm type %d",ft_platform_get_charge_keepwarm());
+        return FT_CTRL_ERROR_INVALID_COMMAND;
+    }
+    if( (tm_get_time() - ft_newctrl[4].timestamp) > FT_CTRL_CMD_TTMEOUT_MAX )
+    {
+        log_e( LOG_FOTON , " clean command charge_keepwarm table ");
+        memset( &ft_newctrl[4] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+    }
+    if ( (tm_get_time() - ft_newctrl[4].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
+    {
+        log_e( LOG_FOTON , "Same command requset time interval less than 10s" );
+        return FT_CTRL_ERROR_COMMAND_TOO_FAST;
+    }
+    else
+    {
+        ft_newctrl[4].ctrl_cmd = new_cmd->ctrl_cmd;
+        ft_newctrl[4].timestamp = tm_get_time();
+        memcpy(ft_newctrl[4].flowid , new_cmd->flowid , 6);
+        ft_newctrl[4].tasknolen = new_cmd->tasknolen;
+        memcpy(ft_newctrl[4].taskno , new_cmd->taskno , new_cmd->tasknolen);
+        log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[4].ctrl_cmd,ft_newctrl[4].timestamp);
+    }
+    return FT_CTRL_ERROR_NONE;
+}
+int Inst_ft_bluetooth_key_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
+{
+    if (ft_platform_get_bluetooth_key() != 0x1)
+    {
+        log_e(LOG_FOTON, "get bluetooth_key type %d",ft_platform_get_bluetooth_key());
+        return FT_CTRL_ERROR_INVALID_COMMAND;
+    }
+    if( (tm_get_time() - ft_newctrl[5].timestamp) > FT_CTRL_CMD_TTMEOUT_MAX )
+    {
+        log_e( LOG_FOTON , " clean command bluetooth_key table ");
+        memset( &ft_newctrl[5] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+    }
+    if ( (tm_get_time() - ft_newctrl[5].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
+    {
+        log_e( LOG_FOTON , "Same command requset time interval less than 10s" );
+        return FT_CTRL_ERROR_COMMAND_TOO_FAST;
+    }
+    else
+    {
+        ft_newctrl[5].ctrl_cmd = new_cmd->ctrl_cmd;
+        ft_newctrl[5].timestamp = tm_get_time();
+        memcpy(ft_newctrl[5].flowid , new_cmd->flowid , 6);
+        ft_newctrl[5].tasknolen = new_cmd->tasknolen;
+        memcpy(ft_newctrl[5].taskno , new_cmd->taskno , new_cmd->tasknolen);
+        log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[5].ctrl_cmd,ft_newctrl[5].timestamp);
+    }
+    return FT_CTRL_ERROR_NONE;
+}
+//终端及车辆模块加密算子上报(0x85A3) --上行
+int ft_lcctrl_local_id_send(char* buf,int length)
+{
+    unsigned char tmp[24] = {0};
+
+    if( length <= sizeof(tmp) )
+    {
+        memcpy(tmp,buf,length);
+    }
+    else
+    {
+        log_e(LOG_LCCTRL, "len:%d Unreasonable length",length);
+        return 0;
+    }
+    
+    //ft_extend_ctrl_do_send( (unsigned char*)&tmp , length , TBOXTOTSP_CTRL_VECHLIE_IDKEY_REP , FT_CTRL_UP_COMMAND );
+    ft_lcctrl_do_send( FT_EXTEND_UP , (unsigned char*)&tmp , length , TBOXTOTSP_CTRL_VECHLIE_IDKEY_REP , FT_CTRL_UP_COMMAND );
+    return 0;
+}
+
+//密钥上报平台
+int ft_lcctrl_send_calc_enrcy_create( ft_stat_t *state )
+{
+    unsigned char tsp_key[16] = { 0x0f , 0x0e , 0x0d , 0x0c , 0x0b , 0x0a , 0x09 , 0x08 , 0x07 , 0x06 , 0x05 , 0x04 , 0x03 , 0x02 , 0x01 , 0x00};
+    unsigned char empty_key[16];
+    memset( empty_key , 0 , 16);
+    
+    FT_CTRL_MSG_85A2 data;
+    memset( &data , 0 , sizeof( FT_CTRL_MSG_85A2 ) );
+    
+    lcctrl_get_contact_key( data.key , 16);
+
+    if( memcmp( data.key , empty_key , 16) == 0)    //
+    {
+        return -1;
+    }
+    
+    lcctrl_get_contact_tsp_id( data.id , 6);
+
+    log_buf_dump(LOG_FOTON,"<<<<<<<<<<<<lcctrl before data<<<<<<<<<<<<<",  data.key, 16);
+    AEScrypt(data.key,16,tsp_key);
+    log_buf_dump(LOG_FOTON,"<<<<<<<<<<<<lcctrl after  data<<<<<<<<<<<<<",  data.key, 16);
+    log_buf_dump(LOG_FOTON,"<<<<<<<<<<<<tbox id<<<<<<<<<<<<<",  data.id,  6);
+
+    //ft_extend_ctrl_do_send((unsigned char*)&data , sizeof( FT_CTRL_MSG_85A2 ) , TERMINAL_CALC_ENRCY_CREATE ,FT_EXTEND_UP_COMMAND );
+    ft_lcctrl_do_send( FT_EXTEND_UP ,(unsigned char*)&data , sizeof( FT_CTRL_MSG_85A2 ) , TERMINAL_CALC_ENRCY_CREATE , FT_EXTEND_UP_COMMAND );
+    return 0;
+}
+
+void ft_lcctrl_set_id_key_resp(unsigned char num ) //收到平台应答后，设置�?1
+{
+    unsigned int length = 1;
+    cfg_set_para(CFG_ITEM_ID_KEY_PLATFROM_RESPONSE, &num, length);
+}
+
+void ft_lcctrl_check_enrcy_resp(  ft_stat_t *state )//上报平台后是否应答，未应答重新上�?
+{
+    unsigned int length = 1;
+    unsigned char st = 0;
+    static unsigned int  igon_send_flag = 1;
+    static unsigned char last_ig_stat   = 0;
+
+    if(dev_get_KL15_signal())
+    {
+        if( last_ig_stat == 0 )
+		{
+			igon_send_flag = 1;
+		}       
+    }
+    else
+    {
+        igon_send_flag = 0;
+    }
+    last_ig_stat = dev_get_KL15_signal();
+
+//    log_i(LOG_FOTON ,"online:%d  send:%d kill:%d",state->online,igon_send_flag,dev_get_KL15_signal());
+    if( (!state->online) || (0 == igon_send_flag) )
+    {
+        return;
+    }
+
+    cfg_get_para(CFG_ITEM_ID_KEY_PLATFROM_RESPONSE , &st , &length);
+    //log_i(LOG_FOTON ,"st:%d",st);
+    if( !st )
+    {
+        igon_send_flag = 0;
+        log_i(LOG_FOTON ,"send secret key to tsp %d",st);
+        ft_lcctrl_send_calc_enrcy_create( state );          //放到extand里面上报
+    }
+}
+
+/****************************************************************
+function:     Inst_ft_lcctrl_control_cmd
+description:  anayle 05A0 message , 
+input:        send data , send data length
+output:       none
+return:       command validity
+****************************************************************/
+int Inst_ft_lcctrl_control_cmd( unsigned char* data , int length )
+{
+    int ret = 0;
+    FT_LCCTRL_ST new_cmd;
+    FT_CTRL_MSG_85A0 re_dat;
+    
+    memset(&new_cmd , 0 , sizeof( FT_LCCTRL_ST ) );
+    memset(&re_dat , 0 , sizeof( FT_CTRL_MSG_85A0 ) );
+    
+    if( data == NULL || length < 0)
+    {
+        log_e(LOG_FOTON,"input data or length abnormal , length %d",length);
+        return -1;
+    }
+
+    //analyse data
+    memcpy(new_cmd.flowid, data , 6);
+    new_cmd.ctrl_cmd = data[15];
+    new_cmd.ctrl_para = data[16];
+    new_cmd.ctrl_cmd_ex = data[17];
+
+    log_o( LOG_FOTON ," Recv control flowid : 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x ",\
+            new_cmd.flowid[0],new_cmd.flowid[1],new_cmd.flowid[2],new_cmd.flowid[3],new_cmd.flowid[4],new_cmd.flowid[5]);
+
+    log_o( LOG_FOTON ," Recv control command : Cmd %x  Para %d  Cmd_ex %d" , new_cmd.ctrl_cmd , new_cmd.ctrl_para , new_cmd.ctrl_cmd_ex );
+
+    //check if command is valid
+    ret = Inst_ft_lcctrl_cmd_valid_check( &new_cmd );
+
+    memcpy( re_dat.flowid , new_cmd.flowid , FT_CTRL_FLOWID_LENGTH );
+    re_dat.cmd_vaild = ret;
+    memcpy( re_dat.rand_code , new_cmd.rand , FT_CTRL_RAND_LENGRH );
+
+    //组0x84响应消息放到ft_ctrl_used 链表中，平台请求远程控制应答
+    ft_lcctrl_do_send( FT_EXTEND_DOWN_ACK_UP , new_cmd.flowid , 0 , TSPTOTBOX_CONTROL_CMD , FT_CTRL_UP_ANSWER );
+    //组0x0E数据放到ft_ctrl_used， 链表中终端应答远程控制 0x85A0
+    ft_lcctrl_do_send( FT_EXTEND_UP ,(unsigned char*)&re_dat , sizeof( FT_CTRL_MSG_85A0 ) , TBOXTOTSP_CONTROL_RANDOM , FT_CTRL_UP_COMMAND );
+
+    ft_lcctrl_random_timer_start(FT_CTRL_RANDOM_TIMEOUT);
+
+    return ret;
+}
+
+int ft_lcctrl_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
+{
+    int ret = 0;
+    FT_CTRL_MSG_85A1 result;
+    memset(&result , 0 , sizeof(FT_CTRL_MSG_85A1));
+/*
+    log_o( LOG_FOTON , "need to send ctrlid 0x%02x , plat_auth_st 0x%02x , ctrl_cmd_result 0x%02x",\
+        cmd->ctrlid , cmd->result.plat_auth_st ,cmd->result.ctrl_cmd_result);
+    log_o(LOG_FOTON,"0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x",\
+        cmd->flowid[0],cmd->flowid[1],cmd->flowid[2],cmd->flowid[3],cmd->flowid[4],cmd->flowid[5]);*/
+
+    unsigned char* flowid = ft_lcctrl_get_flowid(cmd->ctrlid);
+    if( flowid == NULL )
+    {
+        log_e( LOG_FOTON , " Flowid is NULL , send camcel!!! ,ctrlid  0x%x ", cmd->ctrlid);
+        return -1;
+    }
+    
+    memcpy( result.flowid , ft_lcctrl_get_flowid(cmd->ctrlid) , FT_CTRL_FLOWID_LENGTH );
+
+/*
+        log_o(LOG_FOTON,"0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x",\
+        result.flowid[0],result.flowid[1],result.flowid[2],result.flowid[3],result.flowid[4],result.flowid[5]);
+*/
+
+    result.ident_st = cmd->result.plat_auth_st;
+    result.cmd_st = cmd->result.ctrl_cmd_result;
+
+    //ft_extend_ctrl_do_send( (unsigned char*)&result , sizeof( FT_CTRL_MSG_85A1 ) , TBOXTOTSP_CONTROL_RANDOM , FT_CTRL_UP_COMMAND );
+    ft_lcctrl_do_send( FT_EXTEND_UP , (unsigned char*)&result , sizeof( FT_CTRL_MSG_85A1 ) , TBOXTOTSP_CONTROL_RESULT , FT_CTRL_UP_COMMAND );
+    ft_lcctrl_clean_ctrl_tbl(cmd->ctrlid);
+    return ret;
+}
+
+// 函数用于将 char* 数据复制到 FT_LCCTRLNEW_ST 结构体
+void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
+    uint8_t parameter_id, i=0;
+    // 使用 memcpy 逐字节复制数据
+    memcpy(st->flowid, data, sizeof(st->flowid));
+    data += sizeof(st->flowid) + 9; //报文头[6+9(3+1+1+2+2)]+消息体
+
+    memcpy(&(st->tasknolen), data, sizeof(st->tasknolen));
+    data += sizeof(st->tasknolen);
+	
+    memcpy(st->taskno, data, st->tasknolen);
+    data += st->tasknolen;
+    
+    data += 1;
+    memcpy(&(st->ctrl_cmd), data, 1);
+    data += 1;
+ 
+    memcpy(&(st->ctrl_cmd_ex), data, sizeof(st->ctrl_cmd_ex));
+    data += sizeof(st->ctrl_cmd_ex);
+ 
+    memcpy(&(st->ctrl_parno), data, sizeof(st->ctrl_parno));
+    data += sizeof(st->ctrl_parno);
+    log_o( LOG_FOTON ," Recv control command : Cmd %x Cmd_ex %d, ctrl_parno %d" , st->ctrl_cmd , st->ctrl_cmd_ex,st->ctrl_parno );
+
+    switch( st->ctrl_cmd )
+    {
+        case FT_CTRL_OPEN_BATTERY_HEART:
+            for(i=0; i < st->ctrl_parno; i++)
+            {
+                parameter_id = 0;
+                memcpy(&(parameter_id), data, sizeof(parameter_id));
+                data += sizeof(parameter_id);
+                if (parameter_id == 0x03)
+                {
+                    st->ctrl_parameter.parid03 = parameter_id;
+                    memcpy(&(st->ctrl_parameter.parid03len), data, sizeof(st->ctrl_parameter.parid03len));
+                    data += sizeof(st->ctrl_parameter.parid03len);
+                    memcpy(st->ctrl_parameter.ordertime, data, sizeof(st->ctrl_parameter.ordertime));
+                    data += sizeof(st->ctrl_parameter.ordertime);
+
+                }
+                else if(parameter_id == 0x04)
+                {
+                    st->ctrl_parameter.parid04 = parameter_id;
+                    memcpy(&(st->ctrl_parameter.parid04len), data, sizeof(st->ctrl_parameter.parid04len));
+                    data += sizeof(st->ctrl_parameter.parid04len);
+                    memcpy(&(st->ctrl_parameter.orderheat_reset), data, sizeof(st->ctrl_parameter.orderheat_reset));
+                    data += sizeof(st->ctrl_parameter.orderheat_reset);
+                }
+                else
+                {
+                    log_e( LOG_FOTON , "open battery heart ctrl parameter error");
+                }
+            }
+            break;
+        case FT_CTRL_CLOSE_BATTERY_HEART:
+            break;
+        case FT_CTRL_OPEN_COLD_MACHINE:
+            for(i=0; i < st->ctrl_parno; i++)
+            {
+                parameter_id = 0;
+                memcpy(&(parameter_id), data, sizeof(parameter_id));
+                data += sizeof(parameter_id);
+                if (parameter_id == 0x01)
+                {
+                    st->ctrl_parameter.holdparid01 = parameter_id;
+                    memcpy(&(st->ctrl_parameter.holdparid01len), data, sizeof(st->ctrl_parameter.holdparid01len));
+                    data += sizeof(st->ctrl_parameter.holdparid01len);
+                    memcpy(&(st->ctrl_parameter.holdtime), data, sizeof(st->ctrl_parameter.holdtime));
+                    st->ctrl_parameter.holdtime = Reverse16(st->ctrl_parameter.holdtime); 
+                    data += sizeof(st->ctrl_parameter.holdtime);
+                    log_o( LOG_FOTON ,"parameter_id[%x] holdtime[%d] holdparid01len[%d]" , parameter_id, st->ctrl_parameter.holdtime,st->ctrl_parameter.holdparid01len );
+                }
+                else if(parameter_id == 0x06)
+                {
+                    st->ctrl_parameter.holdparid06 = parameter_id;
+                    memcpy(&(st->ctrl_parameter.holdparid06len), data, sizeof(st->ctrl_parameter.holdparid06len));
+                    data += sizeof(st->ctrl_parameter.holdparid06len);
+                    memcpy(&(st->ctrl_parameter.temp), data, sizeof(st->ctrl_parameter.temp));
+                    st->ctrl_parameter.temp -= 40; //偏移量
+                    data += sizeof(st->ctrl_parameter.temp);
+                    log_o( LOG_FOTON ," Recv control command : parameter_id[%x] temp[%d]" , parameter_id, st->ctrl_parameter.temp );
+                }
+                else
+                {
+                    log_e( LOG_FOTON , "open cold ctrl parameter error");
+                }
+                
+            }
+            break;
+        case FT_CTRL_CLOSE_COLD_MACHINE:
+
+            break;
+        case FT_CTRL_MANUAL_DEFROST:
+            for(i=0; i < st->ctrl_parno; i++)
+            {
+                parameter_id = 0;
+                memcpy(&(parameter_id), data, sizeof(parameter_id));
+                data += sizeof(parameter_id);
+                if (parameter_id == 0x05)
+                {
+                    st->ctrl_parameter.defrostparid05 = parameter_id;
+                    memcpy(&(st->ctrl_parameter.defrostparid05len), data, sizeof(st->ctrl_parameter.defrostparid05len));
+                    data += sizeof(st->ctrl_parameter.defrostparid05len);
+                    memcpy(&(st->ctrl_parameter.defrost), data, sizeof(st->ctrl_parameter.defrost));
+                    //data += sizeof(st->ctrl_parameter.defrost);
+
+                }
+                else
+                {
+                    log_e( LOG_FOTON , "defrost ctrl parameter error");
+                }
+            }
+            break;
+        case FT_CTRL_TEMPERATURE_SET:
+            for(i=0; i < st->ctrl_parno; i++)
+            {
+                parameter_id = 0;
+                memcpy(&(parameter_id), data, sizeof(parameter_id));
+                data += sizeof(parameter_id);
+                if(parameter_id == 0x06)
+                {
+                    st->ctrl_parameter.holdparid06 = parameter_id;
+                    memcpy(&(st->ctrl_parameter.holdparid06len), data, sizeof(st->ctrl_parameter.holdparid06len));
+                    data += sizeof(st->ctrl_parameter.holdparid06len);
+                    memcpy(&(st->ctrl_parameter.temp), data, sizeof(st->ctrl_parameter.temp));
+                    st->ctrl_parameter.temp -= 40; //偏移量
+                    //data += sizeof(st->ctrl_parameter.temp);
+                }
+                else
+                {
+                    log_e( LOG_FOTON , "temp ctrl parameter error");
+                }
+            }
+            break;
+        case FT_CTRL_OPEN_TIMING_HEART:
+        case FT_CTRL_CLOSE_TIMING_HEART:
+        case FT_CTRL_OPEN_CHARGE_KEEPWARM:
+        case FT_CTRL_CLOSE_CHARGE_KEEPWARM:
+        case FT_CTRL_BLUETOOTH_KEY_WAKE:
+            break;
+        default:
+            log_e( LOG_FOTON , " invalid command 0x%x",st->ctrl_cmd);
+            break;
+    }
+}
+
+//平台请求电池加热06A1 --下行
+int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
+{
+    FT_LCCTRLNEW_ST new_cmd;
+    FT_CTRL_MSG_86A1 re_dat;
+    
+    memset(&new_cmd , 0 , sizeof( FT_LCCTRLNEW_ST ) );
+    memset(&re_dat , 0 , sizeof( FT_CTRL_MSG_86A1 ) );
+    
+    if( data == NULL || length < 0)
+    {
+        log_e(LOG_FOTON,"input data or length abnormal , length %d",length);
+        return -1;
+    }
+
+    //cmd指令解析
+    copy_data_to_struct((const char*)data, &new_cmd);
+    re_dat.tasknolen = new_cmd.tasknolen;
+    memcpy(re_dat.taskno, new_cmd.taskno, re_dat.tasknolen);
+    memcpy(re_dat.flowid, new_cmd.flowid, FT_CTRL_FLOWID_LENGTH );
+    re_dat.cmd_st = FT_CTRL_EXECUTION_FAILURE;
+    //check if command is valid 命令校验,同时将new_cmd赋值给 ft_ctrl 全局变量
+    switch( new_cmd.ctrl_cmd )
+    {
+        case FT_CTRL_OPEN_BATTERY_HEART:
+        case FT_CTRL_CLOSE_BATTERY_HEART:
+        re_dat.ident_st = Inst_ft_battheart_cmd_valid_check( &new_cmd );
+            break;
+        case FT_CTRL_OPEN_COLD_MACHINE:
+        case FT_CTRL_CLOSE_COLD_MACHINE:
+        case FT_CTRL_MANUAL_DEFROST:
+        case FT_CTRL_TEMPERATURE_SET:
+        re_dat.ident_st = Inst_ft_cold_cmd_valid_check( &new_cmd );
+            break;
+        case FT_CTRL_OPEN_TIMING_HEART:
+        case FT_CTRL_CLOSE_TIMING_HEART:
+            re_dat.ident_st = Inst_ft_timing_preheat_cmd_valid_check( &new_cmd );
+            break;
+        case FT_CTRL_OPEN_CHARGE_KEEPWARM:
+        case FT_CTRL_CLOSE_CHARGE_KEEPWARM:
+            re_dat.ident_st = Inst_ft_charge_keepware_cmd_valid_check( &new_cmd );
+            break;
+        case FT_CTRL_BLUETOOTH_KEY_WAKE:
+            re_dat.ident_st = Inst_ft_bluetooth_key_cmd_valid_check( &new_cmd );
+            break;
+        default:
+            log_e( LOG_FOTON , " invalid command 0x%02x",new_cmd.ctrl_cmd);
+            break;
+    }
+
+    log_i(LOG_FOTON ,"Recv control command 06A1: Cmd:0x%02x, ident_st ctrl_cmd_result:%02x" , new_cmd.ctrl_cmd ,re_dat.ident_st);
+    if(re_dat.ident_st == FT_CTRL_ERROR_NONE) //ret cmd有效
+    {
+        if ((new_cmd.ctrl_cmd == FT_CTRL_OPEN_BATTERY_HEART) || (new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEART))
+        {
+            re_dat.cmd_st = FT_CTRL_EXECUTION_IN_PROGRESS;
+            if (new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEART)
+            {
+                re_dat.cmd_st = FT_CTRL_EXECUTION_SUCCESS;
+            }
+
+            log_i( LOG_FOTON , "command valid cmd_status[%x]", ft_newctrl[0].cmd_status);
+            unsigned char battheat_buf[FT_CFG_ITEM_BATTERY_LEN] = {0};
+            if (ft_newctrl[0].cmd_status == 1) //执行中
+            {
+                if (new_cmd.ctrl_cmd == FT_CTRL_OPEN_BATTERY_HEART)	
+                {   
+                    //记录到参数表 预约加热格式：1预加热类型 + 1预约重复标识 + 2预约时间 + 6流水号
+                    battheat_buf[0] = new_cmd.ctrl_cmd ;
+                    battheat_buf[1] = new_cmd.ctrl_parameter.orderheat_reset; 
+                    memcpy(battheat_buf+2, new_cmd.ctrl_parameter.ordertime, 2);
+                    memcpy(battheat_buf+4, new_cmd.flowid, 6);
+                }
+                //清除
+                else if(new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEART)
+                {
+                    log_i( LOG_FOTON ," Recv control close battery_heart do nothing");
+                }
+            }
+            else
+            {
+                ft_tcom_send_lcctrl_new(&new_cmd); //远控消息通过远控模块发送到mcu
+                if (new_cmd.ctrl_cmd == FT_CTRL_OPEN_BATTERY_HEART)	
+                {   
+                    //记录到参数表 预约加热格式：1预加热类型 + 1预约重复标识 + 2预约时间 + 6流水号
+                    battheat_buf[0] = new_cmd.ctrl_cmd ;
+                    battheat_buf[1] = new_cmd.ctrl_parameter.orderheat_reset; 
+                    memcpy(battheat_buf+2, new_cmd.ctrl_parameter.ordertime, 2);
+                    memcpy(battheat_buf+4, new_cmd.flowid, 6);
+                }
+                //清除
+                else if(new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEART)
+                {
+                    memset(&ft_newctrl[0] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+                }
+            }
+            cfg_set_para(CFG_ITEM_BATTERY_HEART, battheat_buf, FT_CFG_ITEM_BATTERY_LEN);
+        }
+        else if ((new_cmd.ctrl_cmd == FT_CTRL_OPEN_TIMING_HEART) || (new_cmd.ctrl_cmd == FT_CTRL_CLOSE_TIMING_HEART))
+        {
+            re_dat.cmd_st = FT_CTRL_EXECUTION_IN_PROGRESS;
+            if (new_cmd.ctrl_cmd == FT_CTRL_CLOSE_TIMING_HEART)
+            {
+                re_dat.cmd_st = FT_CTRL_EXECUTION_SUCCESS;
+            }
+            if (ft_newctrl[3].cmd_status != 1) //非执行中
+            {
+                ft_tcom_send_lcctrl_new(&new_cmd); //远控消息通过远控模块发送到mcu
+            }
+        }
+        else if ( (new_cmd.ctrl_cmd == FT_CTRL_OPEN_CHARGE_KEEPWARM) || (new_cmd.ctrl_cmd == FT_CTRL_CLOSE_CHARGE_KEEPWARM))
+        {
+            ft_tcom_send_lcctrl_new(&new_cmd); //远控消息通过远控模块发送到mcu
+            ft_lcctrl_do_send( FT_EXTEND_DOWN_ACK_UP , new_cmd.flowid , 0 , TSPTOTBOX_CONTROL_CMD_NEW , FT_CTRL_UP_ANSWER );
+            return 0; //指令正常不发送0x86A1,仅发送通用应答
+        }
+        else if (new_cmd.ctrl_cmd == FT_CTRL_BLUETOOTH_KEY_WAKE)
+        {
+            ft_tcom_send_lcctrl_new(&new_cmd); //远控消息通过远控模块发送到mcu
+            ft_lcctrl_do_send( FT_EXTEND_DOWN_ACK_UP , new_cmd.flowid , 0 , TSPTOTBOX_CONTROL_CMD_NEW , FT_CTRL_UP_ANSWER );
+            return 0; //指令正常不发送0x86A1,仅发送通用应答
+        }
+        else if (new_cmd.ctrl_cmd == FT_CTRL_MANUAL_DEFROST) //除霜需要响应0x03-指令接收成功
+        {
+            re_dat.cmd_st = FT_CTRL_EXECUTION_IN_PROGRESS;
+            ft_tcom_send_lcctrl_cold(&new_cmd); //远控消息通过远控模块发送到mcu
+        }
+        else //打冷
+        {
+           // re_dat.cmd_st = FT_CTRL_EXECUTION_IN_PROGRESS;
+            ft_tcom_send_lcctrl_cold(&new_cmd); //远控消息通过远控模块发送到mcu
+
+            ft_lcctrl_do_send( FT_EXTEND_DOWN_ACK_UP , new_cmd.flowid , 0 , TSPTOTBOX_CONTROL_CMD_NEW , FT_CTRL_UP_ANSWER );
+            return 0; //指令正常不发送0x86A1,仅发送通用应答
+        }
+    }
+    //组0x86A1应答数据
+    unsigned char re_dat_buf[128] = {0};
+    int re_dat_buf_len = 0;
+    int taskno_len = new_cmd.tasknolen;
+    re_dat_buf[0] = new_cmd.tasknolen;
+
+    memcpy(re_dat_buf+1, new_cmd.taskno, taskno_len);
+    memcpy(re_dat_buf+1+taskno_len, new_cmd.flowid, 6);
+    re_dat_buf[taskno_len+7] = re_dat.cmd_st;
+    re_dat_buf[taskno_len+8] = re_dat.ident_st >>8;
+	re_dat_buf[taskno_len+9] = re_dat.ident_st;
+    re_dat_buf_len = sizeof(new_cmd.tasknolen) + taskno_len + sizeof(new_cmd.flowid) + sizeof(re_dat.cmd_st) + sizeof(re_dat.ident_st);
+
+    //组0x84响应消息放到ft_ctrl_used 链表中,平台请求远程控制应答
+    ft_lcctrl_do_send( FT_EXTEND_DOWN_ACK_UP , new_cmd.flowid , 0 , TSPTOTBOX_CONTROL_CMD_NEW , FT_CTRL_UP_ANSWER );
+    //组0x0E数据放到ft_ctrl_used 链表中, 终端应答远程控制 0x86A1
+    ft_lcctrl_do_send( FT_EXTEND_UP , re_dat_buf ,re_dat_buf_len , TBOXTOTSP_CONTROL_RESULT_NEW , FT_CTRL_UP_COMMAND );
+
+    return 0;
+}
+
+
+//电池加热结果上报，终端组数据上报至平台，终端反馈控制状态(0x86A1)  --上行
+int ft_lcctrl_battheat_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
+{
+    if ( cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_SUCCESS_TIMING)
+    {
+        ft_newctrl[0].cmd_status = 1;
+    }
+    //前提条件单次预约情况，命令id=0xF0，收到mcu端返回异常和正常结束时清理数据[包含单次和30天周期结束]
+    else if ( cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_INTERRUPTED_LCTASK || cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_TIMED_OUT_LCTASK || \
+        (cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_FAILURE) || (cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_SUCCESS))
+    {
+        if ((cmd->result.ctrl_clcye) && (cmd->result.ctrl_wakedays == 0))//周期
+        {
+
+            log_i(LOG_FOTON,"End of cycle, clean ft_newctrl");
+            memset(&ft_newctrl[0] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+            cmd->result.ctrl_cmd_result = FT_CTRL_EXECUTION_REPEAT_LCTASK;
+        }
+    }
+    else if ( cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_TERM_LOGIN)
+    {
+        log_i(LOG_FOTON,"ctrl_cmd_result is 0xFF bgein term login ");
+        return 0;
+    }
+    else
+    {
+        log_e(LOG_FOTON,"ctrl_cmd_result is err:%2x",cmd->result.ctrl_cmd_result);
+        return -1;
+    }
+    
+    unsigned char re_dat_buf[128] = {0};
+    int re_dat_buf_len = 0;
+    int taskno_len = ft_newctrl[0].tasknolen;
+    re_dat_buf[0] = taskno_len;
+    memcpy(re_dat_buf+1, ft_newctrl[0].taskno, taskno_len);
+    memcpy(re_dat_buf+1+taskno_len, cmd->flowid, 6);
+    re_dat_buf[taskno_len+7] = cmd->result.ctrl_cmd_result;
+
+	re_dat_buf[taskno_len+9] = cmd->result.plat_auth_st;
+
+    re_dat_buf_len = 1 + taskno_len + 6 + 1 + 2;
+
+    //终端组数据上报至平台，终端反馈控制状态(0x86A1)  --上行
+    ft_lcctrl_do_send( FT_EXTEND_UP ,  re_dat_buf, re_dat_buf_len , TBOXTOTSP_CONTROL_RESULT_NEW , FT_CTRL_UP_COMMAND );
+
+    if ( cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_INTERRUPTED_LCTASK || cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_TIMED_OUT_LCTASK || \
+        (cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_FAILURE)  || (cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_SUCCESS))
+    {
+        if (cmd->result.ctrl_clcye)//周期
+        {
+            ft_newctrl[0].cmd_status = 0;
+            //同时把指令2(指令2存在)同步到指令1，指令2清空，保持指令1是执行指令，指令待2待更新指令
+            if (ft_newctrl[1].ctrl_cmd)
+            {
+                memset(&ft_newctrl[0] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+                ft_newctrl[0] = ft_newctrl[1];
+                memset(&ft_newctrl[1] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+                ft_tcom_send_lcctrl_new(&ft_newctrl[0]);  //下发新的指令到mcu
+
+            }
+
+        }
+        else//单次
+        {   
+            log_i(LOG_FOTON,"End of once, clean ft_newctrl");           
+            memset(&ft_newctrl[0] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+            //同时把指令2(指令2存在)同步到指令1，指令2清空，保持指令1是执行指令，指令待2待更新指令
+            if (ft_newctrl[1].ctrl_cmd)
+            {
+                ft_newctrl[0] = ft_newctrl[1];
+                memset(&ft_newctrl[1] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+                ft_tcom_send_lcctrl_new(&ft_newctrl[0]); //下发新的指令到mcu
+            }
+        }
+        ft_data_ctrl_onecycle_report(); //预加热结束后上报一次周期结果
+    }    
+
+    return 0;
+}
+
+//远控打冷结果上报，终端组数据上报至平台，终端反馈控制状态(0x86A1)  --上行
+int ft_lcctrl_cold_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
+{
+
+    unsigned char re_dat_buf[128] = {0};
+    int re_dat_buf_len = 0;
+    //int taskno_len = lcctrlnew_cmd->tasknolen;
+    int taskno_len = ft_newctrl[2].tasknolen;
+    re_dat_buf[0] = taskno_len;
+    memcpy(re_dat_buf+1, ft_newctrl[2].taskno, taskno_len);
+    memcpy(re_dat_buf+1+taskno_len, cmd->flowid, 6);
+    re_dat_buf[taskno_len+7] = cmd->result.ctrl_cmd_result;
+    re_dat_buf[taskno_len+9] = cmd->result.plat_auth_st;
+    re_dat_buf_len = 1 + taskno_len + 6 + 1 + 2;
+
+    if( cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_SUCCESS || \
+        cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_FAILURE || \
+        cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_IN_PROGRESS || \
+        cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_INTERRUPTED || \
+        cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_TIMED_OUT || \
+        cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_SUCCESS_TIMING_PHASE || \
+        cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_FAILURE_TIMING_PHASE )
+    {
+        memset(&ft_newctrl[2] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+    }
+
+    //终端组数据上报至平台，终端反馈控制状态(0x86A1)  --上行
+    ft_lcctrl_do_send( FT_EXTEND_UP ,  re_dat_buf, re_dat_buf_len , TBOXTOTSP_CONTROL_RESULT_NEW , FT_CTRL_UP_COMMAND );
+
+    return 0;
+}
+int ft_lcctrl_timing_preheat_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
+{
+    if ( cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_SUCCESS_TIMING)
+    {
+        ft_newctrl[3].cmd_status = 1;
+    }
+    else if ( cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_TERM_LOGIN)
+    {
+        log_i(LOG_FOTON,"ctrl_cmd_result is 0xFF bgein term login ");
+        return 0;
+    }
+    else
+    {
+        log_i(LOG_FOTON,"ctrl_cmd_result is :%2x",cmd->result.ctrl_cmd_result);
+    }
+    unsigned char re_dat_buf[128] = {0};
+    int re_dat_buf_len = 0;
+    int taskno_len = ft_newctrl[3].tasknolen;
+    re_dat_buf[0] = taskno_len;
+    memcpy(re_dat_buf+1, ft_newctrl[3].taskno, taskno_len);
+    memcpy(re_dat_buf+1+taskno_len, cmd->flowid, 6);
+    re_dat_buf[taskno_len+7] = cmd->result.ctrl_cmd_result;
+    re_dat_buf[taskno_len+9] = cmd->result.plat_auth_st;
+    re_dat_buf_len = 1 + taskno_len + 6 + 1 + 2;
+    ft_lcctrl_do_send( FT_EXTEND_UP,  re_dat_buf, re_dat_buf_len, TBOXTOTSP_CONTROL_RESULT_NEW, FT_CTRL_UP_COMMAND );
+    if ( cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_INTERRUPTED_LCTASK || cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_TIMED_OUT_LCTASK || \
+        (cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_FAILURE)  || (cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_SUCCESS))
+    {
+        if ((ft_newctrl[3].cmd_status == 1) && (ft_newctrl[3].ctrl_cmd == FT_CTRL_CLOSE_TIMING_HEART))
+        {
+            ft_tcom_send_lcctrl_new(&ft_newctrl[3]);
+        }
+        memset(&ft_newctrl[3] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+        ft_data_ctrl_onecycle_report(); //预加热结束后上报一次周期结果
+    }
+    return 0;
+}
+int ft_lcctrl_charge_keepwarm_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
+{
+    unsigned char re_dat_buf[128] = {0};
+    int re_dat_buf_len = 0;
+    int taskno_len = ft_newctrl[4].tasknolen;
+    re_dat_buf[0] = taskno_len;
+    memcpy(re_dat_buf+1, ft_newctrl[4].taskno, taskno_len);
+    memcpy(re_dat_buf+1+taskno_len, cmd->flowid, 6);
+    re_dat_buf[taskno_len+7] = cmd->result.ctrl_cmd_result;
+    re_dat_buf[taskno_len+9] = cmd->result.plat_auth_st;
+    re_dat_buf_len = 1 + taskno_len + 6 + 1 + 2;
+    ft_lcctrl_do_send( FT_EXTEND_UP,  re_dat_buf, re_dat_buf_len, TBOXTOTSP_CONTROL_RESULT_NEW, FT_CTRL_UP_COMMAND );
+    return 0;
+}
+int ft_lcctrl_bluetooth_key_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
+{
+    unsigned char re_dat_buf[128] = {0};
+    int re_dat_buf_len = 0;
+    int taskno_len = ft_newctrl[5].tasknolen;
+    re_dat_buf[0] = taskno_len;
+    memcpy(re_dat_buf+1, ft_newctrl[5].taskno, taskno_len);
+    memcpy(re_dat_buf+1+taskno_len, cmd->flowid, 6);
+    re_dat_buf[taskno_len+7] = cmd->result.ctrl_cmd_result;
+    re_dat_buf[taskno_len+9] = cmd->result.plat_auth_st;
+    re_dat_buf_len = 1 + taskno_len + 6 + 1 + 2;
+    ft_lcctrl_do_send( FT_EXTEND_UP,  re_dat_buf, re_dat_buf_len, TBOXTOTSP_CONTROL_RESULT_NEW, FT_CTRL_UP_COMMAND );
+    return 0;
+}
+//检查ACC和IGON状态（k15-ig,k75-acc）
+int ft_lcctrl_support_condition_judg()
+{
+    if (dev_get_KL15_signal()) // IG
+    {
+        return FT_CTRL_RESULT_VEH_UNCRTL;
+    }
+
+    if ( dev_get_KL75_signal()) // ACC
+    {
+        return FT_CTRL_RESULT_ACC_NO_OFF_VEH_NO_SLEEP;
+    }
+
+    return FT_CTRL_RESULT_EXECING;
+}
+
+/****************************************************************
+function:     ft_lcctrl_control_cmd
+description:  anayle 05A0 message , 
+input:        ft_stat_t, send data , send data length , event ID
+output:       none
+return:       none
+****************************************************************/
+int Inst_ft_lcctrl_contorl_encry(unsigned char* data , int length )
+{
+    unsigned char flowid[6] = {0};
+    unsigned char key_encry[16] = {0};
+    FT_CTRL_MSG_85A1 re_dat;
+
+    memset(&re_dat , 0 , sizeof ( FT_CTRL_MSG_85A1 ) );
+    
+    if( data == NULL || length <= 0)
+    {
+        log_e(LOG_FOTON,"input data or length abnormal , length %d",length);
+        return -1;
+    }
+
+    memcpy( flowid , data , 6 );
+    memcpy( key_encry , data + 21 ,16);
+    memcpy( re_dat.flowid , flowid , 6);
+
+    log_o( LOG_FOTON ," Recv control flowid : 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x ",\
+            flowid[0],flowid[1],flowid[2],flowid[3],flowid[4],flowid[5]);
+
+    FT_LCCTRL_ST* re_cmd = ft_lcctrl_get_cmd( flowid );
+
+    if( re_cmd == NULL )
+    {
+        log_e( LOG_FOTON , "flowid is not exist");
+        re_dat.ident_st = FT_CTRL_AUTH_TIME_ERROR;
+        re_dat.cmd_st   = FT_CTRL_RESULT_INVALID;
+    }
+    else
+    {
+        if (ft_lcctrl_secret_check( key_encry , re_cmd) )
+        {
+            log_o( LOG_FOTON , "secret check success");//密钥成功
+            re_dat.ident_st = FT_CTRL_CMD_VALID;
+            re_dat.cmd_st = ft_lcctrl_support_condition_judg();
+
+            if( re_dat.cmd_st == FT_CTRL_RESULT_EXECING )
+            {
+                ft_tcom_send_lcctrl( re_cmd );//发送到LCCTRL去处理
+            }
+        }
+        else
+        {
+            log_e(LOG_FOTON , "secret check fail");//密钥错误
+            re_dat.ident_st = FT_CTRL_AUTH_KEY_INCOORRECTNESS;
+            re_dat.cmd_st = FT_CTRL_RESULT_INVALID;
+            //清空
+            memset( re_cmd , 0 , sizeof(FT_LCCTRL_ST));
+        }
+    }
+    ft_lcctrl_do_send( FT_EXTEND_DOWN_ACK_UP , flowid , 0 , TSPTOTBOX_CONTROL_ENCRY , FT_CTRL_UP_ANSWER );
+    
+    //ft_extend_ctrl_do_send( (unsigned char*)&re_dat , sizeof( FT_CTRL_MSG_85A1 ) , TBOXTOTSP_CONTROL_RESULT , FT_CTRL_UP_COMMAND );
+    ft_lcctrl_do_send( FT_EXTEND_UP , (unsigned char*)&re_dat , sizeof( FT_CTRL_MSG_85A1 ) , TBOXTOTSP_CONTROL_RESULT , FT_CTRL_UP_COMMAND );
+    return 0;
+}
+
+
+/****************************************************************
+function:     ft_lcctrl_recv_proc
+description:  foton remote control information receive
+input:        void
+output:       none
+return:       none
+****************************************************************/
+int Inst_ft_lcctrl_recv_proc ( FT_LCCTRL_TSP_MSG_ID msgid , unsigned char* data , int length )
+{
+    switch(msgid)
+    {
+        case TSPTOTBOX_CONTROL_CMD://0x05A0 TSP to TBOX remote control command
+        {
+            log_i(LOG_FOTON,"lcctrl recv TSPTOTBOX_CONTROL_CMD : 0x%04X",msgid);
+            Inst_ft_lcctrl_control_cmd( data , length );
+        }
+        break;
+
+        case TSPTOTBOX_CONTROL_ENCRY://0x05A1 TSP to TBOX send remote control key
+        {
+            log_i(LOG_FOTON,"lcctrl recv TSPTOTBOX_CONTROL_ENCRY : 0x%04X",msgid);
+            Inst_ft_lcctrl_contorl_encry( data , length );
+        }
+        break;
+        case TERMINAL_CALC_ENRCY_CREATE:
+        {
+            log_i(LOG_FOTON,"lcctrl recv TERMINAL_CALC_ENRCY_CREATE : 0x%04X",msgid);
+            ft_lcctrl_set_id_key_resp(1);
+        }
+        break;
+        //0x06A1,   //平台请求远程控制新协议 --下行
+        case TSPTOTBOX_CONTROL_CMD_NEW:
+        {
+            log_i(LOG_FOTON,"lcctrl recv TSPTOTBOX_CONTROL_CMD_NEW : 0x%04X",msgid);
+            Inst_ft_lcctrl_newcontrol_cmd( data, length);
+        }
+        break;
+
+        default:
+            log_e(LOG_FOTON,"lcctrl recv msgid 0x%04X",msgid);
+        break;
+    }
+    return 0;
+}
+
+
+static int ft_ctrl_shell_clean(int argc, const char **argv)
+{
+    memset( ft_ctrl , 0 , sizeof(FT_LCCTRL_ST)*FT_CTRL_CMD_MOD_MAX);
+    return 0;
+}
+#if 0
+static int ft_newctrl_shell_clean(int argc, const char **argv)
+{
+    memset( ft_newctrl , 0 , sizeof(FT_LCCTRLNEW_ST)*FT_CTRL_CMD_MOD_MAX);
+    return 0;
+}
+#endif
+
+static int ft_ctl_shell_cmd_test (int argc, const char **argv )
+{
+    if ( argc != 3)
+    {
+        shellprintf("Input parameter number unvalid \r\n");
+        shellprintf("cmd: lcctrl <cmd> <para> <cmd_ex>\r\n");
+        return 0;
+    }
+    TCOM_MSG_HEADER msg;
+    tsp_ctrl_msg send;
+
+    unsigned char flowid[6] = {0x11,0x12,0x13,0x14,0x15,0x16};
+    unsigned char cmd = 0 , para = 0 , cmd_ex = 0;
+
+    memset( &send , 0 , sizeof(tsp_ctrl_msg) );
+
+    sscanf(argv[0], "%x %x %x", (unsigned int*)&cmd , (unsigned int*)&para , (unsigned int*)&cmd_ex);
+    
+    shellprintf("Set parameter , cmd %x , para %d , cmd_ex %c \r\n",cmd,para,cmd_ex);
+
+    ft_ctrl[0].mask = INST_LCCTRL_MASK_USE;
+    ft_ctrl[0].ctrl_cmd = cmd;
+    ft_ctrl[0].timestamp = tm_get_time();
+    memcpy(ft_ctrl[0].flowid , flowid , 6);
+    
+    srand((unsigned int)ft_ctrl[0].timestamp);//reflesh rand
+    ft_ctrl[0].rand[0] = rand() & 0xFF;
+    ft_ctrl[0].rand[1] = rand() & 0xFF;
+    ft_ctrl[0].rand[2] = rand() & 0xFF;
+
+    send.ctrlid = cmd;
+    send.other_para.ctrlpara = para;
+    send.other_para.ctrlopt = cmd_ex;
+    
+    memcpy( send.flowid , flowid , sizeof(flowid));
+    
+    msg.sender   = MPU_MID_FOTON;
+    msg.receiver = MPU_MID_LCCTRL;
+    msg.msgid    = LCCTRL_MSG_CTRLCMD;
+    msg.msglen   = sizeof(tsp_ctrl_msg);
+
+    if (tcom_send_msg(&msg, &send))
+    {
+        shellprintf("lcctrl tcom send fail\r\n");
+        return -1;
+    }
+    shellprintf("shell send success\r\n");
+    return 0;
+}
+
+static int ft_ctl_shell_clean_plat_resp (int argc, const char **argv )
+{
+    unsigned char set = 0;
+    unsigned int length = 1;
+
+    shellprintf(" clean key platform response \r\n");
+
+    cfg_set_para(CFG_ITEM_ID_KEY_PLATFROM_RESPONSE, &set, length);
+
+    return 0;
+}
+
+static int ft_ctlnew_shell_cmd_test(int argc, const char **argv )
+{
+    shellprintf("input less 4 ,such as -->09 F0/F1-01-02 04-01-01 03-02-16-25\r\n");
+
+    unsigned char time_order[] = {
+        0x18, 0x0B, 0x1B, 0x0D, 0x31, 0x01, 0x00, 0x00, 0x00, 0x06, 0x00, 0x06, 0xA1, 0x00, 0x0F, 0x03, 0x12, 0x31, 0x23, 
+        0x00,0xF0, 0x01, 0x02, 0x04, 0x01, 0x01, 0x03, 0x02, 0x11, 0x0C};
+        
+    sscanf((const char *)argv[0],"%x", (unsigned int*)&time_order[5]);  //fowid最后一位流水号+1
+    sscanf((const char *)argv[1],"%x-%x-%x", (unsigned int*)&time_order[20], (unsigned int*)&time_order[21], (unsigned int*)&time_order[22]); //预加热类型 F0/F1-01-02 
+    sscanf((const char *)argv[2],"%x-%x-%x", (unsigned int*)&time_order[23], (unsigned int*)&time_order[24], (unsigned int*)&time_order[25]); //参数id04 预加热重复标识0x01单次/0x02多次 04-01-01
+    if (time_order[20] == 0xF0)
+    {
+        sscanf((const char *)argv[3],"%x-%x-%d-%d", (unsigned int*)&time_order[26], (unsigned int*)&time_order[27],(int*)&time_order[28],(int*)&time_order[29]); //参数id03 小时/分钟  03-02-16-25    
+    }
+    else{
+        sscanf((const char *)argv[3],"%x-%x-%x-%x", (unsigned int*)&time_order[26], (unsigned int*)&time_order[27],(unsigned int*)&time_order[28],(unsigned int*)&time_order[29]); //参数id01 维持时间  01-02-0E-10 
+    }
+
+    log_buf_dump(LOG_LCCTRL, "<<<<<<<<<<<<<lcctrlnew shell send<<<<<<<<<<<<<", time_order, sizeof(time_order));
+    int i=0;
+    for (i=0; i<sizeof(time_order); i++)
+    {
+        shellprintf("%02x ",time_order[i]);
+    }
+    Inst_ft_lcctrl_recv_proc( TSPTOTBOX_CONTROL_CMD_NEW, time_order, sizeof(time_order) );
+
+    shellprintf("shell send success\r\n");
+    return 0;
+}
+
+/****************************************************************
+function:     ft_lcctrl_init
+description:  foton remote control initialize
+input:        void
+output:       none
+return:       none
+****************************************************************/
+int ft_lcctrl_init( INIT_PHASE phase )
+{
+    int ret = 0 , i = 0;
+    
+    switch (phase)
+    {
+        case INIT_PHASE_INSIDE:
+            
+            //add foton remote control message send
+            list_init(&ft_ctrl_free);
+            list_init(&ft_ctrl_used);
+            memset( ft_ctrl_rpt_mem , 0 , sizeof(ft_ctrl_rpt_mem) );
+            for( i = 0 ; i < (ARRAY_SZ(ft_ctrl_rpt_mem)) ; i++)
+            {
+                list_add_tail( &ft_ctrl_free, &ft_ctrl_rpt_mem[i].link );
+            }
+
+            break;
+        case INIT_PHASE_RESTORE:
+            break;
+        case INIT_PHASE_OUTSIDE:
+            memset( ft_ctrl , 0 , sizeof(FT_LCCTRL_ST)*FT_CTRL_CMD_MOD_MAX);
+            memset( ft_newctrl , 0 , sizeof(FT_LCCTRLNEW_ST)*FT_CTRL_NEWCMD_MAX);
+            ret |= tm_create(TIMER_REL, FT_MSG_CTRL_RANDOM_TIMEOUT, MPU_MID_FOTON, &ft_ctrl_random_timer);
+
+            /* shell list */
+            ret |= shell_cmd_register("ftctrlclean", ft_ctrl_shell_clean, "foton clean ft_ctrl table");
+            ret |= shell_cmd_register("ftctrltest", ft_ctl_shell_cmd_test, "foton clean ft_ctrl table");
+            ret |= shell_cmd_register("ftctrlcleanresp", ft_ctl_shell_clean_plat_resp , "foton ctrl clean platform response");
+            ret |= shell_cmd_register("ftctrl_lcc", ft_ctlnew_shell_cmd_test, "ftctrl_lcc");
+            /* list end */
+            break;
+    }
+
+    return ret;
+}

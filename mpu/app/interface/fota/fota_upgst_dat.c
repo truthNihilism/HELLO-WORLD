@@ -30,29 +30,8 @@
 #include "fota_upgst_dat.h"
 #include "fota_param.h"
 #include "fota_log.h"
+#include "file.h"
 
-enum OTA_STATE
-{
-    OTA_ST_RCV_NTFY = 0x00,       //Received OTA notification
-    OTA_ST_DOWN_ING = 0x01,       //In the download
-    OTA_ST_DOWN_SUC = 0x02,       //Download successful
-    OTA_ST_DOWN_FAIL = 0x03,      //Download failed
-    OTA_ST_PKG_NOT_USABLE = 0x04, //Download package is not usable (verification failure, decompression failure)
-    OTA_ST_HMI_NO_RSP = 0x05,     //HMI no response
-    OTA_ST_HMI_CONFIRM = 0x06,    //HMI confirm the upgrade
-    OTA_ST_HMI_REFUSED = 0x07,    //HMI refused to upgrade
-    OTA_ST_COND_NOT_MET = 0x08,   //The upgrade condition is not met
-    OTA_ST_UPG_ECU_ING = 0x09,    //Upgrade in the ECU
-    OTA_ST_UPG_SUC = 0x0A,        //Upgrade successful
-    OTA_ST_ROLL_SUC = 0x0B,       //Roll back the success
-    OTA_ST_UPG_FAIL = 0x0C,       //Upgrade failed
-    OTA_ST_PKG_VRFY_SUC = 0x0D,   //The downloaded package is verified successfully
-    OTA_ST_OBS_KEY_ERR = 0x0E,    //OBS-KEY ERROR
-    OTA_ST_TASK_CANCEL = 0xD0,    //task canceled
-    OTA_ST_OBS_KEY_RCVD = 0xE0,   //OBS-KEY received
-    OTA_ST_UPG_TASK_END = 0xFE,   //Upgrade Task End
-    OTA_ST_INVALID = 0xFF,        //invalid
-};
 
 enum ECU_STATE
 {
@@ -68,6 +47,154 @@ uint8_t fota_upgst_errcode[UPGST_ERRCODE_SIZE];
 static fota_upgst_t fota_upgst_data;
 static uint8_t upgst_period_rpt = 0;
 static uint64_t upgst_period_rpt_tm = 0;
+
+extern unsigned char tbox_selfupgrade_flag;
+extern unsigned char tbox_upgrade_continue;
+
+#define FOTA_SELF_UPGST_FILE   FOTA_TASK_DIR "/fota_self_upgst.txt"
+
+int fota_self_upgst_read(void)
+{
+    struct stat file_info;
+    fota_upgst_t upgst;
+    FILE *fp;
+    int ret = -1;
+    fota_info("fota_self_upgst_read");
+    if (file_exists(FOTA_SELF_UPGST_FILE))
+    {
+        memset(&file_info, 0, sizeof(file_info));
+        if (stat(FOTA_SELF_UPGST_FILE, &file_info) == 0 && file_info.st_size == sizeof(fota_upgst_t))
+        {
+            if ((fp = fopen(FOTA_SELF_UPGST_FILE, "a+")))
+            {
+                if (1 != fread(&upgst, sizeof(upgst), 1, fp))
+                {
+                    fota_error("file(%s) read failed", FOTA_SELF_UPGST_FILE);
+                }
+                else
+                {
+                    fota_info("file(%s) read succeed", FOTA_SELF_UPGST_FILE);
+                    if (upgst.otast == 0x09 && upgst.ecust == 0 && !strcmp((const char *)upgst.ecuname, "TBOX"))
+                    {
+                        memcpy(&fota_upgst_data, &upgst, sizeof(fota_upgst_t));
+                        tbox_selfupgrade_flag = 1;
+                        tbox_upgrade_continue = 1;
+                        fota_info("reload upgst succeed");
+                        ret = 0;
+                    }
+                    else
+                    {
+                        fota_error("file(%s) isn't tbox self upg file", FOTA_SELF_UPGST_FILE);
+                    }
+                }
+                fclose(fp);
+            }
+        }
+        else
+        {
+            fota_error("file(%s) is exist but file size error(%d,%d)", FOTA_SELF_UPGST_FILE, file_info.st_size, sizeof(fota_upgst_t));
+            file_delete(FOTA_SELF_UPGST_FILE);
+        }
+    }
+    else
+    {   
+        if (file_exists(BACKUP_UPGST_FILE))
+        {
+            memset(&file_info, 0, sizeof(file_info));
+            if (stat(BACKUP_UPGST_FILE, &file_info) == 0 && file_info.st_size == sizeof(fota_upgst_t))
+            {
+                if ((fp = fopen(BACKUP_UPGST_FILE, "a+")))
+                {
+                    if (1 != fread(&upgst, sizeof(upgst), 1, fp))
+                    {
+                        fota_error("file(%s) read failed", BACKUP_UPGST_FILE);
+                    }
+                    else
+                    {
+                        fota_info("file(%s) read succeed", BACKUP_UPGST_FILE);
+                        if (upgst.otast == 0x09 && upgst.ecust == 0 && !strcmp((const char *)upgst.ecuname, "TBOX"))
+                        {
+                            memcpy(&fota_upgst_data, &upgst, sizeof(fota_upgst_t));
+                            tbox_selfupgrade_flag = 1;
+                            tbox_upgrade_continue = 1;
+                            fota_info("reload upgst succeed");
+                            ret = 0;
+                        }
+                        else
+                        {
+                            fota_error("file(%s) isn't tbox self upg file", BACKUP_UPGST_FILE);
+                        }
+                    }
+                    fclose(fp);
+                }
+            }
+            else
+            {
+                fota_error("file(%s) is exist but file size error(%d,%d)", BACKUP_UPGST_FILE, file_info.st_size, sizeof(fota_upgst_t));
+                file_delete(BACKUP_UPGST_FILE);
+            }
+        }
+        else
+        {
+            fota_error("file(%s) isn't exist", FOTA_SELF_UPGST_FILE);
+        }
+    }
+    return ret;
+}
+
+int fota_self_upgst_save(void)
+{
+    FILE *fp;
+    int ret;
+
+    if ((fp = fopen(FOTA_SELF_UPGST_FILE, "w+")))
+    {
+        ret = fwrite(&fota_upgst_data, sizeof(fota_upgst_data), 1, fp);
+        fflush(fp);
+        fclose(fp);
+        if (ret == 1)
+        {
+            fota_info("fota upgst file write succeed");
+            ret = 0;
+        }
+        else
+        { 
+            fota_info("fota upgst file write failed");
+            ret = -2;
+        }
+    }
+    else
+    {
+        fota_error("fota upgst file open failed.%s", FOTA_SELF_UPGST_FILE);
+        ret = -1;
+    }
+    return ret;
+}
+
+int fota_self_upgst_backup(void)
+{
+    int ret = 0;
+
+    if(file_exists(BACKUP_UPGST_FILE))
+    {
+        file_delete(BACKUP_UPGST_FILE);
+    }
+
+    ret = file_copy(FOTA_SELF_UPGST_FILE,BACKUP_UPGST_FILE);
+    if(ret != 0)
+    {
+        fota_error("backup upgst file failed,ret:%d", ret);
+    }
+
+    return ret;
+}
+
+void fota_self_upgst_del_file(void)
+{
+    fota_info("fota_self_upgst_del_file");
+    file_delete(FOTA_SELF_UPGST_FILE);
+    file_delete(BACKUP_UPGST_FILE);
+}
 
 void fota_upgst_data_init(void)
 {
@@ -134,6 +261,7 @@ void fota_upgst_set_ecust(int ecust)
 
 void fota_upgst_set_ecu_name(char *name, int len)
 {
+    memset(fota_upgst_data.ecuname, 0 , sizeof(fota_upgst_data.ecuname));
     len = len >= sizeof(fota_upgst_data.ecuname) ? sizeof(fota_upgst_data.ecuname) - 1 : len;
     fota_upgst_data.ecunamelen = len;
     memcpy(fota_upgst_data.ecuname, name, len);

@@ -85,7 +85,7 @@ typedef struct
 /*==========================================================*/
 int uds_diag_init(void);
 void uds_diag_all_devices(void);
-
+int flt_sync_dtc_init(void);
 
 unsigned int uds_diag_get_dtc_num(void);
 unsigned int uds_diag_get_cfm_dtc_num(void);

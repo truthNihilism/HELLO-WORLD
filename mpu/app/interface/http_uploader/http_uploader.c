@@ -18,19 +18,24 @@
 
 #include "http_uploader_api.h"
 #include "http_uploader.h"
-
+#include "../foton/foton_canacq.h"
 #ifdef FOTON_FULLDATA_ACQ
 #include "fda.h"
 #endif
 
 #ifdef FOTON_ZONED_DATA
 #include "zd.h"
+unsigned int g_zd_sleep;
 extern unsigned int g_readyCnt;
 extern void zd_set_mode(int mode);
 #endif
 
 #define printf(s) do{}while(0)
 #define NEXT_HTTPREQ_DELAY (9)
+
+extern bool dev_is_time_syn(void);
+
+extern uint32_t ft_getRegState(void);
 
 typedef struct {
     /* protected: */
@@ -102,7 +107,7 @@ typedef enum
 
 extern int protocol_wait_msg(uint16_t mid, int pipe, TCOM_MSG_HEADER *msg, void *msgdata, int timeout);
 extern int  ft_get_chg_state(void);
-static int  http_uploader_allow_sleep;
+static int  http_uploader_allow_sleep = 1;
 static timer_t chktimer;
 
 static unsigned int getIGON(void)
@@ -157,7 +162,7 @@ static void uploader_evt_cb(HTTPUPLOADER_CB_EVT evt, void * arg)
                     unsigned int verTbl = 0;
                     unsigned int upTime = 0;
                     
-                    log_o(LOG_HTTPUP, "array size(%d) %s", cJSON_GetArraySize(json), cJSON_Print(json));
+                    log_i(LOG_HTTPUP, "array size(%d) %s", cJSON_GetArraySize(json), cJSON_Print(json));
                     for(ii = 0; ii < cJSON_GetArraySize(json); ii++)
                     {
                         cJSON * tmpJson;
@@ -176,7 +181,7 @@ static void uploader_evt_cb(HTTPUPLOADER_CB_EVT evt, void * arg)
 
                             if(tmpJson->type == cJSON_Number)
                             {
-                                log_o(LOG_HTTPUP, "result(int): %d", tmpJson->valueint);
+                                log_i(LOG_HTTPUP, "result(int): %d", tmpJson->valueint);
                                 resCode = tmpJson->valueint;
                             }
                             
@@ -188,7 +193,7 @@ static void uploader_evt_cb(HTTPUPLOADER_CB_EVT evt, void * arg)
                             
                             /* post event of rescode */
                             if(resCode || uploader.uploadstate){
-                                log_o(LOG_HTTPUP, "send evt %d (0:12 1:13 2:14 3:15 4:16 5:17)", resCode + USR_EVT_VER_RET_0);
+                                log_i(LOG_HTTPUP, "send evt %d (0:12 1:13 2:14 3:15 4:16 5:17)", resCode + USR_EVT_VER_RET_0);
                                 httpuploader_send_evt(resCode + USR_EVT_VER_RET_0);
                             }
                         }
@@ -205,7 +210,9 @@ static void uploader_evt_cb(HTTPUPLOADER_CB_EVT evt, void * arg)
                             {
                                 cJSON * bottomJson;
                                 bottomJson = cJSON_GetArrayItem(subJson, jj);
-                                if((strncmp(bottomJson->string, /* "tableversion" */ "configVersion", 12) == 0) && (bottomJson->type == cJSON_String))
+                                if(((strncasecmp(bottomJson->string, "configVersion", 12) == 0) ||  \
+                                     (strncasecmp(bottomJson->string, "tableversion", 12) == 0)) &&  \
+                                     (bottomJson->type == cJSON_String))
                                 {
                                     unsigned char dataBuf[64 + 1];
                                     
@@ -218,7 +225,7 @@ static void uploader_evt_cb(HTTPUPLOADER_CB_EVT evt, void * arg)
                                     verTbl = 1;
                                 }
 
-                                if((strncmp(bottomJson->string, /* "updatetime" */ "updateTime", 10) == 0) && (bottomJson->type == cJSON_String))
+                                if((strncasecmp(bottomJson->string, "updateTime", 10) == 0) && (bottomJson->type == cJSON_String))
                                 {
                                     unsigned char dataBuf[32 + 1];
                                     
@@ -372,6 +379,8 @@ static QState uploader_working(QHsmHttpUploader * const me, QEvt const * const e
 
 	            me->igchkcnt = 0;
                 me->chgchkcnt= 0;
+
+                http_uploader_allow_sleep = 0;
 	            break;
 	        }
 
@@ -823,10 +832,15 @@ static QState uploader_upload(QHsmHttpUploader * const me, QEvt const * const e)
 	        case Q_ENTRY_SIG: {
 	            printf("[upload] ENTRY;\r\n");
 
-                httpuploader_store_pushVerTable();
-                me->consecutive = 0;
-                me->capturing = 0;
-                me->uploadstate = 1;
+                if(httpuploader_store_pushVerTable()){
+                    me->consecutive = 0;
+                    me->capturing = 0;
+                    me->uploadstate = 1;
+                }else{
+                    me->consecutive = 0;
+                    me->capturing = 0;
+                    me->uploadstate = 0;
+                }
                 
                 status_ = Q_HANDLED();
 	            break;
@@ -867,7 +881,7 @@ static QState uploader_upload(QHsmHttpUploader * const me, QEvt const * const e)
                         me->timedOut = 0;
                         me->resulttrig = 0;
                         
-                        log_o(LOG_HTTPUP, " http post candata to server");
+                        log_i(LOG_HTTPUP, " http post candata to server");
                         httpuploader_postCanData(&uploader_evt_cb);
                     }
                     else
@@ -1043,7 +1057,7 @@ static void httpuploader_show_status(httpup_stat_t *state)
     #if 0
     shellprintf("  can         : %s\r\n", state->can ? "active" : "inactive");
     shellprintf("  network     : %s\r\n", state->network ? "on" : "off");
-    shellprintf("  socket      : %s\r\n", socks_strstat(socks_status(state->socket)));
+    shellprintf("  socket      : %s\r\n", sock_strstat(sock_status(state->socket)));
     shellprintf("  server      : %s\r\n", state->online ? "connected" : "unconnected");
     shellprintf("  suspend     : %s\r\n", state->suspend ? "yes" : "no");
     shellprintf("  log out     : %s\r\n", state->login ? "no" : "yes");
@@ -1129,12 +1143,18 @@ static void *httpuploader_main(void)
 #endif
 #ifdef FOTON_ZONED_DATA
                 g_readyCnt = 0;
+                g_zd_sleep = 1;
+                log_o(LOG_HTTPUP, " [pwr] rcv power down event");
 #endif
                 break;
 
             case PM_MSG_RUNNING:
 #ifdef FOTON_FULLDATA_ACQ
                 fda_module_turnon();
+#endif
+#ifdef FOTON_ZONED_DATA
+                g_zd_sleep = 0;
+                log_o(LOG_HTTPUP, " [pwr] rcv power up   event");
 #endif
                 break;
             case PM_MSG_OFF:
@@ -1143,6 +1163,8 @@ static void *httpuploader_main(void)
 #endif
 #ifdef FOTON_ZONED_DATA
                 g_readyCnt = 0;
+                g_zd_sleep = 1;
+                log_o(LOG_HTTPUP, " [pwr] rcv power off  event");
 #endif
                 break;
 
@@ -1154,13 +1176,28 @@ static void *httpuploader_main(void)
             case HTTP_UPLOADER_MSG_1S_TMO:
                 {
                     QEvt e;
-					
 #ifdef FOTON_ZONED_DATA                    
                     static char sbuf[512 * 1024];
                     unsigned int sbufLen;
                     static unsigned long long lastSentTime;
                     unsigned int criticalCnt;
 #endif
+                    if(!ft_getRegState())
+                    {
+                        break;
+                    }
+                    
+                    // wait till time synced
+                    if(!dev_is_time_syn())
+                    {
+                        break;
+                    }
+
+                    if(g_zd_sleep)
+                    {
+                        break;
+                    }
+                    
                     e.sig = USR_EVT_1S_TMO;
                     QHsm_dispatch_((QHsm *)&uploader, &e);
 
@@ -1230,7 +1267,7 @@ static void *httpuploader_main(void)
                 {
                     QEvt e;
                     memcpy(&e, &msgdata.evt, sizeof(QEvt));
-                    log_o(LOG_HTTPUP, "evt: %d", e.sig);
+                    log_i(LOG_HTTPUP, "evt: %d", e.sig);
                     QHsm_dispatch_((QHsm *)&uploader, &e);
                 }
                 break;
@@ -1239,7 +1276,14 @@ static void *httpuploader_main(void)
                 pwdg_feed(MPU_MID_HTTP_UPLODER);
                 break;
         }
-        
+
+        #if _FOTON_CANACQ_FUNC_ENABLE
+        if(ft_getRegState())
+        {
+            ft_canacq_postCanData( );
+        }
+        #endif
+
         usleep(500);
     }
 
@@ -1458,7 +1502,7 @@ static int zd_options(int argc, const const char **argv)
 #define STOP_DAY0  (0x12)
 #define START_DAY1 (0x13)
 #define STOP_DAY1  (0x13)
-
+unsigned char fda_chunk_dbg;
 static int fda_cmd(int argc, const const char **argv)
 {
     unsigned int type = 0;
@@ -1520,6 +1564,26 @@ static int fda_cmd(int argc, const const char **argv)
         }
         break;
 
+        case 3:
+        {
+            //unsigned char url[256 + 1];
+    
+            if (argc != 2)
+            {
+                shellprintf(" usage: fdacmd <type> <para>\r\n");
+                return -1;
+            }
+            unsigned int dbg = 0;
+            if (sscanf(argv[1], "%u", &dbg) != 1)
+            {
+                shellprintf(" usage: fdacmd <type> <para>\r\n");
+                return -1;
+            }
+            fda_chunk_dbg = dbg;
+            shellprintf(" fda_chunk_dbg %u\r\n", fda_chunk_dbg);
+        }
+        break;
+        
         default:
         break;
     }

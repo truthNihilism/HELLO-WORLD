@@ -10,6 +10,34 @@
 unsigned int UDS_GetDTCSetting(void);
 static unsigned char uds_diag_item_buf[DIAG_ITEM_BUF_LEN];
 
+static pthread_mutex_t uds_dtc_mutex;
+static unsigned char dtc_currnet_status[DIAG_ITEM_NUM];
+
+int flt_sync_dtc_init(void)
+{
+	pthread_mutex_init(&uds_dtc_mutex, NULL);
+    return 0;
+}
+
+int flt_sync_dtc(unsigned char* fault_buf)
+{
+	memset(fault_buf, 0, 26);
+	pthread_mutex_lock(&uds_dtc_mutex);
+	memcpy(fault_buf, dtc_currnet_status, sizeof(dtc_currnet_status));
+	pthread_mutex_unlock(&uds_dtc_mutex);
+	return 0;
+}
+
+void flt_update_current_dtc(DIAG_DEF_ITEM_ID id, unsigned char result)
+{
+	if(dtc_currnet_status[id] != result)
+	{
+		pthread_mutex_lock(&uds_dtc_mutex);
+		dtc_currnet_status[id] = result;
+		pthread_mutex_unlock(&uds_dtc_mutex);
+	}
+}
+
 /**********************************************************************
 function:     uds_diag_para_check
 description:  check whether the para is right
@@ -195,6 +223,7 @@ return:       none
 void uds_diag_one_device(DIAG_DEF_ITEM_ID id)
 {
     unsigned char diag_ret;
+    static unsigned int clean_cnt[25] = {0};
 
     if ((DIAG_ITEM_NUM <= id) || (NULL == diag_table[id].fun))
     {
@@ -208,12 +237,28 @@ void uds_diag_one_device(DIAG_DEF_ITEM_ID id)
     if (!diag_ret)
     {
         diag_table[id].counter = 0;
+        flt_update_current_dtc(id, 0);
+
+        //add pki
+        if(id != FT_ITEM_DIAG_PKI_SDK_SELF_CHECK_FAULT)
+        {
+            //log_o(LOG_UDS,"id:%d   cnt:%d   thsd:%d",id,clean_cnt[id],diag_table[id].thsd);
+            clean_cnt[id]++;
+            if( clean_cnt[id] > (diag_table[id].thsd * 30) ) //TBOX自身故障 超过三个周期无故障，清除冻结帧
+            {
+                clean_cnt[id] = 0;
+                *(diag_table[id].confirmed) = 0;
+            }
+        }
+        //add pki end
+
     }
     else
     {
         if (diag_table[id].counter < diag_table[id].thsd)
         {
             diag_table[id].counter++;
+            flt_update_current_dtc(id, 0);
         }
         else
         {
@@ -223,6 +268,7 @@ void uds_diag_one_device(DIAG_DEF_ITEM_ID id)
                 *(diag_table[id].confirmed) = 1;
                 uds_diag_gen_freeze(id);
             }
+            flt_update_current_dtc(id, 1);
         }
     }
 }
@@ -510,7 +556,7 @@ int uds_diag_set_did_value(unsigned short did, unsigned char *value, unsigned in
 
 /**************************************************************************
 function:     uds_diag_get_freeze
-description:  get the freeze information、len、and num
+description:  get the freeze information,len,and num
 input:        DIAG_DEF_ITEM_ID id,
 output:       unsigned char *freeze,
               unsigned int *len,

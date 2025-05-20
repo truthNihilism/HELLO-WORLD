@@ -82,39 +82,6 @@ uint8_t *get_date_yymmdd(char *buf, uint8_t mode, uint8_t *hex2bcd)
     return (uint8_t *)hex2bcd;
 }
 
-/*
-char *get_uds_sw_ver(UDS_DID_VER* sw, char *data, uint8_t* hex2bcd)
-{
-    char mcu_ver[64] = {0};
-    char mpu_ver[64] = {0};
-
-    upg_get_mcu_run_ver((void *)&mcu_ver, sizeof(mcu_ver));
-    upg_get_app_ver((void *)&mpu_ver, sizeof(mpu_ver));
-
-    if (strlen(mcu_ver) == 0)
-    {
-        return NULL_PTR;
-    }
-
-    if (strchr((void *)mpu_ver, '[') == NULL || strchr((void *)mcu_ver, '[') == NULL)
-    {
-        return NULL_PTR;
-    }
-
-    memcpy((void *) & (sw->item), "H4", sizeof(sw->item));
-    memcpy((void *) & (sw->hswid), "SW", sizeof(sw->hswid));
-    sw->stage = 'A';
-
-    memcpy((void *) & (sw->ver[0]), (strchr((void *)mpu_ver, '[') - 2), 2);
-    memcpy((void *) & (sw->ver[2]), (strchr((void *)mcu_ver, '[') - 1), 1);
-
-    get_date_yymmdd(data, 1, hex2bcd);
-
-    memcpy((void *) & (sw->data), (void *)&data[2], 6);
-
-    return (char *)sw;
-}
-*/
 
 char *get_uds_sw_ver(UDS_DID_VER *sw)
 {

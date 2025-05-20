@@ -300,13 +300,13 @@ static int inx_file_create(void)
                  "%s/%04d%02d%02d_%02d%02d%02d(%u_%d).inx", DSU_INX_FILE_PATH,
                  inx_file.c_time.year, inx_file.c_time.mon, inx_file.c_time.mday,
                  inx_file.c_time.hour, inx_file.c_time.min, inx_file.c_time.sec,
-                 dev_get_reboot_cnt() % DSU_TBOX_REBOOT_CNT_MAX, rebootIndex++);
+                 dev_get_reboot_cnt() % DSU_TBOX_REBOOT_CNT_MAX, (int)rebootIndex++);
         log_i(LOG_DSU, "Create %s!", inx_file.name);
     }
     else
     {
         snprintf(inx_file.name, sizeof(inx_file.name), "%s/GpsUnfix(%u_%d).inx",
-                 DSU_INX_FILE_PATH, dev_get_reboot_cnt() % DSU_TBOX_REBOOT_CNT_MAX, rebootIndex++);
+                 DSU_INX_FILE_PATH, dev_get_reboot_cnt() % DSU_TBOX_REBOOT_CNT_MAX, (int)rebootIndex++);
         log_i(LOG_DSU, "Create %s!", inx_file.name);
     }
 
@@ -448,7 +448,7 @@ static int inx_file_create(void)
 
 static int inx_file_write(void)
 {
-    int ret;
+    int ret = 0;
     unsigned char idx;
     unsigned int *len;
     unsigned char *ptr;
@@ -546,7 +546,8 @@ void inx_ch_init(void)
     const dbc_sig_t *sig = NULL;
 
     canlist_cnt = 0;
-    memset(&CanList[0], 0, sizeof(CanList) / sizeof(CanList[0]));
+    i = sizeof(CanList) / sizeof(CanList[0]);
+    memset(&CanList[0], 0, i);
 
     total = MIN(INX_CH_CAN_CNT, dbc_get_signal_cnt());
 

@@ -16,6 +16,7 @@
 #include "timer.h"
 #include "file.h"
 #include "fota_log.h"
+#include "dev_api.h"
 
 #define FOTA_LOG_FILE_NAME                     TBOX_DIR_LOG "intest_fota_log_file.log"
 #define FOTA_LOG_FILE_SZ_MAX                   (1024 * 1024 * 20)
@@ -52,6 +53,12 @@ static int fota_log_file_offset_read(uint32_t *offset)
     FILE *fp;
     uint32_t dat = 0;
 
+    if (DIAG_EMMC_OK != get_emmc_status())
+    {
+        *offset = 0;
+        return -1; //formatting
+    }
+
     if ((fp = fopen(FOTA_LOG_FILE_OFFSET_NAME, "a+")))
     {
         ret = fread(&dat, sizeof(dat), 1, fp);
@@ -77,6 +84,11 @@ static int fota_log_file_offset_save(uint32_t offset)
 {
     int ret = -1;
     FILE *fp;
+
+    if (DIAG_EMMC_OK != get_emmc_status())
+    {
+        return -1; //formatting
+    }
 
     if ((fp = fopen(FOTA_LOG_FILE_OFFSET_NAME, "w+")))
     {
@@ -179,14 +191,18 @@ static int fota_log_file_offset_get(uint32_t *fileoffset)
 
 static void fota_log_flush(char *log_str)
 {
+    if (NULL == log_str)
+    {
+        return;
+    }
     int ret = -1;
     FILE *fp = NULL;
     int len = strlen(log_str);
     uint32_t offset = 0;
 
-    if (NULL == log_str)
+    if (DIAG_EMMC_OK != get_emmc_status())
     {
-        return;
+        return ; //formatting
     }
 
     fota_log_loop_lock();

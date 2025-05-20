@@ -126,7 +126,7 @@ void pm_mcu_wakeup(void)
     st_set(ST_ITEM_APP_SLEEP, &app_status, sizeof(app_status));
 
     /*power on 1.8V*/
-    gpio_set_level(GPIO_EN5_CTRL, PINLEVEL_HIGH);
+    //gpio_set_level(GPIO_EN5_CTRL, PINLEVEL_HIGH);
 }
 
 /****************************************************************
@@ -145,7 +145,7 @@ void pm_ring_wakeup(void)
 	    pm_notify_moudle(PM_MSG_RUNNING);
 
 	    /*power on 1.8V*/
-	    gpio_set_level(GPIO_EN5_CTRL, PINLEVEL_HIGH);
+	    //gpio_set_level(GPIO_EN5_CTRL, PINLEVEL_HIGH);
 	    pm_wakeup_high();
 
 	}
@@ -334,6 +334,7 @@ void pm_st_s1e3(void)
         {
             unsigned int time = 0, len;
             pm_set_state(PM_ST_SLEEP);
+            dev_diag_stop();
             log_o(LOG_PM, "-----------------going to sleep----------------");
             fflush(stdout);
             len = sizeof(time);
@@ -392,6 +393,7 @@ void pm_st_s2e3(void)
     {
         if ((1 == pm_is_sleep_ready(PM_MSG_OFF)) && (0 == pm_ring_status))
         {
+            dev_diag_stop();
             log_o(LOG_PM, "-----------------going to power off------------------");
             Ql_Powerdown(0);
             //system("halt");
@@ -470,7 +472,7 @@ void pm_st_s4e3(void)
         return ;
     }
 
-    sock_enable = socks_recv_check();
+    sock_enable = sock_recv_check();
 
     if (sock_enable >= 0)
     {
@@ -490,7 +492,7 @@ return:       none
 void pm_st_s5e3(void)
 {
     static int cnt = 0;
-
+#if FOTON_FIRMWARE_INTB
     if ((1 == pm_is_sleep_ready(PM_MSG_OFF)) || (cnt > 5))
     {
         log_o(LOG_PM, "-----------------kill app and wait to restart it-----------------");
@@ -500,6 +502,16 @@ void pm_st_s5e3(void)
     {
         cnt++;
     }
+#elif FOTON_FIRMWARE_AMT
+    if ((1 == pm_is_sleep_ready(PM_MSG_OFF)) || (cnt > 5))
+    {
+        log_o(LOG_PM, "-----------------kill app and wait to restart it-----------------");
+        
+		if(cnt > 100)exit(0);
+		else system("pkill -9 tbox_app.bin");
+    }
+    cnt++;
+#endif
 }
 
 /****************************************************************
@@ -512,16 +524,30 @@ return:       none
 void pm_st_s6e3(void)
 {
     static int cnt = 0;
+    int ret = 0;
 
     if ((1 == pm_is_sleep_ready(PM_MSG_OFF)) || (cnt > 5))
     {
         log_o(LOG_PM, "-----------------going to restart 4G------------------");
-        Ql_Powerdown(0);
+
+        if(cnt == 6)
+        {
+            log_o(LOG_PM, " Ql_Powerdown(0) ");
+            Ql_Powerdown(0);
+        }
+
+        if(cnt > 30)
+        {
+            log_o(LOG_PM, " rebooting ");
+            ret = system("reboot");
+            if (ret < 0)
+            {
+                log_e(LOG_NM, "ds_system_call failed,ret:%x08x", ret);
+            }
+        }
     }
-    else
-    {
-        cnt++;
-    }
+
+    cnt++;
 }
 
 /****************************************************************
@@ -587,6 +613,13 @@ void pm_st_s7e3(void)
             {
                 log_e(LOG_APPL, "remove upgrade dir failed, path:%s, ret:0x%08x",
                       COM_APP_UPG_DIR, ret);
+            }
+            
+            ret = dir_remove_path(COM_APP_UPG_FW_ALL_DIR);
+            if (ret != 0)
+            {
+                log_e(LOG_APPL, "remove upgrade dir failed, path:%s, ret:0x%08x",
+                      COM_APP_UPG_FW_ALL_DIR, ret);
             }
 
             log_o(LOG_PM, "-----------------stop fota update------------------");

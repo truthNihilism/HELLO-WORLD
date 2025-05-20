@@ -310,7 +310,7 @@ int ft_uds_did_get_sw_version(unsigned char *did, unsigned int len)
     length = 17;
 
     memset(did, 0, length);
-//    get_uds_sw_ver((UDS_DID_VER *) did);
+    //get_uds_sw_ver((UDS_DID_VER *) did);
     char ft_sw_ver[17];
     int ret = 0;
 

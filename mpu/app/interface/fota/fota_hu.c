@@ -41,9 +41,10 @@
 #include "fota_log.h"
 #include "file.h"
 #include "fota_upgst_dat.h"
+#include "dev.h"
 
 int wait_hmi_flag = 0;
-long long statr_send_hmi = 0xffffffffffffffff;
+unsigned long long statr_send_hmi = 0xffffffffffffffff;
 static unsigned char last_fota_status_can_manager = 0;
 
 typedef struct
@@ -90,6 +91,7 @@ char *fota_st_str[] = {
     "PRECONDITON_CHECK_SUCCESS",
 	"PRECONDITON_CHECK_FAIL",
 	"PRECONDITON_CHECK_AGAIN",
+    "UPGRADE_CONTINUE",
 	"UPGRADE_START",
 	"UPGRADE_SUCCESS",
 	"ROLLBACK_SUCCESS",
@@ -131,13 +133,45 @@ void fota_hmi_can_st_last_reset(void)
 void hu_fota_start_upgrade(void)
 {
     fota_info("123");
+	fota_upg_task_taskst_set(FOTA_TASKST_CHK_PRECOND, 0);
     fota_request_low_precondition(FOTA_REQ_FILE, fota_upg_cb);
 }
 
 void task_finish_report(void)
 {
-    fota_upgst_rpt_task_end();
     fota_info("task finish report!");
+    fota_upgst_rpt_task_end();
+}
+
+int fota_can_cansend(unsigned char *can_data, int port, unsigned int id, unsigned int times, int val)
+{
+	typedef struct
+	   {
+		   unsigned char rtype; /* see also CAN_REPORT_TYPE */
+		   unsigned char ftype; /* see also CAN_FRAME_TYPE */
+		   unsigned char port;
+		   unsigned char dlc;
+		   unsigned int id;
+		   unsigned char data[8];
+		   unsigned int val;
+		   unsigned int times;
+	   } CAN_REPORT_CFG;
+	
+	static	CAN_REPORT_CFG cfg;
+
+    memset(&cfg, 0, sizeof(cfg));
+
+    cfg.ftype = id > 0x7DF ? 1 : 0;
+    cfg.rtype = 1;
+    cfg.port = port;
+    cfg.dlc = 8;
+    cfg.id = id;
+    cfg.times = times;
+    cfg.val = val;
+    memcpy(cfg.data,can_data , sizeof(cfg.data));
+
+    return scom_tl_send_frame(SCOM_TL_CMD_CAN_SEND_CFG, SCOM_TL_SINGLE_FRAME, 0,
+                              (unsigned char *) &cfg, sizeof(cfg));
 }
 
 int fota_can_cansend_ic(unsigned char *can_data, unsigned int times, int val)
@@ -155,11 +189,18 @@ int fota_can_cansend_ic(unsigned char *can_data, unsigned int times, int val)
     } CAN_REPORT_CFG;
     static CAN_REPORT_CFG cfg;
     memset(&cfg, 0, sizeof(cfg));
-    cfg.ftype = fota_vehi_type == 0 ? 1 : 0;
+    cfg.ftype = (fota_vehi_type == 0x00 || fota_vehi_type == 0x03) ? 1 : 0;
     cfg.rtype = 1;
-    cfg.port = 1;
+    if (dev_get_part_no() == L179400000092)
+    {
+        cfg.port = 1;
+    }
+    else
+    {
+        cfg.port = (fota_vehi_type == 0x00 || fota_vehi_type == 0x03) ? 1 : 0;
+    }
     cfg.dlc = 8;
-    cfg.id = fota_vehi_type == 0 ? HMI_TBOX_OTA_ID_M4 : HMI_TBOX_OTA_ID_K1V1;
+    cfg.id = (fota_vehi_type == 0x00 || fota_vehi_type == 0x03) ? HMI_TBOX_OTA_ID_M4 : HMI_TBOX_OTA_ID_K1V1;
     cfg.times = times;
     cfg.val = val;
     memcpy(cfg.data, can_data, sizeof(cfg.data));
@@ -174,6 +215,8 @@ int fota_can_manager_send(void)
     int fota_upg_percent = 0;
     unsigned char i = 0, j = 0;
     int Timescale = 0;
+    static uint64_t time_tick = 0;
+
     {
         static uint64_t tick = 0;
         if (last_fota_status_can_manager != fota_status_can_manager)
@@ -222,20 +265,24 @@ int fota_can_manager_send(void)
         last_fota_status_can_manager = FOTA_STATUS_REQ;
         break;
     case FOTA_STATUS_REQ_WAIT_RSP:
-
-        fota_info("wait hmi rsp! flag %d", wait_hmi_flag);
-        if (get_hmi_rsp != 1)
+        if (tm_get_systick() >= time_tick + 1000)
         {
-            otamsg.ota_ui_type = fota_ota_ui_type;
-            fota_can_cansend_ic(otamsg.data, 1, 200);
-            fota_info("cgw_upg_time:%d, cgw_percent:%d, fota_ota_ui_type:%d", cgw_upg_time, cgw_percent, fota_ota_ui_type);
-            fota_info("get hmi rsp flag %d", get_hmi_rsp);
+            time_tick = tm_get_systick();
+            fota_info("wait hmi rsp! flag %d", wait_hmi_flag);
+            if (get_hmi_rsp != 1)
+            {
+                otamsg.ota_cmd = 1;
+                otamsg.ota_ui_type = fota_ota_ui_type;
+                fota_can_cansend_ic(otamsg.data, 1, 200);
+                fota_info("cgw_upg_time:%d, cgw_percent:%d, fota_ota_ui_type:%d", cgw_upg_time, cgw_percent, fota_ota_ui_type);
+                fota_info("get hmi rsp flag %d", get_hmi_rsp);
+            }
+            if (last_fota_status_can_manager != FOTA_STATUS_REQ_WAIT_RSP)
+            {
+                ;
+            }
+            last_fota_status_can_manager = FOTA_STATUS_REQ_WAIT_RSP;
         }
-        if (last_fota_status_can_manager != FOTA_STATUS_REQ_WAIT_RSP)
-        {
-            ;
-        }
-        last_fota_status_can_manager = FOTA_STATUS_REQ_WAIT_RSP;
         break;
     case FOTA_STATUS_REQ_ACK:
 
@@ -249,6 +296,8 @@ int fota_can_manager_send(void)
     case FOTA_STATUS_REQ_NACK:
         if (last_fota_status_can_manager != FOTA_STATUS_REQ_NACK)
         {
+            otamsg.ota_cmd = 0;
+            fota_can_cansend_ic(otamsg.data, 1, 200);
             fota_status_can_manager = FOTA_STATUS_IDLE;
         }
         last_fota_status_can_manager = FOTA_STATUS_REQ_NACK;
@@ -283,10 +332,9 @@ int fota_can_manager_send(void)
                 otamsg.ota_cond_engspd = 3;
                 otamsg.ota_ui_type = fota_ota_ui_type;
                 otamsg.ota_cond_batvol = 1;
-                sleep(1);
                 fota_can_cansend_ic(otamsg.data, 1, 200);
+                sleep(1);
             }
-            sleep(1);
             ecu_percent = 0;
             ecu_load_size = 0;
             fota_upg_prog_reset();
@@ -301,8 +349,8 @@ int fota_can_manager_send(void)
         otamsg.ota_cond_ig = 1;
         otamsg.ota_cond_spd = 1;
         otamsg.ota_cond_gear = 1;
-        otamsg.ota_cond_hv = 1;
-        otamsg.ota_cond_chrg = 1;
+        otamsg.ota_cond_hv = 0;
+        otamsg.ota_cond_chrg = 0;
         otamsg.ota_cond_hdbrk = 1;
         otamsg.ota_cond_engspd = 3;
         otamsg.ota_ui_type = fota_ota_ui_type;
@@ -342,12 +390,12 @@ int fota_can_manager_send(void)
                     else if (fota_precondition_info[i].u8Number == 3)
                     {
                         //high volt
-                        otamsg.ota_cond_hv = 0;
+                        otamsg.ota_cond_hv = 1;
                     }
                     else if (fota_precondition_info[i].u8Number == 4)
                     {
                         //charge
-                        otamsg.ota_cond_chrg = 0;
+                        otamsg.ota_cond_chrg = 1;
                     }
                     else if (fota_precondition_info[i].u8Number == 5)
                     {
@@ -373,8 +421,8 @@ int fota_can_manager_send(void)
             }
             for (j = 0; j < 3; j++)
             {
-                sleep(1);
                 fota_can_cansend_ic(otamsg.data, 1, 200);
+                sleep(1);
             }
             fota_status_can_manager = FOTA_STATUS_PRECONDITON_CHECK;
         }
@@ -387,59 +435,72 @@ int fota_can_manager_send(void)
         }
         last_fota_status_can_manager = FOTA_STATUS_PRECONDITON_CHECK_AGAIN;
         break;
+    case FOTA_STATUS_UPGRADE_CONTINUE:
+        if (last_fota_status_can_manager != FOTA_STATUS_UPGRADE_CONTINUE)
+        {
+            ecu_percent = 60;
+            fota_upg_cb(FOTA_EVENT_PROCESS, 60);
+            fota_request_again(FOTA_REQ_FILE, fota_upg_cb);
+            fota_status_can_manager = FOTA_STATUS_UPGRADE_START;
+        }
+        last_fota_status_can_manager = FOTA_STATUS_UPGRADE_CONTINUE;
+        break;
     case FOTA_STATUS_UPGRADE_START:
-#if 1
-        //if((fota_report_bar_cnt-1) % 1 == 0)
-        if (!hmi_install_cgw_flag)
+        if (tm_get_systick() >= time_tick + 1000)
         {
-            fota_upg_percent = fota_upg_prog();
-            if ((fota_upg_percent > 100) || (fota_upg_percent < 0))
+            time_tick = tm_get_systick();
+            // if((fota_report_bar_cnt-1) % 1 == 0)
+            if (!hmi_install_cgw_flag)
             {
-                fota_upg_percent = 100;
-            }
-#if 0
-				if(ota_current_upg_ecu_number != 0)
-				{
-						prograss = 100/ota_current_upg_ecu_number;	
-				}
-#endif
-            fota_upgst_set_prog(ecu_percent, fota_upg_percent);
-            fota_info("total pragrass = %d, total_upgtime = %d", fota_upg_percent, total_upgtime);
-            fota_info("ecu_percent = %d", ecu_percent);
-            otamsg.ota_prog_bar = fota_upg_percent;
-            otamsg.ota_ui_type = fota_ota_ui_type;
-            fota_can_cansend_ic(otamsg.data, 1, 200);
-            fota_report_bar_cnt = 1;
-        }
-        else
-        {
-            if (hmi_send_cgw_prog_flag)
-            {
-                int i;
-                fota_info("total_upgtime:%d cgw_upg_time:%d, cgw_percent:%d", total_upgtime, cgw_upg_time, cgw_percent);
-                if (cgw_upg_time && cgw_percent)
+                fota_upg_percent = fota_upg_prog();
+                if ((fota_upg_percent > 100) || (fota_upg_percent < 0))
                 {
-                    fota_upg_percent = fota_upg_prog();
-                    if ((fota_upg_percent > 100) || (fota_upg_percent < 0))
-                    {
-                        fota_upg_percent = 100;
-                    }
-                    Timescale = (cgw_upg_time * 60) / cgw_percent;
-                    otamsg.ota_prog_bar = fota_upg_percent;
-                    otamsg.ota_ui_type = fota_ota_ui_type;
-                    fota_info("Timescale:%d", Timescale);
-                    for (i = 0; i < 3; i++)
-                    {
-                        sleep(1);
-                        fota_can_cansend_ic(otamsg.data, 1, 200);
-                    }
+                    fota_upg_percent = 100;
                 }
-                hmi_send_cgw_prog_flag = 0;
-            }
-        }
-        //fota_report_bar_cnt++;
+#if 0
+                if (ota_current_upg_ecu_number != 0)
+                {
+                    prograss = 100 / ota_current_upg_ecu_number;
+                }
 #endif
-        last_fota_status_can_manager = FOTA_STATUS_UPGRADE_START;
+                fota_upgst_set_prog(ecu_percent, fota_upg_percent);
+                fota_info("total pragrass = %d, total_upgtime = %d", fota_upg_percent, total_upgtime);
+                fota_info("ecu_percent = %d, fota_upg_percent=%d", ecu_percent, fota_upg_percent);
+                otamsg.ota_prog_bar = fota_upg_percent;
+                otamsg.ota_ui_type = fota_ota_ui_type;
+                otamsg.ota_st = 3;
+                fota_can_cansend_ic(otamsg.data, 1, 200);
+                fota_report_bar_cnt = 1;
+            }
+            else
+            {
+                if (hmi_send_cgw_prog_flag)
+                {
+                    int i;
+                    fota_info("total_upgtime:%d cgw_upg_time:%d, cgw_percent:%d", total_upgtime, cgw_upg_time, cgw_percent);
+                    if (cgw_upg_time && cgw_percent)
+                    {
+                        fota_upg_percent = fota_upg_prog();
+                        if ((fota_upg_percent > 100) || (fota_upg_percent < 0))
+                        {
+                            fota_upg_percent = 100;
+                        }
+                        Timescale = (cgw_upg_time * 60) / cgw_percent;
+                        otamsg.ota_prog_bar = fota_upg_percent;
+                        otamsg.ota_ui_type = fota_ota_ui_type;
+                        fota_info("Timescale:%d", Timescale);
+                        for (i = 0; i < 3; i++)
+                        {
+                            fota_can_cansend_ic(otamsg.data, 1, 200);
+                            sleep(1);
+                        }
+                    }
+                    // hmi_send_cgw_prog_flag = 0;
+                }
+            }
+            // fota_report_bar_cnt++;
+            last_fota_status_can_manager = FOTA_STATUS_UPGRADE_START;
+        }
         break;
     case FOTA_STATUS_UPGRADE_SUCCESS:
         if (last_fota_status_can_manager != FOTA_STATUS_UPGRADE_SUCCESS)
@@ -449,10 +510,10 @@ int fota_can_manager_send(void)
             fota_can_cansend_ic(otamsg.data, 3, 200);
         }
         sleep(1);
-        fota_info("upg sucess report!");
+        fota_info("upg success report!");
         last_fota_status_can_manager = FOTA_STATUS_UPGRADE_SUCCESS;
         fota_upgst_rpt_upg_suc();
-        fota_info("upg sucess report! 1");
+        fota_info("upg success report! 1");
         task_finish_report();
         task_file_delete();
         fota_status_can_manager = FOTA_STATUS_IDLE;
@@ -473,6 +534,7 @@ int fota_can_manager_send(void)
         //In this case, the task cannot be finished and a major loop needs to be executed.
         fota_upg_task_upgcnt_add(1);
         fota_info("the roll back flag :%d", fota_upg_task_upgcnt_get());
+        fota_upg_task_taskst_set(FOTA_TASKST_WAIT_AUTH, 1);
         if (fota_upg_task_upgcnt_get() >= 4)
         {
             task_finish_report();
@@ -488,10 +550,10 @@ int fota_can_manager_send(void)
             fota_can_cansend_ic(otamsg.data, 0, 200);
         }
         sleep(1);
-        fota_info("roll back sucess report!");
+        fota_info("roll back success report!");
         last_fota_status_can_manager = FOTA_STATUS_ROLLBACK_SUCCESS;
         fota_upgst_rpt_roll_suc();
-        fota_info("roll back sucess report! 1");
+        fota_info("roll back success report! 1");
         task_finish_report();
         task_file_delete();
         fota_status_can_manager = FOTA_STATUS_IDLE;
@@ -510,6 +572,7 @@ int fota_can_manager_send(void)
         fota_info("roll back fail report! 1");
         fota_upg_task_upgcnt_add(1);
         fota_info("the roll back flag :%d", fota_upg_task_upgcnt_get());
+        fota_upg_task_taskst_set(FOTA_TASKST_WAIT_AUTH, 1);
         if (fota_upg_task_upgcnt_get() >= 4)
         {
             task_finish_report();
@@ -519,8 +582,8 @@ int fota_can_manager_send(void)
         break;
     case FOTA_STATUS_QUERY_FEEDBACK:
     {
-        if (last_fota_status_can_manager != FOTA_STATUS_QUERY_FEEDBACK)
-        {
+        // if (last_fota_status_can_manager != FOTA_STATUS_QUERY_FEEDBACK)
+        // {
             if (file_exists(FOTA_REQ_FILE)) // exist task
             {
                 otamsg.ota_cmd = 1;
@@ -537,7 +600,7 @@ int fota_can_manager_send(void)
                 fota_can_cansend_ic(otamsg.data, 0, 200);
                 fota_status_can_manager = FOTA_STATUS_IDLE;
             }
-        }
+        // }
         last_fota_status_can_manager = FOTA_STATUS_QUERY_FEEDBACK;
     }
     break;
@@ -555,7 +618,7 @@ static void *fota_hu_main(void)
     {
         fota_can_manager_send();
 
-        usleep(1000 * 1000);
+        usleep(200 * 1000);
     }
     return NULL;
 }

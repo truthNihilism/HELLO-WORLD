@@ -42,4 +42,10 @@ extern void gb_0_data_set_intv(uint16_t intv);
 extern int gb_0_data_get_intv(void);
 extern void gb_0_data_set_pendflag(int flag);
 
+extern int gb_link0_get_login_allow();
+extern void gb_link0_set_login_allow(int value);
+extern int gb_link0_get_sleep_allow();
+extern void gb_link0_set_sleep_allow(int value);
+
+extern int link0_cache_save_all(void);
 #endif

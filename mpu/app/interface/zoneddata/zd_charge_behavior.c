@@ -53,6 +53,27 @@ static unsigned int signal_on_time(ZONEDDATA * zd)
     return 0;
 }
 
+static double average_heat_temp(ZONEDDATA * zd)
+{
+    CHARGE_BEHAVIOR * sub = (CHARGE_BEHAVIOR *)zd->part;
+    unsigned int arrayCnt = (sizeof(subobj.heatTemp) / sizeof(double));
+    
+    if(sub->curSum == arrayCnt)
+    {
+        double tempsum = 0;
+        int ii = 0;
+        
+        for(; ii < arrayCnt; ii++)
+        {
+            tempsum += sub->heatTemp[ii];
+        }
+
+        return tempsum / arrayCnt;
+    }
+
+    return 0;
+}
+
 static void start_charge_behavior(ZONEDDATA * zd, VEHIWORK_STATE state)
 {
     CHARGE_BEHAVIOR * sub = (CHARGE_BEHAVIOR *)zd->part;
@@ -86,7 +107,7 @@ static void start_charge_behavior(ZONEDDATA * zd, VEHIWORK_STATE state)
 
                 // record heat starting time
                 sub->heatStartTime = zd_get_timesec();
-                sub->heatStartTemp = zd_get_temp(0);
+                //sub->heatStartTemp = zd_get_temp(0);
             }
             else
             {
@@ -148,22 +169,23 @@ static void start_charge_behavior(ZONEDDATA * zd, VEHIWORK_STATE state)
     return;
 }
 
-#if 0
 static void save_para_after_chg(ZONEDDATA * zd)
 {
     CHARGE_BEHAVIOR * sub = (CHARGE_BEHAVIOR *)zd->part;
     double soc = zd_get_soc(0);
     double mileage = sub->startMileage;
-            
+    
     // save to a seperate file and save ending time, soc, location, mileage
-    zd_save_para((void *)&sub->stopUpTime, ZD_PARA_LASTCHG_ENDTIME);
     zd_save_para((void *)&soc,   ZD_PARA_LASTCHG_ENDSOC);
     zd_save_para((void *)&mileage, ZD_PARA_LASTCHG_MILEAGE);
     
-    if(zd_get_fixState() == RET_SUCCESS)
+    if(zd_get_fixState() == RET_SUCC)
     {
-        zd_save_para((void *)&zd_get_latitude(), ZD_PARA_LASTCHG_LAT);
-        zd_save_para((void *)&zd_get_longitude(), ZD_PARA_LASTCHG_LON);
+        int latitude = zd_get_latitude();
+        int longitude = zd_get_longitude();
+        
+        zd_save_para((void *)&latitude, ZD_PARA_LASTCHG_LAT);
+        zd_save_para((void *)&longitude, ZD_PARA_LASTCHG_LON);
     }
     else
     {
@@ -172,7 +194,6 @@ static void save_para_after_chg(ZONEDDATA * zd)
         zd_save_para((void *)&invpos, ZD_PARA_LASTCHG_LON);
     }
 }
-#endif
 
 static char * print_chgevt(ZONEDDATA * zd)
 {
@@ -196,11 +217,13 @@ static char * print_chgevt(ZONEDDATA * zd)
     char heatstm[32] = {0};
     char heatetm[32] = {0};
     char lchgetm[32] = {0};
+
+    char * overallstm = 0;
     
     if(sub->stopUpTime > sub->startUpTime)
     {
         if(sub->chgTime){
-            pRate = sub->chgsum * (100 * 60) / sub->chgTime;
+            pRate = sub->chgsum * (60) / sub->chgTime;
         }else{
             pRate = 0;
         }
@@ -210,14 +233,14 @@ static char * print_chgevt(ZONEDDATA * zd)
 
     if(sub->stopUpTime > sub->startUpTime)
     {
-        if(sub->chgTime){
-            heatRate = (int)((sub->heatStopTemp - sub->heatStartTemp) * (100 * 3600) / sub->chgTime + 0.5);
+        if(sub->heatTime && sub->tempSampled){
+            heatRate = (int)((sub->heatStopTemp - sub->heatStartTemp) * (3600) / sub->heatTime + 0.5);
         }else{
             heatRate = 0;
         }
     }
 
-    if(zd_get_fixState() == RET_SUCCESS)
+    if(zd_get_fixState() == RET_SUCC)
     {
         lat = zd_get_latitude();
         lon = zd_get_longitude();
@@ -240,20 +263,26 @@ static char * print_chgevt(ZONEDDATA * zd)
     strcpy(heatstm, zd_get_timestr(sub->heatStartTime));
     strcpy(heatetm, zd_get_timestr(sub->heatStopTime));
     strcpy(lchgetm, zd_get_timestr(lastStopTime));
+
+    overallstm = chgstm;
+    if(sub->heatStartTime)
+    {
+        overallstm = heatstm;
+    }
     
     // print to buffer
     memset(buf, 0, sizeof(buf));
-    sprintf(buf, "[{ \"type\":\"CHARGE_DONE\", \"chargeType\":%u, \"startSOC\":%u, \"startTime\":\"%s\", \"endTime\":\"%s\", \
+    sprintf(buf, "[{ \"type\":\"CHARGE_DONE\", \"trigTime\":\"%s\", \"chargeType\":%u, \"startSOC\":%u, \"startTime\":\"%s\", \"endTime\":\"%s\", \
 \"powerSum\":%u, \"powerRate\":%u, \"startTemp\":%u, \"maxTemp\":%u, \
 \"heatTemp\":%u, \"startHeat\":\"%s\", \"endHeat\":\"%s\", \"heatRate\":%d, \
 \"mileage\":%u, \"lng\":%d, \"lati\":%d, \"preETime\":\"%s\", \
 \"preSoc\":%u, \"preLong\":%d, \"preLati\":%d, \"preMil\":%u, \
 \"timeDiff\":%u }]", \
-                    sub->chgMode, (unsigned int)sub->startSOC, chgstm, chgetm, \
-                    (unsigned int)sub->chgsum,  powerRate, (unsigned int)sub->chgStartTemp, (unsigned int)sub->chgMaxTemp, \
-                    (unsigned int)sub->heatStartTemp, heatstm, heatetm, heatRate, \
-                    (unsigned int)sub->startMileage, lon, lat, lchgetm, \
-                    (unsigned int)lastSoc, lastLon, lastLat, (unsigned int)lastMileage, \
+                    overallstm, sub->chgMode, (unsigned int)sub->startSOC, chgstm, chgetm, \
+                    (unsigned int)sub->chgsum,  (unsigned int)powerRate, (unsigned int)sub->chgStartTemp + 30, (unsigned int)sub->chgMaxTemp + 30, \
+                    (unsigned int)sub->heatStartTemp + 30, heatstm, heatetm, heatRate, \
+                    (unsigned int)(sub->startMileage * 10), lon, lat, lchgetm, \
+                    (unsigned int)lastSoc, lastLon, lastLat, (unsigned int)(lastMileage * 10), \
                     tripTimeBetweenChg / 100);
     
     //  overwrite ending time, soc, location, mileage of last time by this time
@@ -271,6 +300,9 @@ static char * print_chgevt(ZONEDDATA * zd)
     zd_save_para((void *)&lat,     ZD_PARA_LASTCHG_LAT);
     zd_save_para((void *)&lon,     ZD_PARA_LASTCHG_LON);
 
+    tripTimeBetweenChg = 0;
+    zd_save_para((void *)&tripTimeBetweenChg, ZD_PARA_TRIPTIMEBC);
+
     return buf;
 }
 
@@ -282,11 +314,12 @@ static unsigned int stop_charge_behavior(ZONEDDATA * zd, VEHIWORK_STATE state)
     if(state == VEHICLE_READY)
     {
         zd_save_para((void *)&tripTimeBetweenChg, ZD_PARA_TRIPTIMEBC);
+        return 0;
     }
     
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "charge_behavior not started");
+        //log_e(LOG_ZONEDDATA, "charge_behavior not started");
         return 0;
     }
 
@@ -297,7 +330,7 @@ static unsigned int stop_charge_behavior(ZONEDDATA * zd, VEHIWORK_STATE state)
 
     if(!sub->heating && !sub->chgStopTime)
     {
-        sub->chgStopTime = zd_get_timesec();
+        sub->chgStopTime = zd_get_timesec() - 3;
     }
     
     if((state == VEHICLE_HEATING) && sub->heating == 1 && sub->cntdown)
@@ -317,7 +350,7 @@ static unsigned int stop_charge_behavior(ZONEDDATA * zd, VEHIWORK_STATE state)
             // delay all report to following CHARGING state
             log_o(LOG_ZONEDDATA, "charge_behavior report postponed");
             sub->postpone = 1;
-            sub->heatStopTemp = zd_get_temp(0);
+            sub->heatStopTemp = average_heat_temp(zd);
         }
         else if(nextState == VEHICLE_HEATING)
         {
@@ -332,11 +365,12 @@ static unsigned int stop_charge_behavior(ZONEDDATA * zd, VEHIWORK_STATE state)
             // generate an instant report since no CHARGING following
             log_o(LOG_ZONEDDATA, "charge_behavior generating instant report");
             sub->stopUpTime = zd_get_uptime();
-            sub->heatStopTemp = zd_get_temp(0);
+            sub->heatStopTemp = average_heat_temp(zd);
             
             if(sub->stopUpTime >= sub->startUpTime + 2 * 60 * 100)
             {
                 char * evt = print_chgevt(zd);
+                save_para_after_chg(zd);
                 zd->saveevt((unsigned char*)evt, strlen(evt));
                             
                 log_o(LOG_ZONEDDATA, "charge_behavior(h) stopped at(%u) with report generated", sub->stopUpTime);
@@ -352,9 +386,14 @@ static unsigned int stop_charge_behavior(ZONEDDATA * zd, VEHIWORK_STATE state)
     else
     {
         sub->stopUpTime = zd_get_uptime();
+        
+        if(zd_get_uptime() > 300)
+            sub->stopUpTime = zd_get_uptime() - 300;
+        
         if(sub->stopUpTime >= sub->startUpTime + 5 * 60 * 100)
         {
             char * evt = print_chgevt(zd);
+            save_para_after_chg(zd);
             zd->saveevt((unsigned char*)evt, strlen(evt));
             
             log_o(LOG_ZONEDDATA, "charge_behavior(hc) stopped at(%u) with report generated", sub->stopUpTime);
@@ -386,10 +425,43 @@ static void tick_charge_behavior(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned 
             double current = zd_get_current(&curtt);
             double temp = zd_get_temp(&temptt);
 
+            if(zd_get_uptime() < sub->startUpTime + 60 * 100){
+                if(!sub->chgMode){
+                    sub->chgMode = (unsigned int)zd_get_chgMode(0);
+                    if(sub->chgMode){
+                        if(sub->chgMode == 1){
+                            sub->chgMode = 2;
+                        }else if(sub->chgMode == 2){
+                            sub->chgMode = 1;
+                        }else{
+                            // do nothing
+                        }
+                    }
+                }
+
+                if(state == VEHICLE_CHARGING){
+                    if(!sub->chgStartTemp){
+                        sub->chgStartTemp = zd_get_temp(0);
+                        sub->chgMaxTemp = sub->chgStartTemp;
+                        lastChgStartTemp = sub->chgStartTemp;
+                    }
+                }
+            }
+            
             if(signal_on_time(zd))
             {
-                subobj.chgsum += voltage * current * 1.0f / (3.6 * 10000); /* J -> 0.01kwh   1kwh = 3.6 * 1000000 J*/            
+                if(current < 0)
+                {
+                    current = (-current);
+                    subobj.chgsum += voltage * current * 1.0f / (3600 * 10); /* J -> 0.01kwh   1kwh = 3.6 * 1000000 J*/
+                }
+                
                 subobj.chgTime++;
+                
+                if(state == VEHICLE_HEATING)
+                {
+                    subobj.heatTime++;
+                }
 
                 log_i(LOG_ZONEDDATA, "upt(%u) cupt(%u) chgsum(%f) chgTime(%f) vol(%f) cur(%f) temp(%f)", zd_get_uptime(), sub->curUpTime, subobj.chgsum, subobj.chgTime, voltage, current, temp);
 
@@ -398,6 +470,31 @@ static void tick_charge_behavior(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned 
                     if(temp > subobj.chgMaxTemp)
                     {
                         subobj.chgMaxTemp = temp;
+                    }
+                }
+                else
+                {
+                    unsigned int arrayCnt = (sizeof(subobj.heatTemp) / sizeof(double));
+
+                    if(subobj.curSum < arrayCnt)
+                    {
+                        unsigned int curIdx  = (subobj.curHead + subobj.curSum) % arrayCnt;
+                        
+                        subobj.heatTemp[curIdx] = temp;
+                        subobj.curSum++;
+                    }
+                    else
+                    {
+                        unsigned int curIdx   = subobj.curHead;
+                        
+                        subobj.heatTemp[curIdx] = temp;
+                        subobj.curHead = (subobj.curHead + 1) % arrayCnt;
+
+                        if(!sub->heatStartTemp)
+                        {
+                            sub->heatStartTemp = average_heat_temp(zd);
+                            sub->tempSampled = 1;
+                        }
                     }
                 }
                 

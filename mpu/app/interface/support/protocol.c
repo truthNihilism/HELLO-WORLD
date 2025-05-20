@@ -6,7 +6,7 @@
 #include <sys/times.h>
 #include "com_app_def.h"
 #include "init_038.h"
-#include "log.h"
+#include "log_038.h"
 #include "list_038.h"
 #include "can_api.h"
 #include "cfg_api.h"

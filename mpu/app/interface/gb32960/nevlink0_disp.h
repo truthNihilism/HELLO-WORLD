@@ -1,6 +1,7 @@
 #ifndef __GB32960_INFO_H__
 #define __GB32960_INFO_H__
 
+
 typedef struct
 {
     const char *name;

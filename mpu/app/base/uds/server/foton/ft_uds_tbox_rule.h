@@ -41,7 +41,6 @@ typedef struct DBC_NAME_STR
 }DBC_NAME_STR;
 #pragma pack(0)
  
-//char *get_uds_sw_ver(UDS_DID_VER* sw, char *data, uint8_t* hex2bcd);
 char *get_uds_sw_ver(UDS_DID_VER *sw);
 
 uint8_t *get_date_yymmdd(char *buf, uint8_t mode, uint8_t* hex2bcd);

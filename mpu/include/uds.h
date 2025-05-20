@@ -27,6 +27,8 @@ typedef enum
 	UDS_24V_POWER = 24,
 } UDS_POWER;
 
+int flt_sync_dtc(unsigned char* fault_buf);
+
 typedef enum
 {
     UDS_CLI_REQ_NONE = 0,
@@ -47,11 +49,12 @@ extern int uds_cli_rsrc_used_get(void);
 int uds_init(INIT_PHASE phase);
 void uds_hold_client(int en);
 int uds_run(void);
-int uds_set_client_ex(int port, int pid, int fid, int rid, void *cb);
+int uds_set_client_ex(int port, int pid, int fid, int rid, uint8_t FillValue, void *cb);
 int uds_set_client_clc(int port,void *cb);
 int uds_clr_client(void);
 int uds_client_request(int msg_id, int can_id, char *data, int len);
 uint32_t uds_data_request(UDS_T *uds, UDS_TL_ID msg_id, uint32_t can_id, uint8_t *pdu_data,
                           uint16_t pdu_dlc);
+unsigned int Uds_Get_Dtc_data(unsigned char* data);
 
 #endif

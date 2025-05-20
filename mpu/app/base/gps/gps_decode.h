@@ -17,6 +17,7 @@ int gps_decode_restore(void);
 void gps_acc_distance(int distance);
 void gps_save_distance(void);
 int gps_shell_init(void);
+extern void gps_update_snap_by_rmc(GPS_DATA *data);
 
 #endif
 

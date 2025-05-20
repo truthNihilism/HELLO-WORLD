@@ -17,8 +17,10 @@
 #include "gb32960_api.h"
 #include "nm_api.h"
 #include "sock_api.h"
+#include "../support/protocol.h"
 #include "pm_api.h"
 #include "at.h"
+#include "dev_api.h"
 
 #ifdef __GB32960_H__
     #error "include tainted"
@@ -107,10 +109,11 @@ static char       gb_iccid[21];
 static char       gb_battcode[64];
 static int        gb_allow_sleep;
 static uint8_t    nevlink0_enable;
+static int        gb_allow_login;/* 0:not allow login , 1:allow login*/
 
 static void gb_reset(gb_stat_t *state)
 {
-    socks_close(state->socket);
+    sock_close(state->socket);
     state->wait     = 0;
     state->online   = 0;
     state->retry    = 0;
@@ -152,7 +155,7 @@ static int gb_pack_head(int type, int dir, uint8_t *buf)
     return len;
 }
 
-static int gb_pack_report(uint8_t *buf, gb_pack_t *rpt)
+static int gb_pack_report(uint8_t *buf, gb_pack_t *rpt,int buf_len)
 {
     int len;
 
@@ -160,6 +163,10 @@ static int gb_pack_report(uint8_t *buf, gb_pack_t *rpt)
     /* data length */
     buf[len++] = rpt->len >> 8;
     buf[len++] = rpt->len;
+    if( (rpt->len +len) > buf_len || rpt->len <= 0 )
+    {
+        return -1;
+    }
     /* report data */
     memcpy(buf + len, rpt->data, rpt->len);
     len += rpt->len;
@@ -264,21 +271,22 @@ static int gb_handle_control(gb_stat_t *state, uint8_t *data, int len)
 
 static int gb_do_checksock(gb_stat_t *state)
 {
+
     if (!state->network || !nevlink0_enable || gb_addr.port == 0xffff || !gb_addr.url[0] || gb_allow_sleep)
     {
         return -1;
     }
 
-    if (socks_status(state->socket) == SOCK_STAT_CLOSED)
+    if (sock_status(state->socket) == SOCK_STAT_CLOSED)
     {
         static uint64_t time = 0;
 
-        if (!state->suspend && !gb_0_data_noreport() &&
+        if (!state->suspend &&
             (time == 0 || tm_get_time() - time > GB_SERVR_TIMEOUT))
         {
             log_i(LOG_NEVLINK0, "start to connect with server");
 
-            if (socks_open(NM_PUBLIC_NET,state->socket, gb_addr.url, gb_addr.port) != 0)
+            if (sock_open(NM_PUBLIC_NET,state->socket, gb_addr.url, gb_addr.port) != 0)
             {
                 log_i(LOG_NEVLINK0, "open socket failed, retry later");
             }
@@ -286,9 +294,9 @@ static int gb_do_checksock(gb_stat_t *state)
             time = tm_get_time();
         }
     }
-    else if (socks_status(state->socket) == SOCK_STAT_OPENED)
+    else if (sock_status(state->socket) == SOCK_STAT_OPENED)
     {
-        if (socks_error(state->socket) || socks_sync(state->socket))
+        if (sock_error(state->socket) || sock_sync(state->socket))
         {
             log_e(LOG_NEVLINK0, "socket error, reset protocol");
             gb_reset(state);
@@ -336,7 +344,7 @@ static int gb_do_wait(gb_stat_t *state)
             log_e(LOG_NEVLINK0, "logout time out, retry [%d]", state->retry);
 
             len = gb_pack_logout(buf);
-            res = socks_send(state->socket, buf, len, NULL);
+            res = sock_send(state->socket, buf, len, NULL);
             protocol_dump(LOG_NEVLINK0, DUMP_TITLE, buf, len, 1);
 
             if (res < 0)
@@ -374,7 +382,7 @@ static int gb_do_login(gb_stat_t *state)
         log_e(LOG_NEVLINK0, "start to log into server");
 
         len = gb_pack_login(buf);
-        res = socks_send(state->socket, buf, len, NULL);
+        res = sock_send(state->socket, buf, len, NULL);
         protocol_dump(LOG_NEVLINK0, DUMP_TITLE, buf, len, 1);
 
         if (res < 0)
@@ -410,7 +418,7 @@ static int gb_do_suspend(gb_stat_t *state)
 
 static int gb_do_logout(gb_stat_t *state)
 {
-    if (!state->can && gb_0_data_nosending())
+    if (gb_0_data_nosending() && (gb_link0_get_login_allow() == GB_NOT_ALLOW_LOGIN))
     {
         uint8_t buf[256];
         int len, res;
@@ -418,7 +426,7 @@ static int gb_do_logout(gb_stat_t *state)
         log_i(LOG_NEVLINK0, "start to log out from server");
 
         len = gb_pack_logout(buf);
-        res = socks_send(state->socket, buf, len, NULL);
+        res = sock_send(state->socket, buf, len, NULL);
         protocol_dump(LOG_NEVLINK0, DUMP_TITLE, buf, len, 1);
 
         if (res < 0)
@@ -449,14 +457,19 @@ static int gb_do_report(gb_stat_t *state)
     uint8_t buf[1280];
 
     if ((rpt = gb_0_data_get_pack()) != NULL &&
-        (sizeof(buf) + GB_SOCKET_RSVD) <= socks_bufsz(state->socket))
+        (sizeof(buf) + GB_SOCKET_RSVD) <= sock_bufsz(state->socket))
     {
         int len, res;
 
         log_i(LOG_NEVLINK0, "start to send report to server");
 
-        len = gb_pack_report(buf, rpt);
-        res = socks_send(state->socket, buf, len, gb_0_data_ack_pack);
+        len = gb_pack_report(buf, rpt,sizeof(buf));
+		if(len < 0)
+        {
+            log_e(LOG_NEVLINK0, "data len is illegal return Package");
+            return -1;
+        }
+        res = sock_send(state->socket, buf, len, gb_0_data_ack_pack);
         protocol_dump(LOG_NEVLINK0, DUMP_TITLE, buf, len, 1);
 
         if (res < 0)
@@ -544,7 +557,7 @@ static int gb_do_receive(gb_stat_t *state)
     int ret = 0, rlen;
     uint8_t rcvbuf[1024], *input = rcvbuf;
 
-    if ((rlen = socks_recv(state->socket, rcvbuf, sizeof(rcvbuf))) < 0)
+    if ((rlen = sock_recv(state->socket, rcvbuf, sizeof(rcvbuf))) < 0)
     {
         log_e(LOG_NEVLINK0, "socket recv error: %s", strerror(errno));
         log_e(LOG_NEVLINK0, "socket recv error, reset protocol");
@@ -684,6 +697,16 @@ static int gb_do_receive(gb_stat_t *state)
     return ret;
 }
 
+int gb_do_config_regintv0(uint16_t regintv)
+{
+    if (cfg_set_para(CFG_ITEM_GB32960_0_INTERVAL, &regintv, sizeof(regintv)))
+    {
+        log_e(LOG_GB32960, "save gb32960 regintv0 failed");
+        return -1;
+    }
+    gb_0_data_set_intv(regintv);
+    return 0;
+}
 static int gb_do_config(gb_stat_t *state, gb_cfg_t *cfg)
 {
     switch (cfg->cfgid)
@@ -973,10 +996,12 @@ static void gb_show_status(gb_stat_t *state)
     shellprintf(" NevLink0 status\r\n");
     shellprintf("  can         : %s\r\n", state->can ? "active" : "inactive");
     shellprintf("  network     : %s\r\n", state->network ? "on" : "off");
-    shellprintf("  socket      : %s\r\n", socks_strstat(socks_status(state->socket)));
+    shellprintf("  socket      : %s\r\n", sock_strstat(sock_status(state->socket)));
     shellprintf("  server      : %s\r\n", state->online ? "connected" : "unconnected");
     shellprintf("  suspend     : %s\r\n", state->suspend ? "yes" : "no");
     shellprintf("  log out     : %s\r\n", state->login ? "no" : "yes");
+    
+    shellprintf("  login allow : %s\r\n",gb_allow_login ? "allow" : "not allow");
 
     shellprintf("  server url  : %s : %u\r\n", gb_addr.url, gb_addr.port);
     shellprintf("  vin         : %s\r\n", gb_vin);
@@ -988,6 +1013,11 @@ static void gb_show_status(gb_stat_t *state)
     shellprintf("  reg seq     : %u\r\n", gb_regseq);
     shellprintf("  fix iccid   : %s\r\n", gb_iccid);
     shellprintf("  batt code   : %s\r\n", gb_battcode);
+}
+
+int nevlink0_get_enable_st()
+{
+    return nevlink0_enable;
 }
 
 static void *nevlink0_main(void)
@@ -1007,7 +1037,7 @@ static void *nevlink0_main(void)
 
     memset(&state, 0, sizeof(gb_stat_t));
 
-    if ((state.socket = socks_create("NEVLINK0", SOCK_TYPE_SYNCTCP)) < 0)
+    if ((state.socket = sock_create("NEVLINK0", SOCK_TYPE_SYNCTCP)) < 0)
     {
         log_e(LOG_NEVLINK0, "create socket failed, thread exit");
         return NULL;
@@ -1042,23 +1072,33 @@ static void *nevlink0_main(void)
 
             case PM_MSG_EMERGENCY:
                 gb_0_data_emergence(1);
+                link0_cache_save_all();
                 break;
 
             case PM_MSG_RUNNING:
-            case PM_MSG_OFF:
                 gb_0_data_emergence(0);
+                break;
+            case PM_MSG_SLEEP:
+                log_o( LOG_NEVLINK0 , "get POWER sleep message");
+                link0_cache_save_all();
+                break;
+            case PM_MSG_OFF:
+                log_o(LOG_NEVLINK0, "get POWER OFF message");
+                gb_0_data_emergence(0);
+                link0_cache_save_all();
                 break;
 
             case GB_MSG_CANON:
                 log_i(LOG_NEVLINK0, "get CANON message");
                 state.can = 1;
-                gb_allow_sleep = 0;
+                //gb_allow_sleep = 0;
                 break;
 
             case GB_MSG_CANOFF:
                 log_i(LOG_NEVLINK0, "get CANOFF message");
                 state.can = 0;
                 gb_allow_sleep = !state.online;
+                gb_link0_set_login_allow( GB_NOT_ALLOW_LOGIN );//not allow login
                 break;
 
             case GB_MSG_SUSPEND:
@@ -1094,7 +1134,7 @@ static void *nevlink0_main(void)
                 break;
 
             case MPU_MID_MID_PWDG:
-                //pwdg_feed(MPU_MID_NEVLINK0);
+                pwdg_feed(MPU_MID_NEVLINK0);
                 break;
         }
 
@@ -1108,7 +1148,7 @@ static void *nevlink0_main(void)
 
     }
 
-    socks_delete(state.socket);
+    sock_delete(state.socket);
     return NULL;
 }
 
@@ -1137,6 +1177,7 @@ int nevlink0_init(INIT_PHASE phase)
             gb_regseq    = 0;
             gb_allow_sleep     = 1;
             nevlink0_enable = 0;
+            gb_allow_login = 0;
             break;
 
         case INIT_PHASE_RESTORE:
@@ -1177,7 +1218,7 @@ int nevlink0_init(INIT_PHASE phase)
             cfglen = sizeof(nevlink0_enable);
             ret |= cfg_get_para(CFG_ITEM_GB32960_0_ENABLE, &nevlink0_enable, &cfglen);
 
-            //ret |= pm_reg_handler(MPU_MID_NEVLINK0, gb_allow_sleep_handler);
+            ret |= pm_reg_handler(MPU_MID_NEVLINK0, gb_allow_sleep_handler);
             ret |= shell_cmd_register("gbstat0", gb_shell_status, "show nevlink0 status");
             ret |= shell_cmd_register_ex("gbsetvin0", "setvin0", gb_shell_setvin, "set nevlink0 vin");
             ret |= shell_cmd_register("gbsetaddr0", gb_shell_setaddr, "set nevlink0 server address");
@@ -1188,9 +1229,9 @@ int nevlink0_init(INIT_PHASE phase)
             ret |= shell_cmd_register_ex("gbsuspend0", "tcpshut0", gb_shell_suspend, "stop nevlink0");
             ret |= shell_cmd_register_ex("gbresume0", "tcpopen0", gb_shell_resume, "open nevlink0");
 
-            //ret |= can_register_callback(gb_can_callback);
+            ret |= can_register_callback(gb_can_callback);
             //ret |= nm_reg_status_changed(NM_PUBLIC_NET, gb_nm_callback);
-            //ret |= nm_register_status_changed(gb_nm_callback);
+            ret |= nm_register_status_changed(gb_nm_callback);
             break;
     }
 
@@ -1362,5 +1403,25 @@ int nevlink0_get_port(uint16_t *port)
     }
 
     return 0;
+}
+
+int gb_link0_get_login_allow()
+{
+    return gb_allow_login;
+}
+
+void gb_link0_set_login_allow(int value)
+{
+    gb_allow_login = value;
+}
+
+int gb_link0_get_sleep_allow()
+{
+    return gb_allow_sleep;
+}
+
+void gb_link0_set_sleep_allow(int value)
+{
+    gb_allow_sleep = value;
 }
 

@@ -13,6 +13,7 @@
 #include "gps_api.h"
 #include "pm_api.h"
 #include "timer.h"
+#include "uds.h"
 
 static unsigned char main_last_status = 0;
 static unsigned char vice_last_status = 0;
@@ -313,8 +314,9 @@ int dev_diag_get_emmc_status(void)
         return DIAG_EMMC_UMOUNT_POINT_NOT_EXIST;    // mount ponit not exist
     }
 
-    if (0x4d44 != st_fs.f_type)
+    if ((0x4d44 != st_fs.f_type )  && (0xef53 != st_fs.f_type))
     {
+        log_e(LOG_DEV, "emmc format error %d!", st_fs.f_type);
         return DIAG_EMMC_UMOUNT;    // umount
     }
 
@@ -330,6 +332,62 @@ int dev_diag_get_emmc_status(void)
 
     return DIAG_EMMC_OK;       // ok
 }
+
+int dev_diag_get_emmc_status_t(void)
+{
+    struct statfs st_fs;
+
+    if (!bfile_exists("/dev/mmcblk0"))
+    {
+        log_e( LOG_FOTON , "DIAG_EMMC_NOT_EXIST" );//return DIAG_EMMC_NOT_EXIST;  //emmc not exist
+    }
+
+    if (!bfile_exists("/dev/mmcblk0p1"))
+    {
+        log_e( LOG_FOTON , "DIAG_EMMC_NOT_FORMAT" );//return DIAG_EMMC_NOT_FORMAT;  //emmc not formated
+    }
+
+    if (statfs(COM_SDCARD_DIR, &st_fs) == -1)
+    {
+        log_e( LOG_FOTON , "DIAG_EMMC_UMOUNT_POINT_NOT_EXIST" );//return DIAG_EMMC_UMOUNT_POINT_NOT_EXIST;    // mount ponit not exist
+        return DIAG_EMMC_OK;
+    }
+
+    if ((0x4d44 != st_fs.f_type) && (0xef53 != st_fs.f_type))
+    {
+        log_e( LOG_FOTON , "DIAG_EMMC_UMOUNT" );//return DIAG_EMMC_UMOUNT;    // umount
+    }
+    return DIAG_EMMC_OK;       // ok
+}
+
+int dev_diag_get_emmc_type(void)
+{
+    int ret = 0;
+    FILE *fp;
+    char line[1024],cmd[16];
+    char * p;
+    sprintf(cmd, "mount");
+
+    fp = popen(cmd ,"r");
+
+    if (fp == NULL)
+    {
+        log_e(LOG_DEV,"popen is failed!.\r\n");
+        return 0;
+    }
+
+    while(fgets(line, sizeof(line), fp) != NULL)
+    {
+        if ((p =strstr(line, "ext4")) !=NULL)
+        {
+            ret = 1;  
+            break;   
+        }
+    }
+    pclose(fp);
+    return ret;
+}
+
 
 /****************************************************************
  function:     dev_diag_get_sim_status
@@ -498,6 +556,8 @@ bool dev_diag_emmc_get_format_flag(void)
     return flag ? true : false;
 }
 
+
+#if 0
 /****************************************************************
  function:     dev_diag_emmc
  description:  remount emmc
@@ -520,6 +580,12 @@ void dev_diag_emmc(void)
 
     emmc_status = dev_diag_get_emmc_status();
 
+    if(emmc_status != get_emmc_status())
+    {
+        log_o(LOG_DEV, "emmc status is changed!!!");
+        set_emmc_status(emmc_status);
+        emmc_status_notify_changed(emmc_status);
+    }
     /* maybe driver not load */
     if(DIAG_EMMC_NOT_EXIST == emmc_status)  
     {
@@ -557,14 +623,14 @@ void dev_diag_emmc(void)
     }
     
     /* umount */
-    if (DIAG_EMMC_UMOUNT == dev_diag_get_emmc_status())
+    if (DIAG_EMMC_UMOUNT == get_emmc_status() && dev_get_mount_enable() == 0)
     {
         tm_get_abstime(&abstime);
 
         log_o(LOG_DEV, "mount emmc,date:%u.%u.%u %u:%u:%u",
               abstime.year, abstime.mon, abstime.mday,
               abstime.hour, abstime.min, abstime.sec);
-        ptream = popen("mount /dev/mmcblk0p1 /media/sdcard/", "r");
+        ptream = popen("mount /dev/mmcblk0p1 /mnt/sdcard/", "r");
 
         if (!ptream)
         {
@@ -577,6 +643,7 @@ void dev_diag_emmc(void)
         log_o(LOG_DEV, "remount eMMC OK!!!!");
     }
 }
+#endif
 
 /****************************************************************
  function:     dev_diag_mcu
@@ -679,5 +746,10 @@ void dev_diag_4G_ant(void)
             gpio_set_level(GPIO_SUB_ANT_CTRL, PINLEVEL_LOW);
         }
     }
+}
+
+void dev_diag_dtc_current_status(unsigned char* buf)
+{
+	flt_sync_dtc(buf);
 }
 

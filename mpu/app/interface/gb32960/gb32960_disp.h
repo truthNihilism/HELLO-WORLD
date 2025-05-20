@@ -1,14 +1,13 @@
 #ifndef __GB32960_INFO_H__
 #define __GB32960_INFO_H__
 
+
 typedef struct
 {
     const char *name;
     int trans;
     const char *(*strfunc)(int);
 } gb_disp_t;
-
-#define member_offset(type, member)     ((unsigned int)&(((type*)0)->member))
 
 static inline const char *str_vehi_type(const int type)
 {
@@ -218,6 +217,10 @@ static inline void gb_disp_vinf(const gb_vehi_t *vehi)
 
     for (i = 0; i < GB_VINF_MAX; i++)
     {
+        if(i >= sizeof(disp_vinf)/sizeof(disp_vinf[0]))
+        {
+            break;
+        }
         const dbc_sig_t *sig;
 
         shellprintf(" |-[%s]:", disp_vinf[i].name);
@@ -378,6 +381,10 @@ static inline void gb_disp_finf(const gb_fuelcell_t *fuel)
 
     for (i = 0; i < GB_FCINF_MAX; i++)
     {
+        if(i >= sizeof(disp_finf)/sizeof(disp_finf[0]) )
+        {
+            break;
+        }
         shellprintf(" |-[%-22s]:", disp_finf[i].name);
 
         if ((sig = dbc_get_signal_from_id(fuel->info[i])) != NULL)

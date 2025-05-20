@@ -14,4 +14,9 @@ TARGETNAME := J1939
 #EXOBJS =
 #EXCLUDESRCS =
 
+EXCLUDESRCS := ./J1939Tp.c
+ifeq ($(CCS), yes)
+EXCLUDESRCS :=
+endif
+
 include $(ROOTDIR)/make.share

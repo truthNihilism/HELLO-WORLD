@@ -47,7 +47,7 @@ uint32_t uds_data_request(UDS_T *uds, UDS_TL_ID id, uint32_t u32_ai, uint8_t *pd
 		}
     }
 
-    if ((NULL != pdu_data) && (0 != pdu_dlc))
+    if ((0 != pdu_dlc))
     {
         memcpy(&data[pos], pdu_data, pdu_dlc);
         pos += pdu_dlc;

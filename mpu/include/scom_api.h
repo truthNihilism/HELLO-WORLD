@@ -13,6 +13,7 @@ typedef enum SCOM_MSG_ID
     SCOM_MSG_ID_TIMER_NAME_RESEND = MPU_MID_SCOM,
     SCOM_MSG_ID_TIMER_HEARTER,
     SCOM_MSG_ID_TIMER_OPEN,
+    SCOM_MSG_ID_CLOSE_DEV,
     SCOM_MSG_ID_TIMER_CLOSE_SPI,
 } SCOM_MSG_ID;
 
@@ -32,7 +33,7 @@ typedef enum SCOM_ERROR_CODE
 
 typedef struct SCOM_HEART_T
 {
-    unsigned int  pwdg;
+    unsigned long long  pwdg;
     char version[32];
 } SCOM_HEART_T;
 

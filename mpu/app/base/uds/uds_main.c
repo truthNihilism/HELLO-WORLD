@@ -21,6 +21,9 @@ author        wangqinglong
 #include "uds_diag_cond.h"
 #include "uds_diag.h"
 #include "udef_cfg_api.h"
+#ifdef FUNC_CAR_38
+#include "server/foton/uds_diag_op.h"
+#endif
 
 static timer_t       uds_diag_timer;
 static pthread_t     uds_tid;  /* thread id */
@@ -270,6 +273,7 @@ int uds_init(INIT_PHASE phase)
     switch (phase)
     {
         case INIT_PHASE_INSIDE:
+            flt_sync_dtc_init();
             uds_cli_rsrc_init();
             break;
 
@@ -327,7 +331,12 @@ int uds_init(INIT_PHASE phase)
 			}
             
 			uds_ref_init_add();
-            
+            #ifdef FUNC_CAR_38
+            if((ret = ft_uds_diag_err_trigger_shell_reg()))
+            {
+                return ret;
+            }
+            #endif
             break;
 
         default:

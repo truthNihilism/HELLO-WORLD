@@ -10,6 +10,7 @@ static char mcu_blt_ver[APP_VER_LEN] = {0};
 static char upg_mcu_ver[APP_VER_LEN] = {0};
 static void *startup_status_addr = NULL;
 
+#if 0
 /****************************************************************
  function:     upg_get_pkg_ver
  description:  get pkg version
@@ -41,7 +42,55 @@ int upg_get_pkg_ver(unsigned char *ver, unsigned int size)
 
     return ret;
 }
+#endif
 
+#if FOTON_FIRMWARE_AMT
+/****************************************************************
+ function:     upg_get_fw_ubi_ver
+ description:  get firmware ubi version
+ input:        unsigned char *ver
+               unsigned int size
+ output:       unsigned char *ver
+ return:       positive indicates the length of the ex version string;
+               negative indicates failed
+ *****************************************************************/
+int upg_get_fw_ubi_ver(char *ver, unsigned int size)
+{
+    assert(ver);
+    assert(size > 0);
+    int ret, i;
+    char ubi_ver[TBOX_FW_VER_LEN];
+    unsigned int len = sizeof(ubi_ver);
+    memset(ubi_ver, 0, sizeof(ubi_ver));
+
+    if (file_exists(COM_FW_UBI_VER_FILE))
+    {
+        ret = file_read(COM_FW_UBI_VER_FILE, (unsigned char *)ubi_ver, &len);
+
+        if (ret != 0)
+        {
+            return -2;
+        }
+        else
+        {
+            for (i = 0; i < len; i++)
+            {
+                if ('\r' == ubi_ver[i] || '\n' == ubi_ver[i])
+                {
+                    ubi_ver[i] = '\0';
+                    break;
+                }
+            }
+            strncpy(ver, ubi_ver, size);
+            return strlen(ver);
+        }
+    }
+    else
+    {
+        return -1;
+    }
+}
+#endif
 /****************************************************************
  function:     upg_get_fw_ex_ver
  description:  get firmware extended version
@@ -109,9 +158,14 @@ int upg_get_fw_ver(unsigned char *ver, unsigned int size)
     {
         upg_get_fw_ex_ver((char *)ver + len, size - len);
     }
-
+#if FOTON_FIRMWARE_AMT
+    len = strlen((char *)ver);
+    if (size > len)
+    {
+        upg_get_fw_ubi_ver((char *)ver + len, size - len);
+    }
+#endif
     return 0;
-
 }
 
 /****************************************************************
@@ -143,6 +197,12 @@ int upg_get_app_ver(unsigned char *ver, unsigned int size)
     return 0;
 }
 
+#if FOTON_FIRMWARE_AMT
+#define APP_IMAGE_DIR OEM_APP_IMAGE_DIR
+#elif FOTON_FIRMWARE_INTB
+#define APP_IMAGE_DIR COM_APP_CUR_IMAGE_DIR
+#endif
+
 /****************************************************************
  function:     upg_get_mcu_upg_ver
  description:  get the mcu version which the mpu expected to upgrade
@@ -159,25 +219,25 @@ int upg_get_mcu_upg_ver(unsigned char *ver, unsigned int size)
 
     assert(ver);
     assert(size > 0);
-
+    memset(ver, 0, size);
     if (0 != strlen((char *)mcu_ver))
     {
         memcpy(ver, mcu_ver, size);
         return 0;
     }
 
-    if (false == file_exists(COM_APP_CUR_IMAGE_DIR"/"COM_MCU_VER))
+    if (false == file_exists(APP_IMAGE_DIR"/"COM_MCU_VER))
     {
         return DEV_FILE_NOT_EXIST;
     }
 
-    if (false == file_exists(COM_APP_CUR_IMAGE_DIR"/"COM_MCU_APP))
+    if (false == file_exists(APP_IMAGE_DIR"/"COM_MCU_APP))
     {
         return DEV_FILE_NOT_EXIST;
     }
 
     len = size;
-    ret = file_read(COM_APP_CUR_IMAGE_DIR"/"COM_MCU_VER, mcu_ver, &len);
+    ret = file_read(APP_IMAGE_DIR"/"COM_MCU_VER, mcu_ver, &len);
 
     if (ret != 0)
     {
@@ -187,8 +247,9 @@ int upg_get_mcu_upg_ver(unsigned char *ver, unsigned int size)
     {
         ver[len] = 0;
     }
-
+    
     memcpy(ver, mcu_ver, len);
+    log_e(LOG_DEV, "mcu version %s,size:%u,len:%u", ver,strlen((const char*)ver),len);
     return ret;
 }
 
@@ -235,8 +296,8 @@ int upg_get_mcu_blt_ver(unsigned char *ver, unsigned int size)
  *****************************************************************/
 int upg_init_startup(void)
 {
-    startup_status_addr = shm_create(COM_APP_STARTUP_FILE, O_RDWR, 16);
-
+    startup_status_addr = shm_create(COM_APP_STARTUP_FILE, O_CREAT | O_TRUNC | O_RDWR, 16);
+    //startup_status_addr = shm_create(COM_APP_STARTUP_FILE,  O_RDWR, 16);
     if (NULL == startup_status_addr)
     {
         log_e(LOG_DEV, "create shm failed");

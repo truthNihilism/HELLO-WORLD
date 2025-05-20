@@ -26,5 +26,6 @@ int at_get_imei(char *imei);
 int at_get_imsi(char *imsi);
 int at_get_telno(char *telno);
 int at_get_pm_mode(void);
+int shell_show_message(void);
 
 #endif

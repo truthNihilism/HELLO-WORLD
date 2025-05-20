@@ -3,7 +3,7 @@
 
 #include "pm_api.h"
 
-#define PM_MAX_REG_ITEM_NUM     16
+#define PM_MAX_REG_ITEM_NUM     17
 
 typedef struct PM_REG_ITEM
 {

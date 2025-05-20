@@ -10,7 +10,7 @@ author        liuzhongwen
 #define __CFG_API_H__
 
 #include "mid_def.h"
-#include "init.h"
+#include "init_038.h"
 #include <stdbool.h>
 
 #define CFG_ITEM_INVALID    0xffffffff
@@ -195,7 +195,31 @@ typedef enum CFG_PARA_ITEM_ID
     CFG_ITEM_FDA_HTTP_SERVER,
     
     CFG_ODO_DATA_SAVE,
+    CFG_ITEM_ECALL,
+    CFG_ITEM_FDA_FUNCCONTROL,   //全量采集功能开关
+    CFG_PKI_ENABLE,             //pki/ca 使能
+    CFG_ITEM_PKI_FOTON_PORT,    //连接平台端口号 带有PKI功能后不再使用品牌端口作为连接TSP平台端口
+    CFG_ITEM_CERT_NET_ADDRESS,  //证书管理平台地址
+    CFG_ITEM_CERT_NET_PORT,     //证书管理平台端口号
+    CFG_ITEM_CERT_USED,         //证书是否下载过标识
     
+    CFG_ITEM_MCU_LC_PARA_BACK,
+    CFG_ITEM_BCM_CONTACT_ID_KEY,        //long range control vehicle ID and KEY
+    CFG_ITEM_TSP_CONTACT_ID,            //long range control platform vehicle ID
+    CFG_ITEM_ID_KEY_PLATFROM_RESPONSE,  //TSP whether RESPONSE vechicle ID KEY
+    CFG_ITEM_XML_FILE_VERSION,			//XML file version from ftp path
+    CFG_ITEM_SPE_EVENT_SWITCH,          //special default event switch
+    CFG_ITEM_SPE_CFG_SWITCH,            //special config event switch
+
+    CFG_ITEM_CCS_FUNC_SWITCH,
+	CFG_ITEM_FT_CANACQ_HTTP_SERVER,
+    CFG_ITEM_FT_CANACQ_FUNC_SWITCH,
+    CFG_ITEM_BATTERY_HEART,
+    CFG_ITEM_SPE_CFG_DYN_SERVER,
+    CFG_ITEM_DYN_UPDATE_VERSION,
+    CFG_ITEM_DYN_UPDATE_TIME,
+    CFG_ITEM_REMOTE_COLD,
+    CFG_ITEM_GPS_HARDWARE_STATUS,
     CFG_ITEM_ID_MAX,
 } CFG_PARA_ITEM_ID;
     
@@ -207,6 +231,10 @@ typedef enum CFG_DATA_TYPE
     CFG_DATA_STRING,
     CFG_DATA_DOUBLE,
     CFG_DATA_UINT64,
+    CFG_DATA_UCHAR_ARRAY,
+    CFG_DATA_USHORT_ARRAY,
+    CFG_DATA_UINT_ARRAY,
+    CFG_DATA_UCHAR_ARRAY_HEX,
     CFG_DATA_INVALID = 0xff,
 } CFG_DATA_TYPE;
 
@@ -228,7 +256,7 @@ typedef enum CFG_PARA_ERROR_CODE
 typedef int (*on_changed)(CFG_PARA_ITEM_ID id, unsigned char *old_para,
                           unsigned char *new_para, unsigned int len);
 /* initiaze configuration manager module*/
-//int cfg_init(INIT_PHASE phase);
+int cfg_init(INIT_PHASE phase);
 
 /* starup configuration manager module*/
 int cfg_run(void);
@@ -248,4 +276,5 @@ bool cfg_get_para_status(void);
 /* set para value immediatly */
 int cfg_set_para_im(CFG_PARA_ITEM_ID id, unsigned char *data, unsigned int len);
 
+extern int cfg_set_by_id(CFG_PARA_ITEM_ID id, void *data, unsigned int len, unsigned char silent);
 #endif

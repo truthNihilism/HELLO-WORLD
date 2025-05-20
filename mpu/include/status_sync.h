@@ -39,6 +39,8 @@ typedef struct STATUS_MPU
     unsigned char app_status;
 	unsigned char upg_status;   /* upgrade status, 0 indicates not upgrading, 1 indicates upgrading */
 	unsigned char tsp_vm_line;
+    unsigned char remote_request;
+    unsigned char gps_hw_st;
 } __attribute__((packed)) STATUS_MPU;
 
 void st_sync_to_mcu(STATUS_MPU *status);

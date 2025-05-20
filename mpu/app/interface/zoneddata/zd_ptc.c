@@ -78,7 +78,7 @@ static unsigned int stop_ptc(ZONEDDATA * zd, VEHIWORK_STATE state)
     unsigned int ii;
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "ptc not started");
+        //log_e(LOG_ZONEDDATA, "ptc not started");
         return 0;
     }
     if(runFlag == 1)
@@ -251,7 +251,7 @@ static void split_ptc(ZONEDDATA * zd, VEHIWORK_STATE state)
     unsigned int ii;
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "ptc not started");
+        //log_e(LOG_ZONEDDATA, "ptc not started");
         return;
     }
     if(state == VEHICLE_READY)

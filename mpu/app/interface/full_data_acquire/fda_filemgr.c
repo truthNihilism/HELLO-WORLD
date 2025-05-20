@@ -66,12 +66,16 @@ static char * bcd_part(char * fname)
     memset(bcd, 0, sizeof(bcd));
     memcpy(bcd, fname, 6);
     memcpy(bcd + 6, fname + 7, 6);
+#if ENABLE_COMPRESS
+    strcat(bcd, ".zip");
+#else
     strcat(bcd, ".asc");
-    
+#endif
+
     return bcd;
 }
 
-static char * getTimeStr(unsigned int sec)
+__attribute__((unused)) static char* getTimeStr(unsigned int sec)
 {
     static char strbuf[64] = {0};
     time_t rawtime = sec;
@@ -137,44 +141,45 @@ static unsigned int fda_mk_time(char * timestr)
 
 static unsigned int fda_mk_time0(char * timestr)
 {
-    struct tm * timeinfo;
+    struct tm timeinfo;
     time_t rawtime;
     char str[16];
 
     time ( &rawtime );
-    timeinfo = localtime ( &rawtime );
+    //timeinfo = localtime ( &rawtime );
+    localtime_r ( &rawtime , &timeinfo);
     
     /* year */
     memset(str, 0, sizeof(str));
     memcpy(str, timestr, 2);
-    timeinfo->tm_year = atoi(str) + 100;
+    timeinfo.tm_year = atoi(str) + 100;
     
     /* mon */
     memset(str, 0, sizeof(str));
     memcpy(str, timestr + 2, 2);
-    timeinfo->tm_mon  = atoi(str) - 1;
+    timeinfo.tm_mon  = atoi(str) - 1;
 
     /* day */
     memset(str, 0, sizeof(str));
     memcpy(str, timestr + 4, 2);
-    timeinfo->tm_mday = atoi(str);
+    timeinfo.tm_mday = atoi(str);
 
     /* hour */
     memset(str, 0, sizeof(str));
     memcpy(str, timestr + 6, 2);
-    timeinfo->tm_hour = atoi(str);
+    timeinfo.tm_hour = atoi(str);
 
     /* minute */
     memset(str, 0, sizeof(str));
     memcpy(str, timestr + 8, 2);
-    timeinfo->tm_min  = atoi(str);
+    timeinfo.tm_min  = atoi(str);
 
     /* sec */
     memset(str, 0, sizeof(str));
     memcpy(str, timestr + 10, 2);
-    timeinfo->tm_sec  = atoi(str);
+    timeinfo.tm_sec  = atoi(str);
     
-    return mktime(timeinfo);
+    return mktime(&timeinfo);
 }
 
 static unsigned int fda_mk_duration(char * timestr)
@@ -722,8 +727,8 @@ FDA_RET fda_filemgr_request(unsigned int reqSize)
 FDA_RET fda_filemgr_remove(unsigned int rmSize)
 {
     FDA_RET ret = RET_FAILED;
-    struct FILE_ITEM * pItem = 0;
-    unsigned int workingCnt = 0;
+    //struct FILE_ITEM * pItem = 0;
+    //unsigned int workingCnt = 0;
     
     lock_filemgr(&filemgr_mtx);
 

@@ -1,6 +1,7 @@
 #ifndef __GB32960_INFO_H__
 #define __GB32960_INFO_H__
 
+
 typedef struct
 {
     const char *name;
@@ -214,7 +215,7 @@ static inline void gb_disp_vinf(const gb_vehi_t *vehi)
 
     shellprintf(" |-[车辆类型]:     %s(这不是运行模式)\r\n", str_vehi_type(vehi->vehi_type));
 
-    for (i = 0; i < GB_VINF_MAX; i++)
+    for (i = 0; i <= GB_VINF_MAX; i++)
     {
         const dbc_sig_t *sig;
 

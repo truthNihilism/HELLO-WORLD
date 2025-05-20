@@ -22,6 +22,11 @@ typedef enum
     RST_CMS_ERR,
     RST_CME_ERR,
     RST_ERR,
+#if FOTON_FIRMWARE_AMT
+    RST_NO_CARRIER,
+    RST_NO_DIALTONE,
+    RST_BUSY,
+#endif
     RST_MAX,
 } AT_CMD_RET;
 
@@ -34,15 +39,20 @@ typedef enum
     AT_IMEI,
     AT_IMSI,
     AT_CHUP,
+    AT_VTS,
     AT_QNWINFO,
     AT_COPS,    
     AT_CSQ,
     AT_CLCC,
+#if FOTON_FIRMWARE_INTB
     AT_CNMI,
     AT_CMGF,
     AT_CPMS,
     AT_CMGD,
     AT_CSDH,
+#elif FOTON_FIRMWARE_AMT
+    AT_CNMI,
+#endif
     AT_QCCID,
     AT_QDAI,
     AT_QAUDMOD,         // audio
@@ -66,9 +76,20 @@ typedef enum
     AT_TEST,
     AT_QCFG,
     AT_CGDCONT,
+#if FOTON_FIRMWARE_INTB
     AT_CMGR,
-    AT_CMGL,
+    AT_CHLD,
+	AT_CMGL,
     AT_CMGS,
+#elif FOTON_FIRMWARE_AMT
+    AT_CHLD,
+#endif
+    AT_CGDCONTAPN1,
+#if FOTON_FIRMWARE_INTB
+	AT_QNVFW,
+#elif FOTON_FIRMWARE_AMT
+    AT_QRXGAIN,
+#endif
     AT_CMD_ID_MAX,
 } AT_CMD_ID;
 
@@ -108,6 +129,7 @@ extern AT_CMD_RSP at_map[];
 extern AT_CMD_RST at_rst[];
 
 void at_recv_urc(const char *buf);
+int at_delet_shortmessage(void);
 
 #endif
 

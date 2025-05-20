@@ -35,6 +35,7 @@ typedef enum PM_EVT_ID
     PM_MSG_EMERGENCY,
     PM_MSG_RUNNING,
     PM_MSG_RTC_WAKEUP,
+    PM_MSG_RING_WAKEUP,
     PM_MSG_ID_MAX,
 } PM_EVT_ID;
 

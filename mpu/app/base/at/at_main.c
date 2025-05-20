@@ -18,6 +18,7 @@
 #include "at_op.h"
 #include "audio.h"
 #include "ql_mcm_sim.h"
+#include "sms.h"
 
 static PM_MODE mode;
 static int port_fd;
@@ -213,11 +214,13 @@ static void *at_main(void)
                     else if (PM_MSG_RUNNING == msgheader.msgid)
                     {
                         at_wakeup_proc();
+						audio_close();
+						audio_open();
                     }
                     else if (PM_MSG_EMERGENCY == msgheader.msgid)
                     {
                         at_wakeup_proc();
-                        disconnectcall();
+                        //disconnectcall();
                     }
                     else if (PM_MSG_ID_FOTA_UPDATE == msgheader.msgid)
                     {
@@ -231,7 +234,11 @@ static void *at_main(void)
                 }
                 else if (AT_MSG_ID_SMS_SEND == msgheader.msgid)
                 {
-                    at_send_sms(at_msgbuf);
+					#if FOTON_FIRMWARE_INTB
+					at_send_sms(at_msgbuf);
+					#elif FOTON_FIRMWARE_AMT
+                    sms_send(at_msgbuf);
+					#endif
                 }
                 continue;
             }

@@ -33,6 +33,8 @@ typedef enum
     NRC_MAX,
 } DIAG_NRC_TALBE;
 
+#define ECU_TBOX        0x05
+
 enum
 {
     ECU_VCU = 0x00,
@@ -97,4 +99,24 @@ typedef struct
 } POWERON_DIAG_PACK_INFO;
 
 
+#define _PD_BT_UDS_DIAG_REQ_ID_        (0x18DA21F9)
+#define _PD_BT_UDS_DIAG_RESP_ID_       (0x18DAF921)
+typedef enum
+{
+    BT_KEY_DIAG_ST_FINISH = 0,
+    BT_KEY_DIAG_ST_FAULT,
+}BT_KEY_DIAG_ST;
+#define DIAG_BT_COUNTE_MAX      3
+#define DIAG_BT_DATA_LEN        132         //130+2
+#define DIAG_BT_TIME_CHECK      5000        //5s
+#define BT_KEY_DIAG_NUM     (BT_KEY_DID_MAX-BT_KEY_HWDEVICESN)
+typedef struct
+{
+    unsigned char used;                                 //diagnose amount
+    unsigned char diag_result;                          //diagnose result
+    unsigned char diag_length;                          //diagnose data length
+    unsigned char diag_data[DIAG_BT_DATA_LEN];          //diagnose data
+}bluetooth_st;
+extern int tsp_bluetooth_init();
+extern int tsp_check_bluetooth_data();
 #endif

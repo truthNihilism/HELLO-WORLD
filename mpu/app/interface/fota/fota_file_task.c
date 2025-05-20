@@ -223,6 +223,7 @@ void fota_file_down_obs_key_err(int arg1)
         fota_info("FOTA stop retry obs key error because of retry[3]");
         fota_file_down_obs_key_err_reset(1);
         fota_upgst_rpt_task_end();
+        task_file_delete();
     }
 }
 
@@ -239,6 +240,7 @@ void fota_file_down_md5_err_rpt(void)
     errcode[2] = 0x11;
     fota_upgst_rpt_pkg_not_usable(errcode, 1);
     fota_upgst_rpt_task_end();
+    task_file_delete();
 }
 
 void fota_file_down_cnct_tmo_rpt(void)
@@ -425,7 +427,7 @@ int fota_curl_get_auth(char *auth, char *date)
 int fota_file_down_chk(void)
 {
     int ret = 0;
-    char obs_url[512] = {0};
+    //char obs_url[512] = {0};
     static unsigned char last_on_st = 0;
     unsigned char curr_on_st = fota_get_on_sig(__FUNCTION__);
 
@@ -490,16 +492,19 @@ int fota_file_down_chk(void)
                 }
             }
 
-            sprintf(obs_url, "http://%s.%s/%s",
-                    fota_upg_task.obs_addr.bucket,
-                    fota_upg_task.obs_addr.req_path,
-                    fota_upg_task.obs_addr.kucket);
+            char obs_url[256] = {0};
+            sprintf(obs_url, "https://%s.%s/%s",
+                     fota_upg_task.obs_addr.bucket,
+                     fota_upg_task.obs_addr.req_path,
+                     fota_upg_task.obs_addr.kucket);
+            //fota_info("fota obs url:%s", fota_upg_task.obs_addr.obsurl);
             fota_info("fota obs url:%s", obs_url);
 
             fota_file_down.task_used = 1;
             fota_file_down.isrange = fota_file_down_task_isrange;
             fota_file_down.delay = fota_file_down_task_isrange ? 5 : 0;
             memcpy(fota_file_down.md5, fota_upg_task.md5hex, 16);
+            //snprintf(fota_file_down.tsp_file_path, sizeof(fota_file_down.tsp_file_path), "%s", fota_upg_task.obs_addr.obsurl);
             snprintf(fota_file_down.tsp_file_path, sizeof(fota_file_down.tsp_file_path), "%s", obs_url);
             strcpy(fota_file_down.tbox_file_path, FOTA_REQ_FILE);
 

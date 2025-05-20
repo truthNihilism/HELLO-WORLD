@@ -68,7 +68,7 @@ int dsu_disk_check(int mode)
 
     if (mode)
     {
-        ret = dev_diag_get_emmc_status();
+        ret = get_emmc_status();
     }
     else
     {
@@ -197,7 +197,7 @@ static int dsu_fwrite(DSU_FILE *file)
 
     #endif
 
-    int ret, size, pos = 0;
+    int ret=0, size, pos = 0;
     unsigned long zout = sizeof(zip_buf) - 4;
 
     if (RAW_DATA == file->type)
@@ -453,7 +453,7 @@ int dsu_change_fb_type(DSU_FILE *file, unsigned char type)
 
     #endif
 
-    int ret;
+    int ret = 0;
 
     if (type != file->type)
     {

@@ -61,6 +61,7 @@ typedef enum
     FOTA_STATUS_PRECONDITON_CHECK_SUCCESS,
 	FOTA_STATUS_PRECONDITON_CHECK_FAIL,
 	FOTA_STATUS_PRECONDITON_CHECK_AGAIN,
+    FOTA_STATUS_UPGRADE_CONTINUE,
 	FOTA_STATUS_UPGRADE_START,
 	FOTA_STATUS_UPGRADE_SUCCESS,
 	FOTA_STATUS_ROLLBACK_SUCCESS,
@@ -171,6 +172,7 @@ extern int foton_get_ecu_info(foton_ecu_info_t *inf, int max);
 extern int fota_init(int phase);
 extern int fota_run(void);
 extern int fota_request(const char *fzip, int (*cb)(int, int));
+extern int fota_request_again(const char *fzip, int (*cb)(int, int));
 extern int fota_upg_task_exists(void);
 
 #endif

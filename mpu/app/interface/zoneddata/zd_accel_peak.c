@@ -17,7 +17,7 @@ static unsigned int tick;
 //static unsigned int curtt; /* time tag of the last reception of this signal */
 static unsigned int spdtt; /* time tag of the last reception of this signal */
 static unsigned int accelFlag, lostFlag;
-static float lastSpeed, startSpeed, t, tempMileage, peakAcc, pFlag;
+static float lastSpeed, startSpeed, t, tempMileage, peakAcc, pFlag, lastAcc;
 
 static unsigned int signal_on_time(ZONEDDATA * zd)
 {
@@ -164,7 +164,7 @@ static void start_accel_peak(ZONEDDATA * zd, VEHIWORK_STATE state)
 
         memset(&sub->startUpTime, 0, sizeof(ACCEL_PEAK) - FIELD_OFFSET(ACCEL_PEAK, startUpTime));    
         sub->started = 1;
-        accelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, t = 0, tempMileage = 0, peakAcc = 0, pFlag = 0;
+        accelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, t = 0, tempMileage = 0, peakAcc = 0, pFlag = 0, lastAcc = 0;
 
         sub->startUpTime = zd_get_uptime();
         sub->curUpTime = sub->startUpTime;
@@ -186,7 +186,7 @@ static unsigned int stop_accel_peak(ZONEDDATA * zd, VEHIWORK_STATE state)
     
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "accel_peak not started");
+        //log_e(LOG_ZONEDDATA, "accel_peak not started");
         return 0;
     }
  
@@ -240,7 +240,7 @@ static unsigned int stop_accel_peak(ZONEDDATA * zd, VEHIWORK_STATE state)
     }
     // save to local file
     zd->save((unsigned char *)printbuf, strlen(printbuf));
-    accelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, t = 0, tempMileage = 0, peakAcc = 0, pFlag = 0;
+    accelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, t = 0, tempMileage = 0, peakAcc = 0, pFlag = 0, lastAcc = 0;
     sub->stopUpTime = zd_get_uptime();
     log_o(LOG_ZONEDDATA, "accel_peak stopped at(%u)", sub->startUpTime);
     sub->started = 0;
@@ -251,15 +251,23 @@ static unsigned int stop_accel_peak(ZONEDDATA * zd, VEHIWORK_STATE state)
 static void tick_accel_peak(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int tc)
 {
     ACCEL_PEAK * sub = (ACCEL_PEAK *)zd->part;
+    //static unsigned int lastSpdtt;
+    
+    if(state != VEHICLE_READY)
+    {
+        return;
+    }
 
     if( ((tick += tc) % (subobj4.samplePeriod * 10) == 0) || (sub->waitmore && (++sub->waittick <= sub->rightTolerance)) )
     {
         float speed = zd_get_speed(&spdtt);
         float acc = 0;
-        if(state != VEHICLE_READY)
+        
+        if(speed > 220.0)
         {
-            return;
+            speed = 220.0;
         }
+
         if(signal_on_time(zd))
         {
             if(lostFlag != 0)
@@ -271,19 +279,25 @@ static void tick_accel_peak(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int t
                     tick = 0;
                 return;
             }
+            
             if(lastSpeed || (1 ==accelFlag))
             {
                 acc = ((int)((speed - lastSpeed) * 5.0 / 3.6 * 100.0 + 0.05)) / 100.0;      //m/s2
             }
+            
             //log_o(LOG_ZONEDDATA, "speed(%f) acc(%f)", speed, acc);
-            if(lastSpeed >= 3 && acc >= 0.3 && accelFlag == 0)
+            if(lastSpeed >= 3 && (lastAcc + 0.02) >= 0.3 && (acc + 0.02) >= 0.3 && accelFlag == 0)
             {
                 accelFlag = 1;
                 startSpeed = lastSpeed;
             }
+
+            //log_i(LOG_ZONEDDATA, "lSpd(%f) spd(%f) dif(%f) acc(%f), accelFlag %u, lostFlag %u sigTime:0x%x tmdif:%x", lastSpeed, speed, speed - lastSpeed, acc, accelFlag, lostFlag, spdtt, spdtt - lastSpdtt);
+            //lastSpdtt = spdtt;
+            
             lastSpeed = speed;
             //log_o(LOG_ZONEDDATA, "startspeed(%f) peakacc(%f)", startSpeed, peakAcc);
-            if(accelFlag == 1 && acc <= 0.2)
+            if(accelFlag == 1 && lastAcc <= 0.2 && acc <= 0.2)
             {
                 unsigned int ii,jj;
                 //log_o(LOG_ZONEDDATA, "startspeed(%f) peakacc(%f)", startSpeed, peakAcc);
@@ -315,34 +329,41 @@ static void tick_accel_peak(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int t
                         }
                     }
                 }
-                accelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, t = 0, tempMileage = 0, peakAcc = 0, pFlag = 0;
+                accelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, t = 0, tempMileage = 0, peakAcc = 0, pFlag = 0, lastAcc = 0;
             }
-            if(accelFlag == 1)
+            
+            if(accelFlag == 1 && lastAcc)
             {
-                if(acc == peakAcc)
-                {
-                    pFlag = 1;
+                float meanAcc = (acc + lastAcc) / 2;
+
+                if(peakAcc >= 0.4){
+                    if((meanAcc >= peakAcc - 0.02) && (meanAcc <= peakAcc + 0.02)){
+                        pFlag = 1;
+                    }else if(meanAcc > peakAcc + 0.02){
+                        peakAcc = meanAcc;
+                        pFlag = 0;
+                    }else{
+                        pFlag = 2;
+                    }
+                }else{
+                    peakAcc = meanAcc;
                 }
-                if(acc > peakAcc)
-                {
-                    peakAcc = acc;
-                    pFlag = 0;
-                }
-                if(acc < peakAcc)
-                {
-                    pFlag = 2;
-                }
+                
                 if(pFlag == 1)
                 {
                     t++;
                     tempMileage += speed / 3.6 * 0.001 * 0.2 * 10.0;
                 }
+                
                 if(pFlag == 0)
                 {
                     t = 1;
                     tempMileage = 0;
                 }
             }
+            
+            lastAcc = acc;
+            
             if(sub->waitmore)
             {
                 sub->curUpTime = sub->curUpTime1;
@@ -381,7 +402,7 @@ static void tick_accel_peak(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int t
                     tempMileage += (lastSpeed / 3.6 * 0.001 * 0.2 * 10.0);      //0.1km
                     if(lostFlag == 5)
                     {
-                        accelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, t = 0, tempMileage = 0, peakAcc = 0, pFlag = 0;
+                        accelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, t = 0, tempMileage = 0, peakAcc = 0, pFlag = 0, lastAcc = 0;
                     }
                 }
             }
@@ -407,7 +428,7 @@ static void split_accel_peak(ZONEDDATA * zd, VEHIWORK_STATE state)
     
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "accel_peak not started");
+        //log_e(LOG_ZONEDDATA, "accel_peak not started");
         return;
     }
     
@@ -464,7 +485,7 @@ static void split_accel_peak(ZONEDDATA * zd, VEHIWORK_STATE state)
         // refresh for a new start
         memset(&sub->startUpTime, 0, sizeof(ACCEL_PEAK) - FIELD_OFFSET(ACCEL_PEAK, startUpTime));    
         sub->started = 1;
-        accelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, t = 0, tempMileage = 0, peakAcc = 0, pFlag = 0;
+        accelFlag = 0, lostFlag = 0, lastSpeed = 0, startSpeed = 0, t = 0, tempMileage = 0, peakAcc = 0, pFlag = 0, lastAcc = 0;
         sub->startUpTime = zd_get_uptime();
         sub->curUpTime = sub->startUpTime;
         tick = 0;
@@ -584,8 +605,8 @@ ZONEDDATA * zd_get_accel_peak(void)
     obj.inited = 1;
     
     subobj4.samplePeriod = ONE_SEC / 5;
-    subobj4.leftTolerance = 10;
-    subobj4.rightTolerance = 10; /* 100 milliseconds */
+    subobj4.leftTolerance = 5;
+    subobj4.rightTolerance = 5; /* 50 milliseconds */
     memcpy(subobj4.thresholds4, thresholds4, sizeof(thresholds4));
     memcpy(subobj4.thresholds14, thresholds14, sizeof(thresholds14));
     

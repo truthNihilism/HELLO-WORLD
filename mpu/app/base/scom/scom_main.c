@@ -24,10 +24,9 @@
 static pthread_t     scom_tid;  /* thread id */
 static timer_t       scom_heart_timer;
 static timer_t       scom_open_timer;
-static timer_t       scom_close_spi_timer;
 static int           scom_heart_count = 0;
 static int           scom_spifd = -1;
-
+static timer_t       scom_close_spi_timer;
 /*soft watchdog feed status(4 bytes) and mcu version(32 bytes) */
 static SCOM_HEART_T  scom_heart_data;
 static unsigned char scom_msgbuf[TCOM_MAX_MSG_LEN * 2];
@@ -94,6 +93,18 @@ int scom_forward_msg(unsigned short receiver, unsigned int msg_id, unsigned char
 }
 
 
+static void scom_start_heart(void)
+{
+    tm_start(scom_heart_timer, SCOM_HEARTER_INTERVAL, TIMER_TIMEOUT_REL_PERIOD);
+    log_i(LOG_SCOM, "start heart timer");
+}
+
+static void scom_stop_heart(void)
+{
+    tm_stop(scom_heart_timer);
+    log_i(LOG_SCOM, "stop heart timer");
+}
+
 
 /****************************************************************
 function:     scom_init
@@ -134,21 +145,19 @@ int scom_init(INIT_PHASE phase)
         case INIT_PHASE_OUTSIDE:
             /*timer use for spi dev open retry*/
             ret = tm_create(TIMER_REL, SCOM_MSG_ID_TIMER_OPEN, MPU_MID_SCOM, &scom_open_timer);
-
             if (ret != 0)
             {
                 log_e(LOG_SCOM, "tm_create spi open timer failed, ret:0x%08x", ret);
                 return ret;
             }
-
+/*
             if (0 != scom_dev_open(&scom_spifd))
             {
                 tm_start(scom_open_timer, SCOM_OPEN_INTERVAL, TIMER_TIMEOUT_REL_ONCE);
             }
-
+*/
             /*timer use for send heart beat data*/
             ret = tm_create(TIMER_REL, SCOM_MSG_ID_TIMER_HEARTER, MPU_MID_SCOM, &scom_heart_timer);
-
             if (ret != 0)
             {
                 log_e(LOG_SCOM, "tm_create heart timer failed, ret:0x%08x", ret);
@@ -166,25 +175,50 @@ int scom_init(INIT_PHASE phase)
                 return ret;
             }
 
+            /* registe transmit interface */
             scom_tl_reg_tx_fun(scom_dev_send);
 
+
+            /* 准备心跳数据 */
             memset(scom_heart_data.version, 0, sizeof(scom_heart_data.version));
             ret = upg_get_mcu_upg_ver((unsigned char *)scom_heart_data.version,
                                       sizeof(scom_heart_data.version));
-
             if (ret != 0 || !upg_is_mcu_exist())
             {
                 memset(scom_heart_data.version, 0, sizeof(scom_heart_data.version));
                 log_e(LOG_SCOM, "read mcu version failed, ret:0x%08x", ret);
             }
 
-            pm_reg_handler(MPU_MID_SCOM, scom_sleep_available);
+
+            /* open scom device */
+            if (0 != scom_dev_open(&scom_spifd))
+            {
+                tm_start(scom_open_timer, SCOM_OPEN_INTERVAL, TIMER_TIMEOUT_REL_ONCE);
+            }
+            else
+            {
+                /* open 成功 */
+                scom_start_heart();
+                scom_tl_send_con_req();//发送连接请求
+            }
+
+            /* 注册电源管理投票函数 */
+            pm_reg_handler(MPU_MID_SCOM,scom_sleep_available);
             break;
 
         default:
             break;
     }
 
+    return 0;
+}
+extern void scom_tl_set_state_disconnect(void);
+int scom_spi_close(void)
+{
+    scom_dev_close();
+    scom_spifd = -1;
+    scom_tl_set_state_disconnect();//将SCOM连接状态设置成未连接
+    log_o(LOG_SCOM , "close spi devices");
     return 0;
 }
 
@@ -201,16 +235,16 @@ void scom_timeout_proc( void )
     unsigned char mode;
     unsigned int len;
 
-    len = sizeof(mode);	
+    len = sizeof(mode);
     ret = st_get(ST_ITEM_PM_MODE, &mode, &len);
 	if( ret != 0 )
 	{
-		log_e(LOG_SCOM , "get pm mode failed:%u", ret);	
+		log_e(LOG_SCOM , "get pm mode failed:%u", ret);
 		return;
 	}
-	
+
 	log_o(LOG_SCOM , "pm mode:%u", mode);
-	
+
 	if(  (PM_LISTEN_MODE == mode) || (PM_SLEEP_MODE == mode)
 		|| (PM_DEEP_SLEEP_MODE == mode) || (PM_OFF_MODE == mode) )
 	{
@@ -220,7 +254,7 @@ void scom_timeout_proc( void )
             scom_spifd = -1;
             log_o(LOG_SCOM , "close spi devices");
 		}
-		
+
 	    scom_is_ready_sleep = 1;
 	}
 }
@@ -261,10 +295,18 @@ static void *scom_main(void)
             scom_spifd = -1;
             scom_heart_count = 0;
             scom_dev_close();
+            scom_stop_heart();//停止心跳
+            scom_tl_set_state_disconnect();//将SCOM连接状态设置成未连接
 
             if (0 != scom_dev_open(&scom_spifd))
             {
                 tm_start(scom_open_timer, SCOM_OPEN_INTERVAL, TIMER_TIMEOUT_REL_ONCE);
+            }
+            else
+            {
+                /* open 成功 */
+                scom_start_heart();//启动心跳
+                scom_tl_send_con_req();//发送连接请求
             }
         }
 
@@ -283,7 +325,6 @@ static void *scom_main(void)
         }
 
         ret = select(maxfd + 1, &fds, NULL, NULL, NULL);
-
         if (ret > 0)
         {
             if (scom_spifd >= 0)
@@ -304,7 +345,8 @@ static void *scom_main(void)
                         w_pos += len;
 
                         scom_heart_count = 0;
-                        msg_decode(&r_pos, &w_pos, scom_msgbuf, scom_tl_msg_proc);
+                        //msg_decode(&r_pos, &w_pos, scom_msgbuf, scom_tl_msg_proc);
+                        msg_decode(&r_pos, &w_pos, scom_msgbuf, sizeof(scom_msgbuf), scom_tl_msg_proc);
                     }
                 }
             }
@@ -317,13 +359,12 @@ static void *scom_main(void)
                     {
                         case PM_MSG_SLEEP:
                         case PM_MSG_OFF:
-						    log_o(LOG_SCOM , "start delay timer");
+                            log_o(LOG_SCOM , "start delay timer");
                             tm_start(scom_close_spi_timer, SCOM_DELAY_CLOSE_SCOM_INTERVAL, TIMER_TIMEOUT_REL_ONCE);
-
                             break;
 
                         case PM_MSG_EMERGENCY:
-							scom_is_ready_sleep = 0;
+                            scom_is_ready_sleep = 0;
 							tm_stop(scom_close_spi_timer);
                             if (scom_spifd < 0)
                             {
@@ -331,10 +372,19 @@ static void *scom_main(void)
                                 {
                                     tm_start(scom_open_timer, SCOM_OPEN_INTERVAL, TIMER_TIMEOUT_REL_ONCE);
                                 }
+                                else
+                                {
+                                    /* open成功 */
+                                    scom_start_heart();//启动心跳
+                                    scom_tl_send_con_req();//发送连接请求
+                                }
 
-                                log_e(LOG_SCOM , "open spi devices");
+                                log_o(LOG_SCOM , "open spi devices");
                             }
 
+                            break;
+
+                        case PM_MSG_RTC_WAKEUP:
                             break;
 
                         case PM_MSG_RUNNING:
@@ -346,10 +396,19 @@ static void *scom_main(void)
                                 {
                                     tm_start(scom_open_timer, SCOM_OPEN_INTERVAL, TIMER_TIMEOUT_REL_ONCE);
                                 }
-
-                                log_e(LOG_SCOM , "open spi devices");
+                                else
+                                {
+                                    log_o(LOG_SCOM , "spi devices is opened");
+                                    /* open成功 */
+                                    scom_start_heart();//启动心跳
+                                    scom_tl_send_con_req();//发送连接请求
+                                }
                             }
 
+                            break;
+
+                        case SCOM_MSG_ID_CLOSE_DEV:
+                            scom_spi_close();
                             break;
 
                         case MPU_MID_MID_PWDG:
@@ -360,7 +419,7 @@ static void *scom_main(void)
                             scom_heart_data.pwdg = pwdg_food();
 
                             /* 没有写"OK"到共享内存，且所有线程都已喂狗 */
-                            if(!shm_flag && (0xffffffff == scom_heart_data.pwdg))
+                            if(!shm_flag && (0xffffffffffffffff == scom_heart_data.pwdg))
                             {
                                 log_o(LOG_SCOM, "the food to pwdg!");
                                 /* 写OK到共享内存 */
@@ -371,16 +430,27 @@ static void *scom_main(void)
                                     shm_flag = 1;   
                                 }
                                 log_o(LOG_SCOM, "end write startup shm");
+
                             }
-                            
+
                             scom_heart_count++;
                             scom_tl_send_msg(SCOM_TL_CMD_HEARTBEAT, (unsigned char *)&scom_heart_data, sizeof(scom_heart_data));
                             break;
 
                         case SCOM_MSG_ID_TIMER_OPEN:
-                            if (0 == scom_is_ready_sleep && 0 != scom_dev_open(&scom_spifd))
+                            if (0 == scom_is_ready_sleep)
                             {
-                                tm_start(scom_open_timer, SCOM_OPEN_INTERVAL, TIMER_TIMEOUT_REL_ONCE);
+                                if(0 != scom_dev_open(&scom_spifd))
+                                {
+                                    tm_start(scom_open_timer, SCOM_OPEN_INTERVAL, TIMER_TIMEOUT_REL_ONCE);
+                                }
+                                else
+                                {
+                                    /* open成功 */
+                                    scom_start_heart();//启动心跳
+                                    scom_tl_send_con_req();//发送连接请求
+                                }
+
                             }
 
                             log_e(LOG_SCOM , "open spi devices timeout");
@@ -389,14 +459,11 @@ static void *scom_main(void)
 
                         case SCOM_MSG_ID_TIMER_NAME_RESEND:
                             scom_tl_timeout_proc();
-							
                             break;
 
 						case SCOM_MSG_ID_TIMER_CLOSE_SPI:
                             scom_timeout_proc();
-							
-                            break;	
-
+                            break;
                         default:
                             log_e(LOG_SCOM, "unknow msg, sender:0x%04x, recver:0x%04x, msgid:0x%04x",
                                   msgheader.sender, msgheader.receiver, msgheader.msgid);

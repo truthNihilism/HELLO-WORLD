@@ -15,6 +15,10 @@
 extern uint8_t fota_upgst_errcode_cnt;
 extern uint8_t fota_upgst_errcode[UPGST_ERRCODE_SIZE];
 
+extern int fota_self_upgst_read(void);
+extern int fota_self_upgst_save(void);
+extern int fota_self_upgst_backup(void);
+extern void fota_self_upgst_del_file(void);
 extern void fota_upgst_data_init(void);
 extern void fota_upgst_errcode_reset(void);
 extern void fota_upgst_errcode_set(uint8_t *errcode);

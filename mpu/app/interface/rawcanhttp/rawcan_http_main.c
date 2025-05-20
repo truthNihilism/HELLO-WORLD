@@ -20,13 +20,13 @@
 #include "rawcan_http_api.h"
 #include "log.h"
 
-static Response_With_Cfgtbl_Json_Structure Config_Table;                     /* config table structure */
-static Raw_Can_Package_Structure Send_Package;                               /* current send package */
+__attribute__((unused))static Response_With_Cfgtbl_Json_Structure Config_Table;                     /* config table structure */
+__attribute__((unused))static Raw_Can_Package_Structure Send_Package;                               /* current send package */
 static int rawcan_http_sleep;                                                /* rawcan http pthread sleep variable */
-static uint8_t Config_Table_Inited = 0;                                              /* config table init flag */
+__attribute__((unused))static uint8_t Config_Table_Inited = 0;                                              /* config table init flag */
 static uint8_t Raw_Can_Acquire_Start_Flag;                                   /* CAN message acquisition start flag */
 
-static uint32_t Send_Counter = 0;
+__attribute__((unused))static uint32_t Send_Counter = 0;
 
 extern int cfg_set_by_id(CFG_PARA_ITEM_ID id, void *data, unsigned int len, unsigned char silent);
 
@@ -131,7 +131,7 @@ uint8_t Get_Can_Acquire_Start(void)
  output:       none
  return:       none
  ******************************************************************************/
-static void rawcan_http_shell_printseqinfo(int argc, char **argv)
+__attribute__((unused))static void rawcan_http_shell_printseqinfo(int argc, char **argv)
 {
     uint64_t seqno;
 
@@ -153,7 +153,7 @@ static void rawcan_http_shell_printseqinfo(int argc, char **argv)
  output:       none
  return:       none
  ******************************************************************************/
-static void rawcan_http_shell_printpackinram(int argc, char **argv)
+__attribute__((unused))static void rawcan_http_shell_printpackinram(int argc, char **argv)
 {
     uint64_t seqno;
 
@@ -175,7 +175,7 @@ static void rawcan_http_shell_printpackinram(int argc, char **argv)
  output:       none
  return:       none
  ******************************************************************************/
-static void rawcan_http_shell_setseq0(int argc, char **argv)
+__attribute__((unused))static void rawcan_http_shell_setseq0(int argc, char **argv)
 {
     Set_Emmc_Seq_Min(0);
     Set_Emmc_Seq_Max(0);
@@ -192,7 +192,7 @@ static void rawcan_http_shell_setseq0(int argc, char **argv)
  output:       none
  return:       sleep_enable_status   1-agreed    0-denied
  ******************************************************************************/
-static int Rawcan_Http_Sleep_Handler(PM_EVT_ID id)
+__attribute__((unused))static int Rawcan_Http_Sleep_Handler(PM_EVT_ID id)
 {
     return rawcan_http_sleep;
 }
@@ -344,12 +344,16 @@ int delOneShot(uint64_t delSeqNo)
 int getOneShot(char **databuffer, uint64_t *packSeqNo)
 {
 #if ENABLE_RAWCAN
+    static uint64_t lastPackNo;
     uint64_t  send_seq_no, pack_seq_no;
 
     send_seq_no = Get_Cur_Send_Seq_No();
     pack_seq_no = Get_Cur_Pack_Seq_No();
 
-    log_o(LOG_RAWCANHTTP, "current pack seq:%lld, current send seq:%lld", pack_seq_no, send_seq_no);
+    if(lastPackNo != pack_seq_no){
+        log_o(LOG_RAWCANHTTP, "cur pack seq:%lld, cur send seq:%lld", pack_seq_no, send_seq_no);
+        lastPackNo = pack_seq_no;
+    }
 
     if(pack_seq_no - send_seq_no < 0)
     {
@@ -379,6 +383,7 @@ int getOneShot(char **databuffer, uint64_t *packSeqNo)
         if(Get_One_Package_From_Ram(send_seq_no, &Send_Package, 1) == -1)
         {
             log_e(LOG_RAWCANHTTP, "Data in ram2 error!");
+            rawcan_http_shell_setseq0(0, 0);
             return 0;
         }
     }
@@ -403,7 +408,7 @@ int getOneShot(char **databuffer, uint64_t *packSeqNo)
  return:       0              success
                others         failed
  ******************************************************************************/
-static int Config_Table_Init(void)
+__attribute__((unused))static int Config_Table_Init(void)
 {
     return 0;
 }
@@ -412,6 +417,15 @@ extern int shell_set_count1(int argc,const char **argv);
 extern int shell_show_count2(int argc,const char **argv);
 extern int shell_set_count2(int argc,const char **argv);
 
+int raw_can_data_cb_wrapper(uint32_t event, uint32_t arg1, uint32_t arg2)
+{
+    if(!rawcan_http_sleep)
+    {
+        Raw_Can_Data_cb(event, arg1, arg2);
+    }
+
+    return 0;
+}
 
 int rawcan_http_init(INIT_PHASE phase)
 {
@@ -469,7 +483,7 @@ int rawcan_http_init(INIT_PHASE phase)
             // ret |= shell_cmd_register_ex("cansend", NULL, can_shell_cansend, "send can data");
             // ret |= shell_cmd_register_ex("canstop", NULL, can_shell_canstop, "disable can receiving");
             // ret |= shell_cmd_register_ex("canrun", NULL, can_shell_canrun, "enable can receiving");
-            ret |= can_register_callback(Raw_Can_Data_cb);
+            ret |= can_register_callback(raw_can_data_cb_wrapper);
             ret |= shell_cmd_register_ex("showcount1", NULL, shell_show_count1, "recv can count1");
             ret |= shell_cmd_register_ex("resetcount1", NULL, shell_set_count1, "reset can count1");
             ret |= shell_cmd_register_ex("showcount2", NULL, shell_show_count2, "recv can count2");
@@ -489,7 +503,7 @@ static void *rawcan_http_main(void)
 {
     int res, ret;
     int tcom_fd;
-    uint64_t pack_seq_no, send_seq_no, emmc_seq_max, emmc_seq_min;
+    __attribute__((unused)) uint64_t pack_seq_no, send_seq_no, emmc_seq_max, emmc_seq_min;
     TCOM_MSG_HEADER msgheader;
     fd_set set;
 
@@ -567,6 +581,10 @@ static void *rawcan_http_main(void)
                             break;
 
                         case PM_MSG_RUNNING:
+#if ENABLE_RAWCAN
+                            log_o(LOG_RAWCANHTTP, "receive power up   message!");
+                            rawcan_http_sleep = 0;
+#endif
                             break;
 
                         default:
@@ -600,7 +618,7 @@ static void *rawcan_http_main(void)
 
         if(Get_Can_Acquire_Start() == 1)
         {
-            /* Wrire file to emmc */
+            /* write file to emmc */
             if(((pack_seq_no -  emmc_seq_max) > CAN_PACKGES_PER_FILE) && ((pack_seq_no -  send_seq_no) > CAN_PACKGES_PER_FILE))
             {
                 if(send_seq_no > emmc_seq_max)

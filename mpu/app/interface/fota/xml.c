@@ -169,13 +169,24 @@ static char* xml_back_space(char *str)
 
 static int xml_get_pice(char **str, char *buf, int size)
 {
-    int ret;
+    int ret = 0;
     char *src = xml_skip_space(*str), *pos;
 
     switch (*src)
     {
         case '<':
             src = xml_skip_space(++src);
+            if (*src == '?')
+            {
+                pos = strstr(src, "?>");
+                if (!pos)
+                {
+                    return XML_PICE_ERROR;
+                }
+                src = pos + 2;
+                break;
+            }
+
             ret = XML_PICE_TAGS;
             if (*src == '/')
             {
@@ -282,6 +293,7 @@ static int xml_parse_line(char *line, xml_t *xml)
                 if (xml->curr && strcmp(xml->curr->name, xml->spos) == 0)
                 {
                     fota_error("syntax error: %s", line);
+                    xml_node_free(node);
                     return -1;
                 }
 
@@ -368,13 +380,13 @@ xml_t* xml_load(const char *fpath)
     }
     else
     {        
-        char lbuf[1024];
+        char lbuf[40 * 1024];
         int  lnum = 0;
         
         xml->spos = xml->buff;
         xml->curr = xml->root = NULL;
 
-        while (fgets(lbuf, 1024, fxml))
+        while (fgets(lbuf, 40 * 1024, fxml))
         {
             lnum++;
             if (xml_parse_line(lbuf, xml) != 0)

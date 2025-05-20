@@ -64,6 +64,40 @@ void disconnectcall(void)
     at_send_enable(&at, AT_HIGH_PRI);
 }
 
+
+/******************************************************************
+ function:	   vtscall
+ description:  use AT cmd to vts call
+ input: 	   none
+ output:	   none
+ return:	   none
+ ******************************************************************/
+void vtscall(char* num)
+{
+	AT_CMD_T at;
+	memset(&at, 0, sizeof(AT_CMD_T));
+	at_vts(&at,num);
+	at_send_enable(&at, AT_HIGH_PRI);
+}
+
+
+/******************************************************************
+ function:     divertcall
+ description:  use AT cmd to divert call
+ input:        none
+ output:       none
+ return:       none
+ ******************************************************************/
+void divertcall(void)
+{
+    AT_CMD_T at;
+    memset(&at, 0, sizeof(AT_CMD_T));
+    at_chld(&at,1,0);
+  //  at_set_call_status(2);
+    at_send_enable(&at, AT_HIGH_PRI);
+}
+
+
 /******************************************************************
  function:     at_set_net
  description:  0x00:auto, 0x01:2G, 0x02 3G, 0x03 4G
@@ -76,6 +110,20 @@ void at_set_net(unsigned char type)
     AT_CMD_T at;
     memset(&at, 0, sizeof(AT_CMD_T));
     at_cops(&at, type);
+    at_send_enable(&at, AT_HIGH_PRI);
+}
+
+void at_set_cnmi(void)
+{
+    char * sms_api = "AT+CNMI=1,2,0,1,0\r\n";
+    
+    AT_CMD_T at;
+    memset(&at, 0, sizeof(AT_CMD_T));
+    
+    at.id = AT_CNMI;
+    strncpy(at.str, sms_api, sizeof(at.str) - 1);
+    at.len = strlen(at.str);
+    
     at_send_enable(&at, AT_HIGH_PRI);
 }
 
@@ -226,7 +274,7 @@ void at_sms_read(unsigned int index)
     memset(&at, 0, sizeof(AT_CMD_T));
     at_cmgr(&at, index);
     at_send_enable(&at, AT_HIGH_PRI);
-    printf("at read short message: %d\r\n", index);
+    printf("at read short message: %u\r\n", index);
 }
 
 /******************************************************************
@@ -398,6 +446,13 @@ void at_set_cid(void)
     at_cid(&at);
     at_send_enable(&at, AT_HIGH_PRI);
 }
+/******************************************************************
+ function:     at_send_sms
+ description:  send message
+ input:        message data
+ output:       none
+ return:       0
+ ******************************************************************/
 int at_send_sms(unsigned char *data)
 {   
     AT_CMD_T at;
@@ -414,4 +469,34 @@ int at_send_sms(unsigned char *data)
     tm_start(at_sms_timeout_timer, 2*AT_TIMEOUT5, TIMER_TIMEOUT_REL_ONCE);
     return 0;
 }
+/******************************************************************
+ function:     at_set_sms_del
+ description:  deleta all short message
+ input:        none
+ output:       none
+ return:       none
+ ******************************************************************/
+void at_set_sms_del(void)
+{
+    AT_CMD_T at;
+    memset(&at, 0, sizeof(AT_CMD_T));
+    at_cmgd_all(&at);
+    at_send_enable(&at, AT_HIGH_PRI);
+}
 
+/******************************************************************
+ function:     at_reset_gps_mdl
+ description:  reset gps mode to linuxsmd
+ input:        none
+ output:       none
+ return:       none
+ ******************************************************************/
+#if FOTON_FIRMWARE_INTB
+void at_reset_gps_mdl(void)
+{
+    AT_CMD_T at;
+    memset(&at, 0, sizeof(AT_CMD_T));
+    at_gpscfg_smd(&at);
+    at_send_enable(&at, AT_HIGH_PRI);
+}
+#endif

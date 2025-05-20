@@ -473,7 +473,7 @@ static int J1939_can_callback(uint32_t event, uint32_t arg1, uint32_t arg2)
                         */
             }
             
-            if ((canmsg->type != 'T') && (canmsg->exten))
+            if ((canmsg->type == 'C') && (canmsg->exten))
             {
                 J1939_msg_decode(canmsg->MsgID, canmsg->port, canmsg->Data, canmsg->len);
             }

@@ -45,6 +45,7 @@ extern int evt_report_enable;
 #define FT_RPTTYPE_DM1           0x0E
 
 static int ft_dm1_index_r, ft_dm1_index_w;
+static int ft_dm1_index_get_flag = 0;
 
 static  ft_dm1_pack_t  ft_dm1_mem[FT_MAX_DM1_NODE];
 list_t  ft_dm1_free_lst;
@@ -417,11 +418,11 @@ static void debug_full_list(void)
 {
     printf("full list 0: \r\n");
     printf("\t state:   %d, freelist cnt: %d, datalist cnt: %d \r\n", full_list[0].state, list_count(&full_list[0].freeList), list_count(&full_list[0].dataList));
-    printf("\t idleCnt: %d, workCnt     : %d, wrkTick:      %d, fadeCnt:      %d \r\n", full_list[0].idleCnt, full_list[0].workCnt, full_list[0].wrkTick, full_list[0].fadeCnt);
+    printf("\t idleCnt: %u, workCnt     : %u, wrkTick:      %u, fadeCnt:      %u \r\n", full_list[0].idleCnt, full_list[0].workCnt, full_list[0].wrkTick, full_list[0].fadeCnt);
 
     printf("full list 1: \r\n");
     printf("\t state:   %d, freelist cnt: %d, datalist cnt: %d \r\n", full_list[1].state, list_count(&full_list[1].freeList), list_count(&full_list[1].dataList));
-    printf("\t idleCnt: %d, workCnt     : %d, wrkTick:      %d, fadeCnt:      %d \r\n", full_list[1].idleCnt, full_list[1].workCnt, full_list[1].wrkTick, full_list[1].fadeCnt);
+    printf("\t idleCnt: %u, workCnt     : %u, wrkTick:      %u, fadeCnt:      %u \r\n", full_list[1].idleCnt, full_list[1].workCnt, full_list[1].wrkTick, full_list[1].fadeCnt);
 }
 
 static void debug_short_list(void)
@@ -748,7 +749,7 @@ int ft_dm1_cache_read(int fd, uint8_t *buf, int len)
     {
         /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
 
-        if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+        if (DIAG_EMMC_OK != get_emmc_status())
         {
             log_e(LOG_FOTON, "emmc status error");
             return -2; //formatting
@@ -787,7 +788,7 @@ int ft_dm1_cache_write(int fd, uint8_t *buf, int len)
     {
         /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
 
-        if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+        if (DIAG_EMMC_OK != get_emmc_status())
         {
             log_e(LOG_FOTON, "emmc status error");
             return -2; //formatting
@@ -841,24 +842,36 @@ static int ft_dm1_cache_load_info(int *index_r, int *index_w)
     if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
     {
         log_e(LOG_FOTON, "emmc status error");
-        return -2; //formatting
+        return -1; //formatting
     }
 
     /* RF_BUG00118-yuzm end-> */
 
     if ((fd = open(FT_DM1_CACHE_PATH"dm1_cache_info", O_RDONLY)) < 0)
     {
-        log_e(LOG_FOTON, "open dm1_cache_info fail");
+        log_e(LOG_FOTON, "open dm1_cache_info fail %s",strerror(errno));
+        if(errno == 2)//No file result in fail
+        {
+            log_e(LOG_FOTON,"create new file");
+            if((fd = open( FT_DM1_CACHE_PATH"dm1_cache_info" , O_CREAT)) >= 0)
+            {
+                close(fd);
+            }
+            if((fd = open( FT_DM1_CACHE_PATH"dm1_cache_data" , O_CREAT)) >= 0)
+            {
+                close(fd);
+            }
+        }
         *index_r = *index_w = 0;
-        return -1;
+        return 1;
     }
 
     if (ft_dm1_cache_read(fd, info, 9) != 9 || ft_dm1_cache_check_sum(info, 8) != info[8])
     {
-        log_e(LOG_FOTON, "read dm1_cache_info fail");
+        log_e(LOG_FOTON, "read dm1_cache_info fail %s",strerror(errno));
         *index_r = *index_w = 0;
         close(fd);
-        return -1;
+        return 2;
     }
 
     memcpy(index_r, info, 4);
@@ -875,7 +888,7 @@ static int ft_dm1_cache_save_info(int index_r, int index_w)
 
     /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
 
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    if (DIAG_EMMC_OK != get_emmc_status())
     {
         log_e(LOG_FOTON, "emmc status error");
         return -2; //formatting
@@ -923,19 +936,32 @@ static int ft_dm1_cache_load_pack(int fd, int index, ft_dm1_pack_t *pack)
 static int ft_dm1_cache_load(void)
 {
     int cnt = 0, fd;
+    int checkLenCnt = 0;
 
+    /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
+
+    if (DIAG_EMMC_OK != get_emmc_status())
+    {
+        log_e(LOG_FOTON, "emmc status error");
+        return -2; //formatting
+    }
+    if(ft_dm1_index_get_flag)
+    {
+        if(ft_dm1_cache_load_info(&ft_dm1_index_r, &ft_dm1_index_w) != 0)
+        {
+            log_e(LOG_FOTON,"load cache_info fail");
+            return 0;
+        }
+        else
+        {
+            ft_dm1_index_get_flag = 0;
+        }
+    }
+    
     if (ft_dm1_index_r == ft_dm1_index_w)
     {
         ft_dm1_index_r = ft_dm1_index_w = 0;
         return 0;
-    }
-
-    /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
-
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
-    {
-        log_e(LOG_FOTON, "emmc status error");
-        return -2; //formatting
     }
 
     /* RF_BUG00118-yuzm end-> */
@@ -975,6 +1001,24 @@ static int ft_dm1_cache_load(void)
             //DAT_UNLOCK();
             break;
         }
+        if((pack->len < 10) || (pack->len > sizeof(pack->data)))
+        {
+            checkLenCnt++;
+            log_e(LOG_FOTON, "get data from cache_data, pack->len=%d", pack->len);
+            if(checkLenCnt >= 3)
+            {
+                checkLenCnt = 0;
+                log_e(LOG_FOTON, "read cache_data fail, index=%d", ft_dm1_index_r);
+                log_e(LOG_FOTON, "reset all index, cache will lost");
+                ft_dm1_index_r = ft_dm1_index_w = 0;
+                list_insert_before(&ft_dm1_free_lst, node);
+                ft_dm1_cache_save_info(ft_dm1_index_r, ft_dm1_index_w);
+                close(fd);
+                file_delete(FT_DM1_CACHE_PATH"dm1_cache_info");
+                fd = 0;
+                break;
+            }
+        }
 
         log_i(LOG_FOTON, "read data from dm1_cache_data, index=%d", ft_dm1_index_r);
 
@@ -1013,7 +1057,7 @@ static int ft_dm1_cache_save(void)
 
     /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
 
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    if (DIAG_EMMC_OK != get_emmc_status())
     {
         log_e(LOG_FOTON, "emmc status error");
         return -2; //formatting
@@ -1100,12 +1144,24 @@ int ft_dm1_cache_save_all(void)
 
     /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
 
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    if (DIAG_EMMC_OK != get_emmc_status())
     {
         log_e(LOG_FOTON, "emmc status error");
         return -2; //formatting
     }
 
+    if(ft_dm1_index_get_flag)
+    {
+        if(ft_dm1_cache_load_info(&ft_dm1_index_r, &ft_dm1_index_w) != 0)
+        {
+            log_e(LOG_FOTON,"load cache_info fail");
+            return 0;
+        }
+        else
+        {
+            ft_dm1_index_get_flag = 0;
+        }
+    }
     /* RF_BUG00118-yuzm end-> */
 
     if ((fd = open(FT_DM1_CACHE_PATH"dm1_cache_info", O_WRONLY | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
@@ -1161,7 +1217,7 @@ int ft_dm1_cache_save_all(void)
 
     if (cnt > 0)
     {
-        log_i(LOG_FOTON, "write %d data to dm1_cache_data", cnt);
+        log_o(LOG_FOTON, "write %d data to dm1_cache_data", cnt);
         ft_dm1_cache_save_info(ft_dm1_index_r, ft_dm1_index_w);
     }
 
@@ -1491,10 +1547,14 @@ int ft_dm1_init(INIT_PHASE phase)
 
         case INIT_PHASE_OUTSIDE:
             {				
-                
-                if (ft_dm1_cache_load_info(&ft_dm1_index_r, &ft_dm1_index_w) != 0)
+                int res = 0;
+                if ((res =ft_dm1_cache_load_info(&ft_dm1_index_r, &ft_dm1_index_w)) != 0)
                 {
                     log_e(LOG_FOTON, "load cache_info fail");
+                    if(res < 0)
+                    {
+                        ft_dm1_index_get_flag = 1;
+                    }
                 }
 
 				ret |= can_register_callback(ft_dm1_can_cb);
@@ -1573,13 +1633,16 @@ ft_dm1_pack_t *ft_dm1_get_pack(void)
 
     if ((node = list_get_first(&ft_dm1_realtm_lst)) == NULL)
     {
-        if (list_empty(&ft_dm1_delay_lst))
+        if( can_get_active_st() )
         {
-            ft_dm1_cache_load();
-        }
+            if (list_empty(&ft_dm1_delay_lst))
+            {
+                ft_dm1_cache_load();
+            }
 
-     //   node = ft_emerg ? list_get_last(&ft_delay_lst) : list_get_first(&ft_delay_lst);
-     	node = list_get_last(&ft_dm1_delay_lst);
+         //   node = ft_emerg ? list_get_last(&ft_delay_lst) : list_get_first(&ft_delay_lst);
+         	node = list_get_last(&ft_dm1_delay_lst);
+         }
     }
 
     DM1_UNLOCK();

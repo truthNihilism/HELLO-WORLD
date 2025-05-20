@@ -307,7 +307,7 @@ void fota_log_msg(int id, int lv, const char *func, int line, const char *fmt, .
                 s_is_write_file = 0;
                 memset(file_str, 0, sizeof(file_str));
                 snprintf(file_str, sizeof(file_str) - 1,"[%s]log_name:%s,log_size:%d is more than 20M,is_write_file:%d",
-                                                            time_str,g_log_name,log_size,s_is_write_file);
+                                                            time_str,g_log_name,(int)log_size,s_is_write_file);
                 printf("file_str[%s]\n", file_str);
                 printf("%s\n", buf_str);
                 fota_log_flush(buf_str);

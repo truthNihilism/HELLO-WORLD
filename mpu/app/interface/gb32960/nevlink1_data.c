@@ -5,7 +5,7 @@
 #include "com_app_def.h"
 #include "init_038.h"
 #include "log_038.h"
-#include "list_038.h"
+#include "list_038.h
 #include "can_api.h"
 #include "gps_api.h"
 #include "nevlink1.h"
@@ -13,7 +13,10 @@
 #include "cfg_api.h"
 #include "shell_api.h"
 #include "timer.h"
+#include "../support/protocol.h"
 #include "rds.h"
+#include "dev_api.h"
+#include "foton_api.h"
 
 #ifdef __GB32960_H__
     #error "include tainted"
@@ -133,7 +136,7 @@
 #define GB_RPTTYPE_DELAY    0x03
 
 /* report packets parameter */
-#define GB_MAX_REPORT       2000
+#define GB_MAX_REPORT       500
 
 /* battery information structure */
 typedef struct
@@ -217,6 +220,18 @@ static pthread_mutex_t gb_errmtx;
 static pthread_mutex_t gb_datmtx;
 static uint16_t gb_datintv;
 
+/* nevlink1 data local save begin */
+
+static int link1_index_r, link1_index_w;
+static int link1_index_get_flag = 0;
+
+#define LINK1_CACHE_PATH   COM_SDCARD_DIR"/Nevlink1/"
+#define LINK1_CACHE_SIZE   (1 << 16)
+#define LINK1_CACHE_MASK   (LINK1_CACHE_SIZE - 1)
+#define LINK1_CACHE_GRADE  6
+
+/* nevlink1 data local save end */
+
 #define ERR_LOCK()          pthread_mutex_lock(&gb_errmtx)
 #define ERR_UNLOCK()        pthread_mutex_unlock(&gb_errmtx)
 #define DAT_LOCK()          pthread_mutex_lock(&gb_datmtx)
@@ -232,6 +247,475 @@ extern uint32_t ft_cell_temp_number(uint8_t *buf);
 extern uint32_t ft_odo_data_save(uint8_t* buf);
 extern unsigned int fuelcell_carstype(void);
 static int gb_fuelcell_get_dbc_data_tm_diff(int id,uint32_t time);
+
+/* nevlink1 data local save begin */
+
+int link1_cache_read(int fd, uint8_t *buf, int len)
+{
+    int rlen = 0;
+
+    while (rlen < len)
+    {
+        if (DIAG_EMMC_OK != get_emmc_status())
+        {
+            log_e(LOG_GB32960, "emmc status error");
+            return -2;
+        }
+
+        int ret = read(fd, buf + rlen, len - rlen);
+
+        if (ret < 0)
+        {
+            if (EINTR == errno)
+            {
+                continue;
+            }
+
+            return -1;
+        }
+
+        if (ret == 0)
+        {
+            break;
+        }
+
+        rlen += ret;
+    }
+
+    return rlen;
+}
+
+int link1_cache_write(int fd, uint8_t *buf, int len)
+{
+    int wlen = 0;
+
+    while (wlen < len)
+    {
+        if (DIAG_EMMC_OK != get_emmc_status())
+        {
+            log_e(LOG_NEVLINK1, "emmc status error");
+            return -2; 
+        }
+
+        int ret = write(fd, buf + wlen, len - wlen);
+
+        if (ret < 0)
+        {
+            if (EINTR == errno)
+            {
+                continue;
+            }
+
+            return -1;
+        }
+
+        if (ret == 0)
+        {
+            break;
+        }
+
+        wlen += ret;
+    }
+
+    return wlen;
+}
+
+
+static int link1_cache_check_sum(uint8_t *data, int len)
+{
+    uint8_t cs = 0;
+
+    while (len--)
+    {
+        cs ^= *data++;
+    }
+
+    return cs;
+}
+
+static int link1_cache_load_info(int *index_r, int *index_w)
+{
+    uint8_t info[9];
+    int fd;
+
+    if (DIAG_EMMC_OK != get_emmc_status())
+    {
+        log_e(LOG_GB32960, "emmc status error");
+        return -1;
+    }
+
+    if ((fd = open(LINK1_CACHE_PATH"cache_info", O_RDONLY)) < 0)
+    {
+        log_e(LOG_NEVLINK1, "open cache_info fail : %s",strerror(errno));
+        if(errno == 2)//No file result in fail
+        {
+            log_e(LOG_NEVLINK1,"create new file");
+            if((fd = open( LINK1_CACHE_PATH"cache_info" , O_CREAT)) >= 0)
+            {
+                close(fd);
+            }
+            if((fd = open( LINK1_CACHE_PATH"cache_data" , O_CREAT)) >= 0)
+            {
+                close(fd);
+            }
+        }
+        *index_r = *index_w = 0;
+        return 1;
+    }
+
+
+    if (link1_cache_read(fd, info, 9) != 9 || link1_cache_check_sum(info, 8) != info[8])
+    {
+        log_e(LOG_NEVLINK1, "read cache_info fail %s",strerror(errno));
+        *index_r = *index_w = 0;
+        close(fd);
+        return 2;
+    }
+
+    memcpy(index_r, info, 4);
+    memcpy(index_w, info + 4, 4);
+    close(fd);
+    log_o(LOG_NEVLINK1, "read cache_info, index_r=%d, index_w=%d", *index_r, *index_w);
+
+    return 0;
+}
+
+static int link1_cache_save_info(int index_r, int index_w)
+{
+    uint8_t info[9];
+    int fd;
+
+    if (DIAG_EMMC_OK != get_emmc_status())
+    {
+        log_e(LOG_NEVLINK1, "emmc status error");
+        return -2;
+    }
+
+    if ((fd = open(LINK1_CACHE_PATH"cache_info", O_RDWR | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
+    {
+        log_e(LOG_NEVLINK1, "open cache_info fail");
+        return -1;
+    }
+
+    memcpy(info, &index_r, 4);
+    memcpy(info + 4, &index_w, 4);
+    info[8] = link1_cache_check_sum(info, 8);
+
+    if (link1_cache_write(fd, info, 9) != 9)
+    {
+        log_e(LOG_NEVLINK1, "write cache_info fail");
+        close(fd);
+        return -1;
+    }
+
+    close(fd);
+    log_i(LOG_NEVLINK1, "write cache_info, index_r=%d, index_w=%d", index_r, index_w);
+    return 0;
+}
+
+static int link1_cache_save_pack(int fd, int index, gb_pack_t *pack)
+{
+    int posi = index * sizeof(gb_pack_t), size = sizeof(gb_pack_t);
+
+    return lseek(fd, posi, SEEK_SET) < 0 || link1_cache_write(fd, (uint8_t *)pack, size) != size;
+}
+
+static int link1_cache_load_pack(int fd, int index, gb_pack_t *pack)
+{
+    int posi = index * sizeof(gb_pack_t), size = sizeof(gb_pack_t);
+
+    return lseek(fd, posi, SEEK_SET) < 0 || link1_cache_read(fd, (uint8_t *)pack, size) != size;
+}
+
+static int link1_cache_load(void)
+{
+    int cnt = 0, fd;
+    int checkLenCnt = 0;
+
+    if (DIAG_EMMC_OK != get_emmc_status())
+    {
+        log_e(LOG_NEVLINK1, "emmc status error");
+        return -2;
+    }
+
+    if(link1_index_get_flag)
+    {
+        if(link1_cache_load_info(&link1_index_r, &link1_index_w) != 0)
+        {
+            log_e(LOG_NEVLINK1,"load cache_info fail");
+            return 0;
+        }
+        else
+        {
+            link1_index_get_flag = 0;
+        }
+    }
+
+    if (link1_index_r == link1_index_w)
+    {
+        return 0;
+    }
+
+    /* RF_BUG00118-yuzm end-> */
+
+    if ((fd = open(LINK1_CACHE_PATH"cache_data", O_RDONLY)) < 0)
+    {
+        log_e(LOG_NEVLINK1, "open cache_data fail, reset all index");
+        link1_index_r = link1_index_w;
+        return 0;
+    }
+
+    while (cnt < LINK1_CACHE_GRADE && link1_index_r != link1_index_w)
+    {
+        gb_pack_t *pack;
+        list_t *node;
+
+        //DAT_LOCK();
+        if ((node = list_get_first(&gb_free_lst)) == NULL)
+        {
+            log_e(LOG_NEVLINK1, "BIG ERROR: no enough buffer to load cache.");
+
+            while (1);
+        }
+
+        //DAT_UNLOCK();
+
+        pack = list_entry(node, gb_pack_t, link);
+
+        if (link1_cache_load_pack(fd, link1_index_r, pack) != 0)
+        {
+            log_e(LOG_NEVLINK1, "read cache_data fail, index=%d", link1_index_r);
+            log_e(LOG_NEVLINK1, "reset all index, cache will lost");
+            link1_index_r = link1_index_w = 0;
+            //DAT_LOCK();
+            list_insert_before(&gb_free_lst, node);
+            //DAT_UNLOCK();
+            break;
+        }
+        if((pack->len < 10) || (pack->len > sizeof(pack->data)))
+        {
+            checkLenCnt++;
+            log_e(LOG_NEVLINK1, "get data from cache_data, pack->len=%d", pack->len);
+            if(checkLenCnt >= 3)
+            {
+                checkLenCnt = 0;
+                log_e(LOG_NEVLINK1, "read cache_data fail, index=%d", link1_index_r);
+                log_e(LOG_NEVLINK1, "reset all index, cache will lost");
+                link1_index_r = link1_index_w = 0;
+                list_insert_before(&gb_free_lst, node);
+                link1_cache_save_info(link1_index_r, link1_index_w);
+                close(fd);
+                file_delete(LINK1_CACHE_PATH"cache_data");
+                fd = 0;
+                break;
+            }
+        }
+
+        log_i(LOG_NEVLINK1, "read data from cache_data, index=%d", link1_index_r);
+
+        pack->list = &gb_delay_lst;
+        pack->type = GB_RPTTYPE_DELAY;
+
+        //DAT_LOCK();
+        list_insert_before(&gb_delay_lst, node);
+        //DAT_UNLOCK();
+
+        link1_index_r = (link1_index_r + 1) & LINK1_CACHE_MASK;
+        cnt++;
+    }
+
+    if (cnt > 0)
+    {
+        log_i(LOG_NEVLINK1, "read %d data from cache_data", cnt);
+        link1_cache_save_info(link1_index_r, link1_index_w);
+    }
+
+    close(fd);
+    return cnt;
+}
+
+static int link1_cache_save(void)
+{
+    int cnt = 0, fd;
+
+    if (dir_exists(LINK1_CACHE_PATH) == 0 &&
+        dir_make_path(LINK1_CACHE_PATH, S_IRUSR | S_IWUSR, false) != 0)
+    {
+        log_e(LOG_NEVLINK1, "open cache path fail, reset all index");
+        link1_index_r = link1_index_w = 0;
+        return 0;
+    }
+
+    /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
+
+    if (DIAG_EMMC_OK != get_emmc_status())
+    {
+        log_e(LOG_NEVLINK1, "emmc status error");
+        return -2; //formatting
+    }
+
+    /* RF_BUG00118-yuzm end-> */
+
+    if ((fd = open(LINK1_CACHE_PATH"cache_data", O_WRONLY | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
+    {
+        log_e(LOG_NEVLINK1, "open cache_data fail, reset all index");
+        link1_index_r = link1_index_w = 0;
+        return 0;
+    }
+
+    while (cnt < LINK1_CACHE_GRADE)
+    {
+        gb_pack_t *pack;
+        list_t *node;
+
+        //DAT_LOCK();
+        if ((node = list_get_first(&gb_delay_lst)) == NULL &&
+            (node = list_get_first(&gb_realtm_lst)) == NULL)
+        {
+            /* it should not be happened */
+            log_e(LOG_NEVLINK1, "BIG ERROR: no enough data to save cache.");
+
+            while (1);
+        }
+
+        //DAT_UNLOCK();
+
+        pack = list_entry(node, gb_pack_t, link);
+
+        if (link1_cache_save_pack(fd, link1_index_w, pack) != 0)
+        {
+            log_e(LOG_NEVLINK1, "write cache_data fail, index=%d", link1_index_w);
+            log_e(LOG_NEVLINK1, "reset all index, cache will lost");
+            link1_index_r = link1_index_w = 0;
+            //DAT_LOCK();
+            list_insert_before(pack->list, node);
+            //DAT_UNLOCK();
+            break;
+        }
+
+        log_i(LOG_NEVLINK1, "write data to cache_data, index=%d", link1_index_w);
+
+        //DAT_LOCK();
+        list_insert_before(&gb_free_lst, node);
+        //DAT_UNLOCK();
+
+        link1_index_w = (link1_index_w + 1) & LINK1_CACHE_MASK;
+
+        if (link1_index_r == link1_index_w)
+        {
+            log_e(LOG_NEVLINK1, "cache_data overflow, lost index=%d", link1_index_r);
+            link1_index_r = (link1_index_r + 1) & LINK1_CACHE_MASK;
+        }
+
+        cnt++;
+    }
+
+    if (cnt > 0)
+    {
+        log_i(LOG_NEVLINK1, "write %d data to cache_data", cnt);
+        link1_cache_save_info(link1_index_r, link1_index_w);
+    }
+
+    close(fd);
+    return cnt;
+}
+
+int link1_cache_save_all(void)
+{
+    int cnt = 0, fd;
+
+    if (dir_exists(LINK1_CACHE_PATH) == 0 &&
+        dir_make_path(LINK1_CACHE_PATH, S_IRUSR | S_IWUSR, false) != 0)
+    {
+        log_e(LOG_NEVLINK1, "open cache path fail, reset all index");
+        link1_index_r = link1_index_w = 0;
+        return 0;
+    }
+
+    /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
+
+    if (DIAG_EMMC_OK != get_emmc_status())
+    {
+        log_e(LOG_NEVLINK1, "emmc status error");
+        return -2; //formatting
+    }
+
+    if(link1_index_get_flag)
+    {
+        if(link1_cache_load_info(&link1_index_r, &link1_index_w) != 0)
+        {
+            log_e(LOG_NEVLINK1,"load cache_info fail");
+            return 0;
+        }
+        else
+        {
+            link1_index_get_flag = 0;
+        }
+    }
+    /* RF_BUG00118-yuzm end-> */
+
+    if ((fd = open(LINK1_CACHE_PATH"cache_data", O_WRONLY | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
+    {
+        log_e(LOG_NEVLINK1, "open cache_data fail, reset all index");
+        link1_index_r = link1_index_w = 0;
+        return 0;
+    }
+
+    DAT_LOCK();
+
+    while (!list_empty(&gb_delay_lst) || !list_empty(&gb_realtm_lst))
+    {
+        gb_pack_t *pack;
+        list_t *node = list_get_first(&gb_delay_lst);
+
+        if (node == NULL)
+        {
+            node = list_get_first(&gb_realtm_lst);
+        }
+
+        pack = list_entry(node, gb_pack_t, link);
+
+        if (link1_cache_save_pack(fd, link1_index_w, pack) != 0)
+        {
+            log_e(LOG_NEVLINK1, "write cache_data fail, index=%d", link1_index_w);
+            log_e(LOG_NEVLINK1, "reset all index, cache will lost");
+            link1_index_r = link1_index_w = 0;
+            //DAT_LOCK();
+            list_insert_before(pack->list, node);
+            //DAT_UNLOCK();
+            break;
+        }
+
+        log_i(LOG_NEVLINK1, "write data to cache_data, index=%d", link1_index_w);
+
+        //DAT_LOCK();
+        list_insert_before(&gb_free_lst, node);
+        //DAT_UNLOCK();
+
+        link1_index_w = (link1_index_w + 1) & LINK1_CACHE_MASK;
+
+        if (link1_index_r == link1_index_w)
+        {
+            log_e(LOG_NEVLINK1, "cache_data overflow, lost index=%d", link1_index_r);
+            link1_index_r = (link1_index_r + 1) & LINK1_CACHE_MASK;
+        }
+
+        cnt++;
+    }
+
+    DAT_UNLOCK();
+
+    if (cnt > 0)
+    {
+        log_o(LOG_NEVLINK1, "write %d data to cache_data", cnt);
+        link1_cache_save_info(link1_index_r, link1_index_w);
+    }
+
+    close(fd);
+    return cnt;
+}
+
+/* nevlink1 data local save end */
 
 
 static uint32_t gb_1_data_save_vehi(gb_info_t *gbinf, uint8_t *buf)
@@ -434,7 +918,7 @@ static uint32_t gb_1_data_save_vehi(gb_info_t *gbinf, uint8_t *buf)
     return len;
 }
 
-static uint32_t gb_1_data_save_cell(gb_info_t *gbinf, uint8_t *buf)
+__attribute__((unused)) static uint32_t gb_1_data_save_cell(gb_info_t *gbinf, uint8_t *buf)
 {
     uint32_t len = 0, tmp, i, cells;
     static uint32_t start = 0;
@@ -481,7 +965,7 @@ static uint32_t gb_1_data_save_cell(gb_info_t *gbinf, uint8_t *buf)
     return len;
 }
 
-static uint32_t gb_1_data_save_temp(gb_info_t *gbinf, uint8_t *buf)
+__attribute__((unused)) static uint32_t gb_1_data_save_temp(gb_info_t *gbinf, uint8_t *buf)
 {
     uint32_t len = 0, i;
 
@@ -502,8 +986,8 @@ static uint32_t gb_1_data_save_temp(gb_info_t *gbinf, uint8_t *buf)
     return len;
 }
 
-#if 0
-static uint32_t gb_1_data_save_motor(gb_info_t *gbinf, uint8_t *buf)
+
+__attribute__((unused)) static uint32_t gb_1_data_save_motor(gb_info_t *gbinf, uint8_t *buf)
 {
     uint32_t len = 0, i, tmp;
 
@@ -564,7 +1048,7 @@ static uint32_t gb_1_data_save_motor(gb_info_t *gbinf, uint8_t *buf)
 
     return len;
 }
-#endif
+
 
 static int gb_fuelcell_get_dbc_data_tm_diff(int id,uint32_t time)
 {
@@ -596,7 +1080,7 @@ static int gb_fuelcell_get_dbc_data_tm_diff(int id,uint32_t time)
 
 static uint32_t gb_1_data_save_fuelcell(gb_info_t *gbinf, uint8_t *buf)
 {
-    uint32_t len = 0, tmp,i,j;
+    uint32_t len = 0, tmp;
     
     /* data type : fuel cell information */
     buf[len++] = 0x03;
@@ -970,7 +1454,7 @@ static uint32_t gb_1_data_save_gps(gb_info_t *gbinf, uint8_t *buf)
 
 static uint32_t gb_1_data_fuelcell_data(gb_info_t *gbinf, uint8_t *buf)
 {
-    uint32_t len = 0, tmp,i,j;
+    uint32_t len = 0, tmp,j;
     static uint32_t last_a3 = 0, last_b3 = 0, last_c3 = 10000, last_d3 = 0, last_e3 = 10000;
     unsigned int full_Cartype = 0, full_SigSta;
     static unsigned int cnt3 = 0;
@@ -1118,7 +1602,7 @@ static uint32_t gb_1_data_save_all(gb_info_t *gbinf, uint8_t *buf, uint32_t upti
     return len;
 }
 
-static void gb_1_data_save_realtm(gb_info_t *gbinf, uint32_t uptime)
+__attribute__((unused))static void gb_1_data_save_realtm(gb_info_t *gbinf, uint32_t uptime)
 {
     int i;
 
@@ -1152,7 +1636,7 @@ static void gb_1_data_save_realtm(gb_info_t *gbinf, uint32_t uptime)
     DAT_UNLOCK();
 }
 
-static void gb_1_data_save_error(gb_info_t *gbinf, uint32_t uptime)
+__attribute__((unused)) static void gb_1_data_save_error(gb_info_t *gbinf, uint32_t uptime)
 {
     int i;
 
@@ -1718,12 +2202,16 @@ static int gb_1_data_dbc_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 
 static void gb_1_zk_data_save_realtm(gb_info_t *gbinf,uint8_t* buf,uint32_t length,uint32_t seq)
 {
-    int i;
 
     DAT_LOCK();
 
     gb_pack_t *rpt;
     list_t *node;
+    
+    if (list_empty(&gb_free_lst) && link1_cache_save() == 0)
+    {
+        log_e(LOG_NEVLINK1, "cache data fail, oldest data will lost");
+    }
 
     if ((node = list_get_first(&gb_free_lst)) == NULL)
     {
@@ -1750,7 +2238,6 @@ static void gb_1_zk_data_save_realtm(gb_info_t *gbinf,uint8_t* buf,uint32_t leng
 
 static void gb_1_zk_data_save_error(gb_info_t *gbinf,uint8_t* buf,uint32_t length,uint32_t seq)
 {
-    int i;
 
     ERR_LOCK();
 
@@ -1777,7 +2264,6 @@ static void gb_1_zk_data_periodic(gb_info_t *gbinf, int intv,uint8_t* buf,uint32
     
     if ( gbinf->warntrig )
     {
-        RTCTIME time;
 
         gbinf->warntrig = 0;
         times = 30 + 1;
@@ -1799,10 +2285,13 @@ static void gb_1_zk_data_periodic(gb_info_t *gbinf, int intv,uint8_t* buf,uint32
     
     if(seq != 1)
     {
-        if(last_status)
+        if ( nevlink1_get_enable_st() )
         {
-            gb_1_zk_data_save_realtm( gbinf , buf, length , seq);
-            last_status = 0;
+            if(last_status)
+            {
+                gb_1_zk_data_save_realtm( gbinf , buf, length , seq);
+                last_status = 0;
+            }
         }
         gb_1_zk_data_save_error( gbinf, buf , length , seq);
         return;
@@ -1819,6 +2308,7 @@ static void gb_1_zk_data_periodic(gb_info_t *gbinf, int intv,uint8_t* buf,uint32
     else if (--times == 0)
     {
         period = intv;
+        gb_1_zk_data_save_error( gbinf, buf , length , seq);
     }
     else
     {
@@ -1828,10 +2318,13 @@ static void gb_1_zk_data_periodic(gb_info_t *gbinf, int intv,uint8_t* buf,uint32
     if (ticks >= period)
     {
         ticks = 0;
-        gb_1_zk_data_save_realtm( gbinf , buf, length , seq);
-        
-        last_status = 1;
 
+        if ( nevlink1_get_enable_st() )
+        {
+            gb_1_zk_data_save_realtm( gbinf , buf, length , seq);
+            last_status = 1;
+        }
+        
         if (triger)
         {
             triger = 0;
@@ -1850,7 +2343,7 @@ void gb_1_zk_data_in(uint8_t* buf,uint32_t length,uint32_t seq)
     gb_1_zk_data_periodic(gb_inf , gb_datintv , buf , length , seq);
 }
 
-static void gb_1_data_periodic(gb_info_t *gbinf, int intv, uint32_t uptime)
+__attribute__((unused)) static void gb_1_data_periodic(gb_info_t *gbinf, int intv, uint32_t uptime)
 {
     int period;
     static int ticks = 0, times = 0, triger = 0;
@@ -1938,9 +2431,25 @@ static int gb_1_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
                     if (msg->type == 'T' && ++counter == 100)
                     {
                         counter = 0;
+
+                        uint8_t onvalue; 
+                        unsigned int len = 1;
+
+                        st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
+
+                        if( (ft_check_vinf_charge_status() > 0 || onvalue ) && canact )
+                        {
+                            gb_link1_set_login_allow( GB_ALLOW_LOGIN );//allow login
+                            gb_link1_set_sleep_allow( 0 );//not allow sleep
+                        }
+                        else
+                        {
+                            gb_link1_set_login_allow( GB_NOT_ALLOW_LOGIN );//not allow login
+                        }
+
                         //gb_1_data_periodic(gb_inf, gb_datintv, msg->uptime);
                     }
-					//foton_engine_msg_check(msg);
+					foton_engine_msg_check(msg);
                     msg++;
                 }
 
@@ -2061,7 +2570,7 @@ static int gb_shell_testwarning(int argc, const const char **argv)
     dbc_unlock();
     return 0;
 }
-
+extern int cfg_set_by_id(CFG_PARA_ITEM_ID id, void *data, unsigned int len, unsigned char silent);
 int gb_1_data_init(INIT_PHASE phase)
 {
     int ret = 0;
@@ -2074,6 +2583,12 @@ int gb_1_data_init(INIT_PHASE phase)
             gb_inf = NULL;
             gb_errlst_head = NULL;
             gb_datintv = 10;
+
+            list_init(&gb_realtm_lst);
+            list_init(&gb_delay_lst);
+            list_init(&gb_trans_lst);
+            list_init(&gb_free_lst);
+
             break;
 
         case INIT_PHASE_RESTORE:
@@ -2082,10 +2597,19 @@ int gb_1_data_init(INIT_PHASE phase)
         case INIT_PHASE_OUTSIDE:
             {
                 uint32_t cfglen;
+                int res = 0;
+                if ( (res = link1_cache_load_info(&link1_index_r, &link1_index_w)) != 0)
+                {
+                    log_e(LOG_NEVLINK1, "load cache_info fail");
+                    if(res < 0)
+                    {
+                        link1_index_get_flag = 1;
+                    }
+                }
 
                 gb_warnflag = dbc_request_flag();
-                //ret |= dbc_register_callback(gb_1_data_dbc_cb);
-                //ret |= can_register_callback(gb_1_data_can_cb);
+                ret |= dbc_register_callback(gb_1_data_dbc_cb);
+                ret |= can_register_callback(gb_1_data_can_cb);
                 ret |= shell_cmd_register_ex("gbdump1", "dumpgb1", gb_shell_dumpgb,
                                              "show NevLink1 signals information");
                 ret |= shell_cmd_register_ex("gbsetintv1", "setintvd1", gb_shell_setintv,
@@ -2155,7 +2679,14 @@ gb_pack_t *gb_1_data_get_pack(void)
 
     if ((node = list_get_first(&gb_realtm_lst)) == NULL)
     {
-        node = gb_emerg ? list_get_last(&gb_delay_lst) : list_get_first(&gb_delay_lst);
+        if( can_get_active_st() )
+        {
+            if( list_empty(&gb_delay_lst) )
+            {
+                link1_cache_load();
+            }
+            node = gb_emerg ? list_get_last(&gb_delay_lst) : list_get_first(&gb_delay_lst);
+        }
     }
 
     DAT_UNLOCK();

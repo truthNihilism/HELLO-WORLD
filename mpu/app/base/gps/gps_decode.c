@@ -6,6 +6,9 @@
 #include "gps_dev.h"
 #include "dev_time.h"
 #include "shell_api.h"
+#include "gps_info_pack.h"
+#include "dev_api.h"
+#include "gps_atgm.h"
 
 static long long gps_r_distance = 0;  /* realtime distance */
 static long long gps_s_distance = 0;  /* the distance already saved in flash */
@@ -164,7 +167,7 @@ void gps_update_snap_by_rmc(GPS_DATA *data)
 
 /****************************************************************
  function:     gps_update_snap_by_gga
- description:  update the snapshot by gmc message
+ description:  update the stateUsed by gga message
  input:        unsigned int stateUsed, num of state got from  gmc message;
  double msl, msl got from  gmc message;
  output:       none
@@ -180,6 +183,108 @@ void gps_update_snap_by_gga(unsigned int stateUsed, double msl,double altitude)
 
     pthread_mutex_unlock(&gps_snap_mutex);
 }
+
+
+void gps_update_snap_by_gsa(double Hdop, double Vdop)
+{
+    pthread_mutex_lock(&gps_snap_mutex);
+
+    gps_snap.hdop = Hdop;
+    gps_snap.vdop = Vdop;
+
+    pthread_mutex_unlock(&gps_snap_mutex);
+}
+
+/****************************************************************
+ function:     gps_update_snap_by_gsv
+ description:  update the visisatellitenum by gsv message
+ input:        unsigned int stateUsed, num of state got from  gsv message;
+ double msl, msl got from  gmc message;
+ output:       none
+ return:       none
+ *****************************************************************/
+void gps_update_snap_by_gsv(unsigned int visisatellitenum)
+{
+    pthread_mutex_lock(&gps_snap_mutex);
+
+    gps_snap.visisatellitenum = visisatellitenum;
+
+    pthread_mutex_unlock(&gps_snap_mutex);
+}
+
+void gps_update_snap_by_slteinfo( char* buf )
+{
+    unsigned char buf_num[20] = {0};
+    char buf_back[80] = {0};
+    int buf_count = 0;
+    int i = 0;
+
+    strncpy( buf_back , buf , sizeof(buf_back)-1);
+    buf_back[sizeof(buf_back)-1] = '\0';
+
+    char* start = &buf_back[0];
+    char* end = NULL;
+
+    while( buf_count < 20 )
+    {
+        end = strchr(start , ',');
+        if( end )
+        {
+            int length = end -start;
+            if( length == 0 )
+            {
+                buf_num[buf_count++] = 0;
+            }
+            else
+            {
+                char temp[10]={0};
+                strncpy(temp , start , length );
+                temp[length] = '\0';
+                buf_num[buf_count++] = atoi(temp);
+            }
+            start = end +1;
+        }
+        else
+        {
+            if( strlen(start)==0)
+            {
+                buf_num[buf_count++] = 0;
+            }
+            else
+            {
+                buf_num[buf_count++] = atoi(start);
+            }
+            break;
+        }
+    }
+
+    pthread_mutex_lock(&gps_snap_mutex);
+    for( i = 0 ; i < GNSS_UPLOAD_SATELLITE_NUM_MAX ; i++ )
+    {
+        //log_e(LOG_GPS , "slte_num %d,cn_val %d ",buf_num[0+4*i],buf_num[3+4*i]);
+        gps_snap.slte_list[i].slte_num = buf_num[0+4*i];
+        gps_snap.slte_list[i].cn_val = buf_num[3+4*i];
+    }
+    pthread_mutex_unlock(&gps_snap_mutex);
+}
+
+/****************************************************************
+ function:     gps_update_snap_by_vtg
+ description:  update the magnetic_north_direction by vtg message
+ input:        unsigned int stateUsed, num of state got from  vtg message;
+ double msl, msl got from  gmc message;
+ output:       none
+ return:       none
+ *****************************************************************/
+void gps_update_snap_by_vtg(double magnetic_north_direction)
+{
+    pthread_mutex_lock(&gps_snap_mutex);
+
+    gps_snap.magnetic_north_direction = magnetic_north_direction;
+
+    pthread_mutex_unlock(&gps_snap_mutex);
+}
+
 
 /****************************************************************
  function:     gps_checksum
@@ -383,6 +488,11 @@ int gps_decode_init(INIT_PHASE phase)
 
         case INIT_PHASE_OUTSIDE:
             gps_shell_init();
+            ret = emmc_register_status_changed(gps_emmc_status_callback);
+            if( ret != 0 )
+            {
+                log_e(LOG_GPS, "register emmc status function failed!, ret:%u", ret);
+            }
             break;
 
         default:
@@ -407,6 +517,10 @@ static unsigned int gps_decode_rmc(unsigned char *buf)
     static unsigned int cur_date = 0;
     GPS_DATA snap;
     RTCTIME rtc_time;
+
+    static unsigned char last_validflag = 0;
+    static int save_count = 0;
+    unsigned int ret = 0;
 
     status = 0;
     gps_time_not_change = 0;
@@ -484,18 +598,45 @@ static unsigned int gps_decode_rmc(unsigned char *buf)
                   " date=%d, time=%lf, latitude=(%c)%lf, longitude=(%c)%lf, direction=%lf, knots=%lf",
                   snap.date, snap.time, is_north, snap.latitude, is_east, snap.longitude,
                   snap.direction, snap.knots);
-
+            last_validflag = 1;
+            save_count++;
+            if(save_count >= 30)
+            {
+                ret = gps_cache_save((uint8_t *)&snap,sizeof(GPS_DATA));
+                if(!ret)
+                {
+                    save_count = 0;
+                }
+            }
             return 0;
         }
         else
         {
-            gps_init_snap();
+            if(last_validflag == 1)
+            {
+            	log_e(LOG_GPS,"invalid GPS data,Save the last valid data");
+                ret = gps_cache_save((uint8_t *)&snap,sizeof(GPS_DATA));
+                if(!ret)
+                {
+                    last_validflag = 0;
+                }
+            }
+            //gps_init_snap();
             return GPS_INVALID_MSG;
         }
     }
     else
     {
-        gps_init_snap();
+        if(last_validflag == 1)
+        {
+        	log_e(LOG_GPS,"GPS status change,Save the last valid data");
+            ret = gps_cache_save((uint8_t *)&snap,sizeof(GPS_DATA));
+            if(!ret)
+            {
+                last_validflag = 0;
+            }
+        }
+        //gps_init_snap();
         return GPS_INVALID_MSG;
     }
 
@@ -514,6 +655,7 @@ static void gps_decode_gga(unsigned char *buf)
 {
     double msl = 0;
 	double altitude = 0;
+	//fs 定位质量指示，0=定位无效，1=定位有效；
     unsigned int fs = 0, state;
 
     if (gps_time_not_change)
@@ -522,13 +664,41 @@ static void gps_decode_gga(unsigned char *buf)
         return;
     }
 
-	if (sscanf((char const *) &buf[3], "GGA,%*f,%*f,%*c,%*f,%*c,%d,%d,%lf,%lf", &fs, &state, &msl,&altitude)
-		== 4)
+    if (sscanf((char const *) &buf[3], "GGA,%*f,%*f,%*c,%*f,%*c,%d,%d,%lf,%lf", (int*)&fs, (int*)&state,&msl,&altitude)
+        == 4)
     {
         if (fs != 0)
         {
-			log_i(LOG_GPS, " msl = %lf,altitude = %lf", msl,altitude);
-			gps_update_snap_by_gga(state, msl,altitude);
+            log_i(LOG_GPS, " msl = %lf,altitude = %lf", msl,altitude);
+            gps_update_snap_by_gga(state, msl,altitude);
+        }
+    }
+
+    return;
+}
+
+
+static void gps_decode_gsa(unsigned char *buf)
+{
+    double Hdop,Vdop;
+	unsigned int fs = 1;
+
+    if (gps_time_not_change)
+    {
+        log_i(LOG_GPS, "ignore GPGSA!");
+        return;
+    }
+
+    if (sscanf((char const *) &buf[3], "GSA,%*c,%d",(int*)&fs) == 1)
+    {
+        log_i(LOG_GPS, " fs = %d", fs);
+        if (fs != 1)
+        {
+			if (sscanf((char const *) &buf[strlen((const char *) buf)-14], "%lf,%lf",&Hdop,&Vdop) == 2)
+			{
+				log_i(LOG_GPS, " Hdop = %lf", Hdop);
+            	gps_update_snap_by_gsa(Hdop, Vdop);
+			}
         }
     }
 
@@ -536,12 +706,135 @@ static void gps_decode_gga(unsigned char *buf)
 }
 
 /****************************************************************
- function:     gps_decode_gga
- description:  decode the message received from gps
- input:        unsigned char * buf, the message received from gps
+ function:     gps_decode_gsv
+ description:  decode the message which begin with "$GPGSV"
+ input:        unsigned char * buf, the message which begin with "$GPGSV"
  output:       none
- return:       none
+ return:       0 indicates success;
+ others indicates failed;
  *****************************************************************/
+static void gps_decode_gsv(unsigned char *buf)
+{
+    unsigned int visisatellitenum = 0,statement = 0,pack_num = 0;
+    unsigned char buff[80] = {0};
+	//fs 定位质量指示，0=定位无效，1=定位有效；
+
+    if (gps_time_not_change)
+    {
+        log_i(LOG_GPS, "ignore GPGSV!");
+        return;
+    }
+
+    if (sscanf((char const *) &buf[3], "GSV,%d,%d,%d,%s", (int*)&statement,(int*)&pack_num,(int*)&visisatellitenum,buff) == 4)
+    {
+        log_i(LOG_GPS, " statement %d pack_num %d visisatellitenum = %d", statement , pack_num ,visisatellitenum);
+        gps_update_snap_by_gsv(visisatellitenum);
+
+        if( pack_num == 1)gps_update_snap_by_slteinfo ( (char*)buff );//first pack data
+    }
+
+    return;
+}
+
+/****************************************************************
+ function:     gps_decode_vtg  GPVTG 鍦伴潰閫熷害淇℃伅 
+ description:  decode the message which begin with "$GPVTG"
+ input:        unsigned char * buf, the message which begin with "$GPVTG"
+ output:       none
+ return:       0 indicates success;
+ others indicates failed;
+ *****************************************************************/
+static void gps_decode_vtg(unsigned char *buf)
+{
+    double magnetic_north_direction;
+
+    if (gps_time_not_change)
+    {
+        log_i(LOG_GPS, "ignore GPVTG!");
+        return;
+    }
+
+    if (sscanf((char const *) &buf[3], "GPVTG,%*d,%lf", &magnetic_north_direction)
+        == 1)
+    {
+
+        log_i(LOG_GPS, " magnetic_north_direction = %lf", magnetic_north_direction);
+        gps_update_snap_by_vtg(magnetic_north_direction);
+ 
+    }
+
+    return;
+}
+
+#if 0
+void gnss_cache_neam_data(unsigned char *nmea)
+{
+    static unsigned long long lasttime = 0;
+    static  char GPSSTR[8096] = {0};
+    if(sizeof(GPSSTR) <= strlen(GPSSTR))
+    {
+        log_e(LOG_GPS,"GPSSTR len error: %u", strlen(GPSSTR));
+        memset(GPSSTR,0,sizeof(GPSSTR));
+        return;
+    }
+
+    if((strlen((const char *)nmea) + 2) > (sizeof(GPSSTR) - strlen(GPSSTR)))
+    {
+        return;
+    }
+
+    strcat(GPSSTR,(const char *)nmea);
+    strcat(GPSSTR,"\r\n");
+    if ((memcmp(nmea, "$GPGSA", 6) == 0) || (memcmp(nmea, "$GNGSA", 6) == 0))
+    {
+        hu_pack_gps_data(GPSSTR,strlen(GPSSTR));
+        memset(GPSSTR,0,sizeof(GPSSTR));
+        lasttime = tm_get_time();
+    }
+    else  if(((lasttime + 1000)  < tm_get_time()) || (lasttime == 0))
+    {
+        hu_pack_gps_data(GPSSTR,strlen(GPSSTR));
+        memset(GPSSTR,0,sizeof(GPSSTR));
+        lasttime = tm_get_time();
+    }
+}
+#endif
+
+void gps_pack_nmea(unsigned char * nmea)
+{
+    if( hu_get_gps_fd() == -1)
+    {
+        return;
+    }
+
+    if( memcmp(nmea +3, "RMC", 3) == 0 )
+    {
+        gps_origin_data_save_rmc(nmea , strlen((const char *)nmea));
+    }
+    else if( memcmp(nmea+3, "GSA", 3) == 0 )
+    {
+        gps_origin_data_save_gsa( nmea , strlen((const char *)nmea) );
+    }
+    else if( (memcmp(nmea+3, "GGA", 3) == 0) || (memcmp(nmea+3, "GSV", 3) == 0) || (memcmp(nmea+3, "VTG", 3) == 0))
+    {
+        hu_pack_gps_data((unsigned char*)nmea , strlen((const char *)nmea));
+    }
+    return;
+}
+
+static unsigned long long gps_hu_send_time = 0;
+#define GPS_HU_SYNC_TIMEOUT_MAX         (1000 + 50)
+int gps_hu_send_time_det()
+{
+    if( ( ( tm_get_time() - gps_hu_send_time ) >= GPS_HU_SYNC_TIMEOUT_MAX ) && gps_hu_send_time != 0 && hu_get_gps_fd() != -1)
+    {
+        log_e( LOG_FOTON , "hu gps timeout force to send %llu",gps_hu_send_time);
+        gps_hu_send_time = tm_get_time();
+        gps_do_callback(GPS_EVENT_GPGSA, 0, 0);
+    }
+    return 0;
+}
+
 int gps_decode(unsigned char *buf)
 {
     int ret;
@@ -551,12 +844,13 @@ int gps_decode(unsigned char *buf)
     {
         return 0;
     }
+    gps_pack_nmea(buf);
 
     log_i(LOG_GPS, "received: %s", buf);
     gps_do_callback(GPS_EVENT_DATAIN, (unsigned int) buf, strlen((const char *) buf));
 
     /* decode it */
-    if ((memcmp(buf, "$GPRMC", 6) == 0) || (memcmp(buf, "$GNRMC", 6) == 0))
+    if ((memcmp(buf, "$GPRMC", 6) == 0) || (memcmp(buf, "$GNRMC", 6) == 0) || (memcmp(buf, "$GBRMC", 6) == 0) || (memcmp(buf, "$BDRMC", 6) == 0))//add beidou
     {
         ret = gps_decode_rmc(buf);
 
@@ -590,9 +884,31 @@ int gps_decode(unsigned char *buf)
 
         return ret;
     }
-    else if ((memcmp(buf, "$GPGGA", 6) == 0) || (memcmp(buf, "$GNGGA", 6) == 0))
+    else if ((memcmp(buf, "$GPGGA", 6) == 0) || (memcmp(buf, "$GNGGA", 6) == 0) || (memcmp(buf, "$BDGGA", 6) == 0) || (memcmp(buf, "$GBGGA", 6) == 0))
     {
+        gps_do_callback(GPS_EVENT_GPGSA, (unsigned int) buf, strlen((const char *) buf));
+        gps_hu_send_time = tm_get_time();//record data send times
         gps_decode_gga(buf);
+        return 0;
+    }
+    else if((memcmp(buf, "$GPGSA", 6) == 0) || (memcmp(buf, "$GNGSA", 6) == 0) || (memcmp(buf, "$BDGSA", 6) == 0) || (memcmp(buf, "$GBGSA", 6) == 0))
+    {
+        gps_decode_gsa(buf);
+        return 0;
+    }
+    else if((memcmp(buf, "$GPGSV", 6) == 0) || (memcmp(buf, "$GNGSV", 6) == 0) || (memcmp(buf, "$BDGSV", 6) == 0) || (memcmp(buf, "$GBGSV", 6) == 0))
+    {
+        gps_decode_gsv(buf);
+        return 0;
+    }
+    else if((memcmp(buf, "$GPVTG", 6) == 0) || (memcmp(buf, "$GNVTG", 6) == 0) || (memcmp(buf, "$BDVTG", 6) == 0) || (memcmp(buf, "$GBVTG", 6) == 0))
+    {
+        gps_decode_vtg(buf);
+        return 0;
+    }
+    else if( (memcmp(buf, "$GPTXT", 6) == 0) )
+    {
+        gps_atgm_decode_txt( buf );
         return 0;
     }
     else
@@ -670,3 +986,17 @@ int gps_decode_restore(void)
     return 0;
 }
 
+unsigned int gps_pack_signal_strength_data(unsigned char* buf)
+{
+    unsigned int len = 0,i=0;
+    pthread_mutex_lock(&gps_snap_mutex);
+    buf[len++] = gps_snap.visisatellitenum;
+    buf[len++] = gps_snap.stateUsed;
+    for( i=0; i < GNSS_UPLOAD_SATELLITE_NUM_MAX ;i++)
+    {
+        buf[len++] = gps_snap.slte_list[i].slte_num;
+        buf[len++] = gps_snap.slte_list[i].cn_val;
+    }
+    pthread_mutex_unlock(&gps_snap_mutex);
+    return len;
+}

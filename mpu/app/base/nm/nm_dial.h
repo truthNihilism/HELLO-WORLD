@@ -11,6 +11,7 @@ author        liuzhongwen
 #include "ds_util.h"
 #include "tcom_api.h"
 #include "nm_api.h"
+#include "pm_api.h"
 
 #define NM_PLT_NUM      2
 
@@ -51,7 +52,7 @@ typedef struct
     timer_t recall_timer;
 } NM_NET_INFO;
 
-#define NM_MAX_REG_TBL      6
+#define NM_MAX_REG_TBL      7
 
 typedef struct NM_REG_TBL
 {

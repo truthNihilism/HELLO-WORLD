@@ -144,7 +144,7 @@ static unsigned int stop_sp_mileage(ZONEDDATA * zd, VEHIWORK_STATE state)
     
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "sp_mileage not started");
+        //log_e(LOG_ZONEDDATA, "sp_mileage not started");
         return 0;
     }
 
@@ -263,7 +263,7 @@ static void split_sp_mileage(ZONEDDATA * zd, VEHIWORK_STATE state)
     
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "sp_mileage not started");
+        //log_e(LOG_ZONEDDATA, "sp_mileage not started");
         return;
     }
     

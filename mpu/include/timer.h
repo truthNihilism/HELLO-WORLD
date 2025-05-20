@@ -91,5 +91,7 @@ unsigned long long tm_get_systick(void);
 
 void tm_set_base(unsigned long long time);
 
+int tm_get_second(unsigned long long *second);
+
 #endif
 

@@ -160,18 +160,17 @@ static void fota_uds_callback(UDS_T *uds, int msg_id, int can_id, uint8_t *data,
 
     pthread_mutex_unlock(&uds_mutex);
 }
-//extern int uds_set_client_ex(int port, int pid, int rid, void *cb);
-extern int uds_set_client_ex(int port, int pid, int fid, int rid, void *cb);
+extern int uds_set_client_ex(int port, int pid, int fid, int rid, uint8_t FillValue, void *cb);
 extern int uds_clr_client(void);
 
-int fota_uds_open(int port, uint32_t fid, uint32_t rid, uint32_t pid)
+int fota_uds_open(int port, uint32_t fid, uint32_t rid, uint32_t pid, uint8_t FillValue)
 {
     struct timespec time;
     int res;
     
     if (uds_state != UDS_STATE_IDLE)
     {        
-        fota_info("UDS is already opened");
+        fota_error("UDS is already opened");
         return -1;
     }
 
@@ -184,9 +183,9 @@ int fota_uds_open(int port, uint32_t fid, uint32_t rid, uint32_t pid)
     pid = 0x7FF < pid ? (pid | 0x80000000) : pid;
     rid = 0x7FF < rid ? (rid | 0x80000000) : rid;
     fid = 0x7FF < fid ? (fid | 0x80000000) : fid;
-    if(uds_set_client_ex(port, pid,fid,rid, fota_uds_callback) != 0)
+    if (uds_set_client_ex(port, pid ,fid, rid, FillValue, fota_uds_callback) != 0)
     {
-        fota_info("open UDS client failed");
+        fota_error("open UDS client failed");
         pthread_mutex_unlock(&uds_mutex);
         return -1;
     }
@@ -197,7 +196,7 @@ int fota_uds_open(int port, uint32_t fid, uint32_t rid, uint32_t pid)
     
     if (res)
     {
-        fota_info("wait for openning UDS error: %s", strerror(res));
+        fota_error("wait for openning UDS error: %s", strerror(res));
         uds_clr_client();
         uds_state = UDS_STATE_IDLE;
         pthread_mutex_unlock(&uds_mutex);
@@ -208,8 +207,15 @@ int fota_uds_open(int port, uint32_t fid, uint32_t rid, uint32_t pid)
     pthread_mutex_unlock(&uds_mutex);
     return 0;
 }
+
+int fota_uds_open_check(void)
+{
+    return uds_client == NULL ? 1 : 0;
+}
+
 extern void uds_hold_client(int en);
 extern int uds_clr_client(void);
+
 void fota_uds_close(void)
 {
     if (uds_state == UDS_STATE_IDLE)
@@ -253,7 +259,7 @@ int fota_uds_request(int bc, int sid, int sub, uint8_t *data, int len, int timeo
     struct timespec time;
     int res, tmplen = len;
     static uint8_t tmp[2048];
-	
+
     if (uds_state != UDS_STATE_OPEN)
     {
         fota_info("UDS is busy or not opened");
@@ -367,7 +373,7 @@ retry:
 #if 1
     if (uds_code == 0x78)
     {
-        fota_debug("UDS request delayed");
+        fota_info("UDS request delayed");
         memset(&time, 0, sizeof(time));
         clock_gettime(CLOCK_REALTIME, &time);
         time.tv_sec += 6;
@@ -539,7 +545,7 @@ int fota_uds_req_download(uint32_t base, int size,char select_ecu)
             plen = plen * 256 + *p;
         }
         blk_cnt = 0;
-        return plen > 1026 ? 1024 : plen - 2;
+        return plen > 514 ? 512 : plen - 2;
     }
 
     return -1;

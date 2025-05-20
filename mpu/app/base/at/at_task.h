@@ -48,5 +48,6 @@ void at_wakeup_proc(void);
 void at_send_enable(const AT_CMD_T *at, AT_PRIORITY prior);
 void at_handler_from_port(unsigned char *buf, unsigned int len);
 int at_sms_send_stat(char data);
+int shell_send_message(int argc, const char **argv);
 
 #endif

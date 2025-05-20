@@ -13,6 +13,9 @@
 #include "tbox_limit.h"
 #include "at.h"
 #include "audio.h"
+#include "at_task.h"
+
+extern char call_num[6][32]; 
 
 /****************************************************************
 function:     at_shell_makecall
@@ -71,7 +74,9 @@ int at_shell_seticall(int argc, const char **argv)
     {
         shellprintf("set icall ok\r\n");
     }
-
+#if FOTON_FIRMWARE_AMT
+	memcpy(call_num[1],(unsigned char *)argv[0],32);
+#endif
     return ret;
 }
 
@@ -104,9 +109,51 @@ int at_shell_setbcall(int argc, const char **argv)
     {
         shellprintf("set bcall ok\r\n");
     }
+#if FOTON_FIRMWARE_AMT
+	memcpy(call_num[2],(unsigned char*)argv[0],32);
+#endif
+    return ret;
+}
+
+#if FOTON_FIRMWARE_AMT
+/****************************************************************
+function:     at_shell_setecall
+description:  set bcall
+input:        unsigned int argc, para count;
+              unsigned char **argv, para list
+output:       none
+return:       0 indicates success;
+              others indicates failed
+****************************************************************/
+int at_shell_setecall(int argc, const char **argv)
+{
+    int ret;
+
+    if (argc != 1)
+    {
+        shellprintf("usage:setecall xxx\r\n");
+        return -1;
+    }
+
+    ret = cfg_set_para(CFG_ITEM_ECALL, (unsigned char *)argv[0], 32);
+
+    if (ret != 0)
+    {
+        shellprintf("set ecall failed,ret=%d\r\n", ret);
+    }
+    else
+    {
+        shellprintf("set ecall ok\r\n");
+    }
+	
+	memcpy(call_num[3],(unsigned char*)argv[0],32);
+	memcpy(call_num[4],(unsigned char*)argv[0],32);
 
     return ret;
 }
+#endif
+
+
 
 /****************************************************************
 function:     at_shell_setwhitelist
@@ -412,8 +459,8 @@ int audio_shell_set_reg(int argc, const char **argv)
         return AT_INVALID_PARA;
     }
 
-    sscanf((char *) argv[0], "%x", &reg);
-    sscanf((char *) argv[1], "%x", &val);
+    sscanf((char *) argv[0], "%x", (unsigned int*)&reg);
+    sscanf((char *) argv[1], "%x", (unsigned int*)&val);
 
     if ( ((reg < 0)||(reg > 0xff)) || ((val < 0)||(val > 0xff)) )
     {
@@ -553,6 +600,9 @@ int at_shell_init(INIT_PHASE phase)
             shell_cmd_register("makecall",     at_shell_makecall,    "make call");
             shell_cmd_register("seticall",     at_shell_seticall,    "set icall");
             shell_cmd_register("setbcall",     at_shell_setbcall,    "set bcall");
+#if FOTON_FIRMWARE_AMT
+			shell_cmd_register("setecall",     at_shell_setecall,    "set ecall");
+#endif
             shell_cmd_register("setwhitelist", at_shell_setwhitelist, "set whitelist");
             shell_cmd_register("setnet", at_shell_set_net_type, "set net type 2G/3G/4G/auto");
             // shell_cmd_register("setwifi", at_shell_set_wifi, "set wifi on/off");
@@ -566,6 +616,8 @@ int at_shell_init(INIT_PHASE phase)
             shell_cmd_register("audioaudiotomicout", audio_shell_audio_to_micout, "set audio to micout");
             shell_cmd_register("audio4gtospkout", audio_shell_4G_to_spkout, "set audio 4g to speakout");
             shell_cmd_register("audio4gtools", audio_shell_4G_to_ols, "set audio 4g to ols");
+            shell_cmd_register("atshowmessage", shell_show_message, "show message");
+            shell_cmd_register("atsendmessage", shell_send_message, "send message");
             break;
 
         default:

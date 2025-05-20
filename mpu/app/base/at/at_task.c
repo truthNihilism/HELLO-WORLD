@@ -28,8 +28,9 @@ timer_t at_retry_timer;
 timer_t at_sms_timeout_timer;
 
 AT_SMS_SEND_t at_sms_send_t;
-
-
+#if FOTON_FIRMWARE_AMT
+extern void set_message_flag(char set);
+#endif 
 static pthread_mutex_t at_task_mutex;
 
 /* commands to init at module */
@@ -37,8 +38,18 @@ static AT_CMD_SEND at_init_cmd[] =
 {
     {ATE,           "ATE0\r\n" }, /* disable echo */
     {AT_QGPSCFG,    "AT+QGPSCFG=\"outport\",\"linuxsmd\"\r\n" }, /*GNSS*/
-    {AT_QGPSCFG,    "AT+QGPSCFG=\"gpsnmeatype\",3\r\n" },
+
+#if FOTON_FIRMWARE_INTB
+    {AT_QGPSCFG,    "AT+QGPSCFG=\"gpsnmeatype\",31\r\n" },
     {AT_QGPSCFG,    "AT+QGPSCFG=\"glonassnmeatype\",0\r\n" },
+#endif
+	{AT_QGPSCFG,    "AT+QGPSCFG=\"beidounmeatype\",3\r\n" }, //PQGSV&PQGSA
+/* not changed GPS NMEA,added PQGSV and PQGSA */
+#if FOTON_FIRMWARE_AMT
+    {AT_QGPSCFG,    "AT+QGPSCFG=\"gpsnmeatype\",31\r\n" },   //GGA&RMC&GSV&GSA&VTG
+    {AT_QGPSCFG,    "AT+QGPSCFG=\"glonassnmeatype\",0\r\n" },//disable
+    {AT_QGPSCFG,    "AT+QGPSCFG=\"galileonmeatype\",0\r\n" },//disable
+#endif
     {AT_QGPS,       "AT+QGPS=1,30,50,0,1\r\n" },
     {AT_QGPS,       "AT+QGPS?\r\n" },
     {ATI,           "ATI\r\n" }, /* version */
@@ -62,14 +73,26 @@ static AT_CMD_SEND at_init_cmd[] =
     // {AT_QWMAXSTA,   "AT+QWMAXSTA?\r\n" },
     // {AT_QWIFI,      "AT+QWIFI=1,0,0\r\n" }, /*wifi on after wifi setting*/
     // {AT_QWIFI,      "AT+QWIFI?\r\n" }, /*wifi query*/
-
+#if FOTON_FIRMWARE_INTB
     {AT_CMGF,       "AT+CMGF=1\r\n" }, /*message format text mode */
     {AT_CPMS,       "AT+CPMS=\"ME\",\"ME\",\"ME\"\r\n" },/*Set SMS message storage as "ME"*/
     {AT_CMGD,       "AT+CMGD=1,4\r\n" }, /* delete all sms */
     {AT_CSDH,       "AT+CSDH=0\r\n"},    /*message not show header values*/
+#elif FOTON_FIRMWARE_AMT
+    //{AT_CMGF,       "AT+CMGF=1\r\n" }, /*message format text mode */
+    //{AT_CPMS,       "AT+CPMS=\"ME\",\"ME\",\"ME\"\r\n" },/*Set SMS message storage as "ME"*/
+    //{AT_CMGD,       "AT+CMGD=1,4\r\n" }, /* delete all sms */
+    //{AT_CSDH,       "AT+CSDH=0\r\n"},    /*message not show header values*/
+#endif
     {AT_CNUM,       "AT+CNUM\r\n" }, /*telnum*/
     {AT_QCFG,       "AT+QCFG=\"qoos\",0\r\n"},
     {AT_CGDCONT,    "AT+CGDCONT?\r\n"},
+	#if FOTON_FIRMWARE_INTB
+	{AT_QNVFW ,     "AT+QNVFW=\"/nv/item_files/modem/lte/rrc/cap/mdt_r10_feature_disable\",01\r\n"}, /* close MDT func*/
+	#elif FOTON_FIRMWARE_AMT
+    {AT_QRXGAIN,    "AT+QRXGAIN=67680\r\n"},
+	#endif
+    {AT_CGDCONTAPN1,"AT+CGDCONT=1,\"IPV4V6\",\"%s\"\r\n"},  /*Add local apn to the routing table*/
 };
 
 static AT_CMD_SEND at_poll_cmd[] =
@@ -91,7 +114,13 @@ static AT_CMD_SEND at_poll_cmd[] =
     {AT_IMEI,       "AT+EGMR=0,7\r\n" }, /* IMEI */
     {AT_IMSI,       "AT+QIMI\r\n"     }, /* IMSI */
     {AT_CGDCONT,    "AT+CGDCONT?\r\n"},
+#if FOTON_FIRMWARE_INTB
     {AT_CMGL,       "AT+CMGL=\"ALL\"\r\n"}, /*list all short message */
+#elif FOTON_FIRMWARE_AMT
+    //{AT_CMGL,       "AT+CMGL=\"ALL\"\r\n"}, /*list all short message */
+    {AT_CNMI,       "AT+CNMI?\r\n" },
+#endif
+    {AT_QGPSCFG , "AT+QGPSCFG=\"outport\"\r\n"},
 };
 
 /******************************************************************
@@ -367,6 +396,7 @@ static void at_send_retry_proc(void)
     at_port_dev_send((unsigned char *) cur_at.str, cur_at.len);
 
     tm_stop(at_retry_timer);
+
     tm_start(at_retry_timer, at_map[cur_at.id].timeout, TIMER_TIMEOUT_REL_ONCE);
 }
 
@@ -459,7 +489,18 @@ static uint8_t at_read_short_msg(unsigned char *buf, unsigned int len)
     }
     return 1;
 }
-static uint8_t at_search_unread_short_msg(char *buf ,char *index )
+int shell_send_message(int argc, const char **argv)
+{
+    if (argc < 1)
+    {
+        log_e(LOG_AT, "usage:attest xxx\r\n");
+        return AT_INVALID_PARA;
+    }
+    at_sms_event((unsigned char *)argv[0], strlen(argv[0])); 
+    shellprintf(" at test:[%s]\r\n", argv[0]);
+    return 0;
+}
+static __attribute__((unused)) uint8_t at_search_unread_short_msg(char *buf ,char *index )
 {
      uint8_t stat[20]={0};  
      memset(at_sms_send_t.dest_num, 0 ,sizeof(at_sms_send_t.dest_num));
@@ -473,7 +514,12 @@ static uint8_t at_search_unread_short_msg(char *buf ,char *index )
 }
 int at_sms_send_stat(char data)
 {
+#if FOTON_FIRMWARE_INTB
     return (AT_CMGS == cur_at.id && '>' == data )? 1:0;
+#elif FOTON_FIRMWARE_AMT
+    return 0;//(AT_CMGS == cur_at.id && '>' == data )? 1:0;
+#endif
+    return 0;
 }
 
 /******************************************************************
@@ -507,6 +553,9 @@ void at_handler_from_port(unsigned char *buf, unsigned int len)
         {
             log_o(LOG_AT, "deleta short message %d",smsg_index);
             at_sms_del(smsg_index);
+			#if FOTON_FIRMWARE_AMT
+            set_message_flag(1);
+			#endif 
         }
     }
     
@@ -519,7 +568,8 @@ void at_handler_from_port(unsigned char *buf, unsigned int len)
 
         if (p)
         {
-            at_rst[i].rst_fn(p, cur_at.id);
+			if(at_rst[i].rst_fn != NULL)
+			at_rst[i].rst_fn(p, cur_at.id);
             at_port_recv_result();
             /* at cmd is over */
             return;
@@ -536,6 +586,7 @@ void at_handler_from_port(unsigned char *buf, unsigned int len)
             if (p)
             {
                 at_map[i].rsp_fn(p, cur_at.id);
+#if FOTON_FIRMWARE_INTB
                 if(AT_CMGR == at_map[i].id)
                 {
                     r_smsg = 1;
@@ -544,6 +595,18 @@ void at_handler_from_port(unsigned char *buf, unsigned int len)
                 {
                     r_smsg = at_search_unread_short_msg(p, (char *)&smsg_index);
                 }
+#elif FOTON_FIRMWARE_AMT
+/*
+                if(AT_CMGR == at_map[i].id)
+                {
+                    r_smsg = 1;
+                }
+                else if(AT_CMGL == at_map[i].id)
+                {
+                    r_smsg = at_search_unread_short_msg(p, (char *)&smsg_index);
+                }
+*/
+#endif
                 break;
             }
         }
@@ -597,8 +660,12 @@ void at_sleep_proc(void)
  ******************************************************************/
 void at_wakeup_proc(void)
 {
+    log_e(LOG_AT, "get RUNNING message");
     at_set_at_unlock();
     at_set_ready_sleep(0);
+	#if FOTON_FIRMWARE_AMT
+    at_delet_shortmessage();
+	#endif
 }
 
 /******************************************************************
@@ -654,6 +721,41 @@ void at_init_cmd_proc(void)
             // case AT_QWMAXSTA:
             //     at_qwmaxsta(&AT, at_para.wifi_maxassoc);
             //     break;
+            case AT_CGDCONTAPN1:
+                {
+#if FOTON_FIRMWARE_AMT
+                    char local_apn[32];
+                    unsigned int len = sizeof(local_apn);
+                    int ret = 0;
+                    memset(local_apn,0,len);
+                    ret = cfg_get_para(CFG_ITEM_LOCAL_APN, local_apn, &len);
+                    if ((ret != 0) || (len < 2))
+                    {
+                        log_e(LOG_AT, "get local apn failed, ret:0x%08x", ret);
+                        break;
+                    }
+                    AT.id = at_init_cmd[init_step].id;
+                    sprintf((char *) AT.str,(char const *) at_init_cmd[init_step].name,(char const *) local_apn);
+                    AT.len = strlen((char *) AT.str);
+                    log_o(LOG_AT, "get local apn: %s, len:%d", AT.str,AT.len);
+#elif FOTON_FIRMWARE_INTB
+					char wan_apn[32];
+                    unsigned int len = sizeof(wan_apn);
+                    int ret = 0;
+                    memset(wan_apn,0,len);
+                    ret = cfg_get_para(CFG_ITEM_WAN_APN, wan_apn, &len);
+                    if ((ret != 0) || (len < 2))
+                    {
+                        log_e(LOG_AT, "get wan apn failed, ret:0x%08x", ret);
+                        break;
+                    }
+                    AT.id = at_init_cmd[init_step].id;
+                    sprintf((char *) AT.str,(char const *) at_init_cmd[init_step].name,(char const *) wan_apn);
+                    AT.len = strlen((char *) AT.str);
+                    log_o(LOG_AT, "get wan apn: %s, len:%d", AT.str,AT.len);
+#endif
+                } 
+                break;
 
             default:
                 AT.id = at_init_cmd[init_step].id;

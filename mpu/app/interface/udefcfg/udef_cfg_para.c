@@ -524,7 +524,11 @@ int eol_cfg_set_default_para(CFG_SET_TYPE type)
 	char supplier_code[5];
     memcpy(supplier_code, SUPPLIER_CODE, 5);
     eol_cfg_set_by_id(EOL_CFG_ITEM_SUPPLIER_CODE, &supplier_code, 5, type);
-	
+
+    char ft_plat_code[24];
+    memset( ft_plat_code , 0 , 24);
+    eol_cfg_set_by_id(EOL_CFG_ITEM_PLATFORM_CAHR, &ft_plat_code, 24, type);
+
     return 0;
 }
 
@@ -714,7 +718,8 @@ int eol_cfg_dump_para(void )
 
                 case CFG_DATA_STRING:
 					if((strcmp("BCM_TBOX_ID_KEY", eol_cfg_table[i].member[j].name) == 0) ||
-						(strcmp("FTTSP TUKEY", eol_cfg_table[i].member[j].name) == 0))
+						(strcmp("FTTSP TUKEY", eol_cfg_table[i].member[j].name) == 0) ||
+						(strcmp("Platform char", eol_cfg_table[i].member[j].name) == 0))
 					{
 						shellprintf(" %-32s :", eol_cfg_table[i].member[j].name);
 						array_para = para; 
@@ -750,7 +755,8 @@ int eol_cfg_dump_para(void )
     return 0;
 }
 
-static int udef_cfg_dump_para(int argc, const char **argv)
+static int udef_cfg_dump_para(int argc, const char **argv)
+
 {
     eol_cfg_dump_para();
     clbt_cfg_dump_para();

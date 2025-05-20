@@ -17,6 +17,9 @@
 #include "signal.h"
 #include "netlink.h"
 #include "ql_nw.h"
+#include "file.h"
+#include "../../interface/pki/pki.h"
+#include "foton_api.h"
 
 static pthread_t     pm_tid;  /* thread id */
 static unsigned char pm_msgbuf[TCOM_MAX_MSG_LEN];
@@ -112,9 +115,51 @@ void pm_vote_oppose(void)
 {
     QL_NW_ForbidInd(0x0);
     Ql_SLP_WakeLock_Lock(pm_sleep_fd);
+
+    //pki_file_backup( CERTS_BACKUPS_PATH , CERTS_PATH );
+    //system("cp -a /usrdata/pki_bk/* /usrdata/pki/");
+    //sleep(5);
+    //system("echo 1 > /sys/devices/7864900.sdhci/mmc_host/mmc1/clk_scaling/enable_emmc");
+    //sleep(2);
+    //system("mount /dev/mmcblk0p1 /mnt/sdcard/");
+    gpio_set_level(GPIO_EN5_CTRL, PINLEVEL_HIGH);
+    usleep(1000);
+    //system( "chmod 644 /mnt/sdcard/crypt*");
+    log_o(LOG_PM, "delete tmp sleep file");
+    file_delete("/tmp/sleep");
+    usleep(2000);
+    ft_config_ioTSecuSrv();
+}
+extern int dev_diag_get_emmc_status_t();
+int  pm_try_umount_emmc(void)
+{
+    int i =0;
+
+    for(i = 0; i < 10;i++)
+    {
+        system("umount /mnt/sdcard");
+        usleep(1000);
+        if (DIAG_EMMC_UMOUNT > dev_diag_get_emmc_status())
+        {
+            system("lsof | grep /mnt/sdcard");
+            system("fuser -m /mnt/sdcard && ps ");
+            system("ls /tmp | grep sleep ");
+            dev_diag_get_emmc_status_t();
+            log_e( LOG_DEV , " umount failed ! %d",i);
+            
+        }
+        else
+        {
+            log_e(LOG_DEV , " umount success ! %d",i);
+            return 0;
+        }
+    }
+
+    return -1;
 }
 
-/****************************************************************
+/*************
+***************************************************
 function:     pm_vote_agree
 description:  agree the 4G module to enter sleep status
 input:        none
@@ -123,13 +168,39 @@ return:       none
 *****************************************************************/
 void pm_vote_agree(void)
 {
-    //gpio_set_level(GPIO_EN5_CTRL, PINLEVEL_LOW);
+    
+    #if 1
+    sync();
+     
+    if( !file_exists("/tmp/sleep") )
+    {
+        log_o( LOG_PM , " create tmp sleep file ");
+        file_create("/tmp/sleep",0644);
+        
+    }
+   	else
+   	{
+        log_o(LOG_PM, " sleep file exists ");
+    }
+    sleep(2);
+    //usleep((1500*1000));
+    //system( " rm -rf /mnt/sdcard/cryptBoxie*");
+    system("mount -o remount,ro /dev/mmcblk0p1 /mnt/sdcard");
+    sleep(1);
+    //usleep(1000);
+    #endif
+    pm_try_umount_emmc();
+    system("echo 0 > /sys/devices/7864900.sdhci/mmc_host/mmc1/clk_scaling/enable_emmc");
 
+     sleep(1);
     /* add BT to control temporary */
     gpio_set_level(GPIO_BT_RST, PINLEVEL_LOW);
-
+	gpio_set_level(GPIO_EN5_CTRL, PINLEVEL_LOW);
+#if FOTON_FIRMWARE_INTB
     QL_NW_ForbidInd(0x1);
-
+#elif FOTON_FIRMWARE_AMT
+	QL_NW_ForbidInd(0x7);
+#endif
     /* vote enter sleep */
     Ql_SLP_WakeLock_Unlock(pm_sleep_fd);
 }

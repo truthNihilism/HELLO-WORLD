@@ -6,6 +6,7 @@
 #include  "uds_diag.h"
 #include "uds_request.h"
 #include "uds_server.h"
+#include <uds.h>
 
 #define  reportNumberOfDTCByStatusMask              (0x01)
 #define  reportDTCByStatusMask                      (0x02)
@@ -66,7 +67,7 @@ static void ReportNumberOfDTCByStatusMask(UDS_T *tUDS, uint16_t u16PDU_DLC , uin
 
     Ar_u8RePDU_DATA[0] =  p_u8PDU_Data[0] + POS_RESPOND_SID_MASK ;
     Ar_u8RePDU_DATA[1] =  p_u8PDU_Data[1] ;
-    Ar_u8RePDU_DATA[2] = (statusOfDTC_testfail | statusOfDTC_ConfirmedDTC);
+    Ar_u8RePDU_DATA[2] = 0xFF;//(statusOfDTC_testfail | statusOfDTC_ConfirmedDTC);
     Ar_u8RePDU_DATA[3] =  0x00; //ISO15031-6DTCFormat
     Ar_u8RePDU_DATA[4] = (uint8_t)(DTCCounter >> 8);  //DTCCountHighByte
     Ar_u8RePDU_DATA[5] = (uint8_t)DTCCounter;  //DTCCountLowByte
@@ -83,7 +84,7 @@ static void ReportDTC_testfail_Or_Confirmed(UDS_T *tUDS, uint16_t u16PDU_DLC ,
 
     Ar_u8RePDU_DATA[i++] =  p_u8PDU_Data[0] + POS_RESPOND_SID_MASK ;
     Ar_u8RePDU_DATA[i++] =  p_u8PDU_Data[1] ;
-    Ar_u8RePDU_DATA[i++] = (statusOfDTC_testfail | statusOfDTC_ConfirmedDTC);
+    Ar_u8RePDU_DATA[i++] = 0xFF;//(statusOfDTC_testfail | statusOfDTC_ConfirmedDTC);
 
     for (j = 0; j < DIAG_ITEM_NUM; j++)
     {
@@ -113,6 +114,50 @@ static void ReportDTC_testfail_Or_Confirmed(UDS_T *tUDS, uint16_t u16PDU_DLC ,
     uds_positive_response(tUDS, tUDS->can_id_res, i, Ar_u8RePDU_DATA);
 }
 
+
+/*
+    Obtain tbox DTC information
+    It is used for DTC faults
+*/
+unsigned int Uds_Get_Dtc_data(unsigned char* data)
+{
+    if(data == NULL)
+    {
+        log_e(LOG_UDS,"Input data NULL");
+    }
+    unsigned int length = 0,j;
+    unsigned int DTC, StatusOfDTC;
+
+    data[length++] = 0x19 + POS_RESPOND_SID_MASK;
+    data[length++] = 0x02;
+    data[length++] =(statusOfDTC_testfail | statusOfDTC_ConfirmedDTC);
+
+    for (j = 0; j < DIAG_ITEM_NUM; j++)
+    {
+        if (uds_diag_is_uncfm_dtc_valid(j))
+        {
+            DTC = ChangeDTCtoInt(uds_diag_get_dtc(j));
+            data[length++] = (uint8_t)(DTC >> 16);
+            data[length++] = (uint8_t)(DTC >> 8);
+            data[length++] = (uint8_t)DTC;
+
+            StatusOfDTC = 0;
+            StatusOfDTC |= statusOfDTC_testfail;
+
+            if (uds_diag_is_cfm_dtc_valid(j))
+            {
+                StatusOfDTC |= statusOfDTC_ConfirmedDTC;
+            }
+
+            data[length++] = StatusOfDTC;
+        }
+    }
+
+    return length;
+}
+/* end */
+
+
 static void ReportDTC_testfail(UDS_T *tUDS, uint16_t u16PDU_DLC , uint8_t *p_u8PDU_Data)
 {
     uint8_t  Ar_u8RePDU_DATA[200];
@@ -121,7 +166,7 @@ static void ReportDTC_testfail(UDS_T *tUDS, uint16_t u16PDU_DLC , uint8_t *p_u8P
 
     Ar_u8RePDU_DATA[i++] =  p_u8PDU_Data[0] + POS_RESPOND_SID_MASK ;
     Ar_u8RePDU_DATA[i++] =  p_u8PDU_Data[1] ;
-    Ar_u8RePDU_DATA[i++] = (statusOfDTC_testfail | statusOfDTC_ConfirmedDTC);
+    Ar_u8RePDU_DATA[i++] = 0xFF;//(statusOfDTC_testfail | statusOfDTC_ConfirmedDTC);
 
     for (j = 0; j < DIAG_ITEM_NUM; j++)
     {
@@ -155,8 +200,7 @@ static void ReportDTC__Confirmed(UDS_T *tUDS, uint16_t u16PDU_DLC, uint8_t *p_u8
 
     Ar_u8RePDU_DATA[i++] =  p_u8PDU_Data[0] + POS_RESPOND_SID_MASK ;
     Ar_u8RePDU_DATA[i++] =  p_u8PDU_Data[1] ;
-    Ar_u8RePDU_DATA[i++] = (statusOfDTC_testfail | statusOfDTC_ConfirmedDTC);
-
+    Ar_u8RePDU_DATA[i++] = 0xFF;//(statusOfDTC_testfail | statusOfDTC_ConfirmedDTC);
 
     for (j = 0; j < DIAG_ITEM_NUM; j++)
     {
@@ -196,7 +240,7 @@ static void ReportDTCByStatusMask(UDS_T *tUDS, uint16_t u16PDU_DLC , uint8_t *p_
     {
         Ar_u8RePDU_DATA[0] =  p_u8PDU_Data[0] + POS_RESPOND_SID_MASK ;
         Ar_u8RePDU_DATA[1] =  p_u8PDU_Data[1] ;
-        Ar_u8RePDU_DATA[2] = (statusOfDTC_testfail | statusOfDTC_ConfirmedDTC);
+        Ar_u8RePDU_DATA[2] = 0xFF;//(statusOfDTC_testfail | statusOfDTC_ConfirmedDTC);
         uds_positive_response(tUDS, tUDS->can_id_res, 3, Ar_u8RePDU_DATA);
         return;
     }

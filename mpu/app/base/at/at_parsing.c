@@ -16,6 +16,65 @@
 #include "pm_api.h"
 #include "tcom_api.h"
 #include "ql_mcm_sim.h"
+#include "sms.h"
+
+static char message_buff[256];
+static char message_flag = 0;
+
+#if FOTON_FIRMWARE_INTB
+#elif FOTON_FIRMWARE_AMT
+char get_message_flag()
+{
+    return message_flag;
+}
+void set_message_flag(char set)
+{
+    log_e(LOG_AT,"message_flag %d",message_flag);
+    message_flag = set?1:0;
+}
+#endif
+/****************************************************************
+ function:     at_ring_wakeup
+ description:  when there is message or ring, notify pm module
+ input:        const char *response
+ output:       none
+ return:       none
+ ****************************************************************/
+int shell_show_message(void)
+{
+    if(strlen(message_buff))
+    {
+       log_e(LOG_AT, "short message = %s", message_buff);
+    }
+
+    //at_set_sms_del();  //del all short message
+    return 0;
+}
+
+/****************************************************************
+ function:     at_delet_all_shortmessage
+ description:  when there is message or ring, notify pm module
+ input:        const char *response
+ output:       none
+ return:       none
+ ****************************************************************/
+int at_delet_shortmessage(void)
+{
+     if(message_flag)
+     {
+        #if 0
+        if (sscanf(message_buff, "+CMTI: \"ME\", %u", &index) == 1)
+        {
+            at_sms_del(index);
+        }
+        #endif
+        message_flag = 0;
+        at_set_sms_del();
+        log_e(LOG_AT, "short message = %s", message_buff);
+        log_e(LOG_AT, "*********************delet_message**********************************");
+     }
+     return 0;
+}
 
 extern sim_client_handle_type h_sim;
 QL_SIM_APP_ID_INFO_T sim_info = {E_QL_MCM_SIM_SLOT_ID_1, E_QL_MCM_SIM_APP_TYPE_3GPP};
@@ -48,6 +107,28 @@ int at_ring_wakeup(void)
     return ret;
 }
 
+
+int at_ring_evt_notify(void)
+{
+    int ret;
+    TCOM_MSG_HEADER msghdr;
+
+    msghdr.sender    = MPU_MID_AT;
+    msghdr.receiver  = MPU_MID_FOTON;
+    msghdr.msgid     = AT_MSG_ID_RING;
+    msghdr.msglen    = 0;
+
+    /* send msg id to FOTON TSP moudle */
+    ret = tcom_send_msg(&msghdr, NULL);
+
+    if (ret != 0)
+    {
+        log_e(LOG_AT, "tcom_send_msg failed, ret:%u", ret);
+    }
+    
+    return ret;
+}
+
 /****************************************************************
  function:     rsp_ati_fn
  description:  Processing the results returned by the ATI command
@@ -57,7 +138,7 @@ int at_ring_wakeup(void)
  ****************************************************************/
 static void rsp_ati_fn(const char *response, AT_CMD_ID cmd_id)
 {
-    if (sscanf(response, "Revision: %s", at_info.version))
+    if (sscanf(response, "Revision: %64s", at_info.version))
     {
         log_i(LOG_AT, "Get $Revision=%s", at_info.version);
     }
@@ -117,7 +198,7 @@ static void rsp_cops_fn(const char *response, AT_CMD_ID cmd_id)
     memset(at_info.op_name, 0, sizeof(at_info.op_name));
     /*
      +COPS: <mode>[,<format>[,<oper>][,<Act>]]
-     Example: +COPS: 0,0,°∞CHN-UNICOM°±,0
+     Example: +COPS: 0,0,ùùCHN-UNICOMùù,0
      Act:
      0          GSM
      2          UTRAN
@@ -130,7 +211,7 @@ static void rsp_cops_fn(const char *response, AT_CMD_ID cmd_id)
      */
 
      scanf_ret = sscanf(response, "+COPS: %d,%*[^,],\"%[^\"]\",%d", &mode_temp,at_info.op_name,
-                   &at_info.op_rat);
+                   (int*)&at_info.op_rat);
 
     if (scanf_ret == 3)
     {
@@ -175,7 +256,7 @@ static void rsp_cops_fn(const char *response, AT_CMD_ID cmd_id)
  ****************************************************************/
 static void rsp_qnwinfo_fn(const char *response, AT_CMD_ID cmd_id)
 {
-    if( sscanf(response, "+QNWINFO: \"%*[^\"]\",\"%d\",\"%*[^\"]\",%*d",&at_info.op_num) )
+    if( sscanf(response, "+QNWINFO: \"%*[^\"]\",\"%d\",\"%*[^\"]\",%*d",(int*)&at_info.op_num) )
     {
         log_i(LOG_AT,"Get $the operator number is %d",at_info.op_num);
     }
@@ -190,9 +271,46 @@ static void rsp_qnwinfo_fn(const char *response, AT_CMD_ID cmd_id)
  ****************************************************************/
 static void rsp_csq_fn(const char *response, AT_CMD_ID cmd_id)
 {
-    if (sscanf(response, "+CSQ: %d,%*d", &at_info.sig_level))
+    if (sscanf(response, "+CSQ: %d,%*d", (int*)&at_info.sig_level))
     {
         log_i(LOG_AT, "Get $sigStrength=%d", at_info.sig_level);
+    }
+}
+
+static __attribute__((unused)) void rsp_cnmi_fn(const char *response, AT_CMD_ID cmd_id)
+{
+    static int cnmiCnt;
+    static int retryCnt;
+    int cnmi_paras[5] = {0};
+
+    if (sscanf(response, "+CNMI: %d,%d,%d,%d,%d", cnmi_paras, cnmi_paras+1, cnmi_paras+2, cnmi_paras+3, cnmi_paras+4) == 5)
+    {
+        if((cnmi_paras[0] != 1) || (cnmi_paras[1] != 2) || (cnmi_paras[2] != 0) || (cnmi_paras[3] != 1) || (cnmi_paras[4] != 0))
+        {
+            if((cnmiCnt++ % 30) == 0)
+            {
+                if(retryCnt)
+                {
+                    log_e(LOG_AT, " at_set_cnmi to 22000, retryCnt %d", retryCnt);
+                }
+                else
+                {
+                    log_i(LOG_AT, " at_set_cnmi to 22000, retryCnt %d", retryCnt);
+                }
+                
+                at_set_cnmi();
+                retryCnt++;
+                cnmiCnt = 0;
+            }
+        }
+        else
+        {
+            if(retryCnt)
+            {
+                log_o(LOG_AT, " at_set_cnmi to 22000 success");
+                retryCnt = 0;
+            }
+        }
     }
 }
 
@@ -205,34 +323,37 @@ static void rsp_csq_fn(const char *response, AT_CMD_ID cmd_id)
  ****************************************************************/
 static void rsp_clcc_fn(const char *response, AT_CMD_ID cmd_id)
 {
+	#if FOTON_FIRMWARE_INTB
     unsigned int whitelist_len = 0;
     unsigned int n;
     unsigned int start = 0;
     char whitelist_buf[32];
     static unsigned int whitelist_flag;
+	#endif
     unsigned int type, status;
     char incoming_num[CALL_NUM_SIZE];
 
     memset(incoming_num, 0, sizeof(incoming_num));
 
     if (sscanf(response, "+CLCC: %*[^,],%*[^,],%d,%d,%*[^,],\"%[^\"]\",%*s",
-               &status, &type, incoming_num))
+               (int*)&status, (int*)&type, incoming_num))
     {
         log_i(LOG_AT, "Get $CLCCstatNum=%d, type = %d INCOMENUM=%s , response=%s",
-              status, type, incoming_num, response);
+              (int)status, (int)type, incoming_num, response);
 
         /* if it is cs call */
         if (0 == type)
         {
             at_call.temp_status = status;
             memcpy(at_call.incoming_num, incoming_num, sizeof(at_call.incoming_num));
-            log_i(LOG_AT, "Get $CLCCstatNum=%d INCOMENUM=%s", at_call.temp_status,
-                  at_call.incoming_num);
-
+   
+			#if FOTON_FIRMWARE_INTB //??????????????,??????ù?
             if ((at_call.temp_status == 4) || (at_call.temp_status == 5))
             {
                 whitelist_len = strlen(at_para.whitelist);
                 whitelist_flag = 1;
+				
+				log_i(LOG_AT, "at_para.whitelist = %s",at_para.whitelist);
 
                 for (n = 0; n < whitelist_len; n++)
                 {
@@ -267,6 +388,8 @@ static void rsp_clcc_fn(const char *response, AT_CMD_ID cmd_id)
                 log_i(LOG_AT, "LAST $CLCCstatNum=%d INCOMENUM=%s", at_call.temp_status,
                       at_call.incoming_num);
             }
+
+			#endif
         }
     }
     else
@@ -286,6 +409,15 @@ static void rsp_qccid_fn(const char *response, AT_CMD_ID cmd_id)
 {
     if (sscanf(response, "+QCCID: %s", at_info.iccid_num))
     {
+		#if FOTON_FIRMWARE_AMT
+		
+		static int recvCnt;
+        recvCnt++;
+        if(recvCnt == 5)
+        {
+            sms_init();
+        }
+    	#endif
         log_i(LOG_AT, "Get $ICCID=%s", at_info.iccid_num);
     }
 }
@@ -328,7 +460,7 @@ static void rsp_cnum_fn(const char *response, AT_CMD_ID cmd_id)
  ****************************************************************/
 static void rsp_qgps_fn(const char *response, AT_CMD_ID cmd_id)
 {
-    if (sscanf((char const *) response, "+QGPS: %d", &at_info.gnss_use))
+    if (sscanf((char const *) response, "+QGPS: %d", (int*)&at_info.gnss_use))
     {
         log_i(LOG_AT, "Get $QGPS=%d", at_info.gnss_use);
 
@@ -545,7 +677,7 @@ static void rsp_qgps_fn(const char *response, AT_CMD_ID cmd_id)
 
 static void rsp_qaudloop_fn(const char *response, AT_CMD_ID cmd_id)
 {
-    if (sscanf((char const *)response, "+QAUDLOOP: %d", &at_fct.audioloop))
+    if (sscanf((char const *)response, "+QAUDLOOP: %d", (int*)&at_fct.audioloop))
     {
         log_i(LOG_AT, "QAUDLOOP=%d", at_fct.audioloop);
     }
@@ -553,7 +685,7 @@ static void rsp_qaudloop_fn(const char *response, AT_CMD_ID cmd_id)
 
 static void rsp_qsidet_fn(const char *response, AT_CMD_ID cmd_id)
 {
-    if (sscanf((char const *)response, "+QSIDET: %d", &at_fct.gain))
+    if (sscanf((char const *)response, "+QSIDET: %d", (int*)&at_fct.gain))
     {
         log_i(LOG_AT, "QSIDET=%d", at_fct.gain);
     }
@@ -561,7 +693,7 @@ static void rsp_qsidet_fn(const char *response, AT_CMD_ID cmd_id)
 
 static void rsp_cfun_fn(const char *response, AT_CMD_ID cmd_id)
 {
-    if (sscanf((char const *)response, "+CFUN: %d", &at_fct.cfun))
+    if (sscanf((char const *)response, "+CFUN: %d", (int*)&at_fct.cfun))
     {
         log_i(LOG_AT, "CFUN=%d", at_fct.cfun);
         at_info.cfun = at_fct.cfun;
@@ -574,8 +706,12 @@ static void rsp_qcfg_fn(const char *response, AT_CMD_ID cmd_id)
     if (sscanf((char const *)response, "+QCFG: \"%*[^\"]\",%d", &qoos_en))
     {
         log_i(LOG_AT, "Get QOOS_EN=%d", qoos_en);
-
-        if (PM_EMERGENCY_MODE == at_get_pm_mode())
+		#if FOTON_FIRMWARE_INTB
+		if (PM_EMERGENCY_MODE == at_get_pm_mode())
+		#elif FOTON_FIRMWARE_AMT
+        if ((PM_EMERGENCY_MODE == at_get_pm_mode()) 
+            || (PM_RUNNING_MODE == at_get_pm_mode())) 
+		#endif   
         {
             if(qoos_en)
             {
@@ -636,7 +772,7 @@ static void rsp_cgdcont_fn(const char *response, AT_CMD_ID cmd_id)
     }
        
 }
-static void rsp_cmgr_fn(const char *response, AT_CMD_ID cmd_id)
+static __attribute__((unused)) void rsp_cmgr_fn(const char *response, AT_CMD_ID cmd_id)
 {
     memset(at_sms_send_t.dest_num, 0 , sizeof(at_sms_send_t.dest_num));
     if (sscanf((char const *)response, "+CMGR: \"%*[^\"]\",\"%[^\"]\"", at_sms_send_t.dest_num))
@@ -644,11 +780,11 @@ static void rsp_cmgr_fn(const char *response, AT_CMD_ID cmd_id)
         log_i(LOG_AT,"receive short message:%s",at_sms_send_t.dest_num);
     }
 }
-static void rsp_cmgl_fn(const char *response, AT_CMD_ID cmd_id)
+static __attribute__((unused)) void rsp_cmgl_fn(const char *response, AT_CMD_ID cmd_id)
 {
     ;
 }
-static void rsp_cmgs_fn(const char *response, AT_CMD_ID cmd_id)
+static __attribute__((unused)) void rsp_cmgs_fn(const char *response, AT_CMD_ID cmd_id)
 {
     tm_stop(at_sms_timeout_timer);
     log_o(LOG_AT,"short message send success");
@@ -778,6 +914,32 @@ static void rst_cme_error_fn(const char *response, AT_CMD_ID cmd_id)
 }
 
 /****************************************************************
+ function:     rsp_gps_mod_check
+ description:  Processing the results of the GPSCFG error
+ input:        const char *response
+ const char cmd_id
+ output:       none
+ return:       none
+ ****************************************************************/
+#if FOTON_FIRMWARE_INTB
+static void rsp_gps_mod_check(const char *response, AT_CMD_ID cmd_id)
+{
+    unsigned char code[20]= {0};
+    static unsigned char code_last[20]={0};
+
+    if (sscanf(response, "+QGPSCFG: \"outport\", %19s", code) == 1)
+    {
+        if( memcmp(code,code_last,19) )
+        {
+            log_e( LOG_GPS , "%s",code );
+            at_reset_gps_mdl();
+            memcpy( code_last , code , 19);
+        }
+    }
+}
+#endif
+
+/****************************************************************
  function:     at_recv_urc
  description:  Processing the results of urc
  input:        const char *buf
@@ -790,7 +952,9 @@ void at_recv_urc(const char *buf)
     {
         /*wakeup module*/
         at_ring_wakeup();
-
+#if FOTON_FIRMWARE_AMT
+        at_ring_evt_notify();
+#endif
         /* if no call and the incoming call is coming */
         if (6 == at_get_call_status())
         {
@@ -799,26 +963,39 @@ void at_recv_urc(const char *buf)
 
         log_e(LOG_AT, "Get CALL");
     }
-
+#if FOTON_FIRMWARE_INTB
     else if (strstr(buf, "+CMTI:") != 0)
     {
         int index = 0;
         /*wakeup module*/
         at_ring_wakeup();
-        log_o(LOG_AT, "Get a short message");
-
-        if (sscanf(buf, "+CMTI: \"ME\", %u", &index) == 1)
+        at_ring_evt_notify();
+        log_e(LOG_AT, "Get a short message");
+        message_flag = 1;
+        memset(message_buff, 0x0,sizeof(message_buff));
+        snprintf(message_buff,sizeof(message_buff), "%s", buf);
+        if (sscanf(buf, "+CMTI: \"ME\", %u", (unsigned int*)&index) == 1)
         {
             at_sms_read(index);
+            //at_sms_del(index);
         }
     }
-
+#endif
     else if (strstr(buf, "+STARTUP") != 0)
     {
         log_o(LOG_AT, "4G startup ok, send GPRS_INIT_IDLE_ST");
     }
 }
 
+#if FOTON_FIRMWARE_AMT
+void at_cmti_notify(void)
+{
+    at_ring_wakeup();
+    at_ring_evt_notify();
+    log_e(LOG_AT, "Get a short message (CMTI deprecated, SMS_API used instead)");
+    message_flag = 1;
+}
+#endif
 
 AT_CMD_RSP at_map[AT_CMD_ID_MAX] =
 {
@@ -830,20 +1007,33 @@ AT_CMD_RSP at_map[AT_CMD_ID_MAX] =
     {AT_IMEI,       "AT+EGMR",      "+EGMR:",       AT_TIMEOUT1, rsp_egmr_fn,   },
     {AT_IMSI,       "AT+QIMI",      "+QIMI:",       AT_TIMEOUT1, rsp_qimi_fn,   },
     {AT_CHUP,       "AT+CHUP",      NULL,           AT_TIMEOUT1, NULL,          },
+    {AT_VTS,        "AT+VTS",       NULL,           AT_TIMEOUT1, NULL,          },
     {AT_QNWINFO,    "AT+QNWINFO",   "+QNWINFO:",    AT_TIMEOUT1, rsp_qnwinfo_fn,},
     {AT_COPS,       "AT+COPS",      "+COPS:",       AT_TIMEOUT4, rsp_cops_fn,   },    
     {AT_CSQ,        "AT+CSQ",       "+CSQ:",        AT_TIMEOUT1, rsp_csq_fn,    },
     {AT_CLCC,       "AT+CLCC",      "+CLCC:",       AT_TIMEOUT1, rsp_clcc_fn,   },
+#if FOTON_FIRMWARE_INTB
     {AT_CNMI,       "AT+CNMI",      "+CNMI:",       AT_TIMEOUT1, NULL,          },
     {AT_CMGF,       "AT+CMGF",      NULL,           AT_TIMEOUT1, NULL,          },
     {AT_CPMS,       "AT+CPMS",      "+CPMS:",       AT_TIMEOUT1, NULL,          },
     {AT_CMGD,       "AT+CMGD",      NULL,           AT_TIMEOUT1, NULL,          },
     {AT_CSDH,       "AT+CSDH",      NULL,           AT_TIMEOUT1, NULL,          },
+#elif FOTON_FIRMWARE_AMT
+    {AT_CNMI,       "AT+CNMI",      "+CNMI:",       AT_TIMEOUT1, rsp_cnmi_fn,   },
+    //{AT_CMGF,       "AT+CMGF",      NULL,           AT_TIMEOUT1, NULL,          },
+    //{AT_CPMS,       "AT+CPMS",      "+CPMS:",       AT_TIMEOUT1, NULL,          },
+    //{AT_CMGD,       "AT+CMGD",      NULL,           AT_TIMEOUT1, NULL,          },
+    //{AT_CSDH,       "AT+CSDH",      NULL,           AT_TIMEOUT1, NULL,          },
+#endif
     {AT_QCCID,      "AT+QCCID",     "+QCCID:",      AT_TIMEOUT1, rsp_qccid_fn,  },
     {AT_QDAI,       "AT+QDAI",      "+QDAI:",       AT_TIMEOUT1, NULL,          },
     {AT_QAUDMOD,    "AT+QAUDMOD",   "+QAUDMOD:",    AT_TIMEOUT1, NULL,          },
     {AT_QTONE,      "AT+QCFG",      NULL,           AT_TIMEOUT1, NULL,          },
-    {AT_QGPSCFG,    "AT+QGPSCFG",   "+QGPSCFG:",    AT_TIMEOUT2, NULL,          },
+#if FOTON_FIRMWARE_INTB
+    {AT_QGPSCFG,    "AT+QGPSCFG",   "+QGPSCFG:",    AT_TIMEOUT1, rsp_gps_mod_check  },
+#elif FOTON_FIRMWARE_AMT
+	{AT_QGPSCFG,    "AT+QGPSCFG",   "+QGPSCFG:",    AT_TIMEOUT2, NULL,          },
+#endif
     {AT_QGPS,       "AT+QGPS",      "+QGPS:",       AT_TIMEOUT2, rsp_qgps_fn,   },
     {AT_QGPSEND,    "AT+QGPSEND",   NULL,           AT_TIMEOUT2, NULL,          },
     // {AT_QWIFI,      "AT+QWIFI",     "+QWIFI:",      AT_TIMEOUT3, rsp_qwifi_fn,  },
@@ -862,9 +1052,23 @@ AT_CMD_RSP at_map[AT_CMD_ID_MAX] =
     {AT_TEST,       "AT+TEST",      NULL,           AT_TIMEOUT1, NULL,            },
     {AT_QCFG,       "AT+QCFG",      "+QCFG:",       AT_TIMEOUT1, rsp_qcfg_fn,     },
     {AT_CGDCONT,    "AT+CGDCONT",   "+CGDCONT:",    AT_TIMEOUT1, rsp_cgdcont_fn,  },
+#if FOTON_FIRMWARE_INTB
     {AT_CMGR,       "AT+CMGR",      "+CMGR:",       AT_TIMEOUT4, rsp_cmgr_fn,     },
+    {AT_CHLD,       "AT+CHLD",      NULL,           AT_TIMEOUT1, NULL,            },  
     {AT_CMGL,       "AT+CMGL",      "+CMGL:",       AT_TIMEOUT4, rsp_cmgl_fn,     },
     {AT_CMGS,       "AT+CMGS",      "+CMGS:",       AT_TIMEOUT5, rsp_cmgs_fn,     },
+#elif FOTON_FIRMWARE_AMT
+    //{AT_CMGR,       "AT+CMGR",      "+CMGR:",       AT_TIMEOUT4, rsp_cmgr_fn,     },
+    {AT_CHLD,       "AT+CHLD",      NULL,           AT_TIMEOUT1, NULL,            },  
+    //{AT_CMGL,       "AT+CMGL",      "+CMGL:",       AT_TIMEOUT4, rsp_cmgl_fn,     },
+    //{AT_CMGS,       "AT+CMGS",      "+CMGS:",       AT_TIMEOUT5, rsp_cmgs_fn,     },
+#endif
+    {AT_CGDCONTAPN1,"AT+CGDCONT",   NULL,           AT_TIMEOUT2, NULL,          },
+#if FOTON_FIRMWARE_INTB
+    {AT_QNVFW,      "AT_QNVFW",     NULL,           AT_TIMEOUT2, NULL,          },
+#elif FOTON_FIRMWARE_AMT
+    {AT_QRXGAIN,    "AT+QRXGAIN",   NULL,           AT_TIMEOUT2, NULL,          },
+#endif
 };
 
 AT_CMD_RST at_rst[RST_MAX] =
@@ -874,5 +1078,10 @@ AT_CMD_RST at_rst[RST_MAX] =
     {RST_CMS_ERR,   "+CMS ERROR:",  rst_cms_error_fn,   },
     {RST_CME_ERR,   "+CME ERROR:",  rst_cme_error_fn,   },
     {RST_ERR,       "ERROR",        rst_error_fn,       },
+#if FOTON_FIRMWARE_AMT
+    {RST_NO_CARRIER, "NO CARRIER",  NULL,				},
+    {RST_NO_DIALTONE,"NO DIALTONE", NULL,				},
+    {RST_BUSY,		"BUSY",  		NULL,				},
+#endif
 };
 

@@ -9,8 +9,11 @@
 
 void makecall(char *num);
 void answercall(void);
+void divertcall(void);
 void disconnectcall(void);
+void vtscall(char* num);
 void at_set_net(unsigned char type);
+void at_set_cnmi(void);
 void at_query_gps(void);
 void at_set_wifi(unsigned char op);
 void at_set_wifi_ssid(char *ssid);
@@ -35,5 +38,19 @@ void at_set_cid(void);
 
 int at_send_sms(unsigned char *data);
 
+void at_set_sms_del(void);
+void at_reset_gps_mdl(void);
+
+#if FOTON_FIRMWARE_INTB
+
+#elif FOTON_FIRMWARE_AMT
+
+void at_disable_gps(void);
+
+void at_enable_gps(void);
+
+void at_disable_gps(void);
+
+#endif
 
 #endif

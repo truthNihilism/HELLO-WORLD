@@ -7,6 +7,10 @@
 #ifdef FOTON_AUTO_REG
 #include "udef_cfg_api.h"
 #endif
+#include "dev.h"
+
+static DEV_PART_NO mcu_part_num;
+
 MCU_CFG_ITEM mcu_cfg_info[] =
 {
     {MCU_CFG_ID_SYSMODE, CFG_ITEM_SLEEP_MODE,   sizeof(char),   S_OFFSET(MCU_PARA_T, sys_mode),},
@@ -22,6 +26,7 @@ MCU_CFG_ITEM mcu_cfg_info[] =
     {MCU_CFG_ID_LOCK_ID,  CFG_ITEM_LOCKID, 		  sizeof(int),    S_OFFSET(MCU_CFG_T,  lockid),},
     {MCU_ID_VEHICLE_TYPE, CFG_ITEM_FT_UDS_VEHICLE_TYPE,sizeof(char),S_OFFSET(MCU_CFG_T, vehicle_type),},
     {MCU_ID_SERVER_ENABLE, CFG_ITEM_TRANS_CANMSG_FUNCCONTROL,sizeof(char),S_OFFSET(MCU_CFG_T, can3_trans_enable),},
+    {MCU_ID_PART_NUM,    CFG_ITEM_PART_NUM,     sizeof(char),   S_OFFSET(MCU_CFG_T, part_num),},
 };
 
 
@@ -158,14 +163,34 @@ void scom_mcu_cfg_sync(unsigned char *msg, unsigned int len)
             continue;
         }
 
-        ret = cfg_get_para(mcu_cfg_info[i].alias_id, temp, &ilen);
-
-        if (0 != ret)
+        if (CFG_ITEM_PART_NUM == mcu_cfg_info[i].alias_id)
         {
-            log_e(LOG_DEV, "get mcu cfg failed:id: %u, ret:0x%08x", i, ret);
-            continue;
-        }
+            temp[0] = 0x00;
+            if(dev_get_part_no() == L179400000092)
+            {
+                temp[0] = 0x01;
+            }
 
+            if(msg[offset])
+            {
+                mcu_part_num = L179400000092;
+            }
+            else
+            {
+                mcu_part_num = L179400000038;
+            }
+        }
+        else
+        {
+            ret = cfg_get_para(mcu_cfg_info[i].alias_id, temp, &ilen);
+
+            if (0 != ret)
+            {
+                log_e(LOG_DEV, "get mcu cfg failed:id: %u, ret:0x%08x", i, ret);
+                continue;
+            }
+        }
+        
         if (0 != memcmp(&msg[offset], temp, ilen))
         {
             log_o(LOG_DEV, " %d is changed,offset = %d,ilen = %d\r\n", i,offset,ilen);
@@ -179,3 +204,7 @@ void scom_mcu_cfg_sync(unsigned char *msg, unsigned int len)
     }
 }
 
+DEV_PART_NO dev_get_mcu_part_num(void)
+{
+    return mcu_part_num;
+}

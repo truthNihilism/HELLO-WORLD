@@ -15,6 +15,9 @@
 #ifdef FOTON_AUTO_REG
 #include "udef_cfg_api.h"
 #endif
+#include "dev_api.h"
+#include "scom_msg_def.h"
+#include "scom_tl.h"
 
 extern int 	        ft_message_allow_login;
 extern timer_t      ft_messagewake_timer;
@@ -77,17 +80,17 @@ static int ft_sms_encode(uint8_t *inbuf, uint8_t inlen,
    {
        *pos++ = tab[0];
        *pos++ = tab[0];
-       // 那?3?米赤4??
+       // ??3?μ?4??
        *pos++ = tab[*inbuf >> 4];
 
-       // 那?3???4??
+       // ??3???4??
        *pos++ = tab[*inbuf & 0x0f];
 
        inbuf++;
        outlen += 4;
    }
 
-   // 那?3?℅?﹞?∩??車???芍那?﹞?
+   // ??3?×?·?′?????????·?
    *pos = '\0';
    
    return outlen;
@@ -251,9 +254,15 @@ static int ft_handle_sms(uint8_t *cmd, uint8_t len, uint8_t *ack)
 			else if(FTWAKEUP == ft_sms_cmd_tab[cmd_index].id)
 			{
 				log_o(LOG_FOTON,"cmd: Wake up by SMS, connect to the platform");
-				ft_message_allow_login = 1;//??-????§∟谷?＊??‘??ㄓ???????13??～
+				ft_message_allow_login = 1;//short message wakeup allow to login
+                st_set_vir_on(VIRON_MESSAGE_WAKEUP);
 				ft_allow_sleep = 0;
+                tm_stop(ft_messagewake_timer);
 				tm_start(ft_messagewake_timer, 180*1000, TIMER_TIMEOUT_REL_ONCE);
+                log_o(LOG_FOTON,"recv message wakeup reset timer");
+                uint8_t re[]="?置成功";
+                ack_len = sizeof(re)-1;
+                memcpy(ack,"?置成功",sizeof(re));
 			}
             else   /*paramiter refer*/
             {
@@ -267,12 +276,6 @@ static int ft_handle_sms(uint8_t *cmd, uint8_t len, uint8_t *ack)
                 ack_len ++;
                 switch (ft_sms_cmd_tab[cmd_index].id)
                 {
-#if 0
-                    case FSW:
-                        get_uds_sw_ver((UDS_DID_VER*)ack_pos);
-                        log_o(LOG_FOTON,"termninal soft version:%s",ack_pos);
-                        break;
-#endif
                     case FNET:
                         sprintf(ack_pos,"0%d",gb_get_pendflag()?0:1);
                         break;
@@ -319,12 +322,57 @@ static int ft_handle_sms(uint8_t *cmd, uint8_t len, uint8_t *ack)
     return ack_len;
 }
 
+static void ft_weak_clys_parse_values(const uint8_t *buf, int *value1, int *value2, int *value3) 
+{
+    const char *equal_pos = strchr((const char*)buf, '=');
+    if (equal_pos == NULL) {
+        log_e(LOG_FOTON,"equal_pos is null");
+        return;
+    }
+    const char *values_part = equal_pos + 1;
+    const char *hash_pos = strchr(values_part, '#');
+    size_t values_length = hash_pos ? (hash_pos - values_part) : strlen(values_part);
+    char values[values_length + 1];
+    strncpy(values, values_part, values_length);
+    values[values_length] = '\0'; // 添加字符串?束符
+    char *token = strtok(values, "*");
+    if (token != NULL) {
+        *value1 = atoi(token); // ?第一??值?? value1
+        token = strtok(NULL, "*");
+    }
+    if (token != NULL) {
+        *value2 = atoi(token); // ?第二??值?? value2
+        token = strtok(NULL, "#");
+    }
+    if (token != NULL) {
+        *value3 = atoi(token); // ?第三??值?? value3
+    }
+}
+static int ft_weak_clys_parse_check(int value1, int value2, int value3) 
+{
+    if (value1 < 3 || value1 > 20) {
+        log_e(LOG_FOTON,"value1 (%d) Out of valid range (3~20)\n", value1); 
+        return 0; // 返回0表示?效
+    }
+    if (value2 < 2 || value2 > 24) { //?醒周期不能小于2小?
+        log_e(LOG_FOTON,"value2 (%d) Out of valid range (2~24)\n", value2);
+        return 0; // 返回0表示?效
+    }
+    if (value3 < 1 || value3 > 15) {
+        log_e(LOG_FOTON,"value3 (%d) Out of valid range (1~15)\n", value3);
+        return 0; // 返回0表示?效
+    }
+    return 1; // 返回1表示有效
+}
 int ft_do_sms(uint8_t *inbuf, int inlen)
 {
     uint8_t *pos,*ack_pos ,*buf;
     uint8_t ack_len = 0 ,data_len = 0, cmd_len,len = 0 , flag = 1;
     uint8_t symbol[2] = {0} , data[270] = {0}, cmd[100],ack[400] = {0};
-
+    int wake_time = 0, wake_cycle = 0, rewake_cycle = 0;
+    uint8_t msg[23] = {0}; 
+    int ret = 0;
+    
     len = ft_sms_decode(inbuf, inlen , data); 
     if(0 < len)
     {
@@ -338,6 +386,34 @@ int ft_do_sms(uint8_t *inbuf, int inlen)
     } 
     memset(ack, 0 , sizeof(ack));
     ack_pos = ack;
+
+    if( ( memcmp ( buf, "WKP*#123456#", strlen ( "WKP*#123456#" ) ))  == 0)
+    {
+        log_o ( LOG_FOTON, "receive message WKP*#123456#");
+        memcpy(buf, "FTWAKEUP#", strlen("FTWAKEUP#"));
+        len = strlen("FTWAKEUP#");
+    }
+    else if( ( memcmp ( buf, "FWEAK_CLYS=", strlen ( "FWEAK_CLYS=" ) ))  == 0)
+    {
+        ft_weak_clys_parse_values(buf, &wake_time, &wake_cycle, &rewake_cycle);
+        if (!ft_weak_clys_parse_check(wake_time, wake_cycle, rewake_cycle))
+        {
+            return -1;
+        }
+    
+        ft_message_allow_login = 1;//short message wakeup allow to login
+        st_set_vir_on(VIRON_MESSAGE_WAKEUP);
+        ft_allow_sleep = 0;
+        tm_stop(ft_messagewake_timer);
+        tm_start(ft_messagewake_timer, wake_time*60*1000, TIMER_TIMEOUT_REL_ONCE);
+        log_o(LOG_FOTON,"recv message wakeup reset timer");
+        msg[0] = 0xFF;
+        msg[1] = (uint8_t)wake_cycle;
+        msg[2] = (uint8_t)rewake_cycle;
+        log_buf_dump(LOG_LCCTRL, "<<<<<<<<<<<<<lcctrlnew send<<<<<<<<<<<<<", msg, 23);
+        ret = scom_tl_send_msg(SCOM_TL_CMD_LCCTRLNEW_CAN_SEND, msg, 23);
+        log_i(LOG_LCCTRL, "scom_tl_send_frame trans to mcu error:%d",ret);
+    }
     while(len)
     {
         memset(cmd , 0, sizeof(cmd));

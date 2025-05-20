@@ -2,6 +2,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <ctype.h>
+#include <dirent.h>
 #include "com_app_def.h"
 #include "init.h"
 #include "list.h"
@@ -81,6 +82,9 @@ static can_cb_t dbc_callback_lst[DBC_MAX_CALLBACK];
 static pthread_mutex_t dbc_upmtx;
 static pthread_mutex_t dbc_ldmtx;
 static uint32_t  dbc_usrflags;
+
+extern int foton_dynainfo_getaccuracy(void);
+extern int foton_dynainfo_determined(void);
 
 /*dbc canid to mcu*/
 static canid_2mcu id2mcu;
@@ -554,7 +558,8 @@ int dbc_can_callback(uint32_t event, uint32_t par1, uint32_t par2)
                 continue;
             }
 
-            if(canmsg->MsgID >= 1408 && canmsg->MsgID <= 1561)
+            //unit voltage CANID range
+            if((canmsg->MsgID >= 0x580 && canmsg->MsgID <= 0x5BF) || (canmsg->MsgID >= 0x600 && canmsg->MsgID <= 0x619) )//0x580 ~ 0x619
             {
                 if(foton_dynainfo_determined() <= 0)
                 {
@@ -628,6 +633,17 @@ int dbc_can_callback(uint32_t event, uint32_t par1, uint32_t par2)
                         dbc_callback_lst[j](DBC_EVENT_UPDATE, sig - dbc_data->siglst + 1, canmsg->uptime);
                     }
                 }
+                #ifdef FUNC_CAR_38
+                if(sig->usrflags & FIXED_CHG_BIT_MASK)
+                {
+                    int j;
+                    
+                    for (j = 0; j < DBC_MAX_CALLBACK && dbc_callback_lst[j]; j++)
+                    {
+                        dbc_callback_lst[j](DBC_EVENT_CHG, sig - dbc_data->siglst + 1, canmsg->uptime);
+                    }
+                }
+                #endif
             }
         }
     }
@@ -783,21 +799,21 @@ unsigned char vehicle_from_dbc(const char *fpath)
     }
 	ptr1 = ptr2 + 2;
     ptr2 = strchr(ptr1, '_');
-    if (ptr1 == NULL || ptr2 == NULL)
+    if ( ptr2 == NULL)
     {
         log_e(LOG_UDS, "dbc file name error!");
         return 1;
     }
     ptr1 = ptr2 + 1;
     ptr2 = strchr(ptr1, '_');
-    if (ptr1 == NULL || ptr2 == NULL)
+    if ( ptr2 == NULL)
     {
         log_e(LOG_UDS, "dbc file name error!");
         return 1;
     }
     ptr1 = ptr2 + 1;
     ptr2 = strchr(ptr1, '_');
-    if (ptr1 == NULL || ptr2 == NULL)
+    if ( ptr2 == NULL)
     {
         log_e(LOG_UDS, "dbc file name error!");
         return 1;
@@ -1259,6 +1275,85 @@ static int dbc_shell_drdbcv(int argc, const char **argv)
     return 0;
 }
 
+#if FOTON_FIRMWARE_AMT
+int dbc_path_load_check(char* fpath , int path_len)
+{
+    int ret = 0;
+    unsigned int length = 1;
+    unsigned char cartype = 0;
+
+    cfg_get_eol_para(EOL_CFG_ITEM_FT_UDS_VEHICLE_TYPE, &cartype, &length);
+
+    log_o(LOG_CAN ,"start to check dbc ");
+    
+    if( !file_exists(fpath) && cartype != 0xFF )//file not exist , cartype valid
+    {
+        DIR *dir;
+        struct dirent *ent;
+        char* file_name;
+        if( ( dir = opendir( OEM_APP_DBC_DIR ) ) != NULL)
+        {
+            log_o(LOG_CAN ,"open success");
+            while((ent = readdir(dir)) != NULL)
+            {
+                log_o(LOG_CAN ,"file name %s",ent->d_name);
+                file_name = ent->d_name;
+
+                if( strstr(file_name,".dbc") != NULL)
+                {
+                    char* start = NULL ;
+                    char* end = NULL;
+                    
+                    start = strchr(file_name , '[');
+                    if(start == NULL)
+                    {
+                        log_e(LOG_CAN ,"file name error,no check have '[' ");
+                        continue;
+                    }
+                    
+                    end = strchr(start , ']');
+                    if( end == NULL)
+                    {
+                        log_e(LOG_CAN ,"file name error,no check have ']' ");
+                        continue;
+                    }
+                                
+                    char file_cartype[end - start + 1];//[xx]\0
+                    
+                    strncpy(file_cartype, start , end - start);
+                    file_cartype[end - start] = '\0';
+                    unsigned char file_cartype_value = atoi( file_cartype + 1 );
+                    
+                    log_o(LOG_CAN , "file_cartype %s , conver file cartype value %d , get cfg cartype %d",file_cartype,file_cartype_value,cartype);
+
+                    if( file_cartype_value == cartype )
+                    {
+                        char newpath[256] = {0};
+
+                        strcat(newpath,OEM_APP_DBC_DIR);
+                        strcat(newpath,"/");
+                        strcat(newpath , file_name);
+
+                        log_o(LOG_CAN , "save new path ,new path %s",newpath);
+
+                        cfg_set_eol_para(EOL_CFG_ITEM_DBC_PATH, newpath, sizeof(newpath));
+                        memcpy(fpath , newpath ,sizeof(newpath));
+                        ret = 1;
+                        break;
+                    }
+                }
+            }
+            closedir(dir);
+        }
+        else
+        {
+            log_e(LOG_CAN , "open fail : %s",strerror(errno));
+        }
+    }
+    return ret;
+}
+#endif
+
 int dbc_init(INIT_PHASE phase)
 {
     char fpath[256];
@@ -1274,7 +1369,7 @@ int dbc_init(INIT_PHASE phase)
             dbc_data = NULL;
             dbc_usrflags = 0;
 
-            sprintf(fmt_getkwd, "%%%us", DBC_KEYWORD_LEN - 1);
+            sprintf(fmt_getkwd, "%%%us", (unsigned int)(DBC_KEYWORD_LEN - 1));
             sprintf(fmt_getmsg, "%%*s %%lu %%*[^:]: %%*u %%%us", DBC_ECUNAME_LEN - 1);
             sprintf(fmt_getsig, "%%*s %%%us : %%d|%%d@%%c%%c (%%lf,%%lf) [%%lf|%%lf] %%%us",
                     DBC_SIGNAME_LEN - 1, DBC_SIGUNIT_LEN - 2);
@@ -1295,6 +1390,12 @@ int dbc_init(INIT_PHASE phase)
 			#endif
             {
                 fpath[len - 1] = 0;
+                #if FOTON_FIRMWARE_AMT
+                if ( dbc_path_load_check( fpath , sizeof(fpath)) )
+                {
+                    log_e(LOG_CAN ,"dbc path have change %s",fpath);
+                }
+                #endif
                 ret |= can_set_dbc(fpath);
             }
 
@@ -1841,3 +1942,75 @@ int dbc_copy_signal_from_name(const char *name, dbc_sig_t *sig)
     return ret;
 }
 
+int dbc_set_offset_signal_from_id( uint32_t id , double offset)
+{
+    int ret = 0;
+    DBC_LOCK_RELOAD();
+    dbc_sig_t *find = NULL;
+
+    if (id > 0 && dbc_data != NULL && id <= dbc_data->sigcnt)
+    {
+        find = dbc_data->siglst + id - 1;
+    }
+    
+    if( find != NULL)
+    {
+        find->offset = offset;
+    }
+    else
+    {
+       ret = 1;
+    }
+    DBC_UNLOCK_RELOAD();
+    return ret;
+}
+
+#if 0
+int dbc_set_max_signal_from_id( uint32_t id , double max )
+{
+    int ret = 0;
+    DBC_LOCK_RELOAD();
+    dbc_sig_t *find = NULL;
+
+    if (id > 0 && dbc_data != NULL && id <= dbc_data->sigcnt)
+    {
+        find = dbc_data->siglst + id - 1;
+    }
+    
+    if( find != NULL)
+    {
+        find->max = max;
+    }
+    else
+    {
+       ret = 1;
+    }
+    DBC_UNLOCK_RELOAD();
+    return ret;
+
+}
+
+int dbc_set_min_signal_from_id( uint32_t id , double min)
+{
+    int ret = 0;
+    DBC_LOCK_RELOAD();
+    dbc_sig_t *find = NULL;
+
+    if (id > 0 && dbc_data != NULL && id <= dbc_data->sigcnt)
+    {
+        find = dbc_data->siglst + id - 1;
+    }
+    
+    if( find != NULL)
+    {
+        find->min = min;
+    }
+    else
+    {
+       ret = 1;
+    }
+    DBC_UNLOCK_RELOAD();
+    return ret;
+
+}
+#endif

@@ -12,8 +12,15 @@
 #include "fda.h"
 #include "diag.h"
 #include "pm_api.h"
+#include "zlib.h"
+#include "timer.h"
 
 extern bool dev_is_time_syn(void);
+extern char * ft_getvin();
+extern char * ft_geticcid();
+
+extern char srv_evt_enable;
+extern unsigned char fda_chunk_dbg;
 
 #define FULLDATA_ACQUIRE_TMO0  (8 * 100)
 #define FULLDATA_ACQUIRE_TMO1  (10 * 60 * 100)
@@ -25,7 +32,6 @@ static RAM_FILE ramfiles[RAM_FILE_CNT];
 static int      curIdx;
 static pthread_mutex_t fda_mutex = PTHREAD_MUTEX_INITIALIZER;
 
-static int emmcfd;
 static int g_buf_full;
 static unsigned int wraptimediff;
 
@@ -43,36 +49,92 @@ static unsigned int getTimeSec(void)
     return rawtime;
 }
 
-static int write_tmpfile(RAM_FILE * rf, char * msg, unsigned int len)
+static char * getTimeStrSpaced(unsigned int sec)
 {
-    memcpy(rf->ramData + rf->ramDataLen, msg, len);
-    return 0;
+    static char strbuf[64] = {0};
+    time_t rawtime = sec;
+    struct tm timenow;
+    
+    localtime_r(&rawtime, &timenow);
+    
+    memset(strbuf, 0, sizeof(strbuf));
+    snprintf(strbuf, sizeof(strbuf), "%02d%02d%02d_%02d%02d%02d", \
+        (timenow.tm_year + 1900) % 100, timenow.tm_mon + 1, timenow.tm_mday, \
+        timenow.tm_hour,         timenow.tm_min,     timenow.tm_sec);
+
+    return strbuf;
 }
 
-static int append_emmcfile(char * data, int len)
+static char * getAscTimeStr(unsigned int sec)
 {
-    RAM_FILE * rf = &ramfiles[curIdx];
-    int fd;
+    static char ascStrbuf[64] = {0};
+    time_t rawtime = sec;
+    struct tm timenow;
     
-    if(!emmcfd)
+    localtime_r(&rawtime, &timenow);
+    
+    memset(ascStrbuf, 0, sizeof(ascStrbuf));
+    snprintf(ascStrbuf, sizeof(ascStrbuf), "%02d/%02d/%02d/%02d/%02d/%02d", \
+        (timenow.tm_year + 1900) % 100, timenow.tm_mon + 1, timenow.tm_mday, \
+        timenow.tm_hour,         timenow.tm_min,     timenow.tm_sec);
+
+    return ascStrbuf;
+}
+
+static char * getDir(CAN_MSG * msg)
+{
+    if(msg->type == 'O')
     {
-        if ((fd = open(rf->filePath, O_RDWR, S_IRUSR | S_IWUSR)) < 0)
-        {
-            log_e(LOG_FDA, " open %s fail (%s)", rf->filePath, strerror(errno));
-            return -1;
-        }
-        emmcfd = fd;
+        return "Tx";
     }
 
-    if(emmcfd)
+    return "Rx";
+}
+
+static int write_tmpfile(RAM_FILE * rf, char * msg, unsigned int len)
+{
+    pthread_mutex_lock(&fda_mutex);
+    if(!(rf->rd0_writing) && !(rf->rd1_writing))
     {
-        if(write(emmcfd, data, len) != len)
-        {
-            log_e(LOG_FDA, " write to %s fail (%s)", rf->filePath, strerror(errno));
-            return -2;
-        }
+        rf->rd0_writing = 1;
+        rf->last_rd = 1;
     }
 
+    if(rf->rd0_writing)
+    {
+        if((rf->rd0_len + len) <= (RAM_BUF_MAXLEN * RAM_BUF_CNT))
+        {
+            memcpy(rf->rd0 + rf->rd0_len, msg, len);
+            rf->rd0_len += len;
+        }
+        else
+        {
+            if(fda_chunk_dbg)
+                printf(" [CHUNK] rf,%u write exceeds rd0 len (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+        }
+        
+        pthread_mutex_unlock(&fda_mutex);
+        return 0;
+    }
+
+    if(rf->rd1_writing)
+    {
+        if((rf->rd1_len + len) <= (RAM_BUF_MAXLEN * RAM_BUF_CNT))
+        {
+            memcpy(rf->rd1 + rf->rd1_len, msg, len);
+            rf->rd1_len += len;
+        }
+        else
+        {
+            if(fda_chunk_dbg)
+                printf(" [CHUNK] rf,%u write exceeds rd1 len (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+        }
+        
+        pthread_mutex_unlock(&fda_mutex);
+        return 0;
+    }
+    pthread_mutex_unlock(&fda_mutex);
+    
     return 0;
 }
 
@@ -101,7 +163,7 @@ unsigned int getfilesize(char * path)
 
 FDA_RET fda_check_emmc(void)
 {
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    if (DIAG_EMMC_OK != get_emmc_status())
     {
         return RET_FAILED;
     }
@@ -109,8 +171,9 @@ FDA_RET fda_check_emmc(void)
     return RET_SUCCESS;
 }
 
-static int move_to_emmcfile(RAM_FILE * rf)
+static int move_to_emmcfile(RAM_FILE * rf, unsigned char force)
 {
+#if 0
     unsigned int dataLen = rf->ramDataLen;
     
     if( (dataLen > RAM_BUF_MAXLEN) || (dataLen == 0) )
@@ -120,10 +183,107 @@ static int move_to_emmcfile(RAM_FILE * rf)
     }
 
     return append_emmcfile((char *)rf->ramData, dataLen);
+#else
+    pthread_mutex_lock(&fda_mutex);
+    if(rf->last_rd == 1)
+    {
+        if((rf->rd0_len >= RAM_BUF_MAXLEN * RAM_BUF_CNT) || force)
+        {
+            /* commit chunk of rd0 to compressor */
+            rf->rd0_writing = 0;
+
+            if(!force)
+            {
+                if(rf->rd1_writing)
+                {
+                    if(fda_chunk_dbg)
+                        log_e(LOG_FDA, " [CHUNK] rf,%u rd1 being written to while switching to it ", rf - &ramfiles[0]);
+                }
+                else
+                {
+                    if(rf->rd1_len)
+                    {
+                        if(fda_chunk_dbg)
+                            log_e(LOG_FDA, " [CHUNK] rf,%u rd1 data not consumed (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+                    }
+                    else
+                    {
+                        if(fda_chunk_dbg)
+                            log_o(LOG_FDA, " [CHUNK] rf,%u rd1 data consumed (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+                    }
+                }
+
+                rf->rd1_writing = 1;
+                rf->rd1_len = 0;
+                rf->last_rd = 2;
+            }
+            else
+            {
+                if(fda_chunk_dbg)
+                    log_o(LOG_FDA, " [CHUNK] rf,%u rd0 committed without switching to rd1 (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+            }
+        }
+    }
+    else if(rf->last_rd == 2)
+    {
+        if((rf->rd1_len >= RAM_BUF_MAXLEN * RAM_BUF_CNT) || force)
+        {
+            /* commit chunk of rd1 to compressor */
+            rf->rd1_writing = 0;
+
+            if(!force)
+            {
+                if(rf->rd0_writing)
+                {
+                    if(fda_chunk_dbg)
+                        log_e(LOG_FDA, " [CHUNK] rf,%u rd0 being written to while switching to it ", rf - &ramfiles[0]);
+                }
+                else
+                {
+                    if(rf->rd0_len)
+                    {
+                        if(fda_chunk_dbg)
+                            log_e(LOG_FDA, " [CHUNK] rf,%u rd0 data not consumed (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+                    }
+                    else
+                    {
+                        if(fda_chunk_dbg)
+                            log_o(LOG_FDA, " [CHUNK] rf,%u rd0 data consumed (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+                    }
+                }
+                
+                rf->rd0_writing = 1;
+                rf->rd0_len = 0;
+                rf->last_rd = 1;
+            }
+            else
+            {
+                if(fda_chunk_dbg)
+                    log_o(LOG_FDA, " [CHUNK] rf,%u rd1 committed without switching to rd0 (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+            }
+        }
+    }
+    else
+    {
+        // do nothing
+    }
+    pthread_mutex_unlock(&fda_mutex);
+
+    return 0;
+#endif
 }
 
 static int truncate_tmpfile(RAM_FILE * rf)
 {
+    if(rf)
+    {
+        rf->rd0_len = 0;
+        rf->rd0_writing = 0;
+
+        rf->rd1_len = 0;
+        rf->rd1_writing = 0;
+    }
+    
     return 0;
 }
 
@@ -131,11 +291,6 @@ static int truncate_emmcfile(RAM_FILE * rf)
 {
     int fd;
     int ret;
-    
-    if(emmcfd)
-    {
-        close(emmcfd); emmcfd = 0;
-    }
 
     if (!file_exists(rf->filePath))
     {
@@ -153,6 +308,8 @@ static int truncate_emmcfile(RAM_FILE * rf)
         return -1;
     }
     close(fd);
+
+    rf->errCnt = 0;
     
     return 0;
 }
@@ -163,18 +320,18 @@ static void tidy_buf(void)
     
     if(rf->ramDataLen && rf->fileDataLen)
     {
-        if(!move_to_emmcfile(rf))
+        if(!move_to_emmcfile(rf, 1))
         {
             rf->fileDataLen += rf->ramDataLen;
-            log_o(LOG_FDA, " emmc len after data move %u (tidied %u bytes)", rf->fileDataLen, rf->ramDataLen);
+            log_o(LOG_FDA, " [CHUNK] emmc len after data move %u (tidied %u bytes)", rf->fileDataLen, rf->ramDataLen);
         }
         else
         {
-            log_o(LOG_FDA, " emmc tidy failed");
+            log_o(LOG_FDA, " [CHUNK] emmc tidy failed");
             writeFail = 1;
         }
 
-        truncate_tmpfile(rf);
+        //truncate_tmpfile(rf);
         rf->ramDataLen = 0;
     }
 }
@@ -185,10 +342,6 @@ static void commit_to_compressor(void)
     
     pthread_mutex_lock(&fda_mutex);
     
-    if(emmcfd){
-        close(emmcfd); emmcfd = 0;
-    }
-
     if(!fda_compressor_busy())
     {
         rf->state = RFSTATE_DUMPING;
@@ -211,7 +364,8 @@ static void commit_to_compressor(void)
         log_e(LOG_FDA, " last ramfile buffer was not dumped, so force a reset on it");
     }
     
-    truncate_tmpfile(rf); rf->ramDataLen = 0;
+    //truncate_tmpfile(rf);
+    rf->ramDataLen = 0;
     truncate_emmcfile(rf); rf->fileDataLen = 0;
     rf->startTime = 0;
     rf->startUpTime = 0;
@@ -219,6 +373,182 @@ static void commit_to_compressor(void)
     rf->state = RFSTATE_IDLE;
     
     pthread_mutex_unlock(&fda_mutex);
+}
+
+static unsigned int uptime = 0;
+static int base = 0;
+static unsigned int lastupper = 0;
+static unsigned int upper = 0;
+static void asc_formatter(unsigned char * pData, unsigned int len, struct gzFile_s * pZip, unsigned int * pErrCnt)
+{
+    CAN_MSG msg;
+    char line[256];
+    char data[16];
+    unsigned int ii, jj;  
+    unsigned int rstCnt = 0;
+    unsigned int errCnt = 0;
+    float lower = 0;
+    float second;
+
+    for(ii = 0; ii < len / sizeof(CAN_MSG); ii++)
+    {
+        memcpy(&msg, pData + ii * sizeof(CAN_MSG), sizeof(CAN_MSG));
+        
+        // miscUptime: 49999 480000
+        //snprintf(line, sizeof(line) - 1, "%0*u %0*u %01u %01u %08x", 10, msg.uptime, 10, msg.miscUptime, msg.port, msg.exten, msg.msgid);
+        if(!uptime)
+        {
+            uptime = msg.uptime;
+        }
+
+        if(msg.uptime + base >= uptime)
+        {
+            upper = (msg.uptime + base - uptime) * 10 + lastupper;
+        }
+        else
+        {
+            log_e(LOG_FDA, " ms time wrapped (timeline reset, %u)", rstCnt++);
+            base = uptime - msg.uptime;
+            lastupper = upper;
+        }
+
+        if(msg.miscUptime <= 50000)
+        {
+            lower = ( /*50000 - */ msg.miscUptime) * 10.0f / 50000;
+        }
+        else
+        {
+            log_e(LOG_FDA, " subms time wrapped");
+            errCnt++;
+            goto err;
+        }
+
+        second = (((float)upper + lower) / 1000);
+
+        // 0180898988 0000040204  0.038041 1 1 00000210 11 22 33 44 55 66 77 88
+        // snprintf(line, sizeof(line) - 1, "%0*u %0*u %9.6f %01u %01u %08x", 10, msg.uptime, 10, msg.miscUptime, second, msg.port, msg.exten, msg.msgid);
+
+        if(msg.exten)
+        {
+            snprintf(line, sizeof(line) - 1, "%0.6f %01u %xx %s d %u", second, msg.port, msg.msgid, getDir(&msg), msg.len);
+        }
+        else
+        {
+            snprintf(line, sizeof(line) - 1, "%0.6f %01u %x %s d %u", second, msg.port, msg.msgid, getDir(&msg), msg.len);
+        }
+        
+        for(jj = 0; jj < msg.len; jj++)
+        {
+            memset(data, 0, sizeof(data));
+            snprintf(data, sizeof(data) - 1, " %02x", msg.Data[jj]);
+            strcat(line, data);
+        }
+        strcat(line, "\n");
+
+        if(ii % ((RAM_BUF_MAXLEN * RAM_BUF_CNT / sizeof(CAN_MSG)) / 1000) == 0)
+        {
+            usleep(500);
+        }
+        
+        if(pZip && (gzwrite(pZip, (char *)line, strlen(line)) != strlen(line)))
+        {
+            errCnt++;
+        }
+    }
+err:
+    if(pErrCnt)
+    {
+        (*pErrCnt) = (*pErrCnt) + errCnt;
+    }
+}
+
+static void chunk_compress(void)
+{
+    unsigned char ii;
+    char line[256];
+    unsigned long long tickMS_in = tm_get_time();
+    unsigned long long tickMS_out;
+    static unsigned long long tickMS_last;
+
+    if(!(srv_evt_enable & 0x08) || (!mainReady))
+        return;
+    
+    for(ii = 0; ii < RAM_FILE_CNT; ii++)
+    {
+        RAM_FILE * rf = &ramfiles[ii];
+
+        if(!tickMS_last || (tickMS_in > tickMS_last + 1000))
+        {
+            if(fda_chunk_dbg)
+                log_o(LOG_FDA, " [CHUNK] period,%u (rd0, %u, %u) (rd1, %u, %u) \n", ii, rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+
+            if(ii == 1)
+                tickMS_last = tickMS_in;
+        }
+    }
+    
+    for(ii = 0; ii < RAM_FILE_CNT; ii++)
+    {
+        RAM_FILE * rf = &ramfiles[ii];
+        
+        if((!rf->rd0_writing && rf->rd0_len) || (!rf->rd1_writing && rf->rd1_len))
+        {
+            if(fda_chunk_dbg)
+                log_o(LOG_FDA, " [CHUNK] ii,%u (rd0, %u, %u) (rd1, %u, %u) \n", ii, rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+            
+            if(!rf->zipfile)
+            {
+                truncate_emmcfile(rf);
+                rf->zipfile = gzopen(rf->filePath, "wb");
+
+                pthread_mutex_unlock(&fda_mutex);
+                // create header part
+                snprintf(line, sizeof(line) - 1, "//intest tbox:time(%s), %0*u, vin(%s)\n//iccid:%s\ndate %s\nbase hex timestamps absolute\n", \
+                getTimeStrSpaced(rf->startTime), 10, rf->startUpTime, ft_getvin(), ft_geticcid(), \
+                getAscTimeStr(rf->startTime));
+
+                if(rf->zipfile && (gzwrite(rf->zipfile, (char *)line, strlen(line)) != strlen(line)))
+                {
+                    rf->errCnt++;
+                }
+                pthread_mutex_lock(&fda_mutex);
+            }
+            
+            if(!rf->rd0_writing && rf->rd0_len)
+            {
+                pthread_mutex_unlock(&fda_mutex);
+                if(rf->zipfile)
+                {
+                    asc_formatter(rf->rd0, rf->rd0_len, rf->zipfile, &rf->errCnt);
+                }
+                pthread_mutex_lock(&fda_mutex);
+                rf->rd0_len = 0;
+
+                tickMS_out = tm_get_time();
+                if(fda_chunk_dbg){
+                    log_o(LOG_FDA, " [CHUNK] ii,%u (rd0, %u, %u) (rd1, %u, %u) rd0 zipped. (timediff: %llu)\n", ii, \
+                    rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len, tickMS_out - tickMS_in);
+                }
+            }
+
+            if(!rf->rd1_writing && rf->rd1_len)
+            {
+                pthread_mutex_unlock(&fda_mutex);
+                if(rf->zipfile)
+                {
+                    asc_formatter(rf->rd1, rf->rd1_len, rf->zipfile, &rf->errCnt);
+                }
+                pthread_mutex_lock(&fda_mutex);
+                rf->rd1_len = 0;
+
+                tickMS_out = tm_get_time();
+                if(fda_chunk_dbg){
+                    log_o(LOG_FDA, " [CHUNK] ii,%u (rd0, %u, %u) (rd1, %u, %u) rd1 zipped. (timediff: %llu)\n", ii, \
+                    rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len, tickMS_out - tickMS_in);
+                }
+            }
+        }
+    }
 }
 
 static void local_start(void)
@@ -263,9 +593,33 @@ static void local_cb(COMPRESSOR_EVT evt, void * p)
 {
     switch(evt)
     {
+        case COMP_EVT_TIDYUP:
+        case COMP_EVT_COMPRESS:
+        {
+            pthread_mutex_lock(&fda_mutex);
+            chunk_compress();
+            pthread_mutex_unlock(&fda_mutex);
+        }
+        break;
+
         case COMP_EVT_START:
         {
-            log_o(LOG_FDA, " fda compress started");
+            log_o(LOG_FDA, " [CHUNK] fda file archiving started (doing a flush)");
+            RAM_FILE * rf = (RAM_FILE *)p;
+            pthread_mutex_lock(&fda_mutex);
+            chunk_compress();
+            if(rf)
+            {
+                gzclose(rf->zipfile);
+                rf->zipfile = NULL;
+            }
+
+            uptime = 0;
+            base = 0;
+            lastupper = 0;
+            upper = 0;
+            
+            pthread_mutex_unlock(&fda_mutex);
         }
         break;
         
@@ -281,13 +635,14 @@ static void local_cb(COMPRESSOR_EVT evt, void * p)
                     pthread_mutex_unlock(&fda_mutex);
                     return;
                 }
+
                 rf->state = RFSTATE_IDLE;
                 pthread_mutex_unlock(&fda_mutex);
             }
-            log_o(LOG_FDA, " fda compress done (gCanLostCnt:%u)", gCanLostCnt);
+            log_o(LOG_FDA, " [CHUNK] fda compress done (gCanLostCnt:%u)", gCanLostCnt);
         }
         break;
-
+        
         default:
         break;
     }
@@ -310,7 +665,7 @@ static int media_sdcard_exist(void)
     FILE * file;
     char   pBuf[256] = {0};
     
-    file = popen(" df | grep \"/mnt/sdcard\"", "r");
+    file = popen(" df | grep \"/media/sdcard\"", "r");
     if (!file)
     {
         log_e(LOG_FDA, "df failed , error:%s", strerror(errno));
@@ -321,7 +676,7 @@ static int media_sdcard_exist(void)
     fread(pBuf, 1, sizeof(pBuf), file);
     pclose(file);
 
-    if(strstr(pBuf, "/mnt/sdcard"))
+    if(strstr(pBuf, "/media/sdcard"))
     {
         log_o(LOG_FDA, " emmc.state, found media sdcard");
         return 1;
@@ -361,9 +716,6 @@ void fda_init(void)
         memset(&ramfiles[ii], 0, sizeof(RAM_FILE)); 
     }
     curIdx = 0;
-
-    strcpy(ramfiles[0].ramfilePath, "/media/ram/fda0ram.tmp");
-    strcpy(ramfiles[1].ramfilePath, "/media/ram/fda1ram.tmp");
     
     strcpy(ramfiles[0].filePath, FDA_TMP_PATH"fda0emmc.tmp");
     strcpy(ramfiles[1].filePath, FDA_TMP_PATH"fda1emmc.tmp");
@@ -394,7 +746,7 @@ void fda_candata_inject(CAN_MSG * msg, unsigned int len)
                 write_tmpfile(rf, (char *)msg, len);
                 rf->ramDataLen += len;
 
-                if(!move_to_emmcfile(rf))
+                if(!move_to_emmcfile(rf, 0))
                 {
                     rf->fileDataLen += rf->ramDataLen;
                 }
@@ -403,7 +755,7 @@ void fda_candata_inject(CAN_MSG * msg, unsigned int len)
                     writeFail = 1;
                 }
                 
-                truncate_tmpfile(rf);
+                //truncate_tmpfile(rf);
                 rf->ramDataLen = 0;
 
                 if(rf->fileDataLen > 40 * 1024 * 1024)
@@ -515,15 +867,17 @@ FDA_RET fda_candata_stoplogic(CAN_MSG * msg, unsigned int len)
         if(++frmCnt > 2)
         {
             unsigned int curUptime = ft_get_cantag_uptime();
-
+            
             if(curUptime < lastUptime)
             {
                 log_e(LOG_FDA, " ms time wrapped");
                 startUptime -= (lastUptime - curUptime);
                 wraptimediff += (lastUptime - curUptime);
             }
-            
-            lastUptime = curUptime;
+
+            if(srv_evt_enable & 0x08){
+                lastUptime = curUptime;
+            }
             //log_o(LOG_FDA, " msgid 0x%x, data0:%x, data1:%x", msg->msgid, msg->Data[0], msg->Data[1]);
         }
     }

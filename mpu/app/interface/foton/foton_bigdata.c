@@ -32,9 +32,11 @@ extern ft_info_t *ft_inf;
 #define FT_RPTTYPE_BIGDATA   0x0C
 #define FT_RPTTYPE_BIGDATA_DELAY   0x0C
 
-#define FT_MAX_BIGDATA_NODE       500
+#define FT_MAX_BIGDATA_NODE       300
 #define FT_CANBIGDAT_TMOUT    3*1000  /*3s*/
-#define FT_BIGDATA_VERSION    0x1F
+
+#define FT_BIGDATA_VERSION    CAN_BUS_DATA_OR_LC_DATA_MAJOR_VER//0x3E      //version 
+
 #define FT_BIGDATA_ERRCODE_MAX  276
 
 #define FT_BIGDATA_SPEED_TMOUT    	2*1000 /*2s*/    
@@ -50,7 +52,7 @@ extern ft_info_t *ft_inf;
 #define FT_BIGDATA_CACHE_GRADE  6
 
 static int ft_bigdata_index_r, ft_bigdata_index_w;
-
+static int ft_bigdata_index_get_flag = 0;
 
 static ft_bigdata_pack_t  ft_bigdatamem[FT_MAX_BIGDATA_NODE];
 static list_t     ft_bigdata_free_lst;
@@ -570,7 +572,7 @@ int ft_bigdata_cache_read(int fd, uint8_t *buf, int len)
     {
         /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
 
-        if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+        if (DIAG_EMMC_OK != get_emmc_status())
         {
             log_e(LOG_FOTON, "emmc status error");
             return -2; //formatting
@@ -609,7 +611,7 @@ int ft_bigdata_cache_write(int fd, uint8_t *buf, int len)
     {
         /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
 
-        if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+        if (DIAG_EMMC_OK != get_emmc_status())
         {
             log_e(LOG_FOTON, "emmc status error");
             return -2; //formatting
@@ -663,24 +665,36 @@ static int ft_bigdata_cache_load_info(int *index_r, int *index_w)
     if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
     {
         log_e(LOG_FOTON, "emmc status error");
-        return -2; //formatting
+        return -1; //formatting
     }
 
     /* RF_BUG00118-yuzm end-> */
 
     if ((fd = open(FT_BIGDATA_CACHE_PATH"bigdata_cache_info", O_RDONLY)) < 0)
     {
-        log_e(LOG_FOTON, "open bigdata_cache_info fail");
+        log_e(LOG_FOTON, "open cache_info fail %s",strerror(errno));
+        if(errno == 2)//no file result in fail
+        {
+            log_e(LOG_FOTON,"create new file");
+            if((fd = open( FT_BIGDATA_CACHE_PATH"bigdata_cache_info" , O_CREAT)) >= 0)
+            {
+                close(fd);
+            }
+            if((fd = open( FT_BIGDATA_CACHE_PATH"bigdata_cache_data" , O_CREAT)) >= 0)
+            {
+                close(fd);
+            }
+        }
         *index_r = *index_w = 0;
-        return -1;
+        return 1;
     }
 
     if (ft_bigdata_cache_read(fd, info, 9) != 9 || ft_bigdata_cache_check_sum(info, 8) != info[8])
     {
-        log_e(LOG_FOTON, "read bigdata_cache_info fail");
+        log_e(LOG_FOTON, "read bigdata_cache_info fail %s",strerror(errno));
         *index_r = *index_w = 0;
         close(fd);
-        return -1;
+        return 2;
     }
 
     memcpy(index_r, info, 4);
@@ -697,7 +711,7 @@ static int ft_bigdata_cache_save_info(int index_r, int index_w)
 
     /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
 
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    if (DIAG_EMMC_OK != get_emmc_status())
     {
         log_e(LOG_FOTON, "emmc status error");
         return -2; //formatting
@@ -745,19 +759,33 @@ static int ft_bigdata_cache_load_pack(int fd, int index, ft_bigdata_pack_t *pack
 static int ft_bigdata_cache_load(void)
 {
     int cnt = 0, fd;
+    int checkLenCnt = 0;
 
+    /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
+
+    if (DIAG_EMMC_OK != get_emmc_status())
+    {
+        log_e(LOG_FOTON, "emmc status error");
+        return -2; //formatting
+    }
+
+    if(ft_bigdata_index_get_flag)
+    {
+        if(ft_bigdata_cache_load_info(&ft_bigdata_index_r, &ft_bigdata_index_w) != 0)
+        {
+            log_e(LOG_FOTON,"load cache_info fail");
+            return 0;
+        }
+        else
+        {
+            ft_bigdata_index_get_flag = 0;
+        }
+    }
+    
     if (ft_bigdata_index_r == ft_bigdata_index_w)
     {
         ft_bigdata_index_r = ft_bigdata_index_w = 0;
         return 0;
-    }
-
-    /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
-
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
-    {
-        log_e(LOG_FOTON, "emmc status error");
-        return -2; //formatting
     }
 
     /* RF_BUG00118-yuzm end-> */
@@ -798,6 +826,26 @@ static int ft_bigdata_cache_load(void)
             break;
         }
 
+        if((pack->len < 10) || (pack->len > sizeof(pack->data)))
+        {
+            checkLenCnt++;
+            log_e(LOG_FOTON, "get data from cache_data, pack->len=%d", pack->len);
+
+            if(checkLenCnt >= 3)
+            {
+                checkLenCnt = 0;
+                log_e(LOG_FOTON, "read cache_data fail, index=%d", ft_bigdata_index_r);
+                log_e(LOG_FOTON, "reset all index, cache will lost");
+                ft_bigdata_index_r = ft_bigdata_index_w = 0;
+                list_insert_before(&ft_bigdata_free_lst, node);
+                ft_bigdata_cache_save_info(ft_bigdata_index_r, ft_bigdata_index_w);
+                close(fd);
+                file_delete(FT_BIGDATA_CACHE_PATH"bigdata_cache_data");
+                fd = 0;
+                break;
+            }
+        }
+
         log_i(LOG_FOTON, "read data from bigdata_cache_data, index=%d", ft_bigdata_index_r);
 
         pack->list = &ft_bigdata_delay_lst;
@@ -835,7 +883,7 @@ static int ft_bigdata_cache_save(void)
 
     /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
 
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    if (DIAG_EMMC_OK != get_emmc_status())
     {
         log_e(LOG_FOTON, "emmc status error");
         return -2; //formatting
@@ -922,10 +970,23 @@ int ft_bigdata_cache_save_all(void)
 
     /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
 
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    if (DIAG_EMMC_OK != get_emmc_status())
     {
         log_e(LOG_FOTON, "emmc status error");
         return -2; //formatting
+    }
+
+    if(ft_bigdata_index_get_flag)
+    {
+        if(ft_bigdata_cache_load_info(&ft_bigdata_index_r, &ft_bigdata_index_w) != 0)
+        {
+            log_e(LOG_FOTON,"load cache_info fail");
+            return 0;
+        }
+        else
+        {
+            ft_bigdata_index_get_flag = 0;
+        }
     }
 
     /* RF_BUG00118-yuzm end-> */
@@ -983,7 +1044,7 @@ int ft_bigdata_cache_save_all(void)
 
     if (cnt > 0)
     {
-        log_i(LOG_FOTON, "write %d data to bigdata_cache_data", cnt);
+        log_o(LOG_FOTON, "write %d data to bigdata_cache_data", cnt);
         ft_bigdata_cache_save_info(ft_bigdata_index_r, ft_bigdata_index_w);
     }
 
@@ -3308,9 +3369,15 @@ static int ft_bigdata_trip()
 		accpad = ft_inf->vehi.info[FT_VINF_ACCPAD] ? dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_ACCPAD])->value: 0;
 
         gear = ft_inf->vehi.info[FT_VINF_SHIFT] ? dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_SHIFT])->value : 0x0;
-        
-        sft = ft_inf->vehi.shift_tbl[gear];        
 
+        if(gear <= 255)
+        {
+            sft = ft_inf->vehi.shift_tbl[gear];
+        }
+        else
+        {
+            sft = 0;
+        }
         switch (sft)
         {
            case 'N':
@@ -3794,15 +3861,21 @@ static int ft_bigdata_trip()
 				ft_bigdata_info.distrib_info.gear_speed[i][j].tag2 = j;
 			}
 
-		log_i(LOG_FOTON, " aver_mile = %f,distrib_mile.gear_speed_mile[gear][motor_speed_serino] = %f,ft_bigdata_info.distrib_info.gear_speed[gear][motor_speed_serino].mile = %d",aver_mile, distrib_mile.gear_speed_mile[gear][motor_speed_serino],ft_bigdata_info.distrib_info.gear_speed[gear][motor_speed_serino].mile);				
-	
-        if (gear != 0xfffffffe)  
+
+
+        if (gear != 0xfffffffe)
         {
+            log_i(LOG_FOTON, " aver_mile = %f,distrib_mile.gear_speed_mile[gear][motor_speed_serino] = %f,ft_bigdata_info.distrib_info.gear_speed[gear][motor_speed_serino].mile = %d",\
+		        aver_mile, distrib_mile.gear_speed_mile[gear][motor_speed_serino],ft_bigdata_info.distrib_info.gear_speed[gear][motor_speed_serino].mile);
     		ft_bigdata_info.distrib_info.gear_troque[gear][torque_serino].sec++;
     		distrib_mile.gear_troque_mile[gear][torque_serino] += aver_mile;
     		ft_bigdata_info.distrib_info.gear_troque[gear][torque_serino].mile = distrib_mile.gear_troque_mile[gear][torque_serino];
         }
-        
+        else
+        {
+            log_i(LOG_FOTON,"gear is 0xfffffffe");
+        }
+
 		for (i = 0;i < 9;i++)
 			for (j = 0;j <20;j++)
 				{
@@ -4956,6 +5029,7 @@ normal_time = %d\nnormal_energy = %d\nnormal_mile = %d\nnormal_hundred_km_energy
 }FT_BIGDATA_FREQUENCY_TYPE;*/
 static int ft_bigdata_frequency()
 {
+    const char fre_sw_wiper[]={0,2,3,4,1};
 	static int cnt = 0;
 	static int id= 0;
 //	static uint32_t freq_start_time = 0;	
@@ -5024,15 +5098,81 @@ static int ft_bigdata_frequency()
 
         high_beam = (high_beam == 3) ? 2 : high_beam;
         low_beam =  (low_beam == 3) ? 2 : low_beam;
-        seat_belt = (seat_belt == 3) ? 2 : seat_belt;
+
+        //seat_belt and wiper
+        switch( ft_get_cartype() )
+        {
+            case FT_M4_EV_VEHICLE:
+            case FT_M4_FUEL_VEHICLE:
+                //seat belt
+                seat_belt = (seat_belt == 3) ? 2 : seat_belt;   //sigvalue -> 3:value mind not used
+
+                //wiper
+                /*canvalue : 0 1 2 3 4 0x5~E
+                  upvalue  : 0 2 3 4 1  5 6  */
+                if(wiper >=0 && wiper <= 4)
+                {
+                    wiper = fre_sw_wiper[wiper];
+                }
+                else if(wiper > 4 && wiper <=0xE)
+                {
+                    wiper = (wiper >=6) ? 6 : wiper;
+                }
+                else if(wiper == 0xF)
+                {
+                    wiper =last_wiper;
+                }
+            break;
+            case FT_P203_EV_VEHICLE:
+            {
+                //seat belt
+                if( seat_belt == 0 || seat_belt == 1)
+                {
+                    seat_belt = 2;   //invalid
+                }
+                else
+                {
+                    seat_belt -= 2;   //sigvalue -> 2:Not fasten 3:fasten
+                }
+
+                //wiper
+                /*canvalue : 0 1 2 3 4 5~7
+                  upvalue  : 0 3 1 2 4 5~6 */
+               const char wiper_up[]={0x00,0x03,0x01,0x02,0x04,0x05,0x06};
+               wiper = (wiper < 7)?wiper_up[wiper]:0x6;
+            }
+            break;
+            case FT_V1_VEHICLE:
+            case FT_P202_VEHICLE:
+            case FT_K1_VEHICLE:
+            case FT_VB2_EV_VEHICLE:
+            {
+                //seat belt
+                if( seat_belt % 2 == 0)
+                {
+                    seat_belt = seat_belt?0:1;//sigvalue -> 0 lamp off 2:lamp on 
+                }
+                else
+                {
+                    seat_belt = 2;//invalid
+                }
+
+                //wiper
+                /*canvalue : 0 1 2 3
+                  upvalue  : 0 1 2 4 */
+                wiper = (wiper == 3)?4:wiper;
+            }
+            break;
+            default:
+                ;//do nothing
+            break;
+        }
         brak = (brak == 101) ? 1 : brak;
         l_glass_lifter = (l_glass_lifter == 3) ? 2 : l_glass_lifter;
         r_glass_lifter = (r_glass_lifter == 3) ? 2 : r_glass_lifter;
         drv_side_door = (drv_side_door == 3) ? 2 : drv_side_door;
         pass_side_door = (pass_side_door == 3) ? 2 : pass_side_door;
         speak = (speak == 3) ? 2 : speak;
-        wiper = (wiper >=6) ? 6 : wiper;
-
         gear_cnt++;
 
         sft = ft_inf->vehi.shift_tbl[gear];        
@@ -5341,9 +5481,16 @@ static int ft_bigdata_errcode()
 	static ft_errcode_var_t  ft_errcode_var[FT_BIGDATA_ERRCODE_MAX] = {{0}};
 	int var = 0;
 	static int save_code_flag = 0;
-	
+    int car_type = 0;
 	uint32_t mcuspeed = 0;
+    unsigned char did = 0;
+    unsigned int length = 1;
 
+#ifdef FOTON_AUTO_REG
+	cfg_get_eol_para(EOL_CFG_ITEM_FT_UDS_VEHICLE_TYPE, &did, &length);
+#else
+    cfg_get_para(CFG_ITEM_FT_UDS_VEHICLE_TYPE, &did, &length);
+#endif
 
 	uint8_t onvalue = 0;
 	unsigned int len = 1;
@@ -5351,43 +5498,57 @@ static int ft_bigdata_errcode()
 
 	if (onvalue == 1)
 	{
+      //0~4
 		ft_errcode_var[var++].errcode = ft_inf->warn[2][FT_WINF_BATTTEMPDIFF] ? dbc_get_signal_from_id(ft_inf->warn[2][FT_WINF_BATTTEMPDIFF])->value : 0xffff;
 		ft_errcode_var[var++].errcode = ft_inf->warn[2][FT_WINF_BATTTEMPHIGH] ? dbc_get_signal_from_id(ft_inf->warn[2][FT_WINF_BATTTEMPHIGH])->value : 0xffff;
 		ft_errcode_var[var++].errcode = ft_inf->warn[2][FT_WINF_BATTOVERVLT] ? dbc_get_signal_from_id(ft_inf->warn[2][FT_WINF_BATTOVERVLT])->value : 0xffff;
-		ft_errcode_var[var++].errcode = ft_inf->warn[1][FT_WINF_BATTUNDERVLT] ? dbc_get_signal_from_id(ft_inf->warn[1][FT_WINF_BATTUNDERVLT])->value : 0xffff;
-		ft_errcode_var[var++].errcode = ft_inf->warn[0][FT_WINF_SOCLOW] ? dbc_get_signal_from_id(ft_inf->warn[0][FT_WINF_SOCLOW])->value : 0xffff;
-		ft_errcode_var[var++].errcode = ft_inf->warn[2][FT_WINF_BATTSIGOVERVLT] ? dbc_get_signal_from_id(ft_inf->warn[2][FT_WINF_BATTSIGOVERVLT])->value : 0xffff;
-		ft_errcode_var[var++].errcode = ft_inf->warn[1][FT_WINF_BATTSIGUNDERVLT] ? dbc_get_signal_from_id(ft_inf->warn[1][FT_WINF_BATTSIGUNDERVLT])->value : 0xffff;
-		ft_errcode_var[var++].errcode = ft_inf->warn[1][FT_WINF_SOCHIGH] ? dbc_get_signal_from_id(ft_inf->warn[1][FT_WINF_SOCHIGH])->value : 0xffff;
-		ft_errcode_var[var++].errcode = ft_inf->warn[1][FT_WINF_SOCJUMP] ? dbc_get_signal_from_id(ft_inf->warn[1][FT_WINF_SOCJUMP])->value : 0xffff;
-		ft_errcode_var[var++].errcode = ft_inf->warn[1][FT_WINF_BATTMISMATCH] ? dbc_get_signal_from_id(ft_inf->warn[1][FT_WINF_BATTMISMATCH])->value : 0xffff;
-		ft_errcode_var[var++].errcode = ft_inf->warn[1][FT_WINF_BATTSIGDIFF] ? dbc_get_signal_from_id(ft_inf->warn[1][FT_WINF_BATTSIGDIFF])->value : 0xffff;
+		ft_errcode_var[var++].errcode = ft_inf->warn[2][FT_WINF_BATTUNDERVLT] ? dbc_get_signal_from_id(ft_inf->warn[2][FT_WINF_BATTUNDERVLT])->value : 0xffff;
+        ft_errcode_var[var++].errcode = ft_inf->warn[0][FT_WINF_SOCLOW] ? dbc_get_signal_from_id(ft_inf->warn[0][FT_WINF_SOCLOW])->value : 0xffff;
+
+      //5~9
+        ft_errcode_var[var++].errcode = ft_inf->warn[2][FT_WINF_BATTSIGOVERVLT] ? dbc_get_signal_from_id(ft_inf->warn[2][FT_WINF_BATTSIGOVERVLT])->value : 0xffff;
+		ft_errcode_var[var++].errcode = ft_inf->warn[2][FT_WINF_BATTSIGUNDERVLT] ? dbc_get_signal_from_id(ft_inf->warn[2][FT_WINF_BATTSIGUNDERVLT])->value : 0xffff;
+        car_type = ((did == 4)?(1):(0));
+        ft_errcode_var[var++].errcode = ft_inf->warn[car_type][FT_WINF_SOCHIGH] ? dbc_get_signal_from_id(ft_inf->warn[car_type][FT_WINF_SOCHIGH])->value : 0xffff;
+		ft_errcode_var[var++].errcode = ft_inf->warn[car_type][FT_WINF_SOCJUMP] ? dbc_get_signal_from_id(ft_inf->warn[car_type][FT_WINF_SOCJUMP])->value : 0xffff;
+        ft_errcode_var[var++].errcode = ft_inf->warn[1][FT_WINF_BATTMISMATCH] ? dbc_get_signal_from_id(ft_inf->warn[1][FT_WINF_BATTMISMATCH])->value : 0xffff;
+
+      //10 ~14
+        ft_errcode_var[var++].errcode = ft_inf->warn[1][FT_WINF_BATTSIGDIFF] ? dbc_get_signal_from_id(ft_inf->warn[1][FT_WINF_BATTSIGDIFF])->value : 0xffff;
 		ft_errcode_var[var++].errcode = ft_inf->warn[2][FT_WINF_INSULATION] ? dbc_get_signal_from_id(ft_inf->warn[2][FT_WINF_INSULATION])->value : 0xffff;
-		//DC/DC过温故障一级删除
+        //DC/DC过温故障一级删除
 		//ft_errcode_var[var++].errcode = ft_inf->warn[0][FT_WINF_DCDCTEMP] ? dbc_get_signal_from_id(ft_inf->warn[0][FT_WINF_DCDCTEMP])->value : 0xffff;
-		ft_errcode_var[var++].errcode = ft_inf->warn[1][FT_WINF_MOTORCTRLTEMP] ? dbc_get_signal_from_id(ft_inf->warn[1][FT_WINF_MOTORCTRLTEMP])->value : 0xffff;
-		ft_errcode_var[var++].errcode = ft_inf->warn[1][FT_WINF_HIGHVLTLOCK] ? dbc_get_signal_from_id(ft_inf->warn[1][FT_WINF_HIGHVLTLOCK])->value : 0xffff;		//7110高压互锁状态报警
-		ft_errcode_var[var++].errcode = ft_inf->warn[1][FT_WINF_MOTORTMEP] ? dbc_get_signal_from_id(ft_inf->warn[1][FT_WINF_MOTORTMEP])->value : 0xffff;
+        ft_errcode_var[var++].errcode = ft_inf->warn[1][FT_WINF_MOTORCTRLTEMP] ? dbc_get_signal_from_id(ft_inf->warn[1][FT_WINF_MOTORCTRLTEMP])->value : 0xffff;
+        //7110高压互锁状态报警
+        car_type = ((did == 4)?(1):(0));
+        ft_errcode_var[var++].errcode = ft_inf->warn[car_type][FT_WINF_HIGHVLTLOCK] ? dbc_get_signal_from_id(ft_inf->warn[car_type][FT_WINF_HIGHVLTLOCK])->value : 0xffff;
+        ft_errcode_var[var++].errcode = ft_inf->warn[1][FT_WINF_MOTORTMEP] ? dbc_get_signal_from_id(ft_inf->warn[1][FT_WINF_MOTORTMEP])->value : 0xffff;
 
-        ft_errcode_var[var++].errcode = ft_inf->warn[2][FT_WINF_BATTOVERCHARGE] ? dbc_get_signal_from_id(ft_inf->warn[2][FT_WINF_BATTOVERCHARGE])->value : 0xffff;
-        ft_errcode_var[var++].errcode = ft_inf->warn[1][FT_WINF_BRAK_SYS] ? dbc_get_signal_from_id(ft_inf->warn[1][FT_WINF_BRAK_SYS])->value : 0xffff;
+        //15~16
+        car_type = ((did == 4)?(2):(0));
+        ft_errcode_var[var++].errcode = ft_inf->warn[car_type][FT_WINF_BATTOVERCHARGE] ? dbc_get_signal_from_id(ft_inf->warn[car_type][FT_WINF_BATTOVERCHARGE])->value : 0xffff;
+        //ft_errcode_var[var++].errcode = ft_inf->warn[1][FT_WINF_BRAK_SYS] ? dbc_get_signal_from_id(ft_inf->warn[1][FT_WINF_BRAK_SYS])->value : 0xffff;
+        ft_errcode_var[var++].errcode = ft_inf->bigdata_warn[0][FT_BWINF_BREAK_SYS_FAIL] ? dbc_get_signal_from_id(ft_inf->bigdata_warn[0][FT_BWINF_BREAK_SYS_FAIL])->value : 0xffff;
+        //DC/DC当前状态 删除
+        //ft_errcode_var[var++].errcode = ft_inf->vehi.info[FT_VINF_DCDC] ? dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_DCDC])->value : 0xffff;
 
-		//DC/DC当前状态 删除
-       // ft_errcode_var[var++].errcode = ft_inf->vehi.info[FT_VINF_DCDC] ? dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_DCDC])->value : 0xffff;
-		
-		mcuspeed = ft_inf->bigdata_warn[0][FT_BWINF_MCUSPEED] ? dbc_get_signal_from_id(ft_inf->bigdata_warn[0][FT_BWINF_MCUSPEED])->value : 0xffff;
-
+        mcuspeed = ft_inf->bigdata_warn[0][FT_BWINF_MCUSPEED] ? dbc_get_signal_from_id(ft_inf->bigdata_warn[0][FT_BWINF_MCUSPEED])->value : 0xffff;
 		for ( ; var < (FT_BIGDATA_ERRCODE_MAX -2); var++)
 		{
 			ft_errcode_var[var].errcode = ft_inf->bigdata_warn[0][var +2 -FT_XINF_WARN_MAX] ? dbc_get_signal_from_id(ft_inf->bigdata_warn[0][var +2 -FT_XINF_WARN_MAX])->value : 0xffff;
 		}
-		
-		if (mcuspeed <=2)	
-			ft_errcode_var[FT_BIGDATA_ERRCODE_MAX-2].errcode = ft_inf->warn[3][FT_WINF_HIGHVLTLOCK] ? dbc_get_signal_from_id(ft_inf->warn[3][FT_WINF_HIGHVLTLOCK])->value : 0xffff;	//上报高压互锁故障且车速<=2km/h为1级
-		else
-			ft_errcode_var[FT_BIGDATA_ERRCODE_MAX-1].errcode =ft_inf->warn[3][FT_WINF_HIGHVLTLOCK] ? dbc_get_signal_from_id(ft_inf->warn[3][FT_WINF_HIGHVLTLOCK])->value : 0xffff;	//上报高压互锁故障且车速>2km/h为2级
 
-					
+		if (mcuspeed <=2)
+		{
+			ft_errcode_var[FT_BIGDATA_ERRCODE_MAX-2].errcode = ft_inf->warn[3][FT_WINF_HIGHVLTLOCK] ? dbc_get_signal_from_id(ft_inf->warn[3][FT_WINF_HIGHVLTLOCK])->value : 0xffff;	//上报高压互锁故障且车速<=2km/h为1级
+            ft_errcode_var[FT_BIGDATA_ERRCODE_MAX-1].errcode = ft_inf->warn[3][FT_WINF_HIGHVLTLOCK] ? 0 : 0xffff;
+        }
+        else
+        {
+			ft_errcode_var[FT_BIGDATA_ERRCODE_MAX-1].errcode =ft_inf->warn[3][FT_WINF_HIGHVLTLOCK] ? dbc_get_signal_from_id(ft_inf->warn[3][FT_WINF_HIGHVLTLOCK])->value : 0xffff;	//上报高压互锁故障且车速>2km/h为2级
+            ft_errcode_var[FT_BIGDATA_ERRCODE_MAX-2].errcode = ft_inf->warn[3][FT_WINF_HIGHVLTLOCK] ? 0 : 0xffff;
+        }
+
 		cnt++;
 
 		for (var = 0; var<FT_BIGDATA_ERRCODE_MAX; var++)
@@ -5526,6 +5687,8 @@ static int ft_big_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 		static float acc_aver_acceleration = 0;   //急加速平均加速度
 		static float acc_start_speed = 0;			//急加速开始速度
 		static uint64_t acccnt = 0;
+        static uint64_t accnt_no_start = 0;
+        
 		static float sum_acceleration = 0;
 		
 		static uint32_t deceletime = 0;				//急减速判断需要的标志
@@ -5576,7 +5739,8 @@ static int ft_big_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 				printcnt ++;	
 	
 				if ((last_speed_time !=0)&&(last_speed !=0))
-					acceleration = ((float)canmsgtime-(float)last_speed_time) ? ((speed - last_speed)/3.6)/((float)canmsgtime-(float)last_speed_time) *100.0 : 0;
+					//acceleration = ((float)canmsgtime-(float)last_speed_time) ? ((speed - last_speed)/3.6)/((float)canmsgtime-(float)last_speed_time) *100.0 : 0;
+                    acceleration = ((float)canmsgtime-(float)last_speed_time) ? ((speed - last_speed)/3.6)/(canmsgtime-last_speed_time) *100.0 : 0;
 				else
 					acceleration = 0;
 
@@ -5585,7 +5749,7 @@ static int ft_big_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 				  	//log_i(LOG_FOTON, " barkpad = %d,speed = %f,accpad = %f,acceleration = %f, canmsgtime = %d",barkpad,speed,accpad, acceleration,canmsgtime);
 					//log_i(LOG_FOTON, "last_speed_time = %d,last_speed = %f, canmsg->uptime = %d",last_speed_time,last_speed, canmsg[i].uptime);				
 				//}
-
+                float last_speed_bk = last_speed;
 				last_speed = speed;	
 				last_speed_time = canmsgtime;
 			
@@ -5599,8 +5763,8 @@ static int ft_big_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 						{
 							if(braktime == 0)
                             {                        
-								braktime = canmsgtime;
-                                brak_startspeed = speed;
+								braktime = canmsgtime;//记录时间
+                                brak_startspeed = last_speed_bk;//speed;//记录速度
 
                                 if (gps_get_fix_status() == 2)			//如果定位成功
         						{
@@ -5723,18 +5887,24 @@ BARKEND:		if (barkcnt)	//制动结束
 
 //					aver_barkdec = (barkcnt ? (sum_barkdec/(float)barkcnt) :0);  //单位m/s2
 
-                    aver_barkdec = (brak_startspeed - brak_end_speed) / (((float)canmsgtime -(float)brak_start_time)/100*3.6) ;
+                    //加速度
+                    //aver_barkdec = (brak_startspeed - brak_end_speed) / (((float)canmsgtime - (float)brak_start_time)/100*3.6) ;//?
+                    //log_i(LOG_FOTON, "1 brak_startspeed = %f,brak_end_speed = %f,aver_barkdec = %f time %d ",brak_startspeed,brak_end_speed,aver_barkdec,(canmsgtime -brak_start_time)/100);
+                    aver_barkdec = (brak_startspeed - brak_end_speed) / ((canmsgtime -brak_start_time)/100);//km/h/s
+                    log_i(LOG_FOTON, "2 brak_startspeed = %f,brak_end_speed = %f,aver_barkdec = %f time %d ",brak_startspeed,brak_end_speed,aver_barkdec,(canmsgtime -brak_start_time)/100);
 
-    //                log_i(LOG_FOTON, "brak_startspeed = %f,aver_barkdec = %f",brak_startspeed,aver_barkdec);
+					//里程
+					//ft_bigdata_info.brak_info.odo = ((float)canmsgtime - (float)brak_start_time)/100.0*((float)brak_startspeed/3.6 - 0.5*aver_barkdec*((float)canmsgtime - (float)brak_start_time)/100.0);
+                    //log_i(LOG_FOTON,"odo calc 1 : %d",ft_bigdata_info.brak_info.odo);
+                    ft_bigdata_info.brak_info.odo = (unsigned short)((((brak_startspeed + brak_end_speed) * (float)((canmsgtime -brak_start_time)/100))/(3600*2))*1000);//unit : 0.001km
+                    log_i(LOG_FOTON,"odo calc 2 : %d",ft_bigdata_info.brak_info.odo);
+                    
+                    //ft_bigdata_info.brak_info.aver_deceleration = abs((int)(aver_barkdec * 3.6 * 10.0));
+                    //平均减速度
+                    ft_bigdata_info.brak_info.aver_deceleration = abs((int)(aver_barkdec * 10.0));
 
-						
-					ft_bigdata_info.brak_info.odo = ((float)canmsgtime - (float)brak_start_time)/100.0*((float)brak_startspeed/3.6 - 0.5*aver_barkdec*((float)canmsgtime - (float)brak_start_time)/100.0);
-					
-                    ft_bigdata_info.brak_info.aver_deceleration = abs((int)(aver_barkdec * 3.6 * 10.0));
-
-      //             log_i(LOG_FOTON, "%f,%f,%f,%f",(((float)canmsgtime - (float)brak_start_time)/100),(float)brak_startspeed/3.6,0.5*aver_barkdec*((float)canmsgtime - (float)brak_start_time)/100.0,((float)brak_startspeed/3.6 + 0.5*aver_barkdec*((float)canmsgtime - (float)brak_start_time)/100.0));
-				
-   
+      //log_i(LOG_FOTON, "%f,%f,%f,%f",(((float)canmsgtime - (float)brak_start_time)/100),(float)brak_startspeed/3.6,0.5*aver_barkdec*((float)canmsgtime - (float)brak_start_time)/100.0,((float)brak_startspeed/3.6 + 0.5*aver_barkdec*((float)canmsgtime - (float)brak_start_time)/100.0));
+      
                     log_i(LOG_FOTON,"brak end  canmsgtime = %d,brak_start_time =%d,start_speed = %d,aver_deceleration = %d,aver_barkdec=%f", canmsgtime,
                          brak_start_time, ft_bigdata_info.brak_info.start_speed, ft_bigdata_info.brak_info.aver_deceleration, aver_barkdec);
    
@@ -5791,9 +5961,18 @@ BARKEND:		if (barkcnt)	//制动结束
                     acc_dec_cache_data.start_longitude = longitudeBak;
                         
                     foton_enqueue(&acc_queue,&acc_dec_cache_data,1);
-           //         log_i(LOG_FOTON, "111 acc_dec_cache_data.start_longitude = %d,acc_dec_cache_data.start_longitude = %d,acc_dec_cache_data.speed = %f",acc_dec_cache_data.start_latitude,acc_dec_cache_data.start_longitude,acc_dec_cache_data.speed);
-				
 
+                    
+                    if ((canmsgtime - accpadtime)< 200 )
+                    {
+                        sum_acceleration += acceleration;
+                        accnt_no_start++;//增加计数
+                        //log_e(LOG_FOTON,"sum_acceleration %f accnt_no_start %d",sum_acceleration,accnt_no_start);
+                    }
+/*
+                    log_i(LOG_FOTON, "111 acc_dec_cache_data.start_longitude = %d,acc_dec_cache_data.start_longitude = %d,acc_dec_cache_data.speed = %f sum_acceleration = %f acceleration = %f",\
+                    acc_dec_cache_data.start_latitude,acc_dec_cache_data.start_longitude,acc_dec_cache_data.speed,sum_acceleration,acceleration);
+*/
 					if(accpadtime == 0)
 							accpadtime = canmsgtime;
 				}
@@ -5801,7 +5980,14 @@ BARKEND:		if (barkcnt)	//制动结束
 				{
 					accpadtime = 0;
 					accpadflag = 0;
-					foton_clear_queue(&acc_queue);
+                    
+                    if( (canmsgtime - accpadtime)< 200 )
+                    {
+                        accnt_no_start = 0;
+                        sum_acceleration = 0;
+                    }
+                    
+                    foton_clear_queue(&acc_queue);
 				}
 
 				//if (printcnt == 10)
@@ -5858,6 +6044,8 @@ BARKEND:		if (barkcnt)	//制动结束
 					else
 					{
 						accpadflag = 0;
+                        accnt_no_start = 0;
+                        sum_acceleration = 0;
 					}
 					
 					if (printcnt == 10)
@@ -5872,11 +6060,10 @@ BARKEND:		if (barkcnt)	//制动结束
 					ft_bigdata_info.acc_decele_info.min_speed = ((ft_bigdata_info.acc_decele_info.min_speed < speed)&&(ft_bigdata_info.acc_decele_info.min_speed != 0)) ? ft_bigdata_info.acc_decele_info.min_speed : speed;               
 
                     sum_acceleration += acceleration;
-					acc_aver_acceleration = acccnt ? sum_acceleration/acccnt : 0;
+					acc_aver_acceleration = (acccnt+accnt_no_start) ? sum_acceleration/( acccnt + accnt_no_start ) : 0;
 					
 					log_i(LOG_FOTON, "acceleration = %f,sum_acceleration = %f, acc_start_speed = %f,acc_aver_acceleration = %f",acceleration,sum_acceleration,acc_start_speed,acc_aver_acceleration);
-
-					
+					log_i(LOG_FOTON, "accnt %d accnt_no_start %d ",acccnt,accnt_no_start);
 				}
 				else
 ACCPADEND:		
@@ -5910,19 +6097,25 @@ ACCPADEND:
 					ft_bigdata_info.acc_decele_info.min_speed *=10;
 
                     if (((float)canmsgtime - (float)acc_start_time) >0)
-					    ft_bigdata_info.acc_decele_info.odo = ((float)canmsgtime - (float)acc_start_time)/100*((float)acc_start_speed/3.6 + 0.5*acc_aver_acceleration*((float)canmsgtime - (float)acc_start_time)/100);
+					    ft_bigdata_info.acc_decele_info.odo = (float)((canmsgtime - acc_start_time)/100)*((float)acc_start_speed/3.6 + 0.5* acc_aver_acceleration *(float)((canmsgtime - acc_start_time)/100));
 					else
                         ft_bigdata_info.acc_decele_info.odo = 0xfe;
-                        
-		/*			log_i(LOG_FOTON,"%f ,%f,%f, %f",((float)canmsgtime - (float)acc_start_time)/100,(float)acc_start_speed/3.6, (0.5*acc_aver_acceleration*((float)canmsgtime - (float)acc_start_time)/100),   \
+/*
+					//log_i(LOG_FOTON,"%f ,%f,%f, %f",((float)canmsgtime - (float)acc_start_time)/100,(float)acc_start_speed/3.6, (0.5*acc_aver_acceleration*((float)canmsgtime - (float)acc_start_time)/100),   \
 						(((float)canmsgtime - (float)acc_start_time)/100*((float)acc_start_speed/3.6 + 0.5*acc_aver_acceleration*((float)canmsgtime - (float)acc_start_time)/100)));
-		*/			
+					
+		            //log_e(LOG_FOTON,"((float)canmsgtime - (float)acc_start_time)/100*((float)acc_start_speed/3.6 + 0.5*acc_aver_acceleration*((float)canmsgtime - (float)acc_start_time)/100)");
+                    //log_e(LOG_FOTON,"(%f/100*(%f/3.6 + 0.5*%f*(%f)/100)",\
+                                        (float)canmsgtime - (float)acc_start_time,(float)acc_start_speed,acc_aver_acceleration,(float)canmsgtime - (float)acc_start_time);
+*/
 					log_i(LOG_FOTON, "canmsgtime = %d,acc_start_time = %d, acc_start_speed = %f,acc_aver_acceleration = %f",canmsgtime,acc_start_time,acc_start_speed,acc_aver_acceleration);
 
+                    //log_i(LOG_FOTON,"odo1 %f",(((float)canmsgtime - (float)acc_start_time)/100*((float)acc_start_speed/3.6 + 0.5*acc_aver_acceleration*((float)canmsgtime - (float)acc_start_time)/100)));
+                    //log_i(LOG_FOTON,"odo2 %f",((float)((canmsgtime - acc_start_time)/100)*((float)acc_start_speed/3.6 + 0.5*acc_aver_acceleration*((float)((canmsgtime - acc_start_time)/100)))));
 					log_i(LOG_FOTON, "acc evt = %d,start_longitude = %d,start_latitude = %d, end_longitude =%d,end_latitude = %d,min_speed = %d,max_speed = %d,odo = %d",ft_bigdata_info.acc_decele_info.evt,ft_bigdata_info.acc_decele_info.start_longitude,ft_bigdata_info.acc_decele_info.start_latitude,\
 										ft_bigdata_info.acc_decele_info.end_longitude,ft_bigdata_info.acc_decele_info.end_latitude,ft_bigdata_info.acc_decele_info.min_speed,ft_bigdata_info.acc_decele_info.max_speed,ft_bigdata_info.acc_decele_info.odo);
 				
-					ft_bigdata_save_acc_decele(&ft_bigdata_info.acc_decele_info,canmsgtime);					
+					ft_bigdata_save_acc_decele(&ft_bigdata_info.acc_decele_info,canmsgtime);
 					
 					accpadflag = 0;
 					acccnt = 0;
@@ -5932,6 +6125,8 @@ ACCPADEND:
 					foton_clear_queue(&acc_queue);
 					acc_start_speed = 0;
 					acc_start_time = 0;
+                    
+                    accnt_no_start = 0;
 				}
 
 
@@ -6087,7 +6282,6 @@ DECPADEND:		if (deccnt)  //急减速结束
 										ft_bigdata_info.acc_decele_info.end_longitude,ft_bigdata_info.acc_decele_info.end_latitude,ft_bigdata_info.acc_decele_info.min_speed,ft_bigdata_info.acc_decele_info.max_speed,ft_bigdata_info.acc_decele_info.odo);
 				
 					ft_bigdata_save_acc_decele(&ft_bigdata_info.acc_decele_info,canmsgtime);
-
 						
 					deceleflag = 0;
 					deccnt = 0;
@@ -6401,10 +6595,14 @@ int ft_bigdata_init(INIT_PHASE phase)
         case INIT_PHASE_OUTSIDE:
             {
 				uint32_t cfglen;
-				
-				if (ft_bigdata_cache_load_info(&ft_bigdata_index_r, &ft_bigdata_index_w) != 0)
+                int res = 0;
+				if ((res =ft_bigdata_cache_load_info(&ft_bigdata_index_r, &ft_bigdata_index_w)) != 0)
                 {
                     log_e(LOG_FOTON, "load cache_info fail");
+                    if(res < 0)
+                    {
+                        ft_bigdata_index_get_flag = 1;
+                    }
                 }
 
 				ret |= can_register_callback(ft_big_data_can_cb);
@@ -6513,18 +6711,21 @@ ft_bigdata_pack_t *ft_bigdata_get_pack(void)
 
     if ((node = list_get_first(&ft_bigdata_realtm_lst)) == NULL)
     {
-        if (list_empty(&ft_bigdata_delay_lst))
+        if( can_get_active_st() )
         {
-            ft_bigdata_cache_load();
-        }
+            if (list_empty(&ft_bigdata_delay_lst))
+            {
+                ft_bigdata_cache_load();
+            }
 
-     //   node = ft_emerg ? list_get_last(&ft_delay_lst) : list_get_first(&ft_delay_lst);
-     	node = list_get_last(&ft_bigdata_delay_lst);
+         //   node = ft_emerg ? list_get_last(&ft_delay_lst) : list_get_first(&ft_delay_lst);
+         	node = list_get_last(&ft_bigdata_delay_lst);
+         }
     }
 
     BIGDAT_UNLOCK();
 
-    return node == NULL ? NULL : list_entry(node, ft_bigdata_pack_t, link);;
+    return node == NULL ? NULL : list_entry(node, ft_bigdata_pack_t, link);
 }
 
 int ft_bigdata_nosending(void)

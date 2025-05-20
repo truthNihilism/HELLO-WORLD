@@ -10,9 +10,10 @@
 #include "../foton/foton.h"
 #include "fota_upgst_dat.h"
 #include "fota.h"
+#include "com_app_def.h"
 
-#define FOTA_CUST_PROT_MAJ_VER         4
-#define FOTA_CUST_PROT_RVS_VER         8
+#define FOTA_CUST_PROT_MAJ_VER         CUSTOM_EXTENSION_MAJOR_VER
+#define FOTA_CUST_PROT_RVS_VER         CUSTOM_EXTENSION_MINOR_VER
 
 #define FOTA_CUST_MSGID_VEHI_INFO      0x879F
 #define FOTA_CUST_MSGID_TASK_NTFY      0x079E
@@ -24,6 +25,8 @@
 #define FOTA_ECU_PID_SUPPLIER          4
 #define FOTA_ECU_PID_HWVER             5
 #define FOTA_ECU_PID_SWVER             6
+
+#define FOTA_ECU_VER_REPORT_MAX        9216
 
 //big-endian
 typedef struct
@@ -87,6 +90,7 @@ typedef struct
     uint8_t req_path[256];
     uint8_t kucket[256];
     uint8_t tbox_id[128];
+    uint8_t obsurl[256];
 } fota_obs_addr_t;
 
 typedef enum
@@ -99,6 +103,78 @@ typedef enum
     FOTA_TASKST_CHK_PRECOND = 5,
     FOTA_TASKST_UPGRADE = 6,
 } fota_task_st_t;
+
+typedef enum 
+{
+    FOTA_PARAM_ID_NONE = 0,
+    FOTA_PARAM_ID_OTA_CHECKSUM = 1,
+    FOTA_PARAM_ID_DOWN_METHOD = 5,
+    FOTA_PARAM_ID_FTP_HOST = 13, 
+    FOTA_PARAM_ID_FTP_PORT = 14,
+    FOTA_PARAM_ID_FTP_USER = 15,
+    FOTA_PARAM_ID_FTP_PSWD = 16,
+    FOTA_PARAM_ID_FTP_PATH = 17,
+    FOTA_PARAM_ID_MAX,
+} fota_param_id_t;
+#define FOTA_PARAM_FTP_MASK  0X03E000
+
+enum OTA_STATE
+{
+    OTA_ST_RCV_NTFY = 0x00,       //Received OTA notification
+    OTA_ST_DOWN_ING = 0x01,       //In the download
+    OTA_ST_DOWN_SUC = 0x02,       //Download successful
+    OTA_ST_DOWN_FAIL = 0x03,      //Download failed
+    OTA_ST_PKG_NOT_USABLE = 0x04, //Download package is not usable (verification failure, decompression failure)
+    OTA_ST_HMI_NO_RSP = 0x05,     //HMI no response
+    OTA_ST_HMI_CONFIRM = 0x06,    //HMI confirm the upgrade
+    OTA_ST_HMI_REFUSED = 0x07,    //HMI refused to upgrade
+    OTA_ST_COND_NOT_MET = 0x08,   //The upgrade condition is not met
+    OTA_ST_UPG_ECU_ING = 0x09,    //Upgrade in the ECU
+    OTA_ST_UPG_SUC = 0x0A,        //Upgrade successful
+    OTA_ST_ROLL_SUC = 0x0B,       //Roll back the success
+    OTA_ST_UPG_FAIL = 0x0C,       //Upgrade failed
+    OTA_ST_PKG_VRFY_SUC = 0x0D,   //The downloaded package is verified successfully
+    OTA_ST_OBS_KEY_ERR = 0x0E,    //OBS-KEY ERROR
+    OTA_ST_FTP_ADDR_ERR = 0x50,   //FTP address invalid
+    OTA_ST_FTP_DOWN_ERR = 0x51,   //FTP download fail
+    OTA_ST_FTP_FILE_ERR = 0x52,   //FTP file invalid
+    OTA_ST_TASK_CANCEL = 0xD0,    //task canceled
+    OTA_ST_OBS_KEY_RCVD = 0xE0,   //OBS-KEY received
+    OTA_ST_UPG_TASK_END = 0xFE,   //Upgrade Task End
+    OTA_ST_INVALID = 0xFF,        //invalid
+};
+
+typedef enum
+{
+    FOTA_DOWN_FILE_TYPE_NONE = 0,    //none
+    FOTA_DOWN_FILE_TYPE_OTA = 5,     //OTA3.0
+    FOTA_DOWN_FILE_TYPE_XML = 22,    //VERSION INFO XML
+} fota_task_down_file_type_t;        //down 0x079E 
+
+typedef enum   
+{
+    FOTA_UP_FILE_TYPE_NONE = 0,    //none
+    FOTA_UP_FILE_TYPE_OTA = 1,     //OTA3.0
+    FOTA_UP_FILE_TYPE_XML = 2,     //VERSION INFO XML
+} fota_task_up_file_type_t;        //up 0x8788
+
+#define CAR_XML_VER_LEN             128
+typedef struct    
+{
+    uint8_t  tasktype;                    /* task type,1:cancel,2:upgrade,3:issued obs,FF:invalid */
+    uint8_t  filetype;                    /* file type (0x079E=>5:OTA3.0 22:XmlFile) (0x8788=>1:OTA3.0 2:XmlFile)*/
+    uint8_t  time[6];                     /* data report time,BCD */
+    uint8_t  tasknolen;                   /* task no length */
+    uint8_t  taskno[64];                  /* task no */
+    uint16_t otast;                       /* OTA status */
+    uint8_t totalprog;                    /* download or upgrade total progress */
+    char ftp_host[64];
+    char ftp_port[8];
+    char ftp_user[32];
+    char ftp_pswd[32];
+    char ftp_path[CAR_XML_VER_LEN];     //ftp server file path
+    char ftp_fpath[256];                //tbox save file path
+} fota_ftp_param_t;                     //the same as ftpreq_t
 
 //big-endian,downside
 typedef struct
@@ -187,4 +263,5 @@ extern void fota_upgst_fail_read(void);
 extern int fota_upgst_data_put(fota_upgst_t *data, int (*ack_proc)(int));
 extern void fota_get_bcd_time(uint8_t *buf);
 extern int fota_upgst_pack_gen_put(fota_upgst_t *data, const char *func);
+extern int fota_xmlst_pack_gen_put(fota_ftp_param_t *ftpst, const char *func);
 extern int fota_upgrade_report(ft_stat_t *state);

@@ -255,7 +255,7 @@ static char * getFileName(char * str)
             memcpy(name, str, 6);
             memcpy(name + 6, str + 7, 6);
 #if ENABLE_COMPRESS
-            memcpy(name + 12, ".gz", 3);
+            memcpy(name + 12, ".zip", 4);
 #else
             memcpy(name + 12, ".asc", 4);
 #endif
@@ -413,6 +413,10 @@ static int save_cmdfile(void)
 
 static int load_cmdfile(char * cmd, int * len)
 {
+    if(cmd == NULL || len == NULL)
+    {
+        return -1;
+    }
     int fd, readlen;
     char path[256] = {0};
 
@@ -554,7 +558,7 @@ static void start_task(unsigned short dataLen)
     unsigned int ii;
     unsigned short filetype = 0;
     unsigned short comptype = 0;
-    unsigned int   starttime, endtime;
+    unsigned int starttime = 0, endtime = 0;
     
     *(char *)&cnt               = *(pData + 1 + *pData + 1);
     *(char *)((char *)&cnt + 1) = *(pData + 1 + *pData);
@@ -626,7 +630,7 @@ static void start_task(unsigned short dataLen)
     }
 
     log_o(LOG_FDA, " filetype %u, comptype %u", filetype, comptype);
-    if(filetype != 1 || comptype != 0)
+    if( (filetype != 1) || (/* (comptype != 0) && */ (comptype != 1)) )
     {                
         // report with ZERO filecnt
         g_reportOnZero = 1;
@@ -1090,7 +1094,7 @@ retry:
 
             memset(tmp, 0, sizeof(tmp));
 #if ENABLE_COMPRESS
-            sprintf(tmp, "?vin=%s&iccid=%s&fileName=%s%s&compressType=GZ&length=%u&totalPackage=%u&packageIndex=%u&version=1.3.1.0", \
+            sprintf(tmp, "?vin=%s&iccid=%s&fileName=%s%s&compressType=&length=%u&totalPackage=%u&packageIndex=%u&version=1.3.1.0", \
                             ft_getvin(), ft_geticcid(), ft_getvin(), getFileName(curFileName), totalSize, \
                             totalSize / DATA_SIZE + ((totalSize % DATA_SIZE) ? 1:0), curIdx + 1);
 #else
@@ -1161,7 +1165,7 @@ retry:
         {
             log_o(LOG_FDA, " http form post failed");
 
-            if(retryCnt++ > 2)
+            if(retryCnt++ > 100)
             {
                 log_o(LOG_FDA," formpost %s, next(%u, retry fail)", curFileName, retryCnt);
                 goto failout;
