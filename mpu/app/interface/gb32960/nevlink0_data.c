@@ -5,7 +5,7 @@
 #include "com_app_def.h"
 #include "init_038.h"
 #include "log_038.h"
-#include "list_038.h
+#include "list_038.h"
 #include "can_api.h"
 #include "gps_api.h"
 #include "nevlink0.h"
@@ -13,7 +13,7 @@
 #include "cfg_api.h"
 #include "shell_api.h"
 #include "timer.h"
-#include "../support/protocol.h"
+#include "../support/protocol_038.h"
 #include "rds.h"
 #include "dev_api.h"
 #include "foton_api.h"

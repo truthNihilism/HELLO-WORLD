@@ -265,8 +265,10 @@ output:       unsigned int *len, the para length
 return:       0 indicates success;
               others indicates failed
 *********************************************/
+
 int cfg_get_eol_para(EOL_CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
 {
+#ifdef FUNC_CAR_38
     if ((id >= EOL_CFG_ITEM_ID_MAX) || (NULL == data) || (NULL == len))
     {
         log_e(LOG_UDEFCFG, "invalid parameter");
@@ -284,12 +286,13 @@ int cfg_get_eol_para(EOL_CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
     CFG_PARA_LOCK();
     memcpy(data, eol_cfg_para_buf + eol_cfg_table[id].offset, *len);
     CFG_PARA_UNLOCK();
-
+#endif
     return 0;
 }
 
 int cfg_get_clbt_para(CLBT_CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
 {
+#ifdef FUNC_CAR_38
     if ((id >= CLBT_CFG_ITEM_ID_MAX) || (NULL == data) || (NULL == len))
     {
         log_e(LOG_UDEFCFG, "invalid parameter");
@@ -307,9 +310,10 @@ int cfg_get_clbt_para(CLBT_CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
     CFG_PARA_CLBT_LOCK();
     memcpy(data, clbt_cfg_para_buf + clbt_cfg_table[id].offset, *len);
     CFG_PARA_CLBT_UNLOCK();
-
+#endif
     return 0;
 }
+
 
 
 /*********************************************
@@ -404,6 +408,7 @@ int udef_cfg_save_para(udef_cfg_foton_item item)
 
 int eol_cfg_set_by_id(EOL_CFG_PARA_ITEM_ID id, void *data, unsigned int len, unsigned char silent)
 {
+#ifdef FUNC_CAR_38
     int ret;
     unsigned int paralen;
     static unsigned char oldpara[CFG_MAX_PARA_LEN];
@@ -445,10 +450,11 @@ int eol_cfg_set_by_id(EOL_CFG_PARA_ITEM_ID id, void *data, unsigned int len, uns
     }
 
     CFG_SET_EOL_UNLOCK();
-
+#endif
     return 0;
 }
 
+#ifdef FUNC_CAR_38
 int clbt_cfg_set_by_id(CLBT_CFG_PARA_ITEM_ID id, void *data, unsigned int len, unsigned char silent)
 {
     int ret;
@@ -494,6 +500,7 @@ int clbt_cfg_set_by_id(CLBT_CFG_PARA_ITEM_ID id, void *data, unsigned int len, u
 
     return 0;
 }
+#endif
 
 int eol_cfg_set_default_para(CFG_SET_TYPE type)
 {
@@ -594,12 +601,20 @@ int clbt_cfg_restore_para(void)
 
 int cfg_set_eol_para(EOL_CFG_PARA_ITEM_ID id, void *data, unsigned int len)
 {
+#ifdef FUNC_CAR_38
     return eol_cfg_set_by_id(id, data, len, CFG_SET_UNSILENT);
+#else
+    return 0;
+#endif
 }
 
 int cfg_set_clbt_para(CLBT_CFG_PARA_ITEM_ID id, void *data, unsigned int len)
 {
+#ifdef FUNC_CAR_38
     return clbt_cfg_set_by_id(id, data, len, CFG_SET_UNSILENT);
+#else
+    return 0;
+#endif
 }
 
 

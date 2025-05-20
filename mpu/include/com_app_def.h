@@ -140,4 +140,13 @@ author        liuzhongwen
 void L5_check_version(void);
 #define UnixSec_20000101         946656000l
 
+#ifdef FUNC_CAR_38
+#define COM_APP_PKG_DIR             COM_SDCARD_DIR"/pkg"
+#define COM_APP_UPG_FW_ALL_DIR      COM_SDCARD_DIR"/fwupgrade"
+#define COM_FW_UPDATE              "update.zip"
+#define COM_PKG_FILE               "TerminalUpdates.pkg"
+#define UPG_FPATH      COM_APP_PKG_DIR"/"COM_PKG_FILE
+#define UPG_FW_FPATH   "/usrdata/"COM_FW_UPDATE
+#endif
+
 #endif

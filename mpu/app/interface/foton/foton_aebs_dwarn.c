@@ -4562,11 +4562,12 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     rpt->data[len++] = 0xF0;
     rpt->data[len++] = 0x03;  
     rpt->data[len++] = strlen(FTZK_HW_VERSION);     //ç¡?ä»?
+    #ifdef FUNC_CAR_38
     if(dev_get_part_no() == L179400000092)
     {
         strcpy((char *)(rpt->data+len), FTZK_HW_VERSION_92);
-    }
-    else
+    }else
+    #endif
     {
         strcpy((char *)(rpt->data+len), FTZK_HW_VERSION);
     }

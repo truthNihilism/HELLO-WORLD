@@ -826,6 +826,7 @@ return:      0 indicates success;
 *********************************************/
 int cfg_upgrade_new_para(void)
 {
+#ifdef FUNC_CAR_38
     char ftzk_hw_ver[15];
     memset(ftzk_hw_ver, 0, sizeof(ftzk_hw_ver));
     if(dev_get_part_no() == L179400000092)
@@ -840,17 +841,17 @@ int cfg_upgrade_new_para(void)
 
     char ftzk_sw_ver[15];
     memset(ftzk_sw_ver, 0, sizeof(ftzk_sw_ver));
-#if FOTON_FIRMWARE_INTB
+    #if FOTON_FIRMWARE_INTB
     if(dev_get_part_no() == L179400000092)
     {
         strcpy(ftzk_sw_ver, FTZK_SW_VERSION_92);
     }else
-#endif
+    #endif
     {
         strcpy(ftzk_sw_ver, FTZK_SW_VERSION);
     }
     cfg_set_by_id(CFG_ITEM_FTZK_SW_VERSION, ftzk_sw_ver, sizeof(ftzk_sw_ver)-1, CFG_SET_SILENT);
-
+#endif
     return 0;
 }
 

@@ -445,7 +445,10 @@ static int ft_dyn_parse_config_table_rules_item_json(cJSON *pjson, Rule_Struct *
             {
                 i = DYN_ALARMID_SIZE - 1;
             }
-            strncpy(Ruleinfo->alarmId, psub->valuestring, i);
+            if(i && (i < sizeof(Ruleinfo->alarmId)))
+            {
+                strcpy(Ruleinfo->alarmId, psub->valuestring);
+            }
             Ruleinfo->alarmId[i] = '\0';
             log_o(LOG_FOTON, "dyn alarmId len:%d data:%s",i,Ruleinfo->alarmId);
         }
@@ -582,7 +585,10 @@ static int ft_dyn_parse_config_table_json(cJSON *pjson, dynConfig_Struct *conftb
             {
                 i = DYN_VER_SIZE - 1;
             }
-            strncpy(conftbl->configSpecialAlarmVersion, subroot->valuestring, i);
+            if(i && (i < sizeof(conftbl->configSpecialAlarmVersion)))
+            {
+                strcpy(conftbl->configSpecialAlarmVersion, subroot->valuestring);
+            }
             conftbl->configSpecialAlarmVersion[i] = '\0';
             log_o(LOG_FOTON, "dyn config table configVersion:%s", conftbl->configSpecialAlarmVersion);
         }
@@ -601,7 +607,10 @@ static int ft_dyn_parse_config_table_json(cJSON *pjson, dynConfig_Struct *conftb
             {
                 i = DYN_TIME_SIZE - 1;
             }
-            strncpy(conftbl->updateTime, subroot->valuestring, i);
+            if(i && (i < sizeof(conftbl->updateTime)))
+            {
+                strcpy(conftbl->updateTime, subroot->valuestring);
+            }
             conftbl->updateTime[i] = '\0';
             log_o(LOG_FOTON, "dyn config table updateTime:%s", conftbl->updateTime);
         }

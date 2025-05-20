@@ -654,10 +654,10 @@ int cfg_get_para(CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
     return ret;
 }
 
-int cfg_get_eol_para(CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
+/*int cfg_get_eol_para(CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
 {
     return cfg_get_para(id, data, len);
-}
+}*/
 
 int cfg_set_para(CFG_PARA_ITEM_ID id, void *data, unsigned int len)
 {

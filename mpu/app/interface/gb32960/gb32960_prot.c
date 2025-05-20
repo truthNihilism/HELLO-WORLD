@@ -17,7 +17,7 @@
 #include "gb32960_api.h"
 #include "nm_api.h"
 #include "sock_api.h"
-#include "../support/protocol.h"
+#include "../support/protocol_038.h"
 #include "pm_api.h"
 #include "at.h"
 #include "dev_api.h"

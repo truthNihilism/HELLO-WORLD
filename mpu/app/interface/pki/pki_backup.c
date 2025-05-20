@@ -80,7 +80,9 @@ static int file_pki_file_sync(char *src, char *dst, char *filename)
     char path_s[64] = {0};
     char path_d[64] = {0};
     int err_cnt = 0;
+    #ifdef FUNC_CAR_38
     int ret = 0;
+    #endif
     if(src == NULL || dst == NULL || filename == NULL)
     {
         log_o(LOG_FOTON,"param is NULL\n");
@@ -103,7 +105,7 @@ static int file_pki_file_sync(char *src, char *dst, char *filename)
     strcat(path_s,filename);      //获取源文件名 
     strcpy(path_d,dst);           //获取备份路径  
     strcat(path_d,filename);      //获取备份文件名  
-    
+    #ifdef FUNC_CAR_38
     if(file_comp(path_s,path_d))
     {
         do
@@ -113,6 +115,7 @@ static int file_pki_file_sync(char *src, char *dst, char *filename)
             err_cnt++;
         } while(ret && err_cnt <= 5);
     }
+    #endif
     
     if(!err_cnt)
     {

@@ -6,6 +6,7 @@
 #include <unistd.h>
 #include <ctype.h>
 #include <sys/times.h>
+#include <dirent.h>
 #include "com_app_def.h"
 #include "init_038.h"
 #include "log_038.h"
@@ -44,9 +45,9 @@
 #if FOTON_FIRMWARE_AMT
 #include "../../base/dev/upg/fwupg.h"
 #endif
-#ifdef FOTON_AUTO_REG
+//#ifdef FOTON_AUTO_REG
 #include "udef_cfg_api.h"
-#endif
+//#endif
 #include <stdlib.h>
 #include <locale.h>
 
@@ -3462,7 +3463,9 @@ int ft_ftp_request(fota_ftp_param_t* ftpparam)
             if(strstr(ftpparam->ftp_host,"ftp.intestcar.com")){
                 cmode = FTPLIB_PASSIVE; //intest:FTPLIB_PASSIVE
             }
-            i = ftp_request(FTP_REQ_GET, cmode, ftp_url, ftpparam->ftp_fpath, ft_xml_cb);   
+            #ifdef FUNC_CAR_38
+            i = ftp_request(FTP_REQ_GET, cmode, ftp_url, ftpparam->ftp_fpath, ft_xml_cb);
+            #endif   
             log_o(LOG_FOTON,"ftp get xml len=%d,res=%d,cmode=%d",len,i,cmode); 
         }
     }
@@ -3507,12 +3510,18 @@ static int ft_handle_control(ft_stat_t *state, uint8_t *data, int len)
 
                 if (strstr(url, ".pkg") || strstr(url, ".PKG"))
                 {
+                    #ifdef FUNC_CAR_38
                     path = UPG_FPATH;
+                    #else
+                    #endif
                     state->upgtype = FT_UPG_PKG;
                 }
                 else if (strstr(url, ".zip"))
                 {
+                    #ifdef FUNC_CAR_38
                     path = UPG_FW_FPATH;
+                    #else
+                    #endif
                     state->upgtype = FT_UPG_FW;
                 }
                 else
@@ -3520,7 +3529,7 @@ static int ft_handle_control(ft_stat_t *state, uint8_t *data, int len)
                     state->upgtype = FT_UPG_UNKNOW;
                     state->ftptrans  = 0x01;
                 }
-
+                #ifdef FUNC_CAR_38
                 if (state->ftptrans || ftp_request(FTP_REQ_GET, FTPLIB_PASSIVE, url, path, ft_ftp_cb) != 0)
                 {
                     sdata[3] = 0x02;
@@ -3530,6 +3539,8 @@ static int ft_handle_control(ft_stat_t *state, uint8_t *data, int len)
                     state->ftptrans  = 0x01;
                     state->ftpuptime = tm_get_time();
                 }
+                #endif
+                log_i(LOG_FOTON, "the path=%s",path);
             }
             break;
             #if 0
@@ -7303,11 +7314,13 @@ static void *ft_main(void)
                         }
                         else if (2 == state.upgtype)
                         {
+                        #ifdef FUNC_CAR_38
                             #if FOTON_FIRMWARE_INTB
                             log_e(LOG_FOTON, "try to upgrade firmware: %s", upg_fw_start(UPG_FW_FPATH)?"ERR" : "OK");
                             #elif FOTON_FIRMWARE_AMT
                             log_e(LOG_FOTON, "try to upgrade firmware: %s", fwupg_start_upgrade()?"ERR" : "OK");
                             #endif
+                        #endif
                         }
                     }
                 }
@@ -8305,12 +8318,12 @@ int ft_shell_setversion(int argc, const char **argv)
 
     memset(ftzk_hw_ver, 0, sizeof(ftzk_hw_ver));
     memset(ftzk_sw_ver, 0, sizeof(ftzk_sw_ver));
-
+    #ifdef FUNC_CAR_38
     if(dev_get_part_no() == L179400000092)
     {
         strcpy(ftzk_hw_ver, FTZK_HW_VERSION_92);
-    }
-    else
+    }else
+    #endif
     {
         strcpy(ftzk_hw_ver, FTZK_HW_VERSION);
     }
@@ -8320,7 +8333,7 @@ int ft_shell_setversion(int argc, const char **argv)
         shellprintf(" save ftzk_hw_ver failed\r\n");
         return -2;
     }
-#if FOTON_FIRMWARE_INTB
+#if FOTON_FIRMWARE_INTB && defined(FUNC_CAR_38)
     if(dev_get_part_no() == L179400000092)
     {
         strcpy(ftzk_sw_ver, FTZK_SW_VERSION_92);

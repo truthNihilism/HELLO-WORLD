@@ -53,7 +53,6 @@ int eol_cfg_register(EOL_CFG_PARA_ITEM_ID id, udef_on_changed onchanged);
 
 int udef_cfg_init(INIT_PHASE phase);
 
-#if 0
 int cfg_set_eol_para(EOL_CFG_PARA_ITEM_ID id, void *data, unsigned int len);
 
 int cfg_set_clbt_para(CLBT_CFG_PARA_ITEM_ID id, void *data, unsigned int len);
@@ -61,7 +60,6 @@ int cfg_set_clbt_para(CLBT_CFG_PARA_ITEM_ID id, void *data, unsigned int len);
 int cfg_get_eol_para(EOL_CFG_PARA_ITEM_ID id, void *data, unsigned int *len);
 
 int cfg_get_clbt_para(CLBT_CFG_PARA_ITEM_ID id, void *data, unsigned int *len);
-#endif
 
 
 

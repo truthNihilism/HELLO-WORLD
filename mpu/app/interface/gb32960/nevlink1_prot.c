@@ -7,7 +7,7 @@
 #include "com_app_def.h"
 #include "init_038.h"
 #include "log_038.h"
-#include "list_038.h
+#include "list_038.h"
 #include "can_api.h"
 #include "nevlink1.h"
 #include "cfg_api.h"
@@ -17,7 +17,7 @@
 #include "gb32960_api.h"
 #include "nm_api.h"
 #include "sock_api.h"
-#include "../support/protocol.h"
+#include "../support/protocol_038.h"
 #include "pm_api.h"
 #include "at.h"
 #include "dev_api.h"

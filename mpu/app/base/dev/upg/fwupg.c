@@ -337,11 +337,13 @@ static void *pth_fwu_start(void)
 int fwupg_start_upgrade()
 {
     int ret = 0;
+    #ifdef FUNC_CAR_38
     if (!file_exists(UPG_FW_FPATH)) {
         log_e(LOG_DEV, "file \'%s\' is not exists", UPG_FW_FPATH);
         return -1;
-    }
-    else {
+    }else 
+    #endif
+    {
         if (fwupg_is_not_backup_state()) {
             log_e(LOG_DEV, "fota info is syncing, don't allowed update, ret: %d", ret);
             return -1;
