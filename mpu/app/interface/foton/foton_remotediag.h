@@ -1,7 +1,9 @@
 #ifndef __FOTON_REMOTEDIAG_H__
 #define __FOTON_REMOTEDIAG_H__
+#ifdef FUNC_CAR_38
 #include "uds_define.h"
-#include "list.h"
+#endif
+#include "list_038.h"
 #include "com_app_def.h"
 
 #define PROTOTCL_MAIN_VERSION            CUSTOM_EXTENSION_MAJOR_VER
@@ -257,12 +259,14 @@ typedef struct
 } foton_remotediag_rpt_t;
 #endif
 
+#ifdef FUNC_CAR_38 
 int ft_remotediag_uds_hanle(void);
 uint32_t uds_data_request(UDS_T *uds, UDS_TL_ID id, uint32_t u32_ai, uint8_t *pu8_data,
                           uint16_t pdu_dlc);
 void ft_remotediag_handle_main();
 int ft_hand_remotediag_request(uint8_t *data,int len);
 int ft_remotediag_tsp_msg_do_send(unsigned char* data , unsigned int length);
+#endif
 
 #endif
 

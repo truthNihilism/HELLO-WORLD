@@ -1,8 +1,8 @@
 #ifndef __UDS_CLIENT_H__
 #define __UDS_CLIENT_H__
-
+#ifdef FUNC_CAR_38
 #include "uds_define.h"
-
+#endif
 /**********************Data Type Declaration Start*******************************/
 typedef void (*UDS_CLIENT_APPCALLBACKHANDLE)(uint8_t a_u8ErrorCode, uint16_t a_u16DataLen, uint8_t * a_pu8Data);
 /**********************Data Type Declaration End********************************/

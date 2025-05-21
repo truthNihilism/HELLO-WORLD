@@ -18,7 +18,7 @@
 #include "list.h"
 #include "shell_api.h"
 #include "timer.h"
-#include "../support/protocol.h"
+#include "../support/protocol_038.h"
 #include "dev_time.h"
 #include "../foton/foton.h"
 #include "fota_prot.h"

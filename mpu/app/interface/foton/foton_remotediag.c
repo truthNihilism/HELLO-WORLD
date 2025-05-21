@@ -15,6 +15,9 @@
 #include "foton_api.h"
 #include "dev.h"
 
+#ifdef FUNC_CAR_38
+
+
 #define UDS_REMOATEDIAG_RESPONSE_22     0x62
 
 /*****************uds*************/
@@ -4567,3 +4570,5 @@ int ft_remotediag_tsp_msg_do_send(unsigned char* data , unsigned int length)
 
     return 0;
 }
+
+#endif //end of FUNC_CAR_38

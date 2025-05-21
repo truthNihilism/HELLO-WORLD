@@ -4,7 +4,7 @@
 #include <pthread.h>
 #include <unistd.h>
 #include <sys/times.h>
-#include "../support/protocol.h"
+#include "../support/protocol_038.h"
 #include "com_app_def.h"
 #include "mid_def.h"
 #include "init.h"

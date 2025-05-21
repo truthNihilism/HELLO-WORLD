@@ -18,7 +18,7 @@
 #include "udef_cfg_api.h"
 #include "shell_api.h"
 #include "timer.h"
-#include "../support/protocol.h"
+#include "../support/protocol_038.h"
 #include "dev_rw.h"
 #include "dir.h"
 #include "diag.h"
@@ -4545,7 +4545,7 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     rpt->data[len++] = 0xF0;
     rpt->data[len++] = 0x02;  
     rpt->data[len++] = strlen(FTZK_SW_VERSION); //固件
-#if FOTON_FIRMWARE_INTB
+#if FOTON_FIRMWARE_INTB && defined(FUNC_CAR_38)
     if(dev_get_part_no() == L179400000092)
     {
         strcpy((char *)(rpt->data+len), FTZK_SW_VERSION_92);

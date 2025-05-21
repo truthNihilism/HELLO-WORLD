@@ -1897,7 +1897,7 @@ int foton_scom_msg_proc(unsigned char *msg, unsigned int len)
 			if(msg_data != NULL)
 			{
 				memcpy(lc_log,msg_data->log_msg,msg_data->msg_len);
-				mcu_log("%s",lc_log);
+				//mcu_log("%s",lc_log);
 			}
 			break;
 		}

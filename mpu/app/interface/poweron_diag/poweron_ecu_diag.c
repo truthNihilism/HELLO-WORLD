@@ -1,5 +1,3 @@
-#include "poweron_ecu_diag.h"
-#include "log.h"
 #include <stdint.h>
 #include <string.h>
 #include <stdio.h>
@@ -11,10 +9,11 @@
 #include <unistd.h>
 #include <errno.h>
 #include <stdint.h>
-#include "init.h"
-#include "log.h"
+#include "poweron_ecu_diag.h"
+#include "init_038.h"
+#include "log_038.h"
 #include "tcom_api.h"
-#include "../support/protocol.h"
+#include "../support/protocol_038.h"
 #include "mid_def.h"
 #include "shell_api.h"
 #include "pm_api.h"

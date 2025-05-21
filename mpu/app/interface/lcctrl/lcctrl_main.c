@@ -14,7 +14,7 @@
 #include "tcom_api.h"
 #include "nm_api.h"
 #include "sock_api.h"
-#include "../support/protocol.h"
+#include "../support/protocol_038.h"
 #include "pm_api.h"
 #include "can_api.h"
 #include "lcctrl_can.h"

@@ -1,6 +1,6 @@
 #ifndef __HU_H__
 #define __HU_H__
-#include "../support/protocol.h"
+#include "../support/protocol_038.h"
 #include "list.h"
 #include "tsphu_api.h"
 #include "timer.h"

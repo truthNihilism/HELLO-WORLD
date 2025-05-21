@@ -2,7 +2,9 @@
 #define __UDS_H__
 #include "mid_def.h"
 #include "init.h"
+#ifdef FUNC_CAR_38
 #include "uds_define.h"
+#endif 
 
 #define  UDS_DIAG_TIMER        TIMER_MAX
 #define  UDS_DIAG_INTERVAL     1000
@@ -10,7 +12,11 @@
 /* errcode definition */
 typedef enum UDS_ERROR_CODE
 {
+#ifdef FUNC_CAR_38
     UDS_INVALID_PARA = (MPU_MID_UDS << 16) | 0x01,
+#else
+    UDS_INVALID_PARA,
+#endif
     UDS_STATUS_INVALID,
     UDS_PARA_OVERFLOW,
     UDS_CHECK_TABLE_FAILED,
@@ -18,7 +24,11 @@ typedef enum UDS_ERROR_CODE
 
 typedef enum
 {
+#ifdef FUNC_CAR_38
     UDS_SCOM_MSG_IND = MPU_MID_UDS,
+#else
+    UDS_SCOM_MSG_IND,
+#endif
 } UDS_MSG_ID;
 
 typedef enum

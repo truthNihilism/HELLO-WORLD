@@ -7,9 +7,9 @@
 #include <sys/time.h>
 #include <limits.h>        /* for CHAR_BIT */
 #include "com_app_def.h"
-#include "init.h"
+#include "init_038.h"
 #include "log_038.h"
-#include "list.h"
+#include "list_038.h"
 #include "can_api.h"
 #include "gps_api.h"
 #include "foton.h"
@@ -17,7 +17,7 @@
 #include "cfg_api.h"
 #include "shell_api.h"
 #include "timer.h"
-#include "../support/protocol.h"
+#include "../support/protocol_038.h"
 #include "dev_rw.h"
 #include "dir.h"
 #include "diag.h"
@@ -167,8 +167,9 @@ static int ft_dm1_get_event_id(void);
 
 static void foton_dm1_init_list()
 {
+#ifdef FUNC_CAR_38
     unsigned int ii;
-    
+#endif
     memset(short_list_space, 0, sizeof(short_list_space));
     memset(full_list_space0, 0, sizeof(full_list_space0));
     memset(full_list_space1, 0, sizeof(full_list_space1));
@@ -180,7 +181,7 @@ static void foton_dm1_init_list()
     list_init(&full_list[0].dataList);
     list_init(&full_list[1].freeList);
     list_init(&full_list[1].dataList);
-
+#ifdef FUNC_CAR_38
     for(ii = 0; ii < sizeof(short_list_space) / sizeof(ft_dm1_data_t); ii++)
     {
         list_insert_before(&short_freeList, &short_list_space[ii].list);
@@ -197,10 +198,12 @@ static void foton_dm1_init_list()
     }
     
     return;
+#endif
 }
 
 static void copy_from_list(dm1_full_list_t * full_list, list_t * src_list, unsigned int cnt)
 {
+#ifdef FUNC_CAR_38
     unsigned int ii, tmp;
     list_t putback_list;
 
@@ -277,6 +280,7 @@ static void copy_from_list(dm1_full_list_t * full_list, list_t * src_list, unsig
     //log_o(LOG_FOTON, "out");
     
     return;
+#endif
 }
 
 static dm1_full_list_t * get_idle()

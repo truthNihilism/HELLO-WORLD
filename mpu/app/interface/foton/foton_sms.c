@@ -10,14 +10,18 @@
 #include "gb32960_api.h"
 #include "shell_api.h"
 #include "pm_api.h"
+#ifdef FUNC_CAR_38
 #include "ft_uds_tbox_rule.h"
+#endif
 #include "foton_api.h"
 #ifdef FOTON_AUTO_REG
 #include "udef_cfg_api.h"
 #endif
 #include "dev_api.h"
 #include "scom_msg_def.h"
+#ifdef FUNC_CAR_38
 #include "scom_tl.h"
+#endif
 
 extern int 	        ft_message_allow_login;
 extern timer_t      ft_messagewake_timer;
@@ -260,9 +264,9 @@ static int ft_handle_sms(uint8_t *cmd, uint8_t len, uint8_t *ack)
                 tm_stop(ft_messagewake_timer);
 				tm_start(ft_messagewake_timer, 180*1000, TIMER_TIMEOUT_REL_ONCE);
                 log_o(LOG_FOTON,"recv message wakeup reset timer");
-                uint8_t re[]="?置成功";
-                ack_len = sizeof(re)-1;
-                memcpy(ack,"?置成功",sizeof(re));
+                char re[12] = {"set success"};  //"?置成功"
+                ack_len = strlen(re);
+                memcpy(ack, re, ack_len + 1);  // 确保复制了null?止符
 			}
             else   /*paramiter refer*/
             {
@@ -276,6 +280,12 @@ static int ft_handle_sms(uint8_t *cmd, uint8_t len, uint8_t *ack)
                 ack_len ++;
                 switch (ft_sms_cmd_tab[cmd_index].id)
                 {
+#if 0
+                    case FSW:
+                        get_uds_sw_ver((UDS_DID_VER*)ack_pos);
+                        log_o(LOG_FOTON,"termninal soft version:%s",ack_pos);
+                        break;
+#endif
                     case FNET:
                         sprintf(ack_pos,"0%d",gb_get_pendflag()?0:1);
                         break;
@@ -364,8 +374,10 @@ static int ft_weak_clys_parse_check(int value1, int value2, int value3)
     }
     return 1; // 返回1表示有效
 }
+
 int ft_do_sms(uint8_t *inbuf, int inlen)
 {
+#ifdef FUNC_CAR_38
     uint8_t *pos,*ack_pos ,*buf;
     uint8_t ack_len = 0 ,data_len = 0, cmd_len,len = 0 , flag = 1;
     uint8_t symbol[2] = {0} , data[270] = {0}, cmd[100],ack[400] = {0};
@@ -459,7 +471,7 @@ int ft_do_sms(uint8_t *inbuf, int inlen)
         log_o(LOG_FOTON,"response(%d):[%s]",ack_len,ack);
         ft_send_sms(ack, ack_len, flag);
     }
-    
+#endif //end of FUNC_CAR_38
     return 0;
 }
 

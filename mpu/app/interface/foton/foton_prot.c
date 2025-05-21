@@ -2946,7 +2946,7 @@ static int ft_handle_setup(ft_stat_t *state, uint8_t *data, int len)
                     memset(tmpstr,0,sizeof(tmpstr));
                     bcd_to_str(tmpstr,bcd,7);
                     char* tmpstr_t = tmpstr+1;
-                    memcpy(tmpstr,tmpstr_t,13);
+                    memmove(tmpstr,tmpstr_t,13);
 
                     param_len = 13;
                     #ifdef FOTON_AUTO_REG

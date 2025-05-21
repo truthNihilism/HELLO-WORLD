@@ -5,7 +5,7 @@
 #include "scom_dev.h"
 #include "scom_tl.h"
 #include "scom_api.h"
-#include "scom_tl.h"
+
 #include "msg_parse.h"
 #include "ring_buffer.h"
 #include "timer.h"

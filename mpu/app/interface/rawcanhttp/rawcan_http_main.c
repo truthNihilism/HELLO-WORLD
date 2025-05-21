@@ -16,7 +16,7 @@
 #include "nm_api.h"
 #include "can_api.h"
 #include "timer.h"
-#include "../support/protocol.h"
+#include "../support/protocol_038.h"
 #include "rawcan_http_api.h"
 #include "log.h"
 

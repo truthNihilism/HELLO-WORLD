@@ -37,7 +37,7 @@
 #include "zlib.h"
 #include "gps_api.h"
 #include "foton_api.h"
-#include "file.h"
+#include "file_038.h"
 //#include "foton.h"
 //#include "sock_api.h"
 //#include "list.h"
@@ -690,6 +690,10 @@ static double ft_spe_get_event_cond_signal_double_value(int id)
 unsigned int ft_specific_event_check(unsigned int event_type, unsigned int event_id)
 {
     unsigned int cond = 0;
+    unsigned int cond0 = 0;
+    unsigned int cond1 = 0;
+    unsigned int cond2 = 0;
+    unsigned int cond3 = 0;
     uint64_t m = 1ULL;
     //get value : ft_get_event_cond_signal_value  dbc_get_signal_value
     pfn_get_event_signal_value psignal = ft_spe_get_event_cond_signal_value; //dbc_get_signal_value
@@ -707,11 +711,10 @@ unsigned int ft_specific_event_check(unsigned int event_type, unsigned int event
                 switch(event_id)
                 {
                     case FT_SPE_EVENT_ID_REGULARDRIVING:           //常规行驶数据
-                        cond = ((psignal(map(FT_EC_ABS_ESP_VehicleSpeedVSOSig)) >= 1)&& \
-                        ((psignal(map(FT_EC_BUS_VCU11_St_BrakSwitchSts)) == 1) || (psignal(map(FT_EC_BrakePedalStatus)) == 1)))|| \
-                            (((psignal(map(FT_EC_ABS_ESP_VehicleSpeedVSOSig)) > 10) && \
-                        ((psignal(map(FT_EC_ParkBrake)) == 1) || (psignal(map(FT_EC_EPBSwitchState)) == 2)))<<1)|| \
-                        ((psignal(map(FT_EC_AEB_ACC_StatusDecelerationRequest)) < 0)<<2); //psignaldouble
+                        cond0 = ((psignal(map(FT_EC_ABS_ESP_VehicleSpeedVSOSig)) >= 1)&&((psignal(map(FT_EC_BUS_VCU11_St_BrakSwitchSts)) == 1) || (psignal(map(FT_EC_BrakePedalStatus)) == 1)));
+                        cond1 = (((psignal(map(FT_EC_ABS_ESP_VehicleSpeedVSOSig)) > 10)&&((psignal(map(FT_EC_ParkBrake)) == 1) || (psignal(map(FT_EC_EPBSwitchState)) == 2)))<<1);
+                        cond2 = ((psignal(map(FT_EC_AEB_ACC_StatusDecelerationRequest)) < 0)<<2);
+                        cond = cond0 || cond1 || cond2; //psignaldouble
                         if(SPE_TRACE){
                             log_i(LOG_FOTON, "regular_1=%X 1.VehicleSpeedVSOSig=%lld 2.BrakSwitchSts=%lld 3.BrakePedalStatus=%lld",cond,psignal(map(FT_EC_ABS_ESP_VehicleSpeedVSOSig)),
                                 psignal(map(FT_EC_BUS_VCU11_St_BrakSwitchSts)),psignal(map(FT_EC_BrakePedalStatus))); 
@@ -727,12 +730,11 @@ unsigned int ft_specific_event_check(unsigned int event_type, unsigned int event
                 switch(event_id)
                 {
                     case FT_SPE_EVENT_ID_REGULARDRIVING://常规行驶数据
-                        cond = (((psignal(map(FT_EC_BR1_N_VehicleSpeed))) > 1)&&(   \
-                            ((psignal(map(FT_EC_EMS5_St_Bpedal))) == 1)||((psignal(map(FT_EC_EHB1_BrkPelPosAct))) > 3)||((psignal(map(FT_EC_VBUS_VCU11_St_BrakSwitchSts))) == 1)))|| \
-                            ((((psignal(map(FT_EC_BR1_N_VehicleSpeed))) > 10)&&(     \
-                            ((psignal(map(FT_EC_EPB1_St_PBrakeSwInfo))) == 2)||((psignal(map(FT_EC_ICM1_N_Handbrake))) == 1)))<<1)|| \
-                            (((psignaldouble(map(FT_EC_FRS1_N_AEBTgtDeceleration))) < 0.0)<<2) ||   \
-                            (((psignaldouble(map(FT_EC_FRS3_N_ACCTgtAcceleration))) < 0.0)<<3);
+                        cond0 = (((psignal(map(FT_EC_BR1_N_VehicleSpeed))) > 1)&&(((psignal(map(FT_EC_EMS5_St_Bpedal))) == 1)||((psignal(map(FT_EC_EHB1_BrkPelPosAct))) > 3)||((psignal(map(FT_EC_VBUS_VCU11_St_BrakSwitchSts))) == 1)));
+                        cond1 = ((((psignal(map(FT_EC_BR1_N_VehicleSpeed))) > 10)&&(((psignal(map(FT_EC_EPB1_St_PBrakeSwInfo))) == 2)||((psignal(map(FT_EC_ICM1_N_Handbrake))) == 1)))<<1);
+                        cond2 = (((psignaldouble(map(FT_EC_FRS1_N_AEBTgtDeceleration))) < 0.0)<<2);
+                        cond3 = (((psignaldouble(map(FT_EC_FRS3_N_ACCTgtAcceleration))) < 0.0)<<3);
+                        cond = cond0 || cond1 || cond2 || cond3;
                             if(SPE_TRACE){
                                 log_o(LOG_FOTON, "regular_6=%X 1.VehicleSpeed=%lld 2.Bpedal=%lld 3.BrkPelPosAct=%lld 4.BrakSwitchSts=%lld",cond,psignal(map(FT_EC_BR1_N_VehicleSpeed)),\
                                     psignal(map(FT_EC_EMS5_St_Bpedal)),psignal(map(FT_EC_EHB1_BrkPelPosAct)),psignal(map(FT_EC_VBUS_VCU11_St_BrakSwitchSts)));
@@ -812,10 +814,11 @@ unsigned int ft_specific_event_check(unsigned int event_type, unsigned int event
                 switch(event_id)
                 {
                     case FT_SPE_EVENT_ID_REGULARDRIVING:           //常规行驶数据
-                        cond = (((psignal(map_VBUS_VCU4_N_VehicleSpeed)) >= 1) && (((psignal(map(FT_EC_VBUS_VCU4_St_BrakeSta))) == 1) || ((psignal(map(FT_EC_EHB_N_BrakePedalPosition))) > 3) || ((psignal(map(FT_AEINF_BRAKE_ST))) > 10)))
-                                ||((((psignal(map_VBUS_VCU4_N_VehicleSpeed)) >= 10) && (((psignal(map(FT_EC_EPB_BraSwitch))) == 1) || ((psignal(map(FT_EC_ParkBtSwitch))) == 1) || ((psignal(map(FT_AEINF_PARK_BRAKE_LAMP))) == 1)))<<1)
-                                ||((((psignal(map(FT_AEINF_TG_Speed))) >= 1) && ((psignal(map(FT_AEINF_BRAKE_SWITCH))) == 1))<<2)
-                                ||((((psignal(map(FT_AEINF_TG_Speed))) >= 10) && (((psignal(map(FT_EC_EPB_BraSwitch))) == 1) || ((psignal(map(FT_EC_ParkBtSwitch))) == 1) || ((psignal(map(FT_AEINF_PARK_BRAKE_LAMP))) == 1)))<<3);
+                        cond0 = (((psignal(map_VBUS_VCU4_N_VehicleSpeed)) >= 1) && (((psignal(map(FT_EC_VBUS_VCU4_St_BrakeSta))) == 1) || ((psignal(map(FT_EC_EHB_N_BrakePedalPosition))) > 3) || ((psignal(map(FT_AEINF_BRAKE_ST))) > 10)));
+                        cond1 = ((((psignal(map_VBUS_VCU4_N_VehicleSpeed)) >= 10) && (((psignal(map(FT_EC_EPB_BraSwitch))) == 1) || ((psignal(map(FT_EC_ParkBtSwitch))) == 1) || ((psignal(map(FT_AEINF_PARK_BRAKE_LAMP))) == 1)))<<1);
+                        cond2 = ((((psignal(map(FT_AEINF_TG_Speed))) >= 1) && ((psignal(map(FT_AEINF_BRAKE_SWITCH))) == 1))<<2);
+                        cond3 = ((((psignal(map(FT_AEINF_TG_Speed))) >= 10) && (((psignal(map(FT_EC_EPB_BraSwitch))) == 1) || ((psignal(map(FT_EC_ParkBtSwitch))) == 1) || ((psignal(map(FT_AEINF_PARK_BRAKE_LAMP))) == 1)))<<3);
+                        cond = cond0 || cond1 || cond2 || cond3;
                                 if(SPE_TRACE){
                                     log_i(LOG_FOTON, "regular_0=%X, 1.VCU4_N_VehicleSpeed=%lld 2.VBUS_VCU4_St_BrakeSta=%lld 3.EHB_N_BrakePedalPosition=%lld 4.FT_AEINF_BRAKE_ST=%lld",
                                         cond,psignal(map_VBUS_VCU4_N_VehicleSpeed),psignal(map(FT_EC_VBUS_VCU4_St_BrakeSta)),psignal(map(FT_EC_EHB_N_BrakePedalPosition)),psignal(map(FT_AEINF_BRAKE_ST)));

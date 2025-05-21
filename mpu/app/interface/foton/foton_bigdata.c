@@ -16,7 +16,7 @@
 #include "cfg_api.h"
 #include "shell_api.h"
 #include "timer.h"
-#include "../support/protocol.h"
+#include "../support/protocol_038.h"
 #include "dev_rw.h"
 #include "dir.h"
 #include "diag.h"
@@ -2749,9 +2749,10 @@ static int ft_bigdata_charge()
                 ft_bigdata_info.charge_info.charge_effic = 100;
             }
             else
+			{
                 ft_bigdata_info.charge_info.charge_effic = ((input_power/36000.0)&&(ft_bigdata_info.charge_info.actual_charge!=0xfffe)) ?  \
                      (( abs((int)(((float)ft_bigdata_info.charge_info.actual_charge*100)/(input_power/36000.0)) ) <= 100) ? abs((int)(((float)ft_bigdata_info.charge_info.actual_charge*100)/(input_power/36000.0))) :100):0xfe;
-
+			}
        
     		len = sizeof(uint32_t);
     		cfg_get_para(CFG_ITEM_FTBIGDATA_AVER_AMB_TEMPER_TIME, &flash_aver_amb_temp_time, &len);
@@ -2811,8 +2812,9 @@ static int ft_bigdata_charge()
 
 
             if ((uptimep - uptimep2)/100.0  >= no_report_data_time) 
+			{
                 ft_bigdata_save_charge(&ft_bigdata_info.charge_info,uptimep);
-            
+			}
     		ft_bigdata_chargeoff_datafinish = 1;     
     		memset(&ft_bigdata_info.charge_info,0,sizeof(ft_charge_t));
     		charge_curr = 0;

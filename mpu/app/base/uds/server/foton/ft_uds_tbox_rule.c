@@ -2,7 +2,9 @@
 #include "ft_uds_tbox_rule.h"
 #include "com_app_def.h"
 #include "can_api.h"
+#ifdef FUNC_CAR_38
 #include "uds_define.h"
+#endif
 #include "log_038.h"
 #include "cfg_api.h"
 
