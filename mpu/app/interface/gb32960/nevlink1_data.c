@@ -13,6 +13,7 @@
 #include "cfg_api.h"
 #include "shell_api.h"
 #include "timer.h"
+#include "predef.h"
 #include "../support/protocol_038.h"
 #include "rds.h"
 #include "dev_api.h"
@@ -728,7 +729,7 @@ static uint32_t gb_1_data_save_vehi(gb_info_t *gbinf, uint8_t *buf)
     /* vehicle state */
     if (gbinf->vehi.info[GB_VINF_STATE])
     {
-        tmp = dbc_get_signal_from_id(gbinf->vehi.info[GB_VINF_STATE])->value;
+        tmp = dbc_get_signal_curr_value(gbinf->vehi.info[GB_VINF_STATE]);
         buf[len++] = gbinf->vehi.state_tbl[tmp] ? gbinf->vehi.state_tbl[tmp] : 0xff;
     }
     else
@@ -739,7 +740,7 @@ static uint32_t gb_1_data_save_vehi(gb_info_t *gbinf, uint8_t *buf)
     /* charge state */
     if (gbinf->vehi.info[GB_VINF_CHARGE])
     {
-        tmp = dbc_get_signal_from_id(gbinf->vehi.info[GB_VINF_CHARGE])->value;
+        tmp = dbc_get_signal_curr_value(gbinf->vehi.info[GB_VINF_CHARGE]);
         buf[len++] = gbinf->vehi.charge_tbl[tmp] ? gbinf->vehi.charge_tbl[tmp] : 0xff;
     }
     else
@@ -750,7 +751,7 @@ static uint32_t gb_1_data_save_vehi(gb_info_t *gbinf, uint8_t *buf)
     /* vehicle type */
     if (gbinf->vehi.info[GB_VINF_VEHIMODE])
     {
-        tmp = dbc_get_signal_from_id(gbinf->vehi.info[GB_VINF_VEHIMODE])->value;
+        tmp = dbc_get_signal_curr_value(gbinf->vehi.info[GB_VINF_VEHIMODE]);
         buf[len++] = gbinf->vehi.mode_tbl[tmp] ? gbinf->vehi.mode_tbl[tmp] : 0xff;
     }
     else
@@ -760,7 +761,7 @@ static uint32_t gb_1_data_save_vehi(gb_info_t *gbinf, uint8_t *buf)
 
     /* vehicle speed, scale 0.1km/h */
     tmp = gbinf->vehi.info[GB_VINF_SPEED] ?
-          dbc_get_signal_from_id(gbinf->vehi.info[GB_VINF_SPEED])->value * 10 : 0xffff;
+          dbc_get_signal_curr_value(gbinf->vehi.info[GB_VINF_SPEED]) * 10 : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
@@ -773,11 +774,11 @@ static uint32_t gb_1_data_save_vehi(gb_info_t *gbinf, uint8_t *buf)
     }
     else if(gbinf->vehi.info[GB_VINF_ODO] && gbinf->vehi.info[GB_VINF_ODO_1] == 0)
     {
-        tmp = dbc_get_signal_from_id(gbinf->vehi.info[GB_VINF_ODO])->value * 10;
+        tmp = dbc_get_signal_curr_value(gbinf->vehi.info[GB_VINF_ODO]) * 10;
     }
     else if(gbinf->vehi.info[GB_VINF_ODO] == 0 && gbinf->vehi.info[GB_VINF_ODO_1])
     {
-        tmp = dbc_get_signal_from_id(gbinf->vehi.info[GB_VINF_ODO_1])->value  * 10;
+        tmp = dbc_get_signal_curr_value(gbinf->vehi.info[GB_VINF_ODO_1])  * 10;
     }
     else
     {
@@ -789,12 +790,12 @@ static uint32_t gb_1_data_save_vehi(gb_info_t *gbinf, uint8_t *buf)
             }
             else
             {
-                tmp = dbc_get_signal_from_id(gbinf->vehi.info[GB_VINF_ODO])->value * 10;
+                tmp = dbc_get_signal_curr_value(gbinf->vehi.info[GB_VINF_ODO]) * 10;
             }
         }
         else
         {
-            tmp = dbc_get_signal_from_id(gbinf->vehi.info[GB_VINF_ODO_1])->value * 10;
+            tmp = dbc_get_signal_curr_value(gbinf->vehi.info[GB_VINF_ODO_1]) * 10;
         }
         
     }
@@ -805,25 +806,25 @@ static uint32_t gb_1_data_save_vehi(gb_info_t *gbinf, uint8_t *buf)
 #endif
     /* total voltage, scale 0.1V */
     tmp = gbinf->vehi.info[GB_VINF_VOLTAGE] ?
-          dbc_get_signal_from_id(gbinf->vehi.info[GB_VINF_VOLTAGE])->value * 10 : 0xffff;
+          dbc_get_signal_curr_value(gbinf->vehi.info[GB_VINF_VOLTAGE]) * 10 : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
     /* total voltage, scale 0.1V, offset -1000A */
     tmp = gbinf->vehi.info[GB_VINF_CURRENT] ?
-          dbc_get_signal_from_id(gbinf->vehi.info[GB_VINF_CURRENT])->value * 10 + 10000 : 0xffff;
+          dbc_get_signal_curr_value(gbinf->vehi.info[GB_VINF_CURRENT]) * 10 + 10000 : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
     /* total SOC */
     tmp = gbinf->vehi.info[GB_VINF_SOC] ?
-          dbc_get_signal_from_id(gbinf->vehi.info[GB_VINF_SOC])->value : 0xff;
+          dbc_get_signal_curr_value(gbinf->vehi.info[GB_VINF_SOC]) : 0xff;
     buf[len++] = tmp;
 
     /* DCDC state */
     if (gbinf->vehi.info[GB_VINF_DCDC])
     {
-        tmp = dbc_get_signal_from_id(gbinf->vehi.info[GB_VINF_DCDC])->value;
+        tmp = dbc_get_signal_curr_value(gbinf->vehi.info[GB_VINF_DCDC]);
         buf[len++] = gbinf->vehi.dcdc_tbl[tmp] ? gbinf->vehi.dcdc_tbl[tmp] : 0xff;
     }
     else
@@ -836,7 +837,7 @@ static uint32_t gb_1_data_save_vehi(gb_info_t *gbinf, uint8_t *buf)
     {
         uint8_t sft;
 
-        tmp = dbc_get_signal_from_id(gbinf->vehi.info[GB_VINF_SHIFT])->value;
+        tmp = dbc_get_signal_curr_value(gbinf->vehi.info[GB_VINF_SHIFT]);
         sft = gbinf->vehi.shift_tbl[tmp];
 
         switch (sft)
@@ -864,14 +865,14 @@ static uint32_t gb_1_data_save_vehi(gb_info_t *gbinf, uint8_t *buf)
 
         if (gbinf->vehi.info[GB_VINF_DRVIND])
         {
-            if (dbc_get_signal_from_id(gbinf->vehi.info[GB_VINF_DRVIND])->value > 0)
+            if (dbc_get_signal_curr_value(gbinf->vehi.info[GB_VINF_DRVIND]) > 0)
             {
                 tmp |= 0x20;
             }
         }
         else if (gbinf->vehi.info[GB_VINF_ACCPAD])
         {
-            if (dbc_get_signal_from_id(gbinf->vehi.info[GB_VINF_ACCPAD])->value > 0)
+            if (dbc_get_signal_curr_value(gbinf->vehi.info[GB_VINF_ACCPAD]) > 0)
             {
                 tmp |= 0x20;
             }
@@ -879,14 +880,14 @@ static uint32_t gb_1_data_save_vehi(gb_info_t *gbinf, uint8_t *buf)
 
         if (gbinf->vehi.info[GB_VINF_BRKIND])
         {
-            if (dbc_get_signal_from_id(gbinf->vehi.info[GB_VINF_BRKIND])->value > 0)
+            if (dbc_get_signal_curr_value(gbinf->vehi.info[GB_VINF_BRKIND]) > 0)
             {
                 tmp |= 0x10;
             }
         }
         else if (gbinf->vehi.info[GB_VINF_BRKPAD])
         {
-            if (dbc_get_signal_from_id(gbinf->vehi.info[GB_VINF_BRKPAD])->value > 0)
+            if (dbc_get_signal_curr_value(gbinf->vehi.info[GB_VINF_BRKPAD]) > 0)
             {
                 tmp |= 0x10;
             }
@@ -901,18 +902,18 @@ static uint32_t gb_1_data_save_vehi(gb_info_t *gbinf, uint8_t *buf)
 
     /* insulation resistance, scale 1k */
     tmp = gbinf->vehi.info[GB_VINF_INSULAT] ?
-          MIN(dbc_get_signal_from_id(gbinf->vehi.info[GB_VINF_INSULAT])->value, 60000) : 0xffff;
+          MIN(dbc_get_signal_curr_value(gbinf->vehi.info[GB_VINF_INSULAT]), 60000) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
     /* accelate pad value */
     tmp = gbinf->vehi.info[GB_VINF_ACCPAD] ?
-          dbc_get_signal_from_id(gbinf->vehi.info[GB_VINF_ACCPAD])->value : 0xff;
+          dbc_get_signal_curr_value(gbinf->vehi.info[GB_VINF_ACCPAD]) : 0xff;
     buf[len++] = tmp;
 
     /* break pad value */
     tmp = gbinf->vehi.info[GB_VINF_BRKPAD] ?
-          dbc_get_signal_from_id(gbinf->vehi.info[GB_VINF_BRKPAD])->value : 0xff;
+          dbc_get_signal_curr_value(gbinf->vehi.info[GB_VINF_BRKPAD]) : 0xff;
     buf[len++] = tmp;
 
     return len;
@@ -929,13 +930,13 @@ __attribute__((unused)) static uint32_t gb_1_data_save_cell(gb_info_t *gbinf, ui
 
     /* packet voltage, scale 0.1V */
     tmp = gbinf->batt.voltage ?
-          dbc_get_signal_from_id(gbinf->batt.voltage)->value * 10 : 0xffff;
+          dbc_get_signal_curr_value(gbinf->batt.voltage) * 10 : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
     /* packet current, scale 0.1A, offset -1000A */
     tmp = gbinf->batt.current ?
-          dbc_get_signal_from_id(gbinf->batt.current)->value * 10 + 10000 : 0xffff;
+          dbc_get_signal_curr_value(gbinf->batt.current) * 10 + 10000 : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
@@ -954,8 +955,8 @@ __attribute__((unused)) static uint32_t gb_1_data_save_cell(gb_info_t *gbinf, ui
     for (i = start; i < start + cells; i++)
     {
         tmp = gbinf->batt.cell[i] ?
-            (dbc_get_signal_from_id(gbinf->batt.cell[i])->value == 65535? 0xffff:
-              dbc_get_signal_from_id(gbinf->batt.cell[i])->value * 1000 ):0xffff;
+            (dbc_get_signal_curr_value(gbinf->batt.cell[i]) == 65535? 0xffff:
+              dbc_get_signal_curr_value(gbinf->batt.cell[i]) * 1000 ):0xffff;
         buf[len++] = tmp >> 8;
         buf[len++] = tmp;
     }
@@ -980,7 +981,7 @@ __attribute__((unused)) static uint32_t gb_1_data_save_temp(gb_info_t *gbinf, ui
     for (i = 0; i < gbinf->batt.temp_cnt; i++)
     {
         buf[len++] = gbinf->batt.temp[i]?
-			(uint8_t)(dbc_get_signal_from_id(gbinf->batt.temp[i])->value + 40):0xff;
+			(uint8_t)(dbc_get_signal_curr_value(gbinf->batt.temp[i]) + 40):0xff;
     }
 
     return len;
@@ -1002,7 +1003,7 @@ __attribute__((unused)) static uint32_t gb_1_data_save_motor(gb_info_t *gbinf, u
         /* motor state */
         if (gbinf->motor[i].info[GB_MINF_STATE])
         {
-            tmp = dbc_get_signal_from_id(gbinf->motor[i].info[GB_MINF_STATE])->value;
+            tmp = dbc_get_signal_curr_value(gbinf->motor[i].info[GB_MINF_STATE]);
             buf[len++] = gbinf->motor[i].state_tbl[tmp] ?
                          gbinf->motor[i].state_tbl[tmp] : 0xff;
         }
@@ -1013,35 +1014,35 @@ __attribute__((unused)) static uint32_t gb_1_data_save_motor(gb_info_t *gbinf, u
 
         /* MCU temperature */
         tmp = gbinf->motor[i].info[GB_MINF_MCUTMP] ?
-              dbc_get_signal_from_id(gbinf->motor[i].info[GB_MINF_MCUTMP])->value + 40 : 0xff;
+              dbc_get_signal_curr_value(gbinf->motor[i].info[GB_MINF_MCUTMP]) + 40 : 0xff;
         buf[len++] = tmp;
 
         /* motor speed, offset -20000rpm */
         tmp = gbinf->motor[i].info[GB_MINF_SPEED] ?
-              dbc_get_signal_from_id(gbinf->motor[i].info[GB_MINF_SPEED])->value + 20000 : 0xffff;
+              dbc_get_signal_curr_value(gbinf->motor[i].info[GB_MINF_SPEED]) + 20000 : 0xffff;
         buf[len++] = tmp >> 8;
         buf[len++] = tmp;
 
         /* motor torque, scale 0.1Nm, offset -2000Nm */
         tmp = gbinf->motor[i].info[GB_MINF_TORQUE] ?
-              dbc_get_signal_from_id(gbinf->motor[i].info[GB_MINF_TORQUE])->value  * 2 + 3000: 0xffff;
+              dbc_get_signal_curr_value(gbinf->motor[i].info[GB_MINF_TORQUE])  * 2 + 3000: 0xffff;
         buf[len++] = tmp >> 8;
         buf[len++] = tmp;
 
         /* motor temperature */
         tmp = gbinf->motor[i].info[GB_MINF_MOTTMP] ?
-              dbc_get_signal_from_id(gbinf->motor[i].info[GB_MINF_MOTTMP])->value + 40 : 0xff;
+              dbc_get_signal_curr_value(gbinf->motor[i].info[GB_MINF_MOTTMP]) + 40 : 0xff;
         buf[len++] = tmp;
 
         /* motor voltage, scale 0.1V*/
         tmp = gbinf->motor[i].info[GB_MINF_VOLTAGE] ?
-              dbc_get_signal_from_id(gbinf->motor[i].info[GB_MINF_VOLTAGE])->value * 10 : 0xffff;
+              dbc_get_signal_curr_value(gbinf->motor[i].info[GB_MINF_VOLTAGE]) * 10 : 0xffff;
         buf[len++] = tmp >> 8;
         buf[len++] = tmp;
 
         /* motor current, scale 0.1A, offset -1000A */
         tmp = gbinf->motor[i].info[GB_MINF_CURRENT] ?
-              dbc_get_signal_from_id(gbinf->motor[i].info[GB_MINF_CURRENT])->value * 10 + 10000 : 0xffff;
+              dbc_get_signal_curr_value(gbinf->motor[i].info[GB_MINF_CURRENT]) * 10 + 10000 : 0xffff;
         buf[len++] = tmp >> 8;
         buf[len++] = tmp;
     }
@@ -1056,14 +1057,14 @@ static int gb_fuelcell_get_dbc_data_tm_diff(int id,uint32_t time)
   	{
 		if (tm_get_time() <= time)
 		{
-			if (dbc_get_signal_from_id(id)->last_uptime > 0)
+			if (dbc_get_signal_last_uptime(id) > 0)
 				return 0;
 			else
 				return 1;
 		}
 		else
 		{
-			if ((tm_get_time() - dbc_get_signal_from_id(id)->last_uptime) > time)    //timeout
+			if ((tm_get_time() - dbc_get_signal_last_uptime(id)) > time)    //timeout
 			{
 		        return 0xfffffffe;			
 		    }
@@ -1087,19 +1088,19 @@ static uint32_t gb_1_data_save_fuelcell(gb_info_t *gbinf, uint8_t *buf)
 
     /* fuel cell voltage value */
     tmp = gbinf->fuelcell.info[GB_FCINF_VOLTAGE] ? 
-          dbc_get_signal_from_id(gbinf->fuelcell.info[GB_FCINF_VOLTAGE])->value*10 : 0xffff;
+          dbc_get_signal_curr_value(gbinf->fuelcell.info[GB_FCINF_VOLTAGE])*10 : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
     /* fuel cell current value */
     tmp = gbinf->fuelcell.info[GB_FCINF_CURRENT] ? 
-          dbc_get_signal_from_id(gbinf->fuelcell.info[GB_FCINF_CURRENT])->value*10 : 0xffff;
+          dbc_get_signal_curr_value(gbinf->fuelcell.info[GB_FCINF_CURRENT])*10 : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;    
     
     /* fuel cell consumption rate */
     tmp = gbinf->fuelcell.info[GB_FCINF_RATE] ? 
-          dbc_get_signal_from_id(gbinf->fuelcell.info[GB_FCINF_RATE])->value*100 : 0xffff;
+          dbc_get_signal_curr_value(gbinf->fuelcell.info[GB_FCINF_RATE])*100 : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
@@ -1113,48 +1114,48 @@ static uint32_t gb_1_data_save_fuelcell(gb_info_t *gbinf, uint8_t *buf)
     {
         /*highest temperature of hydrogen system  */
         tmp = gbinf->fuelcell.temp[i] ? 
-            (dbc_get_signal_from_id(gbinf->fuelcell.temp[i])->value + 40) : 0xff;
+            (dbc_get_signal_curr_value(gbinf->fuelcell.temp[i]) + 40) : 0xff;
         buf[len++] = tmp;
     }
 #endif
     
     /* highest temperature of hydrogen system  */
     tmp = gbinf->fuelcell.info[GB_FCINF_MAXTEMP] ? 
-            (dbc_get_signal_from_id(gbinf->fuelcell.info[GB_FCINF_MAXTEMP])->value*10 + 400) : 0xffff;
+            (dbc_get_signal_curr_value(gbinf->fuelcell.info[GB_FCINF_MAXTEMP])*10 + 400) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
     /*the ID of highest temperature of hydrogen system  */
     tmp = gbinf->fuelcell.info[GB_FCINF_MAXTEMPID] ? 
-          dbc_get_signal_from_id(gbinf->fuelcell.info[GB_FCINF_MAXTEMPID])->value : 0xff;
+          dbc_get_signal_curr_value(gbinf->fuelcell.info[GB_FCINF_MAXTEMPID]) : 0xff;
     buf[len++] = tmp;
 
     /* highest hydrogen rate  */
     tmp = gbinf->fuelcell.info[GB_FCINF_MAXCCTT] ? 
-          dbc_get_signal_from_id(gbinf->fuelcell.info[GB_FCINF_MAXCCTT])->value : 0xffff;
+          dbc_get_signal_curr_value(gbinf->fuelcell.info[GB_FCINF_MAXCCTT]) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
     /* the ID of highest hydrogen rate  */
     tmp = gbinf->fuelcell.info[GB_FCINF_MAXCCTTID] ? 
-          dbc_get_signal_from_id(gbinf->fuelcell.info[GB_FCINF_MAXCCTTID])->value : 0xff;
+          dbc_get_signal_curr_value(gbinf->fuelcell.info[GB_FCINF_MAXCCTTID]) : 0xff;
     buf[len++] = tmp;
 
     /*highest pressure of hydrogen system  */
     tmp = gbinf->fuelcell.info[GB_FCINF_MAXPRES] ? 
-          dbc_get_signal_from_id(gbinf->fuelcell.info[GB_FCINF_MAXPRES])->value*10 : 0xffff;
+          dbc_get_signal_curr_value(gbinf->fuelcell.info[GB_FCINF_MAXPRES])*10 : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
     /*the ID of highest pressure of hydrogen system  */
     tmp = gbinf->fuelcell.info[GB_FCINF_MAXPRESID] ? 
-          dbc_get_signal_from_id(gbinf->fuelcell.info[GB_FCINF_MAXPRESID])->value : 0xff;
+          dbc_get_signal_curr_value(gbinf->fuelcell.info[GB_FCINF_MAXPRESID]) : 0xff;
     buf[len++] = tmp;
 
     /* High voltage DCDC state */
     if (gbinf->fuelcell.info[GB_FCINF_HVDCDC])
     {
-        tmp = dbc_get_signal_from_id(gbinf->fuelcell.info[GB_FCINF_HVDCDC])->value;
+        tmp = dbc_get_signal_curr_value(gbinf->fuelcell.info[GB_FCINF_HVDCDC]);
         buf[len++] = gbinf->fuelcell.hvdcdc[tmp] ? gbinf->fuelcell.hvdcdc[tmp] : 0xff;
     }
     else
@@ -1173,12 +1174,12 @@ static uint32_t gb_1_data_save_extr(gb_info_t *gbinf, uint8_t *buf)
     static uint32_t packnum = 0;
 
     maxvid = maxtid = minvid = mintid = 1;
-    maxv = minv = gbinf->batt.cell_cnt > 0 ? dbc_get_signal_from_id(gbinf->batt.cell[0])->value : 0;
-    maxt = mint = gbinf->batt.temp_cnt > 0 ? dbc_get_signal_from_id(gbinf->batt.temp[0])->value : 0;
+    maxv = minv = gbinf->batt.cell_cnt > 0 ? dbc_get_signal_curr_value(gbinf->batt.cell[0]) : 0;
+    maxt = mint = gbinf->batt.temp_cnt > 0 ? dbc_get_signal_curr_value(gbinf->batt.temp[0]) : 0;
 
     for (i = 0; i < gbinf->batt.cell_cnt; i++)
     {
-        double value = dbc_get_signal_from_id(gbinf->batt.cell[i])->value;
+        double value = dbc_get_signal_curr_value(gbinf->batt.cell[i]);
 
         if (value > 15)
         {
@@ -1200,7 +1201,7 @@ static uint32_t gb_1_data_save_extr(gb_info_t *gbinf, uint8_t *buf)
 
     for (i = 0; i < gbinf->batt.temp_cnt; i++)
     {
-        double value = dbc_get_signal_from_id(gbinf->batt.temp[i])->value;
+        double value = dbc_get_signal_curr_value(gbinf->batt.temp[i]);
 
         if (value > 210)
         {
@@ -1222,42 +1223,42 @@ static uint32_t gb_1_data_save_extr(gb_info_t *gbinf, uint8_t *buf)
 
     if (gbinf->extr[GB_XINF_MAXVCID])
     {
-        maxvid = dbc_get_signal_from_id(gbinf->extr[GB_XINF_MAXVCID])->value;
+        maxvid = dbc_get_signal_curr_value(gbinf->extr[GB_XINF_MAXVCID]);
     }
 
     if (gbinf->extr[GB_XINF_MAXV])
     {
-        maxv = dbc_get_signal_from_id(gbinf->extr[GB_XINF_MAXV])->value;
+        maxv = dbc_get_signal_curr_value(gbinf->extr[GB_XINF_MAXV]);
     }
 
     if (gbinf->extr[GB_XINF_MAXTCID])
     {
-        maxtid = dbc_get_signal_from_id(gbinf->extr[GB_XINF_MAXTCID])->value;
+        maxtid = dbc_get_signal_curr_value(gbinf->extr[GB_XINF_MAXTCID]);
     }
 
     if (gbinf->extr[GB_XINF_MAXT])
     {
-        maxt = dbc_get_signal_from_id(gbinf->extr[GB_XINF_MAXT])->value;
+        maxt = dbc_get_signal_curr_value(gbinf->extr[GB_XINF_MAXT]);
     }
 
     if (gbinf->extr[GB_XINF_MINVCID])
     {
-        minvid = dbc_get_signal_from_id(gbinf->extr[GB_XINF_MINVCID])->value;
+        minvid = dbc_get_signal_curr_value(gbinf->extr[GB_XINF_MINVCID]);
     }
 
     if (gbinf->extr[GB_XINF_MINV])
     {
-        minv = dbc_get_signal_from_id(gbinf->extr[GB_XINF_MINV])->value;
+        minv = dbc_get_signal_curr_value(gbinf->extr[GB_XINF_MINV]);
     }
 
     if (gbinf->extr[GB_XINF_MINTCID])
     {
-        mintid = dbc_get_signal_from_id(gbinf->extr[GB_XINF_MINTCID])->value;
+        mintid = dbc_get_signal_curr_value(gbinf->extr[GB_XINF_MINTCID]);
     }
 
     if (gbinf->extr[GB_XINF_MINT])
     {
-        mint = dbc_get_signal_from_id(gbinf->extr[GB_XINF_MINT])->value;
+        mint = dbc_get_signal_curr_value(gbinf->extr[GB_XINF_MINT]);
     }
 
     buf[len++] = GB_DATA_EXTREMA;
@@ -1328,9 +1329,9 @@ static uint32_t gb_1_data_save_warn(gb_info_t *gbinf, uint8_t *buf)
         for (j = 0; j < 32; j++)
         {
             if (gbinf->warn[i][j] && 
-            ((dbc_get_signal_from_id(gbinf->warn[i][j])->value && (dbc_get_signal_from_id(gbinf->warn[i][j])->value != 0xfffffffe)) || 
+            ((dbc_get_signal_curr_value(gbinf->warn[i][j]) && (dbc_get_signal_curr_value(gbinf->warn[i][j]) != 0xfffffffe)) || 
             (gbinf->warn[3][j] && 
-            (dbc_get_signal_from_id(gbinf->warn[3][j])->value && (dbc_get_signal_from_id(gbinf->warn[3][j])->value != 0xfffffffe)))))
+            (dbc_get_signal_curr_value(gbinf->warn[3][j]) && (dbc_get_signal_curr_value(gbinf->warn[3][j]) != 0xfffffffe)))))
             // index 3,as a relevance channel,if the is two canid used for on warning
             {
                 warnbit |= 1 << j;
@@ -1374,7 +1375,7 @@ static uint32_t gb_1_data_save_engin(gb_info_t *gbinf, uint8_t *buf)
     /* engine state */
     if (gbinf->engin.info[GB_EINF_STATE])
     {
-        tmp = dbc_get_signal_from_id(gbinf->engin.info[GB_EINF_STATE])->value;
+        tmp = dbc_get_signal_curr_value(gbinf->engin.info[GB_EINF_STATE]);
         buf[len++] = gbinf->engin.state_tbl[tmp] ? gbinf->engin.state_tbl[tmp] : 0xff;
     }
     else
@@ -1384,13 +1385,13 @@ static uint32_t gb_1_data_save_engin(gb_info_t *gbinf, uint8_t *buf)
 
     /* engine speed, scale 1rpm */
     tmp = gbinf->engin.info[GB_EINF_SPEED] ?
-          dbc_get_signal_from_id(gbinf->engin.info[GB_EINF_SPEED])->value : 0xffff;
+          dbc_get_signal_curr_value(gbinf->engin.info[GB_EINF_SPEED]) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
     /* fule rate, scale 0.01L/100km */
     tmp = gbinf->engin.info[GB_EINF_FUELRATE] ?
-          dbc_get_signal_from_id(gbinf->engin.info[GB_EINF_FUELRATE])->value * 100 : 0xffff;
+          dbc_get_signal_curr_value(gbinf->engin.info[GB_EINF_FUELRATE]) * 100 : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
@@ -1485,16 +1486,16 @@ static uint32_t gb_1_data_fuelcell_data(gb_info_t *gbinf, uint8_t *buf)
             /* stack temperature */ //A
             tmp = gbinf->fuelcell.info[GB_FCINF_STACKTEMP] ? 
             ((gb_fuelcell_get_dbc_data_tm_diff(gbinf->fuelcell.info[GB_FCINF_STACKTEMP], GB_FUELCELL_TMOUT) == 0xfffffffe) ? \
-            0 : (dbc_get_signal_from_id(gbinf->fuelcell.info[GB_FCINF_STACKTEMP])->value  == 0xfffffffe ? \
-            0xfe : dbc_get_signal_from_id(gbinf->fuelcell.info[GB_FCINF_STACKTEMP])->value + 40)) : 0xff;
+            0 : (dbc_get_signal_curr_value(gbinf->fuelcell.info[GB_FCINF_STACKTEMP])  == 0xfffffffe ? \
+            0xfe : dbc_get_signal_curr_value(gbinf->fuelcell.info[GB_FCINF_STACKTEMP]) + 40)) : 0xff;
             buf[len++] = tmp;
 			last_a3 = tmp;
 
             /* AIR COMPRESSOR VOLTAGE */ //B
             tmp = gbinf->fuelcell.info[GB_FCINF_AIRVOL] ? 
             ((gb_fuelcell_get_dbc_data_tm_diff(gbinf->fuelcell.info[GB_FCINF_AIRVOL], GB_FUELCELL_TMOUT) == 0xfffffffe) ? \
-            0 : (dbc_get_signal_from_id(gbinf->fuelcell.info[GB_FCINF_AIRVOL])->value  == 0xfffffffe ? \
-            0xfffe : dbc_get_signal_from_id(gbinf->fuelcell.info[GB_FCINF_AIRVOL])->value * 10)) : 0xffff;
+            0 : (dbc_get_signal_curr_value(gbinf->fuelcell.info[GB_FCINF_AIRVOL])  == 0xfffffffe ? \
+            0xfffe : dbc_get_signal_curr_value(gbinf->fuelcell.info[GB_FCINF_AIRVOL]) * 10)) : 0xffff;
             buf[len++] = tmp >> 8;
             buf[len++] = tmp;
 			last_b3 = tmp;
@@ -1502,8 +1503,8 @@ static uint32_t gb_1_data_fuelcell_data(gb_info_t *gbinf, uint8_t *buf)
             /* AIR COMPRESSOR CURRENT */ //C
             tmp = gbinf->fuelcell.info[GB_FCINF_AIRCUR] ? 
             ((gb_fuelcell_get_dbc_data_tm_diff(gbinf->fuelcell.info[GB_FCINF_AIRCUR], GB_FUELCELL_TMOUT) == 0xfffffffe) ? \
-            10000 : (dbc_get_signal_from_id(gbinf->fuelcell.info[GB_FCINF_AIRCUR])->value  == 0xfffffffe ? \
-            0xfffe : dbc_get_signal_from_id(gbinf->fuelcell.info[GB_FCINF_AIRCUR])->value * 10 + 10000)) : 0xffff;
+            10000 : (dbc_get_signal_curr_value(gbinf->fuelcell.info[GB_FCINF_AIRCUR])  == 0xfffffffe ? \
+            0xfffe : dbc_get_signal_curr_value(gbinf->fuelcell.info[GB_FCINF_AIRCUR]) * 10 + 10000)) : 0xffff;
             buf[len++] = tmp >> 8;
             buf[len++] = tmp;
 			last_c3 = tmp;
@@ -1511,8 +1512,8 @@ static uint32_t gb_1_data_fuelcell_data(gb_info_t *gbinf, uint8_t *buf)
             /* hydrogen criculating pump voltage */ //D
             tmp = gbinf->fuelcell.info[GB_FCINF_HCPVOL] ? 
             ((gb_fuelcell_get_dbc_data_tm_diff(gbinf->fuelcell.info[GB_FCINF_HCPVOL], GB_FUELCELL_TMOUT) == 0xfffffffe) ? \
-            0 : (dbc_get_signal_from_id(gbinf->fuelcell.info[GB_FCINF_HCPVOL])->value  == 0xfffffffe ? \
-            0xfffe : dbc_get_signal_from_id(gbinf->fuelcell.info[GB_FCINF_HCPVOL])->value * 10)) : 0xffff;
+            0 : (dbc_get_signal_curr_value(gbinf->fuelcell.info[GB_FCINF_HCPVOL])  == 0xfffffffe ? \
+            0xfffe : dbc_get_signal_curr_value(gbinf->fuelcell.info[GB_FCINF_HCPVOL]) * 10)) : 0xffff;
             buf[len++] = tmp >> 8;
             buf[len++] = tmp;
 			last_d3 = tmp;
@@ -1520,8 +1521,8 @@ static uint32_t gb_1_data_fuelcell_data(gb_info_t *gbinf, uint8_t *buf)
             /* hydrogen criculating pump current */ //E
             tmp = gbinf->fuelcell.info[GB_FCINF_HCPCUR] ? 
             ((gb_fuelcell_get_dbc_data_tm_diff(gbinf->fuelcell.info[GB_FCINF_HCPCUR], GB_FUELCELL_TMOUT) == 0xfffffffe) ? \
-            10000 : (dbc_get_signal_from_id(gbinf->fuelcell.info[GB_FCINF_HCPCUR])->value  == 0xfffffffe ? \
-            0xfffe : dbc_get_signal_from_id(gbinf->fuelcell.info[GB_FCINF_HCPCUR])->value * 10 + 10000)) : 0xffff;
+            10000 : (dbc_get_signal_curr_value(gbinf->fuelcell.info[GB_FCINF_HCPCUR])  == 0xfffffffe ? \
+            0xfffe : dbc_get_signal_curr_value(gbinf->fuelcell.info[GB_FCINF_HCPCUR]) * 10 + 10000)) : 0xffff;
             buf[len++] = tmp >> 8;
             buf[len++] = tmp;
 			last_e3 = tmp;

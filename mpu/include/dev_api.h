@@ -159,11 +159,13 @@ int upg_is_mcu_exist(void);
 int upg_proc_mcu_ver_msg(unsigned char *msg, unsigned int len);
 int upg_proc_btl_ver_msg(unsigned char *msg, unsigned int len);
 
+#ifdef FUNC_CAR_38
 typedef int (*st_on_changed)(ST_DEF_ITEM_ID id, unsigned char *old_status,
                              unsigned char *new_status, unsigned int len);
 int st_register(ST_DEF_ITEM_ID id, st_on_changed onchanged);
 int st_get(ST_DEF_ITEM_ID id, unsigned char *data, unsigned int *len);
 int st_set(ST_DEF_ITEM_ID id, unsigned char *data, unsigned int len);
+
 static __inline uint16_t dev_get_power_voltage(void)
 {
     uint16_t volt;
@@ -241,6 +243,20 @@ static __inline uint16_t dev_get_wakeup_src(void)
 
     return 0;
 }
+#else
+
+int st_get(ST_DEF_ITEM_ID id, unsigned char *data, unsigned int *len);
+int st_set(ST_DEF_ITEM_ID id, unsigned char *data, unsigned int len);
+uint16_t dev_get_power_voltage(void);
+uint8_t  dev_get_KL15_signal(void);
+uint8_t  dev_get_KL75_signal(void);
+uint8_t dev_get_slow_chg_signal(void);
+uint8_t dev_get_quick_chg_signal(void);
+uint16_t dev_get_wakeup_src(void);
+
+#endif //end of FUNC_CAR_38
+
+
 
 unsigned int dev_get_reboot_cnt(void);
 void dev_print_softver_delay(void);
@@ -251,7 +267,11 @@ void dev_sync_timeout(void);
 void dev_para_timeout(void);
 
 void dev_emmc_init(INIT_PHASE phase);
+#ifdef FUNC_CAR_38 
 DIAG_EMMC_STATUS get_emmc_status(void);
+#else
+#define get_emmc_status()  dev_diag_get_emmc_status()
+#endif
 void set_emmc_status(DIAG_EMMC_STATUS status);
 int emmc_status_notify_changed(DIAG_EMMC_STATUS           status);
 int emmc_register_status_changed(emmc_status_changed callback);

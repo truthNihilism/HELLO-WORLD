@@ -27,7 +27,9 @@ int rb_init(struct ring_buffer *ring_buf, unsigned char *buffer, unsigned int si
 {
     if (!is_power_of_2(size))
     {
+        #ifdef FUNC_CAR_38
         log_e(LOG_MID, "size must be power of 2.");
+        #endif
         return -1;
     }
 

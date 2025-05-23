@@ -40,6 +40,10 @@
 #define TBOX2TSP_LOCK_OFFLINE_RPT               0x858B//锁车下线结果上报
 #define TBOX2TSP_EVENT_UP_REPORT                0x8303//事件上报
 
+#define FOTA_CUST_MSGID_VEHI_INFO      0x879F
+#define FOTA_CUST_MSGID_TASK_NTFY      0x079E
+#define FOTA_CUST_MSGID_UPGST_RPT      0x8788
+
 #define FT_RTC_WAKEUP_SELF_CHECK   				0x0040
 #define HREAT_DIFFE             				1000
 

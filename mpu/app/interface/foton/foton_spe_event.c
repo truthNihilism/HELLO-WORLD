@@ -662,7 +662,7 @@ static uint64_t ft_spe_get_event_cond_signal_value(int id)
     if((ft_inf)&&(id))
     {
         sig = (dbc_sig_t *)dbc_get_signal_from_id(id);
-        return((uint64_t)sig->value);
+        return((uint64_t)sig->curr_val);
     }
     else
     {
@@ -678,7 +678,7 @@ static double ft_spe_get_event_cond_signal_double_value(int id)
     if((ft_inf)&&(id))
     {
         sig = (dbc_sig_t *)dbc_get_signal_from_id(id);
-        return(sig->value);
+        return(sig->curr_val);
     }
     else
     {

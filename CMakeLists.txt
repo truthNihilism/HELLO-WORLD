@@ -43,7 +43,7 @@ else()
 endif()
 
 if("${PROP_COMPILE_PERSON}" STREQUAL "ENUM_PERSON_ID_NZJ")
-  message("debug user:"${PROP_COMPILE_PERSON})
+  message("debug user: ${PROP_COMPILE_PERSON}")
   add_definitions(-DPROP_COMPILE_PERSON=ENUM_PERSON_ID_NZJ)
 endif()
 
@@ -84,37 +84,19 @@ include_directories(
 	mpu/app/base/shell
 	mpu/app/base/tcom
   mpu/app/base/scom
-  mpu/app/base/dev
 	mpu/mid/dev_rw
+  mpu/app/base/can
 )
 
 link_directories(
   ${COMMONAPI_LINK_DIR}
-  ${LIB_LINK_DIR}
+# ${LIB_LINK_DIR}
 )
 
 AUX_SOURCE_DIRECTORY(core DIR_SRCS0)
 AUX_SOURCE_DIRECTORY(core/memcheck DIR_SRCS19)
 
-if(FALSE)
-AUX_SOURCE_DIRECTORY(gl20 DIR_SRCS1)
-AUX_SOURCE_DIRECTORY(gl20/active DIR_SRCS2)
-AUX_SOURCE_DIRECTORY(gl20/carlock DIR_SRCS3)
-AUX_SOURCE_DIRECTORY(gl20/extened_data DIR_SRCS4)
-AUX_SOURCE_DIRECTORY(gl20/mqtt DIR_SRCS5)
-AUX_SOURCE_DIRECTORY(gl20/nanopb DIR_SRCS6)
-AUX_SOURCE_DIRECTORY(gl20/pki DIR_SRCS7)
-AUX_SOURCE_DIRECTORY(gl20/rmtctl DIR_SRCS8)
-AUX_SOURCE_DIRECTORY(gl20/rmtdiag_odx DIR_SRCS10)
-AUX_SOURCE_DIRECTORY(gl20/icurl DIR_SRCS11)
-AUX_SOURCE_DIRECTORY(gl20/minizip DIR_SRCS12)
-AUX_SOURCE_DIRECTORY(gl20/zlib DIR_SRCS13)
-AUX_SOURCE_DIRECTORY(gl20/ble_key DIR_SRCS14)
-AUX_SOURCE_DIRECTORY(gl20/drivebehavior DIR_SRCS15)
-AUX_SOURCE_DIRECTORY(gl20/lifetime DIR_SRCS16)
-AUX_SOURCE_DIRECTORY(gl20/travel_data DIR_SRCS17)
-AUX_SOURCE_DIRECTORY(gl20/idps DIR_SRCS18)
-else()
+
 AUX_SOURCE_DIRECTORY(mpu/ DIR_SRCS1)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/foton DIR_SRCS2)
 #list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_aebs_dwarn.c)
@@ -128,19 +110,23 @@ AUX_SOURCE_DIRECTORY(mpu/app/interface/foton DIR_SRCS2)
 #list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_remotediag.c)
 #list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_signals.c)
 #list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_sms.c)
+
 AUX_SOURCE_DIRECTORY(mpu/app/interface/gb32960 DIR_SRCS3)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/support DIR_SRCS4)
 AUX_SOURCE_DIRECTORY(mpu/app/base/shell        DIR_SRCS5)
 AUX_SOURCE_DIRECTORY(mpu/app/base/tcom         DIR_SRCS6)
 AUX_SOURCE_DIRECTORY(mpu/app/base/sock         DIR_SRCS7)
+AUX_SOURCE_DIRECTORY(mpu/app/base/can          DIR_SRCS14)
+
 AUX_SOURCE_DIRECTORY(mpu/mid/timer             DIR_SRCS8)
 AUX_SOURCE_DIRECTORY(mpu/mid/rds               DIR_SRCS9)
 AUX_SOURCE_DIRECTORY(mpu/mid/dev_rw            DIR_SRCS10)
 AUX_SOURCE_DIRECTORY(mpu/mid/timer             DIR_SRCS11)
 AUX_SOURCE_DIRECTORY(mpu/mid/file              DIR_SRCS12)
-AUX_SOURCE_DIRECTORY(mpu/app/interface/pki    DIR_SRCS13)
-AUX_SOURCE_DIRECTORY(mpu/app/base/scom         DIR_SRCS14)
-endif()
+AUX_SOURCE_DIRECTORY(mpu/mid/ringbuffer        DIR_SRCS15)
+
+#AUX_SOURCE_DIRECTORY(mpu/app/interface/pki     DIR_SRCS13)
+
 
 SET(SRC
 ${DIR_SRCS0}

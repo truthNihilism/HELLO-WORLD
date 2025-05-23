@@ -39,6 +39,11 @@ void dev_diag_start(void);
 void dev_diag_emmc_set_format_flag(unsigned char flag);
 bool dev_diag_emmc_get_format_flag(void);
 void dev_diag_dtc_current_status(unsigned char* buf);
+#ifdef FUNC_CAR_38 
 DIAG_EMMC_STATUS get_emmc_status(void);
+#else
+#define get_emmc_status()  dev_diag_get_emmc_status()
+#endif
+
 #endif
 

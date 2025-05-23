@@ -129,7 +129,11 @@ typedef enum
 
 int lcctrl_set_sleep_allow_inter(int sm_index, int allow);
 int lcctrl_mcu_send(unsigned char msg_id);
+#ifdef FUNC_CAR_38
 int lcctrl_vehicle_check();
+#else
+#define lcctrl_vehicle_check()      0
+#endif
 
 typedef enum
 {

@@ -1,7 +1,10 @@
 #ifndef __SCOM_API_H__
 #define __SCOM_API_H__
+#ifdef FUNC_CAR_38
 #include "scom_tl.h"
+#endif
 #include "mid_def.h"
+#include "scom_msg_def.h"
 
 #define SCOM_HEARTER_INTERVAL               (7*1000)
 #define SCOM_OPEN_INTERVAL                  (50)
@@ -58,5 +61,6 @@ int scom_tl_send_frame(unsigned char msg_type, unsigned char frame_type,
 int scom_forward_msg(unsigned short receiver, unsigned int msg_id, unsigned char *msg,
                      unsigned int len);
 
+int scom_tl_reg_proc_fun(SCOM_TL_CHAN chn, scom_msg_proc_fun proc_fun);
 
 #endif

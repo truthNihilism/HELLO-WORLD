@@ -213,7 +213,11 @@ int ctrl_bcm_on_boradcast(int enable);
 int get_id_key_contact_bcm(unsigned char *msg);
 int save_id_key_contact_bcm(unsigned char *oldmsg, unsigned char *newmsg);
 
-extern int lcctrl_vehicle_check();
+#ifdef FUNC_CAR_38
+int lcctrl_vehicle_check();
+#else
+#define lcctrl_vehicle_check()      0
+#endif
 
 
 /*to tsp module�� 1�� remote ctrl is in process�� 0��no remote ctrl  is in process*/

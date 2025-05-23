@@ -38,7 +38,7 @@ static int sig_received(ft_info_t *ftinf, int mcuIdx, int id)
 {
     if(dbc_get_signal_from_id(ftinf->motor[mcuIdx].info[id]))
     {
-        if(lastUpTime && dbc_get_signal_from_id(ftinf->motor[mcuIdx].info[id])->last_uptime > lastUpTime)
+        if(lastUpTime && dbc_get_signal_last_uptime(ftinf->motor[mcuIdx].info[id]) > lastUpTime)
         {
             return 1;
         }
@@ -51,7 +51,7 @@ static double sig_value(ft_info_t *ftinf, int mcuIdx, int id)
 {
     if(dbc_get_signal_from_id(ftinf->motor[mcuIdx].info[id]))
     {
-        return dbc_get_signal_from_id(ftinf->motor[mcuIdx].info[id])->value;
+        return dbc_get_signal_curr_value(ftinf->motor[mcuIdx].info[id]);
     }
     else
     {
@@ -131,9 +131,9 @@ void foton_dynainfo_chk(ft_info_t *ftinf)
 
             // get voltage factor (default to 1 which represents 0.01)
             cellVoltAccuracy = 1;
-            if(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY] && (dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY])->last_uptime > lastUpTime))
+            if(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY] && (dbc_get_signal_last_uptime(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY]) > lastUpTime))
             {
-                if(dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY])->value)
+                if(dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY]))
                 {
                     cellVoltAccuracy = 2;
                 }
@@ -310,17 +310,19 @@ int ft_total_elec_offset_std( ft_info_t *ftinf , unsigned int elec)
     {
         if( ( ( tm_get_time() - on_time ) >= 1000 ) && on_time != 0 && std_flag == 0)
         {
-            if( ( dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_SPEED_REAL_TIME_DATA])->value == 0 ) && \
-                ( dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_ACCPEDALST])->value == 0 ) && \
-                ( dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_CHARGE])->value == 0 ) )
+            if( ( dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_SPEED_REAL_TIME_DATA]) == 0 ) && \
+                ( dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ACCPEDALST]) == 0 ) && \
+                ( dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CHARGE]) == 0 ) )
             {
                 if( elec > 0x251C )// 0x550A
                 {
                     log_o( LOG_FOTON , "total elec stand -3000");
+                    #ifdef FUNC_CAR_38
                     double elec_offset = -3000;//,elec_max = 3000,elec_min=-3000;
                     dbc_set_offset_signal_from_id( ftinf->vehi.info[FT_VINF_CURRENT] , elec_offset );
+                    #endif
                     //dbc_set_max_signal_from_id( ftinf->vehi.info[FT_VINF_CURRENT] , elec_max);
-                    //dbc_set_min_signal_from_id( ftinf->vehi.info[FT_VINF_CURRENT] , elec_min);
+                    //dbc_set_min_signal_from_id( ftinf->vehi.info[FT_VINF_CURRENT] , elec_min);elec_offset
                     std_flag = 1;
                 }
             }

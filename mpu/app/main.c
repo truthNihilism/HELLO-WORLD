@@ -102,29 +102,29 @@ int main(int argc , char **argv)
     {
         for (i = 0; i < sizeof(init_tbl) / sizeof(module_init_fn); i++)
         {
-            ret = (init_tbl[i])(j);
-
-            if (ret != 0)
-            {
-                log_e(LOG_MAIN, "module(%u) init in phase(%u) failed,ret:%#X",  i, j, ret);
-                return -1;
+            if(init_tbl[i]){
+                ret = (init_tbl[i])(j);
+                if (ret != 0)
+                {
+                    log_e(LOG_MAIN, "module(%u) init in phase(%u) failed,ret:%#X",  i, j, ret);
+                    return -1;
+                }
+                log_o(LOG_MAIN, "module(%u) init in phase(%u) successfully", i, j);
             }
-
-            log_o(LOG_MAIN, "module(%u) init in phase(%u) successfully", i, j);
         }
     }
 
     for (i = 0; i < sizeof(run_tbl) / sizeof(module_run_fn); i++)
     {
-        ret = (run_tbl[i])();
-
-        if (ret != 0)
-        {
-            log_e(LOG_MAIN, "module(%u) startup failed,ret:%#X",  i, ret);
-            return -1;
+        if(run_tbl[i]){
+            ret = (run_tbl[i])();
+            if (ret != 0)
+            {
+                log_e(LOG_MAIN, "module(%u) startup failed,ret:%#X",  i, ret);
+                return -1;
+            }
+            log_o(LOG_MAIN, "module(%u) startup successfully", i);
         }
-
-        log_o(LOG_MAIN, "module(%u) startup successfully", i);
     }
 
     while (1)

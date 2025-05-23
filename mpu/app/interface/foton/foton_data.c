@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <ctype.h>
 #include "com_app_def.h"
+#include "can.h"
+#include "dbc.h"
 #include "init_038.h"
 #include "log_038.h"
 #include "list_038.h"
@@ -35,6 +37,8 @@
 #include "foton_extend.h"
 #include "foton_ctrl.h"
 #include "dev.h"
+#include "foton_disp.h"
+
 
 /* vehicle type */
 /* vehicle information index */
@@ -99,6 +103,8 @@ static int ft_index_get_flag = 0;
 
 static uint8_t stableChgState;
 
+static uint64_t cantag_times;
+
 #ifdef FOTON_ZONED_DATA
 extern void zd_init(void);
 extern void zd_state_shift(void);
@@ -110,6 +116,12 @@ static uint32_t g_uptime;
 extern void drb_tick(void);
 extern void drb_set_onstate(uint32_t state);
 static uint32_t g_drb_uptime;
+#endif
+
+#ifdef FUNC_CAR_38
+    #define SIG_LAST_UPTIME(sig)  ((sig))
+#else
+    #define SIG_LAST_UPTIME(sig)  ((sig)->message->time64)
 #endif
 
 __attribute__((unused)) static uint32_t canid_whitelist[FT_CAN_WHITELIST_NUM] = {
@@ -273,27 +285,27 @@ static int data_mux_get(ft_info_t *ftinf, int factor, int * pId, int cnt)
         {
             iddef = 1;
             
-            if((tm_get_time() - dbc_get_signal_from_id(sigId)->last_uptime) < FT_CANDAT_TMOUT)
+            if((tm_get_time() - dbc_get_signal_last_uptime(sigId)) < FT_CANDAT_TMOUT)
             {
-                if(dbc_get_signal_from_id(ftinf->vehi.info[sigId])->value == 0xfffffffe)
+                if(dbc_get_signal_curr_value(ftinf->vehi.info[sigId]) == 0xfffffffe)
                 {
                     return 0xfffffffe;
                 }
 
-                return (dbc_get_signal_from_id(ftinf->vehi.info[sigId])->value * factor);
+                return (dbc_get_signal_curr_value(ftinf->vehi.info[sigId]) * factor);
             }
             else
             { 
                 if(!lastTime)
                 {
-                    lastTime = dbc_get_signal_from_id(sigId)->last_uptime;
+                    lastTime = dbc_get_signal_last_uptime(sigId);
                     msgIdAlive = sigId;
                 }
                 else
                 {
-                    if(dbc_get_signal_from_id(sigId)->last_uptime > lastTime)
+                    if(dbc_get_signal_last_uptime(sigId) > lastTime)
                     {
-                        lastTime = dbc_get_signal_from_id(sigId)->last_uptime;
+                        lastTime = dbc_get_signal_last_uptime(sigId);
                         msgIdAlive = sigId;
                     }
                 }
@@ -308,7 +320,7 @@ static int data_mux_get(ft_info_t *ftinf, int factor, int * pId, int cnt)
 
     if(msgIdAlive)
     {
-        return (dbc_get_signal_from_id(ftinf->vehi.info[msgIdAlive])->value * factor); /* all signals with valid id timed out */
+        return (dbc_get_signal_curr_value(ftinf->vehi.info[msgIdAlive]) * factor); /* all signals with valid id timed out */
     }
 
     log_e(LOG_FOTON, " impossible to get here");
@@ -340,8 +352,8 @@ int ft_poweron_diag_ready_check()
 
     if ((ft_inf != NULL) && (sig = dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_READY])) != NULL)
     {
-        sign_value = sig->value;
-        change = sig->last_uptime;
+        sign_value = sig->curr_val;
+        change = SIG_LAST_UPTIME(sig);
     }
     else
     {
@@ -859,8 +871,8 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     /* vehicle state */
     if (ftinf->vehi.info[FT_VINF_STATE])
     {
-        tmp = dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_STATE])->value;
-		if (ftinf->vehi.info[FT_VINF_VCU_FAULT_LEVEL] && dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_VCU_FAULT_LEVEL])->value == 3)
+        tmp = dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_STATE]);
+		if (ftinf->vehi.info[FT_VINF_VCU_FAULT_LEVEL] && dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_VCU_FAULT_LEVEL]) == 3)
 			buf[len++] = 0xfe;
 		else
         buf[len++] = ftinf->vehi.state_tbl[tmp] ? ftinf->vehi.state_tbl[tmp] : 0xfe;
@@ -873,7 +885,7 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     /* charge state */
     if (ftinf->vehi.info[FT_VINF_CHARGE])
     {
-        tmp = dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_CHARGE])->value;
+        tmp = dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CHARGE]);
         buf[len++] = ftinf->vehi.charge_tbl[tmp] ? ftinf->vehi.charge_tbl[tmp] : 0xfe;
     }
     else
@@ -886,7 +898,7 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     {
         uint8_t vehimode;
         
-        tmp = dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_VEHIMODE])->value;
+        tmp = dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_VEHIMODE]);
         buf[len++] = ftinf->vehi.mode_tbl[tmp] ? ftinf->vehi.mode_tbl[tmp] : 0xfe;
         vehimode = ftinf->vehi.mode_tbl[tmp] ? ftinf->vehi.mode_tbl[tmp] : FT_VEHITYPE_ELECT;
         if(ftinf->vehi.vehi_type != vehimode)
@@ -921,7 +933,7 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     }
 
     tmp = (ftinf->vehi.info[car_speed_suffix])?\
-            ((dbc_get_signal_from_id(ftinf->vehi.info[car_speed_suffix])->value == 0xfffffffe)? 0xFFFFE: dbc_get_signal_from_id(ftinf->vehi.info[car_speed_suffix])->value * 10):0xfffffffe;
+            ((dbc_get_signal_curr_value(ftinf->vehi.info[car_speed_suffix]) == 0xfffffffe)? 0xFFFFE: dbc_get_signal_curr_value(ftinf->vehi.info[car_speed_suffix]) * 10):0xfffffffe;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
@@ -965,7 +977,7 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
         //}
         //else
         {
-            val = dbc_get_signal_from_id(ftinf->vehi.info[car_odo_suffix])->value;
+            val = dbc_get_signal_curr_value(ftinf->vehi.info[car_odo_suffix]);
             tmp = val;
         }
     }
@@ -1007,13 +1019,13 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     }
     else if(ftinf->vehi.info[FT_VINF_ODO] && ftinf->vehi.info[FT_VINF_ODO_1] == 0)
     {
-        val = dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_ODO])->value;
+        val = dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ODO]);
         tmp = val;
         odo_flag = FT_VINF_ODO;
     }
     else if(ftinf->vehi.info[FT_VINF_ODO] == 0 && ftinf->vehi.info[FT_VINF_ODO_1])
     {
-        val = dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_ODO_1])->value;
+        val = dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ODO_1]);
         tmp = val;
         odo_flag = FT_VINF_ODO_1;
     }
@@ -1029,19 +1041,19 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
                 }
                 else
                 {
-                    val = dbc_get_signal_from_id(ftinf->vehi.info[(unsigned char)odo_flag])->value;
+                    val = dbc_get_signal_curr_value(ftinf->vehi.info[(unsigned char)odo_flag]);
                 }
             }
             else
             {
-                val = dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_ODO])->value;
+                val = dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ODO]);
                 tmp = val;
                 odo_flag = FT_VINF_ODO;
             }
         }
         else
         {
-            val = dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_ODO_1])->value;
+            val = dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ODO_1]);
             tmp = val;
             odo_flag = FT_VINF_ODO_1;
         }
@@ -1076,28 +1088,28 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
 
     /* total voltage, scale 0.1V */
     tmp = ftinf->vehi.info[FT_VINF_VOLTAGE] ?
-    ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_VOLTAGE])->value == 0xfffffffe) ? \
-         0xfffe : dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_VOLTAGE])->value * 10 ): 0xffff;
+    ((dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_VOLTAGE]) == 0xfffffffe) ? \
+         0xfffe : dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_VOLTAGE]) * 10 ): 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
     /* total CURRENT, scale 0.1A, offset -1000A */
     tmp = ftinf->vehi.info[FT_VINF_CURRENT] ?
-    ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_CURRENT])->value == 0xfffffffe) ? \
-        (dev_get_part_no()==L179400000092?0xffff:0xfffe) :  (dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_CURRENT])->value * 10 + 10000)) : 0xffff;
+    ((dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CURRENT]) == 0xfffffffe) ? \
+        (dev_get_part_no()==L179400000092?0xffff:0xfffe) :  (dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CURRENT]) * 10 + 10000)) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
     /* total SOC */
     tmp = ftinf->vehi.info[FT_VINF_SOC] ?
-    ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_SOC])->value == 0xfffffffe) ? \
-         0xfe : dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_SOC])->value) : 0xff;
+    ((dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_SOC]) == 0xfffffffe) ? \
+         0xfe : dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_SOC])) : 0xff;
     buf[len++] = tmp;
 
     /* DCDC state */
     if (ftinf->vehi.info[FT_VINF_DCDC])
     {
-        tmp = dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_DCDC])->value;
+        tmp = dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_DCDC]);
         buf[len++] = ftinf->vehi.dcdc_tbl[tmp] ? ftinf->vehi.dcdc_tbl[tmp] : 0xfe;
     }
     else
@@ -1110,7 +1122,7 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     {
         uint8_t sft;
 
-        tmp = dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_SHIFT])->value;
+        tmp = dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_SHIFT]);
         sft = ftinf->vehi.shift_tbl[tmp];
 
         switch (sft)
@@ -1138,14 +1150,14 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
 
         if (ftinf->vehi.info[FT_VINF_DRVIND])
         {
-            if (dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_DRVIND])->value > 0)
+            if (dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_DRVIND]) > 0)
             {
                 tmp |= 0x20;
             }
         }
         else if (ftinf->vehi.info[FT_VINF_ACCPEDALST])
         {
-            if (dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_ACCPEDALST])->value > 0)
+            if (dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ACCPEDALST]) > 0)
             {
                 tmp |= 0x20;
             }
@@ -1153,14 +1165,14 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
 
         if (ftinf->vehi.info[FT_VINF_BRKIND])
         {
-            if (dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_BRKIND])->value > 0)
+            if (dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_BRKIND]) > 0)
             {
                 tmp |= 0x10;
             }
         }
         else if (ftinf->vehi.info[FT_VINF_BRKPAD])
         {
-            if (dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_BRKPAD])->value > 0)
+            if (dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_BRKPAD]) > 0)
             {
                 tmp |= 0x10;
             }
@@ -1175,8 +1187,8 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
 
     /* insulation resistance, scale 1k */
     tmp = ftinf->vehi.info[FT_VINF_INSULAT] ?
-    ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_INSULAT])->value == 0xfffffffe) ? \
-         0xfffe : dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_INSULAT])->value) : 0xffff;
+    ((dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_INSULAT]) == 0xfffffffe) ? \
+         0xfffe : dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_INSULAT])) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
@@ -1184,35 +1196,36 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     if(!ftinf->vehi.info[FT_VINF_ACCPAD1])
     {
         tmp = ftinf->vehi.info[FT_VINF_ACCPAD] ?
-        ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_ACCPAD])->value == 0xfffffffe) ? \
-             0xfe : dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_ACCPAD])->value) : 0xff;
+        ((dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ACCPAD]) == 0xfffffffe) ? \
+             0xfe : dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ACCPAD])) : 0xff;
     }
     else
     {
         if(ft_fuelcell_get_dbc_data_tm_diff(ftinf->vehi.info[FT_VINF_ACCPAD1], 3000) == 0xfffffffe)
         {
             tmp = ftinf->vehi.info[FT_VINF_ACCPAD] ?
-            ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_ACCPAD])->value == 0xfffffffe) ? \
-                 0xfe : dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_ACCPAD])->value) : 0xff;
+            ((dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ACCPAD]) == 0xfffffffe) ? \
+                 0xfe : dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ACCPAD])) : 0xff;
         }
         else
         {
             tmp = ftinf->vehi.info[FT_VINF_ACCPAD1] ?
-            ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_ACCPAD1])->value == 0xfffffffe) ? \
-                 0xfe : dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_ACCPAD1])->value) : 0xff;
+            ((dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ACCPAD1]) == 0xfffffffe) ? \
+                 0xfe : dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ACCPAD1])) : 0xff;
         }
     }
     buf[len++] = tmp;
 
     /* break pad value */
     tmp = ftinf->vehi.info[FT_VINF_BRKPAD] ?
-    ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_BRKPAD])->value == 0xfffffffe) ? \
-         0xfe : dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_BRKPAD])->value) : 0xff;
+    ((dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_BRKPAD]) == 0xfffffffe) ? \
+         0xfe : dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_BRKPAD])) : 0xff;
     buf[len++] = tmp;
 
     return len;
 }
 
+#ifdef FUNC_CAR_38
 uint32_t ft_gps_st_data_save(uint8_t* buf)
 {
     uint32_t tmp = 0,len = 0;
@@ -1241,7 +1254,7 @@ uint32_t ft_gps_st_data_save(uint8_t* buf)
 
     return len;
 }
-
+#endif
 
 uint32_t ft_odo_data_save(uint8_t* buf)
 {
@@ -1253,11 +1266,11 @@ uint32_t ft_odo_data_save(uint8_t* buf)
     }
     else if(ft_inf->vehi.info[FT_VINF_ODO] && ft_inf->vehi.info[FT_VINF_ODO_1] == 0)
     {
-        tmp = dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_ODO])->value * 10;
+        tmp = dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10;
     }
     else if(ft_inf->vehi.info[FT_VINF_ODO] == 0 && ft_inf->vehi.info[FT_VINF_ODO_1])
     {
-        tmp = dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_ODO_1])->value  * 10;
+        tmp = dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_1])  * 10;
     }
     else
     {
@@ -1269,12 +1282,12 @@ uint32_t ft_odo_data_save(uint8_t* buf)
             }
             else
             {
-                tmp = dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_ODO])->value * 10;
+                tmp = dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10;
             }
         }
         else
         {
-            tmp = dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_ODO_1])->value * 10;
+            tmp = dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_1]) * 10;
         }
     }
     if(ft_get_odo_flag())
@@ -1306,15 +1319,15 @@ static uint32_t ft_data_save_cell(ft_info_t *ftinf, uint8_t *buf)
 
     /* packet voltage, scale 0.1V */
     tmp = ftinf->batt.voltage ?
-    ((dbc_get_signal_from_id(ftinf->batt.voltage)->value == 0xfffffffe) ? \
-         0xfffe : dbc_get_signal_from_id(ftinf->batt.voltage)->value * 10) : 0xffff;
+    ((dbc_get_signal_curr_value(ftinf->batt.voltage) == 0xfffffffe) ? \
+         0xfffe : dbc_get_signal_curr_value(ftinf->batt.voltage) * 10) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
     /* packet current, scale 0.1A, offset -1000A */
     tmp = ftinf->batt.current ?
-    ((dbc_get_signal_from_id(ftinf->batt.current)->value == 0xfffffffe) ? \
-         0xfffe : (dbc_get_signal_from_id(ftinf->batt.current)->value * 10 + 10000)) : 0xffff;
+    ((dbc_get_signal_curr_value(ftinf->batt.current) == 0xfffffffe) ? \
+         0xfffe : (dbc_get_signal_curr_value(ftinf->batt.current) * 10 + 10000)) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
@@ -1333,9 +1346,9 @@ static uint32_t ft_data_save_cell(ft_info_t *ftinf, uint8_t *buf)
     for (i = start; i < start + cells; i++)
     {
         tmp = ftinf->batt.cell[i]?
-            (dbc_get_signal_from_id(ftinf->batt.cell[i])->value == 65535 ? 0xffff :
-            (dbc_get_signal_from_id(ftinf->batt.cell[i])->value == 0xfffffffe? 0xfffe:
-			dbc_get_signal_from_id(ftinf->batt.cell[i])->value * 1000) ): 0xffff ;
+            (dbc_get_signal_curr_value(ftinf->batt.cell[i]) == 65535 ? 0xffff :
+            (dbc_get_signal_curr_value(ftinf->batt.cell[i]) == 0xfffffffe? 0xfffe:
+			dbc_get_signal_curr_value(ftinf->batt.cell[i]) * 1000) ): 0xffff ;
         buf[len++] = tmp >> 8;
         buf[len++] = tmp;
     }
@@ -1364,8 +1377,8 @@ static uint32_t ft_data_save_temp(ft_info_t *ftinf, uint8_t *buf)
     for (i = 0; i < ftinf->batt.temp_cnt; i++)
     {
         buf[len++] = ftinf->batt.temp[i]?
-			((dbc_get_signal_from_id(ftinf->batt.temp[i])->value == 0xfffffffe) ? \
-			0xfe : (uint8_t)(dbc_get_signal_from_id(ftinf->batt.temp[i])->value + 40)):0xff;
+			((dbc_get_signal_curr_value(ftinf->batt.temp[i]) == 0xfffffffe) ? \
+			0xfe : (uint8_t)(dbc_get_signal_curr_value(ftinf->batt.temp[i]) + 40)):0xff;
     }
 
     return len;
@@ -1393,9 +1406,9 @@ static uint32_t ft_data_save_motor(ft_info_t *ftinf, uint8_t *buf)
         if (ftinf->motor[i].info[FT_MINF_STATE])
         {
 			uint32_t value_tmp = 0;
-            //tmp = dbc_get_signal_from_id(ftinf->motor[i].info[FT_MINF_STATE])->value;
+            //tmp = dbc_get_signal_curr_value(ftinf->motor[i].info[FT_MINF_STATE]);
             tmp = foton_dynainfo_getval(ftinf, 0, FT_MINF_STATE);
-			value_tmp = (ftinf->vehi.info[FT_VINF_STATE]) ? dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_STATE])->value:0xff;
+			value_tmp = (ftinf->vehi.info[FT_VINF_STATE]) ? dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_STATE]):0xff;
 			if ((value_tmp == 0)||(value_tmp == 1))
 				buf[len++] = 3;
 			else				
@@ -1464,14 +1477,14 @@ static int ft_fuelcell_get_dbc_data_tm_diff(int id,uint32_t time)
   	{
 		if (tm_get_time() <= time)
 		{
-			if (dbc_get_signal_from_id(id)->last_uptime > 0)
+			if (dbc_get_signal_last_uptime(id) > 0)
 				return 0;
 			else
 				return 1;
 		}
 		else
 		{
-			if ((tm_get_time() - dbc_get_signal_from_id(id)->last_uptime) > time)
+			if ((tm_get_time() - dbc_get_signal_last_uptime(id)) > time)
 			{
 		        return 0xfffffffe;			
 		    }
@@ -1512,7 +1525,7 @@ uint32_t ft_cell_temp_number(uint8_t *buf)
     uint32_t tmp,j,i,len = 0;
     
     tmp = ft_inf->fuelcell.info[FT_FCINF_TOTAL] ? \
-    (dbc_get_signal_from_id(ft_inf->fuelcell.info[FT_FCINF_TOTAL])->value) : 0x00;
+    (dbc_get_signal_curr_value(ft_inf->fuelcell.info[FT_FCINF_TOTAL])) : 0x00;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
     j = tmp;
@@ -1520,8 +1533,8 @@ uint32_t ft_cell_temp_number(uint8_t *buf)
     {
         /*highest temperature of hydrogen system  */
         tmp = ft_inf->fuelcell.temp[i] ? 
-        ((dbc_get_signal_from_id(ft_inf->fuelcell.temp[i])->value == 0xfffffffe) ? \
-           0xfe : (dbc_get_signal_from_id(ft_inf->fuelcell.temp[i])->value + 40)) : 0xff;
+        ((dbc_get_signal_curr_value(ft_inf->fuelcell.temp[i]) == 0xfffffffe) ? \
+           0xfe : (dbc_get_signal_curr_value(ft_inf->fuelcell.temp[i]) + 40)) : 0xff;
         buf[len++] = tmp;
     }
     return len;
@@ -1536,28 +1549,28 @@ static uint32_t ft_data_save_fuelcell(ft_info_t *ftinf, uint8_t *buf)
 
     /* fuel cell voltage value */
     tmp = ftinf->fuelcell.info[FT_FCINF_VOLTAGE] ? 
-    ((dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_VOLTAGE])->value == 0xfffffffe) ? \
-         0xfffe : dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_VOLTAGE])->value*10) : 0xffff;
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_VOLTAGE]) == 0xfffffffe) ? \
+         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_VOLTAGE])*10) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
     /* fuel cell current value */
     tmp = ftinf->fuelcell.info[FT_FCINF_CURRENT] ?
-    ((dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_CURRENT])->value == 0xfffffffe) ? \
-         0xfffe : dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_CURRENT])->value*10) : 0xffff;
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_CURRENT]) == 0xfffffffe) ? \
+         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_CURRENT])*10) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;    
     
     /* fuel cell consumption rate */
     tmp = ftinf->fuelcell.info[FT_FCINF_RATE] ? 
-    ((dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_RATE])->value == 0xfffffffe) ? \
-         0xfffe : dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_RATE])->value*100) : 0xffff;
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_RATE]) == 0xfffffffe) ? \
+         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_RATE])*100) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
     /* fuel cell temperature needle number */
     tmp = ftinf->fuelcell.info[FT_FCINF_TOTAL] ? \
-    (dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_TOTAL])->value) : 0x00;
+    (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_TOTAL])) : 0x00;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
     //buf[len++] = ftinf->fuelcell.temp_cnt >> 8;
@@ -1569,54 +1582,54 @@ static uint32_t ft_data_save_fuelcell(ft_info_t *ftinf, uint8_t *buf)
     {
         /*highest temperature of hydrogen system  */
         tmp = ftinf->fuelcell.temp[i] ? 
-        ((dbc_get_signal_from_id(ftinf->fuelcell.temp[i])->value == 0xfffffffe) ? \
-           0xfe : (dbc_get_signal_from_id(ftinf->fuelcell.temp[i])->value + 40)) : 0xff;
+        ((dbc_get_signal_curr_value(ftinf->fuelcell.temp[i]) == 0xfffffffe) ? \
+           0xfe : (dbc_get_signal_curr_value(ftinf->fuelcell.temp[i]) + 40)) : 0xff;
         buf[len++] = tmp;
     }
     
     /* highest temperature of hydrogen system  */
     tmp = ftinf->fuelcell.info[FT_FCINF_MAXTEMP] ? 
-    ((dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_MAXTEMP])->value == 0xfffffffe) ? \
-           0xfffe : (dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_MAXTEMP])->value *10 + 400)) : 0xffff;
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXTEMP]) == 0xfffffffe) ? \
+           0xfffe : (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXTEMP]) *10 + 400)) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
     /*the ID of highest temperature of hydrogen system  */
     tmp = ftinf->fuelcell.info[FT_FCINF_MAXTEMPID] ? 
-    ((dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_MAXTEMPID])->value == 0xfffffffe) ? \
-         0xfe : dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_MAXTEMPID])->value) : 0xff;
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXTEMPID]) == 0xfffffffe) ? \
+         0xfe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXTEMPID])) : 0xff;
     buf[len++] = tmp;
 
     /* highest hydrogen rate  */
     tmp = ftinf->fuelcell.info[FT_FCINF_MAXCCTT] ?
-    ((dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_MAXCCTT])->value == 0xfffffffe) ? \
-         0xfffe : dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_MAXCCTT])->value ) : 0xffff;
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXCCTT]) == 0xfffffffe) ? \
+         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXCCTT]) ) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
     /* the ID of highest hydrogen rate  */
     tmp = ftinf->fuelcell.info[FT_FCINF_MAXCCTTID] ? 
-    ((dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_MAXCCTTID])->value == 0xfffffffe) ? \
-         0xfe : dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_MAXCCTTID])->value) : 0xff;
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXCCTTID]) == 0xfffffffe) ? \
+         0xfe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXCCTTID])) : 0xff;
     buf[len++] = tmp;
 
     /*highest pressure of hydrogen system  */
     tmp = ftinf->fuelcell.info[FT_FCINF_MAXPRES] ? 
-    ((dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_MAXPRES])->value == 0xfffffffe) ? \
-         0xfffe : dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_MAXPRES])->value*10) : 0xffff;
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXPRES]) == 0xfffffffe) ? \
+         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXPRES])*10) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
     /*the ID of highest pressure of hydrogen system  */
     tmp = ftinf->fuelcell.info[FT_FCINF_MAXPRESID] ? 
-    ((dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_MAXPRESID])->value == 0xfffffffe) ? \
-         0xfe : dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_MAXPRESID])->value) : 0xff;
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXPRESID]) == 0xfffffffe) ? \
+         0xfe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXPRESID])) : 0xff;
     buf[len++] = tmp;
 
     /* High voltage DCDC state */
     if (ftinf->fuelcell.info[FT_FCINF_HVDCDC])
     {
-        tmp = dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_HVDCDC])->value;
+        tmp = dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HVDCDC]);
         buf[len++] = ftinf->fuelcell.hvdcdc[tmp] ? ftinf->fuelcell.hvdcdc[tmp] : 0xfe;
     }
     else
@@ -1635,12 +1648,12 @@ static uint32_t ft_data_save_extr(ft_info_t *ftinf, uint8_t *buf)
     static uint32_t packnum = 0;
 
     maxvid = maxtid = minvid = mintid = 1;
-    maxv = minv = ftinf->batt.cell_cnt > 0 ? dbc_get_signal_from_id(ftinf->batt.cell[0])->value : 0;
-    maxt = mint = ftinf->batt.temp_cnt > 0 ? dbc_get_signal_from_id(ftinf->batt.temp[0])->value : 0;
+    maxv = minv = ftinf->batt.cell_cnt > 0 ? dbc_get_signal_curr_value(ftinf->batt.cell[0]) : 0;
+    maxt = mint = ftinf->batt.temp_cnt > 0 ? dbc_get_signal_curr_value(ftinf->batt.temp[0]) : 0;
 
     for (i = 0; i < ftinf->batt.cell_cnt; i++)
     {
-        double value = dbc_get_signal_from_id(ftinf->batt.cell[i])->value;
+        double value = dbc_get_signal_curr_value(ftinf->batt.cell[i]);
 
         if (value > 5)
         {
@@ -1662,7 +1675,7 @@ static uint32_t ft_data_save_extr(ft_info_t *ftinf, uint8_t *buf)
 
     for (i = 0; i < ftinf->batt.temp_cnt; i++)
     {
-        double value = dbc_get_signal_from_id(ftinf->batt.temp[i])->value;
+        double value = dbc_get_signal_curr_value(ftinf->batt.temp[i]);
 
         if (value > 125)
         {
@@ -1684,42 +1697,42 @@ static uint32_t ft_data_save_extr(ft_info_t *ftinf, uint8_t *buf)
 
     if (ftinf->extr[FT_XINF_MAXVCID])
     {
-        maxvid = dbc_get_signal_from_id(ftinf->extr[FT_XINF_MAXVCID])->value;
+        maxvid = dbc_get_signal_curr_value(ftinf->extr[FT_XINF_MAXVCID]);
     }
 
     if (ftinf->extr[FT_XINF_MAXV])
     {
-        maxv = dbc_get_signal_from_id(ftinf->extr[FT_XINF_MAXV])->value;
+        maxv = dbc_get_signal_curr_value(ftinf->extr[FT_XINF_MAXV]);
     }
 
     if (ftinf->extr[FT_XINF_MAXTCID])
     {
-        maxtid = dbc_get_signal_from_id(ftinf->extr[FT_XINF_MAXTCID])->value;
+        maxtid = dbc_get_signal_curr_value(ftinf->extr[FT_XINF_MAXTCID]);
     }
 
     if (ftinf->extr[FT_XINF_MAXT])
     {
-        maxt = dbc_get_signal_from_id(ftinf->extr[FT_XINF_MAXT])->value;
+        maxt = dbc_get_signal_curr_value(ftinf->extr[FT_XINF_MAXT]);
     }
 
     if (ftinf->extr[FT_XINF_MINVCID])
     {
-        minvid = dbc_get_signal_from_id(ftinf->extr[FT_XINF_MINVCID])->value;
+        minvid = dbc_get_signal_curr_value(ftinf->extr[FT_XINF_MINVCID]);
     }
 
     if (ftinf->extr[FT_XINF_MINV])
     {
-        minv = dbc_get_signal_from_id(ftinf->extr[FT_XINF_MINV])->value;
+        minv = dbc_get_signal_curr_value(ftinf->extr[FT_XINF_MINV]);
     }
 
     if (ftinf->extr[FT_XINF_MINTCID])
     {
-        mintid = dbc_get_signal_from_id(ftinf->extr[FT_XINF_MINTCID])->value;
+        mintid = dbc_get_signal_curr_value(ftinf->extr[FT_XINF_MINTCID]);
     }
 
     if (ftinf->extr[FT_XINF_MINT])
     {
-        mint = dbc_get_signal_from_id(ftinf->extr[FT_XINF_MINT])->value;
+        mint = dbc_get_signal_curr_value(ftinf->extr[FT_XINF_MINT]);
     }
 
     buf[len++] = FT_DATA_EXTREMA;
@@ -1805,9 +1818,9 @@ static uint32_t ft_data_save_warn(ft_info_t *ftinf, uint8_t *buf)
         for (j = 0; j < 32; j++)
         {
             if (ftinf->warn[i][j] && 
-            ((dbc_get_signal_from_id(ftinf->warn[i][j])->value && (dbc_get_signal_from_id(ftinf->warn[i][j])->value != 0xfffffffe)) || 
+            ((dbc_get_signal_curr_value(ftinf->warn[i][j]) && (dbc_get_signal_curr_value(ftinf->warn[i][j]) != 0xfffffffe)) || 
             (ftinf->warn[3][j] && 
-            (dbc_get_signal_from_id(ftinf->warn[3][j])->value && (dbc_get_signal_from_id(ftinf->warn[3][j])->value != 0xfffffffe)))))
+            (dbc_get_signal_curr_value(ftinf->warn[3][j]) && (dbc_get_signal_curr_value(ftinf->warn[3][j]) != 0xfffffffe)))))
             // index 3,as a relevance channel,if the is two canid used for on warning
             {
                 warnbit |= 1 << j;
@@ -1851,7 +1864,7 @@ static uint32_t ft_data_save_warn(ft_info_t *ftinf, uint8_t *buf)
                 int sigId = ftinf->warn_custom[subsys * 3 + i][j];
                 int code = warn_code[subsys * 3 + i][j];
                 
-                if(sigId && dbc_get_signal_from_id(sigId)->value && (dbc_get_signal_from_id(sigId)->value != 0xfffffffe))
+                if(sigId && dbc_get_signal_curr_value(sigId) && (dbc_get_signal_curr_value(sigId) != 0xfffffffe))
                 {
                     if(i + 1 > warnlvl)
                     {
@@ -1885,7 +1898,7 @@ static uint32_t ft_data_save_engin(ft_info_t *ftinf, uint8_t *buf)
     /* engine state */
     if (ftinf->engin.info[FT_EINF_STATE])
     {
-        tmp = dbc_get_signal_from_id(ftinf->engin.info[FT_EINF_STATE])->value;
+        tmp = dbc_get_signal_curr_value(ftinf->engin.info[FT_EINF_STATE]);
         buf[len++] = ftinf->engin.state_tbl[tmp] ? ftinf->engin.state_tbl[tmp] : 0xff;
     }
     else
@@ -1895,13 +1908,13 @@ static uint32_t ft_data_save_engin(ft_info_t *ftinf, uint8_t *buf)
 
     /* engine speed, scale 1rpm */
     tmp = ftinf->engin.info[FT_EINF_SPEED] ?
-          dbc_get_signal_from_id(ftinf->engin.info[FT_EINF_SPEED])->value : 0xffff;
+          dbc_get_signal_curr_value(ftinf->engin.info[FT_EINF_SPEED]) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
     /* fule rate, scale 0.01L/100km */
     tmp = ftinf->engin.info[FT_EINF_FUELRATE] ?
-          dbc_get_signal_from_id(ftinf->engin.info[FT_EINF_FUELRATE])->value * 100 : 0xffff;
+          dbc_get_signal_curr_value(ftinf->engin.info[FT_EINF_FUELRATE]) * 100 : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
@@ -1914,14 +1927,14 @@ static int ft_infocollect_get_dbc_data_tm_diff(int id,uint32_t time)
   	{
 		if (tm_get_time() <= time)
 		{
-			if (dbc_get_signal_from_id(id)->last_uptime > 0)
+			if (dbc_get_signal_last_uptime(id) > 0)
 				return 0;
 			else
 				return 1;
 		}
 		else
 		{
-			if ((tm_get_time() - dbc_get_signal_from_id(id)->last_uptime) > time)
+			if ((tm_get_time() - dbc_get_signal_last_uptime(id)) > time)
 			{
 		        return 1;			//超时，没收到报文
 		    }
@@ -2124,65 +2137,65 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     //预约加热功能启动状态
     if (ISBITSET(pInfo->bitmap_info, 3))
     {   
-        buf[len++] = (uint8_t)dbc_get_signal_from_id(ftinf->trigger_info[FT_CTRL_CHAREPORT_BATTHEART_ACTIST])->value;
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_CHAREPORT_BATTHEART_ACTIST]);
     }
     //动力电池加热状态
     if (ISBITSET(pInfo->bitmap_info, 4))
     {
-        buf[len++] = (uint8_t)dbc_get_signal_from_id(ftinf->trigger_info[FT_CTRL_CHAREPORT_BATTHEART_ST])->value;
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_CHAREPORT_BATTHEART_ST]);
     }
     //CAN激活报文停止
     if (ISBITSET(pInfo->bitmap_info, 5))
     {
-        buf[len++] = (uint8_t)dbc_get_signal_from_id(ftinf->trigger_info[FT_CTRL_CHAREPORT_CANACTIVE_STOPST])->value;
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_CHAREPORT_CANACTIVE_STOPST]);
     }
 
     if (ISBITSET(pInfo->bitmap_info, 7))
     {
-        buf[len++] = (uint8_t)dbc_get_signal_from_id(ftinf->trigger_info[FT_CTRL_DoorSt_FL])->value;
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_DoorSt_FL]);
     }
     if (ISBITSET(pbitmap_info1, 0))
     {
-        buf[len++] = (uint8_t)dbc_get_signal_from_id(ftinf->trigger_info[FT_CTRL_DoorSt_FR])->value;
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_DoorSt_FR]);
     } 
     if(dev_get_part_no() == L179400000092)
     {
         //除霜状态
         if (ISBITSET(pbitmap_info1, 6))
         {
-            buf[len++] = (uint8_t)dbc_get_signal_from_id(ftinf->trigger_info[FT_CTRL_VCU_DEFROST_STA])->value;
+            buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VCU_DEFROST_STA]);
         }
 
         //冷机启动状态
         if (ISBITSET(pbitmap_info1, 7))
         {
-            buf[len++] = (uint8_t)dbc_get_signal_from_id(ftinf->trigger_info[FT_CTRL_VCU_OPERATE_STA])->value;
+            buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VCU_OPERATE_STA]);
         }
 
         //制冷加温运行状态
         if (ISBITSET(pbitmap_info2, 0))
         {
-            buf[len++] = (uint8_t)dbc_get_signal_from_id(ftinf->trigger_info[FT_CTRL_VCU_COOLANDHEAT_STA])->value;
+            buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VCU_COOLANDHEAT_STA]);
         }
         //备电状态
         if (ISBITSET(pbitmap_info2, 1))
         {
-            buf[len++] = (uint8_t)dbc_get_signal_from_id(ftinf->trigger_info[FT_CTRL_VCU_STANDBY_STA])->value;
+            buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VCU_STANDBY_STA]);
         }
         //故障状态
         if (ISBITSET(pbitmap_info2, 2))
         {
-            buf[len++] = (uint8_t)dbc_get_signal_from_id(ftinf->trigger_info[FT_CTRL_VCU_FLT_STA])->value;
+            buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VCU_FLT_STA]);
         }
         //电源档位信号
         if (ISBITSET(pbitmap_info2, 3))
         {
-            buf[len++] = (uint8_t)dbc_get_signal_from_id(ftinf->trigger_info[FT_CTRL_PEPS_POWERMODE])->value;
+            buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_PEPS_POWERMODE]);
         }
         //远程高压状态
         if (ISBITSET(pbitmap_info2, 4))
         {
-            buf[len++] = (uint8_t)dbc_get_signal_from_id(ftinf->trigger_info[FT_CTRL_VCU_REMOTE_HV])->value;
+            buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VCU_REMOTE_HV]);
         }
         //定时加热功能开关状态，需要区分tsp发起和IC发起
         if (ISBITSET(pbitmap_info2, 5))
@@ -2193,28 +2206,28 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
             }
             else    //总线上0x2=开，0x1关，上报要求0x1开，0x0关
             {
-                buf[len++] = ((uint8_t)dbc_get_signal_from_id(ftinf->trigger_info[FT_CTRL_IC_TIMEHEAT_SW])->value) == 0x2 ? 0x1 : 0x0;
+                buf[len++] = ((uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_IC_TIMEHEAT_SW])) == 0x2 ? 0x1 : 0x0;
             }
         }
         //充电保温功能开关状态
         if (ISBITSET(pbitmap_info2, 6))
         {
-            buf[len++] = (uint8_t)dbc_get_signal_from_id(ftinf->trigger_info[FT_CTRL_VBUS_CHARGE_KEEPWARM_STA])->value;
+            buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_CHARGE_KEEPWARM_STA]);
         }
     }
     if (ISBITSET(pbitmap_info2, 7))
     {
-        buf[len++] = (uint8_t)dbc_get_signal_from_id(ftinf->trigger_info[FT_CTRL_MechKey_St])->value;
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_MechKey_St]);
     }
     if (ISBITSET(pbitmap_info3, 0))
     {
-        buf[len++] = (uint8_t)dbc_get_signal_from_id(ftinf->trigger_info[FT_CTRL_PostionLight_St])->value;
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_PostionLight_St]);
     }
     if(dev_get_part_no() == L179400000092)
     {
         if (ISBITSET(pbitmap_info3, 2))
         {
-            buf[len++] = (uint8_t)dbc_get_signal_from_id(ftinf->trigger_info[FT_CTRL_VBUS_CHARGING_KEEPWARM_STA])->value;
+            buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_CHARGING_KEEPWARM_STA]);
         }
     }
     ft_lcctrl_do_send( FT_EXTEND_UP ,(unsigned char*)buf , len, FT_CANDATA_REPORT_MSGID , FT_EXTEND_UP_COMMAND );
@@ -2314,11 +2327,11 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
     {
         if (ISBITSET(pInfo->bitmap_info, 5))
     {
-            buf[len++] = ftinf->cold_info[FT_CTRL_VCU_TEMP_VAL] ? (dbc_get_signal_from_id(ftinf->cold_info[FT_CTRL_VCU_TEMP_VAL])->value +40) : 0xff;
+            buf[len++] = ftinf->cold_info[FT_CTRL_VCU_TEMP_VAL] ? (dbc_get_signal_curr_value(ftinf->cold_info[FT_CTRL_VCU_TEMP_VAL]) +40) : 0xff;
     }
         if (ISBITSET(pInfo->bitmap_info, 6))
     {
-            buf[len++] = ftinf->cold_info[FT_CTRL_VCU_TEMP_INVAL] ? (dbc_get_signal_from_id(ftinf->cold_info[FT_CTRL_VCU_TEMP_INVAL])->value +40) : 0xff;
+            buf[len++] = ftinf->cold_info[FT_CTRL_VCU_TEMP_INVAL] ? (dbc_get_signal_curr_value(ftinf->cold_info[FT_CTRL_VCU_TEMP_INVAL]) +40) : 0xff;
     }
 
     }
@@ -2614,8 +2627,8 @@ uint32_t ft_hfdata_ctrl_cycle_report(ft_info_t *ftinf)
     /* break pad value */
     if (ISBITSET(pInfo->bitmap_info, 2))
     {
-     //   buf[len++] = (int8_t)(((int)(dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_BRKPAD])->value))); 
-        tmp = ftinf->vehi.info[FT_VINF_BRKPAD] ? (dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_BRKPAD])->value ? 0x01:0x00 ): 0xff;
+     //   buf[len++] = (int8_t)(((int)(dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_BRKPAD])))); 
+        tmp = ftinf->vehi.info[FT_VINF_BRKPAD] ? (dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_BRKPAD]) ? 0x01:0x00 ): 0xff;
         buf[len++] = tmp;
     }
     
@@ -2623,21 +2636,21 @@ uint32_t ft_hfdata_ctrl_cycle_report(ft_info_t *ftinf)
     /* vehicle state */
     if (ISBITSET(pInfo->bitmap_info, 5))
     {
-        tmp = dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_STATE])->value;
+        tmp = dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_STATE]);
         buf[len++] = ftinf->vehi.state_tbl[tmp] ? ftinf->vehi.state_tbl[tmp] : 0xff;
     }
 
     /* charge state */
     if (ISBITSET(pInfo->bitmap_info, 6))
     {
-        tmp = dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_CHARGE])->value;
+        tmp = dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CHARGE]);
         buf[len++] = ftinf->vehi.charge_tbl[tmp] ? ftinf->vehi.charge_tbl[tmp] : 0xff;
     }
 
     /* vehicle type */
     if (ISBITSET(pInfo->bitmap_info, 7))
     {
-        tmp = dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_VEHIMODE])->value;
+        tmp = dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_VEHIMODE]);
         buf[len++] = ftinf->vehi.mode_tbl[tmp] ? ftinf->vehi.mode_tbl[tmp] : 0xff;
     }
 
@@ -2651,7 +2664,7 @@ uint32_t ft_hfdata_ctrl_cycle_report(ft_info_t *ftinf)
     if (ISBITSET(pbitmap_info1, 1))
     {
         tmp = ftinf->vehi.info[FT_VINF_VOLTAGE] ?
-            dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_VOLTAGE])->value * 10 : 0xffff;
+            dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_VOLTAGE]) * 10 : 0xffff;
         buf[len++] = tmp >> 8;
         buf[len++] = tmp;
     }
@@ -2660,7 +2673,7 @@ uint32_t ft_hfdata_ctrl_cycle_report(ft_info_t *ftinf)
     if (ISBITSET(pbitmap_info1, 2))
     {
         tmp = ftinf->vehi.info[FT_VINF_CURRENT] ?
-            dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_CURRENT])->value * 10 + 10000 : 0xffff;
+            dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CURRENT]) * 10 + 10000 : 0xffff;
         buf[len++] = tmp >> 8;
         buf[len++] = tmp;
     }
@@ -2669,14 +2682,14 @@ uint32_t ft_hfdata_ctrl_cycle_report(ft_info_t *ftinf)
     if (ISBITSET(pbitmap_info1, 3))
     {
         tmp = ftinf->vehi.info[FT_VINF_SOC] ?
-            dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_SOC])->value : 0xff;
+            dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_SOC]) : 0xff;
         buf[len++] = tmp;
     }
 
     /* DCDC state */
     if (ISBITSET(pbitmap_info1, 4))
     {
-        tmp = dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_DCDC])->value;
+        tmp = dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_DCDC]);
         buf[len++] = ftinf->vehi.dcdc_tbl[tmp] ? ftinf->vehi.dcdc_tbl[tmp] : 0xff;
     }
 
@@ -2684,7 +2697,7 @@ uint32_t ft_hfdata_ctrl_cycle_report(ft_info_t *ftinf)
     if (ISBITSET(pbitmap_info1, 5))
     {
         tmp = ftinf->vehi.info[FT_VINF_INSULAT] ?
-            MIN(dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_INSULAT])->value, 60000) : 0xffff;
+            MIN(dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_INSULAT]), 60000) : 0xffff;
         buf[len++] = tmp >> 8;
         buf[len++] = tmp;
     }
@@ -2712,21 +2725,21 @@ uint32_t ft_hfdata_ctrl_cycle_report(ft_info_t *ftinf)
     //安全带状态
     if (ISBITSET(pbitmap_info2, 3))
     {
-        tmp = ft_inf->vehi.info[FT_VINF_SEATBELT] ? dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_SEATBELT])->value : 0xff;
+        tmp = ft_inf->vehi.info[FT_VINF_SEATBELT] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_SEATBELT]) : 0xff;
         buf[len++] = tmp;
     }
     /* bit20*/
     //百公里电耗/巡航状态/剩余可行驶里程
     if (ISBITSET(pbitmap_info2, 4))
     {
-        tmp = ft_inf->aebs_dwarn[FT_DATA_ENERGY_PER_100KM] ? (dbc_get_signal_from_id(ft_inf->aebs_dwarn[FT_DATA_ENERGY_PER_100KM])->value * 10) : 0xffff;
+        tmp = ft_inf->aebs_dwarn[FT_DATA_ENERGY_PER_100KM] ? (dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_ENERGY_PER_100KM]) * 10) : 0xffff;
         buf[len++] = tmp >> 8;
         buf[len++] = tmp;
         
-        tmp = ft_inf->aebs_dwarn[FT_DATA_VBUS_VCU_ST_CRUISE] ? dbc_get_signal_from_id(ft_inf->aebs_dwarn[FT_DATA_VBUS_VCU_ST_CRUISE])->value : 0xff;
+        tmp = ft_inf->aebs_dwarn[FT_DATA_VBUS_VCU_ST_CRUISE] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_VBUS_VCU_ST_CRUISE]) : 0xff;
         buf[len++] = tmp;
         
-        tmp = ft_inf->aebs_dwarn[FT_DATA_REMAIN_RUN_MILA] ? dbc_get_signal_from_id(ft_inf->aebs_dwarn[FT_DATA_REMAIN_RUN_MILA])->value : 0xffff;
+        tmp = ft_inf->aebs_dwarn[FT_DATA_REMAIN_RUN_MILA] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_REMAIN_RUN_MILA]) : 0xffff;
         buf[len++] = tmp >> 8;
         buf[len++] = tmp;
     }
@@ -2735,21 +2748,21 @@ uint32_t ft_hfdata_ctrl_cycle_report(ft_info_t *ftinf)
     //充电线连接状态
     if (ISBITSET(pbitmap_info2, 5))
     {
-        tmp = ft_inf->aebs_dwarn[FT_DATA_VBUS_VCU_ST_CHARGERLINE] ? dbc_get_signal_from_id(ft_inf->aebs_dwarn[FT_DATA_VBUS_VCU_ST_CHARGERLINE])->value : 0xff;
+        tmp = ft_inf->aebs_dwarn[FT_DATA_VBUS_VCU_ST_CHARGERLINE] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_VBUS_VCU_ST_CHARGERLINE]) : 0xff;
         buf[len++] = tmp;
     }
 
     //动力电池系统最大可用能量
     if (ISBITSET(pbitmap_info2, 6))
     {
-        tmp = ft_inf->aebs_dwarn[FT_DATA_PB_MAX_AVAIL_ENERGY] ? (dbc_get_signal_from_id(ft_inf->aebs_dwarn[FT_DATA_PB_MAX_AVAIL_ENERGY])->value * 100): 0xffff;
+        tmp = ft_inf->aebs_dwarn[FT_DATA_PB_MAX_AVAIL_ENERGY] ? (dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_PB_MAX_AVAIL_ENERGY]) * 100): 0xffff;
         buf[len++] = tmp >> 8;
         buf[len++] = tmp;
     }
     //巡航目标车速
     if (ISBITSET(pbitmap_info2, 7))
     {
-        tmp = ft_inf->aebs_dwarn[FT_DATA_VBUS_VCU_CRUISESPEED] ? dbc_get_signal_from_id(ft_inf->aebs_dwarn[FT_DATA_VBUS_VCU_CRUISESPEED])->value : 0xff;
+        tmp = ft_inf->aebs_dwarn[FT_DATA_VBUS_VCU_CRUISESPEED] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_VBUS_VCU_CRUISESPEED]) : 0xff;
         buf[len++] = tmp;
     }
 
@@ -2757,16 +2770,16 @@ uint32_t ft_hfdata_ctrl_cycle_report(ft_info_t *ftinf)
     //制冷请求/制热请求
     if (ISBITSET(pbitmap_info3, 0))
     {
-        tmp = ft_inf->vehi.info[FT_VINF_ECC_COMP_REQ] ? dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_ECC_COMP_REQ])->value : 0xff;
+        tmp = ft_inf->vehi.info[FT_VINF_ECC_COMP_REQ] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ECC_COMP_REQ]) : 0xff;
         buf[len++] = tmp;
-        tmp = ft_inf->vehi.info[FT_VINF_VECC_WPTC_REQ] ? dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_VECC_WPTC_REQ])->value : 0xff;
+        tmp = ft_inf->vehi.info[FT_VINF_VECC_WPTC_REQ] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_VECC_WPTC_REQ]) : 0xff;
         buf[len++] = tmp;
     }
 
     //电池累积充电电量
     if (ISBITSET(pbitmap_info3, 1))
     {
-        tmp = ft_inf->vehi.info[FT_VINF_BMS_TOTAL_CHG_PWR] ? (dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_BMS_TOTAL_CHG_PWR])->value /10) : 0xffffff;
+        tmp = ft_inf->vehi.info[FT_VINF_BMS_TOTAL_CHG_PWR] ? (dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BMS_TOTAL_CHG_PWR]) /10) : 0xffffff;
         buf[len++] = tmp >> 24;
         buf[len++] = tmp >> 16;
         buf[len++] = tmp >> 8;
@@ -2775,7 +2788,7 @@ uint32_t ft_hfdata_ctrl_cycle_report(ft_info_t *ftinf)
     //电池累积放电电量
     if (ISBITSET(pbitmap_info3, 2))
     {
-        tmp = ft_inf->vehi.info[FT_VINF_BMS_TOTAL_DISCHG_PWR] ? (dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_BMS_TOTAL_DISCHG_PWR])->value /10) : 0xfffff;
+        tmp = ft_inf->vehi.info[FT_VINF_BMS_TOTAL_DISCHG_PWR] ? (dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BMS_TOTAL_DISCHG_PWR]) /10) : 0xfffff;
         buf[len++] = tmp >> 24;
         buf[len++] = tmp >> 16;
         buf[len++] = tmp >> 8;
@@ -2784,7 +2797,7 @@ uint32_t ft_hfdata_ctrl_cycle_report(ft_info_t *ftinf)
     //瞬时电耗
     if (ISBITSET(pbitmap_info3, 3))
     {
-        tmp = ft_inf->vehi.info[FT_VINF_VCU_INSTANT_CONSUMED_POWER] ? (dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_VCU_INSTANT_CONSUMED_POWER])->value *10 + 3000) : 0xffff;
+        tmp = ft_inf->vehi.info[FT_VINF_VCU_INSTANT_CONSUMED_POWER] ? (dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_VCU_INSTANT_CONSUMED_POWER]) *10 + 3000) : 0xffff;
         buf[len++] = tmp >> 8;
         buf[len++] = tmp;
     }
@@ -2792,83 +2805,83 @@ uint32_t ft_hfdata_ctrl_cycle_report(ft_info_t *ftinf)
     //动力电池健康状态/已充电能量(单次)
     if (ISBITSET(pbitmap_info3, 4))
     {
-        tmp = ft_inf->aebs_dwarn[FT_DATA_PWR_BAT_HEALTH_STATE] ? dbc_get_signal_from_id(ft_inf->aebs_dwarn[FT_DATA_PWR_BAT_HEALTH_STATE])->value : 0xff;
+        tmp = ft_inf->aebs_dwarn[FT_DATA_PWR_BAT_HEALTH_STATE] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_PWR_BAT_HEALTH_STATE]) : 0xff;
         buf[len++] = tmp;
 
-        tmp = ft_inf->aebs_dwarn[FT_DATA_BMS_SINGLE_CHE_PWD] ? (dbc_get_signal_from_id(ft_inf->aebs_dwarn[FT_DATA_BMS_SINGLE_CHE_PWD])->value *10) : 0xffff;
+        tmp = ft_inf->aebs_dwarn[FT_DATA_BMS_SINGLE_CHE_PWD] ? (dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_BMS_SINGLE_CHE_PWD]) *10) : 0xffff;
         buf[len++] = tmp >> 8;
         buf[len++] = tmp;
     }
 
     //故障类
     //高压互锁状态报警1_WG7310
-    tmp =ft_inf->warn[3][FT_WINF_HIGHVLTLOCK] ? dbc_get_signal_from_id(ft_inf->warn[3][FT_WINF_HIGHVLTLOCK])->value : 0xff;	
+    tmp =ft_inf->warn[3][FT_WINF_HIGHVLTLOCK] ? dbc_get_signal_curr_value(ft_inf->warn[3][FT_WINF_HIGHVLTLOCK]) : 0xff;	
     buf[len++] = tmp;
 
     //DC温度报警_WG700C
-    tmp =ft_inf->warn[0][FT_WINF_DCDCTEMP] ? dbc_get_signal_from_id(ft_inf->warn[0][FT_WINF_DCDCTEMP])->value : 0xff;	
+    tmp =ft_inf->warn[0][FT_WINF_DCDCTEMP] ? dbc_get_signal_curr_value(ft_inf->warn[0][FT_WINF_DCDCTEMP]) : 0xff;	
     buf[len++] = tmp;
 
     //DC-DC状态报警_WG710E
-    tmp =ft_inf->warn[1][FT_WINF_DCDCSTATUS] ? dbc_get_signal_from_id(ft_inf->warn[1][FT_WINF_DCDCSTATUS])->value : 0xff;	
+    tmp =ft_inf->warn[1][FT_WINF_DCDCSTATUS] ? dbc_get_signal_curr_value(ft_inf->warn[1][FT_WINF_DCDCSTATUS]) : 0xff;	
     buf[len++] = tmp;
 
     //驱动电机温度报警_WG7111
-    tmp =ft_inf->warn[1][FT_WINF_MOTORTMEP] ? dbc_get_signal_from_id(ft_inf->warn[1][FT_WINF_MOTORTMEP])->value : 0xff;	
+    tmp =ft_inf->warn[1][FT_WINF_MOTORTMEP] ? dbc_get_signal_curr_value(ft_inf->warn[1][FT_WINF_MOTORTMEP]) : 0xff;	
     buf[len++] = tmp;
 
     //bit33
     //SOC过高报警_WG7007
-    tmp =ft_inf->warn[0][FT_WINF_SOCHIGH] ? dbc_get_signal_from_id(ft_inf->warn[0][FT_WINF_SOCHIGH])->value : 0xff;	
+    tmp =ft_inf->warn[0][FT_WINF_SOCHIGH] ? dbc_get_signal_curr_value(ft_inf->warn[0][FT_WINF_SOCHIGH]) : 0xff;	
     buf[len++] = tmp;
 
     //SOC跳变报警_WG7008
-    tmp =ft_inf->warn[0][FT_WINF_SOCJUMP] ? dbc_get_signal_from_id(ft_inf->warn[0][FT_WINF_SOCJUMP])->value : 0xff;	
+    tmp =ft_inf->warn[0][FT_WINF_SOCJUMP] ? dbc_get_signal_curr_value(ft_inf->warn[0][FT_WINF_SOCJUMP]) : 0xff;	
     buf[len++] = tmp;
 
     //可充电储能系统不匹配报警_WG7109
-    tmp =ft_inf->warn[1][FT_WINF_BATTMISMATCH] ? dbc_get_signal_from_id(ft_inf->warn[1][FT_WINF_BATTMISMATCH])->value : 0xff;	
+    tmp =ft_inf->warn[1][FT_WINF_BATTMISMATCH] ? dbc_get_signal_curr_value(ft_inf->warn[1][FT_WINF_BATTMISMATCH]) : 0xff;	
     buf[len++] = tmp;
 
     //车载储能装置类型过充_WG7012
-    tmp =ft_inf->warn[0][FT_WINF_BATTOVERCHARGE] ? dbc_get_signal_from_id(ft_inf->warn[0][FT_WINF_BATTOVERCHARGE])->value : 0xff;	
+    tmp =ft_inf->warn[0][FT_WINF_BATTOVERCHARGE] ? dbc_get_signal_curr_value(ft_inf->warn[0][FT_WINF_BATTOVERCHARGE]) : 0xff;	
     buf[len++] = tmp;
 
     //单体电池过压报警_WG7205
-    tmp =ft_inf->warn[2][FT_WINF_BATTSIGOVERVLT] ? dbc_get_signal_from_id(ft_inf->warn[2][FT_WINF_BATTSIGOVERVLT])->value : 0xff;	
+    tmp =ft_inf->warn[2][FT_WINF_BATTSIGOVERVLT] ? dbc_get_signal_curr_value(ft_inf->warn[2][FT_WINF_BATTSIGOVERVLT]) : 0xff;	
     buf[len++] = tmp;
 
     //单体电池欠压报警_WG7206
-    tmp =ft_inf->warn[2][FT_WINF_BATTSIGUNDERVLT] ? dbc_get_signal_from_id(ft_inf->warn[2][FT_WINF_BATTSIGUNDERVLT])->value : 0xff;	
+    tmp =ft_inf->warn[2][FT_WINF_BATTSIGUNDERVLT] ? dbc_get_signal_curr_value(ft_inf->warn[2][FT_WINF_BATTSIGUNDERVLT]) : 0xff;	
     buf[len++] = tmp;
 
     //电池单体一致性差报警_WG710A
-    tmp =ft_inf->warn[1][FT_WINF_BATTSIGDIFF] ? dbc_get_signal_from_id(ft_inf->warn[1][FT_WINF_BATTSIGDIFF])->value : 0xff;	
+    tmp =ft_inf->warn[1][FT_WINF_BATTSIGDIFF] ? dbc_get_signal_curr_value(ft_inf->warn[1][FT_WINF_BATTSIGDIFF]) : 0xff;	
     buf[len++] = tmp;
 
     //车载储能装置类型过压报警_WG7202
-    tmp =ft_inf->warn[2][FT_WINF_BATTOVERVLT] ? dbc_get_signal_from_id(ft_inf->warn[2][FT_WINF_BATTOVERVLT])->value : 0xff;	
+    tmp =ft_inf->warn[2][FT_WINF_BATTOVERVLT] ? dbc_get_signal_curr_value(ft_inf->warn[2][FT_WINF_BATTOVERVLT]) : 0xff;	
     buf[len++] = tmp;
 
     //车载储能装置类型欠压报警_WG7203
-    tmp =ft_inf->warn[2][FT_WINF_BATTUNDERVLT] ? dbc_get_signal_from_id(ft_inf->warn[2][FT_WINF_BATTUNDERVLT])->value : 0xff;	
+    tmp =ft_inf->warn[2][FT_WINF_BATTUNDERVLT] ? dbc_get_signal_curr_value(ft_inf->warn[2][FT_WINF_BATTUNDERVLT]) : 0xff;	
     buf[len++] = tmp;
 
 
     //电池高温报警_WG7201
-    tmp =ft_inf->warn[2][FT_WINF_BATTTEMPHIGH] ? dbc_get_signal_from_id(ft_inf->warn[2][FT_WINF_BATTTEMPHIGH])->value : 0xff;	
+    tmp =ft_inf->warn[2][FT_WINF_BATTTEMPHIGH] ? dbc_get_signal_curr_value(ft_inf->warn[2][FT_WINF_BATTTEMPHIGH]) : 0xff;	
     buf[len++] = tmp;
 
     //温度差异报警_WG7200
-    tmp =ft_inf->warn[2][FT_WINF_BATTTEMPDIFF] ? dbc_get_signal_from_id(ft_inf->warn[2][FT_WINF_BATTTEMPDIFF])->value : 0xff;	
+    tmp =ft_inf->warn[2][FT_WINF_BATTTEMPDIFF] ? dbc_get_signal_curr_value(ft_inf->warn[2][FT_WINF_BATTTEMPDIFF]) : 0xff;	
     buf[len++] = tmp;
 
     //SOC低报警_WG7004
-    tmp =ft_inf->warn[0][FT_WINF_SOCLOW] ? dbc_get_signal_from_id(ft_inf->warn[0][FT_WINF_SOCLOW])->value : 0xff;	
+    tmp =ft_inf->warn[0][FT_WINF_SOCLOW] ? dbc_get_signal_curr_value(ft_inf->warn[0][FT_WINF_SOCLOW]) : 0xff;	
     buf[len++] = tmp;
 
     //绝缘报警_WG720B
-    tmp =ft_inf->warn[2][FT_WINF_INSULATION] ? dbc_get_signal_from_id(ft_inf->warn[2][FT_WINF_INSULATION])->value : 0xff;	
+    tmp =ft_inf->warn[2][FT_WINF_INSULATION] ? dbc_get_signal_curr_value(ft_inf->warn[2][FT_WINF_INSULATION]) : 0xff;	
     buf[len++] = tmp;
 
     ft_hfdata_do_send( FT_EXTEND_UP ,(unsigned char*)buf , len, FT_CANDATA_REPORT_MSGID , FT_EXTEND_UP_COMMAND );
@@ -2904,8 +2917,8 @@ static uint32_t ft_data_fuelcell_data(ft_info_t *ftinf, uint8_t *buf)
         {
             tmp = ftinf->fuelcell.info[FT_FCINF_STACKTEMP] ? 
             ((ft_fuelcell_get_dbc_data_tm_diff(ftinf->fuelcell.info[FT_FCINF_STACKTEMP], FT_FUELCELL_TMOUT) == 0xfffffffe) ? \
-            0 : (dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_STACKTEMP])->value  == 0xfffffffe ? \
-            0xfe : dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_STACKTEMP])->value + 40)) : 0xff;
+            0 : (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_STACKTEMP])  == 0xfffffffe ? \
+            0xfe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_STACKTEMP]) + 40)) : 0xff;
             buf[len++] = tmp;
             last_a = tmp;
         }
@@ -2924,8 +2937,8 @@ static uint32_t ft_data_fuelcell_data(ft_info_t *ftinf, uint8_t *buf)
         {
             tmp = ftinf->fuelcell.info[FT_FCINF_AIRVOL] ? 
             ((ft_fuelcell_get_dbc_data_tm_diff(ftinf->fuelcell.info[FT_FCINF_AIRVOL], FT_FUELCELL_TMOUT) == 0xfffffffe) ? \
-            0 : (dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_AIRVOL])->value  == 0xfffffffe ? \
-            0xfffe : dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_AIRVOL])->value * 10)) : 0xffff;
+            0 : (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_AIRVOL])  == 0xfffffffe ? \
+            0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_AIRVOL]) * 10)) : 0xffff;
             buf[len++] = tmp >> 8;
             buf[len++] = tmp;
             last_b = tmp;
@@ -2946,8 +2959,8 @@ static uint32_t ft_data_fuelcell_data(ft_info_t *ftinf, uint8_t *buf)
         {
             tmp = ftinf->fuelcell.info[FT_FCINF_AIRCUR] ? 
             ((ft_fuelcell_get_dbc_data_tm_diff(ftinf->fuelcell.info[FT_FCINF_AIRCUR], FT_FUELCELL_TMOUT) == 0xfffffffe) ? \
-            10000 : (dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_AIRCUR])->value  == 0xfffffffe ? \
-            0xfffe : dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_AIRCUR])->value * 10 + 10000)) : 0xffff;
+            10000 : (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_AIRCUR])  == 0xfffffffe ? \
+            0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_AIRCUR]) * 10 + 10000)) : 0xffff;
             buf[len++] = tmp >> 8;
             buf[len++] = tmp;
             last_c = tmp;
@@ -2968,8 +2981,8 @@ static uint32_t ft_data_fuelcell_data(ft_info_t *ftinf, uint8_t *buf)
         {
             tmp = ftinf->fuelcell.info[FT_FCINF_HCPVOL] ? 
             ((ft_fuelcell_get_dbc_data_tm_diff(ftinf->fuelcell.info[FT_FCINF_HCPVOL], FT_FUELCELL_TMOUT) == 0xfffffffe) ? \
-            0 : (dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_HCPVOL])->value  == 0xfffffffe ? \
-            0xfffe : dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_HCPVOL])->value * 10)) : 0xffff;
+            0 : (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HCPVOL])  == 0xfffffffe ? \
+            0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HCPVOL]) * 10)) : 0xffff;
             buf[len++] = tmp >> 8;
             buf[len++] = tmp;
             last_d = tmp;
@@ -2990,8 +3003,8 @@ static uint32_t ft_data_fuelcell_data(ft_info_t *ftinf, uint8_t *buf)
         {
             tmp = ftinf->fuelcell.info[FT_FCINF_HCPCUR] ? 
             ((ft_fuelcell_get_dbc_data_tm_diff(ftinf->fuelcell.info[FT_FCINF_HCPCUR], FT_FUELCELL_TMOUT) == 0xfffffffe) ? \
-            10000 : (dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_HCPCUR])->value  == 0xfffffffe ? \
-            0xfffe : dbc_get_signal_from_id(ftinf->fuelcell.info[FT_FCINF_HCPCUR])->value * 10 + 10000)) : 0xffff;
+            10000 : (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HCPCUR])  == 0xfffffffe ? \
+            0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HCPCUR]) * 10 + 10000)) : 0xffff;
             buf[len++] = tmp >> 8;
             buf[len++] = tmp;
             last_e = tmp;
@@ -3014,7 +3027,9 @@ uint32_t ft_data_gps_signal_strength( uint8_t *buf )
 {
     uint32_t len = 0;
     buf[len++] = FT_DATA_GNSS_SIGN_STR;
+#ifdef FUNC_CAR_38
     len += gps_pack_signal_strength_data( buf+1 );
+#endif
     return len;
 }
 
@@ -3886,6 +3901,7 @@ static void ft_adapt_timeout_check(void)
 
 static void ft_shell_adapt_show(int argc, const char **argv)
 {
+#ifdef FUNC_CAR_38
     int i;
     RTCTIME *time;
     dbc_lock();
@@ -3914,6 +3930,7 @@ static void ft_shell_adapt_show(int argc, const char **argv)
         foton_dynainfo_dumpall(ft_inf);
     }
     dbc_unlock();
+#endif
 }
 
 static int ft_data_dbc_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
@@ -3967,7 +3984,9 @@ static int ft_data_dbc_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
                 {
                     if (ft_inf->warn[2][i] != 0)
                     {
+                        #ifdef FUNC_CAR_38_DBC
                         dbc_set_signal_flag(ft_inf->warn[2][i], ft_warnflag);
+                        #endif
                     }
                 }
 
@@ -3977,7 +3996,9 @@ static int ft_data_dbc_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
                     {
                         if (ft_inf->warn_custom[subsys * 3 + 2][i] != 0)
                         {
+                            #ifdef FUNC_CAR_38_DBC
                             dbc_set_signal_flag(ft_inf->warn_custom[subsys * 3 + 2][i], ft_warnflag);
+                            #endif
                         }
                     }
                 }
@@ -3987,7 +4008,9 @@ static int ft_data_dbc_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
                     if (ft_inf->trigger_info[i] != 0)
                     {
                         ////根据给定的信号ID，将指定信号的标志位设置为1
+                        #ifdef FUNC_CAR_38_DBC
                         dbc_set_signal_flag(ft_inf->trigger_info[i], ft_triggerflag);
+                        #endif
                     }
                 }
 
@@ -4012,7 +4035,7 @@ static int ft_data_dbc_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
                 }
 
                 ERR_UNLOCK();
-                #ifdef FUNC_CAR_38
+                #ifdef FUNC_CAR_38_DBC
                 /* tag charge signal */
                 dbc_set_signal_flag(ft_inf->vehi.info[FT_VINF_CHARGE], FIXED_CHG_BIT_MASK);
                 log_o(LOG_FOTON, "[chgsig] set bit for chg signal");
@@ -4116,6 +4139,207 @@ void ft_reset_chg_confirmed_state(void)
     stableChgState = 0;
 }
 
+static int L5_cancat;
+static void ft_data_periodic(ft_info_t *ftinf, int intv, uint32_t uptime);
+static int ft_get_dbc_data_tm_diff(int id);
+
+static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
+{
+    static ft_info_t *ft_rld = NULL;
+    int ret = 0;
+    int i;
+
+    switch (event)
+    {
+        case DBC_EVENT_RELOAD:
+            {
+                ft_info_t *next;
+                
+                ft_rld = ft_inf == NULL ? ft_infmem : ft_inf->next;
+                next = ft_rld->next;
+                memset(ft_rld, 0, sizeof(ft_info_t));
+                ft_rld->next = next;
+                ft_rld->vehi.vehi_type = FT_VEHITYPE_ELECT;
+
+                log_o(LOG_FOTON, " foton_dynainfo_reset (due to dbc reload)");
+                foton_dynainfo_reset();
+                break;
+            }
+
+        case DBC_EVENT_FINISHED:
+            if (ft_rld && arg1 == 0)
+            {
+                int subsys;
+                
+				for (i = 0; i < ft_rld->batt.cell_cnt && ft_rld->batt.cell[i]; i++);
+
+				if (i < ft_rld->batt.cell_cnt)
+				{
+					log_e(LOG_FOTON, "battery cell defined in dbc is not incorrect");
+					break;
+				}
+
+				for (i = 0; i < ft_rld->batt.temp_cnt && ft_rld->batt.temp[i]; i++);
+
+				if (i < ft_rld->batt.temp_cnt)
+				{
+					log_e(LOG_FOTON, "temperature defined in dbc is not incorrect");
+					break;
+				}
+				
+                ft_inf = ft_rld;
+                ft_adapt_init();
+
+                for (i = 0; i < FT_MAX_WARN_INFO; i++)
+                {
+                    if (ft_inf->warn[2][i] != 0)
+                    {
+                        dbc_set_signal_flag(ft_inf->warn[2][i], ft_warnflag);
+                    }
+                }
+
+                for(subsys = 0; subsys < 4; subsys++)
+                {
+                    for (i = 0; i < FT_CUSTOM_MAX_WARN_INFO; i++)
+                    {
+                        if (ft_inf->warn_custom[subsys * 3 + 2][i] != 0)
+                        {
+                            dbc_set_signal_flag(ft_inf->warn_custom[subsys * 3 + 2][i], ft_warnflag);
+                        }
+                    }
+                }
+
+                ERR_LOCK();
+
+                if (GROUP_SIZE(ft_inf) > 0)
+                {
+                    ft_errlst_head = &ft_errmem[0].link;
+                    list_init(ft_errlst_head);
+
+                    for (i = 1; i < GROUP_SIZE(ft_inf) * 30; i++)
+                    {
+                        ft_errmem[i].len  = 0;
+                        ft_errmem[i].type = FT_RPTTYPE_DELAY;
+                        ft_errmem[i].list = &ft_delay_lst;
+                        list_insert_before(ft_errlst_head, &ft_errmem[i].link);
+                    }
+                }
+                else
+                {
+                    ft_errlst_head = NULL;
+                }
+
+                ERR_UNLOCK();
+                //ft_data_clear_report();
+            }
+
+            ft_rld = NULL;
+            break;
+
+        case DBC_EVENT_DEFINE:
+            if (ft_rld)
+            {
+                ft_data_parse_define(ft_rld, (const char *)arg1);
+            }
+
+            break;
+
+        case DBC_EVENT_SURFIX:
+            if (ft_rld)
+            {
+                ret = ft_data_parse_surfix(ft_rld, (int)arg1, (const char *)arg2);
+            }
+
+            break;
+
+        case DBC_EVENT_UPDATE:
+            if (ft_inf &&
+                dbc_test_signal_flag((int)arg1, ft_warnflag, 0) &&
+                (dbc_get_signal_lastval((int)arg1) == 0 || dbc_get_signal_lastval((int)arg1) == 0xfffffffe) &&
+                dbc_get_signal_value((int)arg1) != 0 &&
+                dbc_get_signal_value((int)arg1) != 0xfffffffe)
+            {
+                log_e(LOG_FOTON, "warnning triggered (%d)(%lf)(%lf)", dbc_test_signal_flag((int)arg1, ft_warnflag, 0), dbc_get_signal_lastval((int)arg1), dbc_get_signal_value((int)arg1));
+                ft_inf->warntrig = 1;
+            }
+
+            ft_adapt_value_check((int)arg1);
+            break;
+
+        case DBC_EVENT_CANTAG:
+            {
+                static uint64_t s_time = 0;
+                uint64_t cur_time;
+                uint8_t  oneSec = 0;
+                int i;
+
+                cur_time = *((uint64_t *)arg1);
+                if (0 == s_time)
+                {
+                    s_time = cur_time;
+                    INFOR("s_time is 0,get uptime:%" PRIu64, s_time);
+                }
+                // INFOR("canact:%u,g6_inf:%p,current_time:%llu,s_time:%llu!",canact,g6_inf,current_time,s_time);
+                if (L5_cancat && ft_inf && ((cur_time - s_time) >= 1000)) //1S
+                {
+                    s_time = cur_time;
+                    oneSec = 1;
+
+                    #if 0
+                    /* save data */
+                    if( g6_data_get_engspeed(g6_inf) )
+                    {
+                        DEBUG("begin pack g6 data!");
+                        g6_data_periodic(g6_inf, g6_datintv, s_time);
+                    }
+                    g6_active_get_engspeed(g6_inf);
+                    #endif
+                }
+                
+                if (ft_inf && oneSec)
+                {
+                	uint8_t onvalue; 
+					unsigned int len = 1;
+
+				    st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
+                    //ERROR(" uptime:%llu, on:%u ", s_time, onvalue);
+                    
+					if((((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE]))
+                        && (0 < dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE])))
+                        || onvalue ) && L5_cancat)
+					{
+						ft_is_allow_login = 1;
+						ft_allow_sleep = 0;
+						ft_data_periodic(ft_inf, ft_datintv, s_time);
+					}
+					else
+					{
+						ft_is_allow_login = 0;
+						if((i = can_sample_send_st()) != 0)
+                        {
+                            cb_foton_lock(i-1);
+                            if(can_sample_try_lock(i-1) == 0)
+                            {
+                                can_sample_task[i-1].send_flag = 1;
+                                can_sample_unlock(i-1);
+                            }
+                            cb_foton_unlock(i-1);
+                        }
+                        ft_set_odo_flag(0);
+					}
+                }
+            }
+            break;
+            
+        default:
+            break;
+    }
+
+    return ret | CFG_DBC_MSG_USE_FLAG;
+}
+DECLARE_DBCCB(ft_data_dbc_cb);
+
+
 static void ft_data_periodic(ft_info_t *ftinf, int intv, uint32_t uptime)
 {
     int period;
@@ -4190,7 +4414,7 @@ static int ft_get_dbc_data_tm_diff(int id)
     {
         return 1;
     }
-    else if((tm_get_time() - dbc_get_signal_from_id(id)->last_uptime) > FT_CANDAT_TMOUT)
+    else if((tm_get_time() - dbc_get_signal_last_uptime(id)) > FT_CANDAT_TMOUT)
     {
         return 1;
     }
@@ -4207,7 +4431,7 @@ int ft_get_chg_state(void)
 
     if(0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE]))
     {
-        if(0 < dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_CHARGE])->value)
+        if(0 < dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE]))
         {
             return 1;
         }
@@ -4215,10 +4439,14 @@ int ft_get_chg_state(void)
     return 0;
 }
 
+
+
+
 extern ft_stat_t state;
 extern int ft_charge_info_collect_report(ft_stat_t *state);
 extern int ft_total_elec_offset_std( ft_info_t *ftinf , unsigned int elec);
 
+#ifdef FUNC_CAR_38
 static int ft_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 {
     static int canact = 0;
@@ -4352,7 +4580,7 @@ static int ft_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
                             ft_set_sms_allow_login(0);
                         }
 						if((((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE]))
-                            && (0 < dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_CHARGE])->value))
+                            && (0 < dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE])))
                             || onvalue || get_allow_logout())&& canact )
 						{
 							ft_is_allow_login = 1;
@@ -4525,11 +4753,227 @@ static int ft_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 
     return 0;
 }
+#else
+static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
+{
+    switch (event)
+    {
+        case CANEV_ACTIVE:
+            L5_cancat = 1;
+            
+            {
+                TCOM_MSG_HEADER msg;
 
-#include "foton_disp.h"
+                msg.sender   = MPU_MID_FOTON;
+                msg.receiver = MPU_MID_FOTON;
+                msg.msglen   = 0;
+                msg.msgid    = FT_MSG_CANON;
+                tcom_send_msg(&msg, NULL);
+
+                {
+                    TCOM_MSG_HEADER msg;
+                    int network = 1;
+
+                    msg.msgid    = FT_MSG_NETWORK;
+                    msg.sender   = MPU_MID_FOTON;
+                    msg.receiver = MPU_MID_FOTON;
+                    msg.msglen   = sizeof(network);
+
+                    /*return*/ tcom_send_msg(&msg, &network);
+                    
+                    ERROR(" L5 cell network state:%u", network);
+                    break;
+                }
+            }
+            break;
+
+        case CANEV_DEACTIVE:
+            L5_cancat = 0;
+			//ft_is_allow_login = 0;
+            ft_data_clear_error();
+
+            {
+                TCOM_MSG_HEADER msg;
+
+                msg.sender   = MPU_MID_FOTON;
+                msg.receiver = MPU_MID_FOTON;
+                msg.msglen   = 0;
+                msg.msgid    = FT_MSG_CANOFF;
+                tcom_send_msg(&msg, NULL);
+            }
+            break;
+        case CANEV_TAG:
+            {
+                //CAN_MSG tagMsg;
+                uint64_t cur_time;
+
+                cur_time = *((uint64_t *)arg1);
+                cantag_times = cur_time;
+            }
+            break;
+            
+        case CANEV_DATA:
+            {
+ #if 0
+                static int counter = 0;
+                int i;
+                CAN_MSG *msg = (CAN_MSG *)arg1;
+
+                while ( ft_inf && arg2--)
+                {
+#if defined(FOTON_ZONED_DATA) || defined(FOTON_FULLDATA_ACQ)
+                    if(msg->msgid == 0x18FF12EF && msg->port == 1){
+                        //printf("(%u,%02x,%02x)\n", msg->uptime, msg->Data[1], msg->Data[7]);
+                    }
+
+                    if (msg->type == 'T'){
+                        g_uptime = msg->uptime;
+#ifdef FOTON_ZONED_DATA
+                        zd_state_shift();
+#endif
+                    }
+#endif
+
+#ifdef FOTON_FULLDATA_ACQ
+                    if (msg->type == 'T' || msg->type == 'C' || msg->type == 'O'){
+                        if(fda_candata_stoplogic(msg, sizeof(CAN_MSG)) == RET_ACCEPT){
+                            fda_candata_inject(msg, sizeof(CAN_MSG));
+                        }
+                    }
+#endif
+
+                    if (msg->type == 'T' && ++counter == 100)
+                    {
+                    	uint8_t onvalue; 
+						unsigned int len = 1;
+                        counter = 0;
+
+					    st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
+
+						if(onvalue)
+						{
+                            foton_dynainfo_switchON();
+                            foton_dynainfo_chk(ft_inf);
+						}
+						else
+						{
+						    foton_dynainfo_switchOFF();
+                            if(foton_dynainfo_determined() <= 0)
+                            {
+                                if(foton_dynainfo_getSwitch())
+                                    log_o(LOG_FOTON, " foton_dynainfo_reset (due to not finish)");
+                                
+                                foton_dynainfo_reset();
+                            }
+						}
+
+						if((((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE]))
+                            && (0 < dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE])))
+                            || onvalue )&& L5_cancat )
+						{
+							ft_is_allow_login = 1;
+							ft_allow_sleep = 0;
+							ft_data_periodic(ft_inf, ft_datintv, msg->uptime);
+						}
+						else
+						{
+							ft_is_allow_login = 0;
+							//continue;
+//							log_e(LOG_FOTON, "aaa");
+							if((i = can_sample_send_st()) != 0)
+                            {
+                                cb_foton_lock(i-1);
+                                if(can_sample_try_lock(i-1) == 0)
+                                {
+                                    can_sample_task[i-1].send_flag = 1;
+                                    can_sample_unlock(i-1);
+                                }
+                                cb_foton_unlock(i-1);
+                            }
+                            ft_set_odo_flag(0);
+//                          log_e(LOG_FOTON, "aaa try lock %d",i-1);
+						}
+						
+                        
+                    }
+                    else
+                    {
+                        if((msg->type == 'C') && (msg->port == 1))
+                        {
+                        	for(i = 0;i < FT_CAN_WHITELIST_NUM; i++ )
+                        	{
+                        		if(msg->MsgID == canid_whitelist[i])
+                        		{
+                        			can_sample_run(msg);
+									break;
+                        		}
+                        	}   
+                        }
+                        if (msg->type == 'C')
+                        {
+                            #if 0
+                            if (msg->MsgID == 0x213) //0x18FFDF17
+                            {
+                                uint8_t charge_flag = 0;
+                                extern unsigned char g_remote_diag_charge_flag;
+                                charge_flag = (msg->Data[7] & 0xC0) >> 6;
+                                if ((1 == charge_flag) || (3 == charge_flag))
+                                {
+                                    if (g_remote_diag_charge_flag != 1)
+                                    {
+                                        g_remote_diag_charge_flag = 1;
+                                    }
+                                }
+                                else
+                                {
+                                    if (g_remote_diag_charge_flag != 0)
+                                    {
+                                        g_remote_diag_charge_flag = 0;
+                                    }
+                                }
+                            }
+                            #endif
+                            
+                            //add for ft_battcode
+                            ft_set_battcode(msg);
+                        }
+                        if((msg->type == 'C') && (msg->port == 2))
+                        {
+                            if(msg->msgid == 0x18FEC1EE || msg->MsgID == 0x431\
+                                  || msg->MsgID == 0x470 || msg->MsgID == 0x331)
+                            {
+                                uint8_t onvalue;
+                                unsigned int len = 1;
+                                st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
+                                if(onvalue)
+                                {
+                                    ft_set_odo_flag(1);
+                                }
+                            }
+                        }
+
+                    }
+
+                    msg++;
+                }
+#endif
+                break;
+            }
+
+        default:
+            break;
+    }
+
+    return;
+}
+DECLARE_CANCB(ft_data_can_cb);
+#endif //end of FUNC_CAR_38
+
+
 
 static int ft_shell_dumpgb(int argc, const char **argv)
 {
+#ifdef FUNC_CAR_38
     dbc_lock();
 
     if (ft_inf == NULL)
@@ -4577,11 +5021,13 @@ static int ft_shell_dumpgb(int argc, const char **argv)
     }
 
     dbc_unlock();
+#endif
     return 0;
 }
 
 static int ft_shell_dumpgbcustom(int argc, const char **argv)
 {
+#ifdef FUNC_CAR_38
     dbc_lock();
 
     if (ft_inf == NULL)
@@ -4595,6 +5041,7 @@ static int ft_shell_dumpgbcustom(int argc, const char **argv)
     }
 
     dbc_unlock();
+#endif
     return 0;
 }
 
@@ -4638,6 +5085,7 @@ static int ft_shell_sms_send(int argc, const char **argv)
 
 static int ft_shell_testwarning(int argc, const const char **argv)
 {
+#ifdef FUNC_CAR_38
     int on;
 
     if (argc != 1 || sscanf(argv[0], "%d", &on) != 1)
@@ -4659,6 +5107,7 @@ static int ft_shell_testwarning(int argc, const const char **argv)
     }
 
     dbc_unlock();
+#endif
     return 0;
 }
 
@@ -4717,9 +5166,11 @@ int ft_data_init(INIT_PHASE phase)
                 }
 
                 ft_warnflag = dbc_request_flag();
-                ft_triggerflag  = dbc_request_flag(); //ÿ�ε����ṩһ��Ψһ�ı�־λ��ͨ����dbc_usrflags�е�ĳһλ����Ϊ1����ʾ�ñ�־λ�ѱ�ʹ��
+                ft_triggerflag  = dbc_request_flag(); 
+            #ifdef FUNC_CAR_38
                 ret |= dbc_register_callback(ft_data_dbc_cb);
                 ret |= can_register_callback(ft_data_can_cb);
+            #endif
                 ret |= shell_cmd_register("ftdump", ft_shell_dumpgb, "show FOTON signals information");
                 ret |= shell_cmd_register("ftdumpcustom", ft_shell_dumpgbcustom, "show FOTON custom fault");
                 ret |= shell_cmd_register("ftsetintv", ft_shell_setintv, "set FOTON report period");
@@ -5013,7 +5464,7 @@ int ft_check_vinf_charge_status()
     }
     if( 0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE]))
     {
-        return dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_CHARGE])->value;
+        return dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE]);
     }
     else
     {
@@ -5133,9 +5584,9 @@ int Inst_lcctrl_check_data_freq()
 
     if( !car_type )//other
     {
-        if( (tm_get_time() - dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_RIGHT_LIGHT_STATE])->last_uptime) <= 1000 )
+        if( (tm_get_time() - dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_RIGHT_LIGHT_STATE])) <= 1000 )
         {
-            hazrad = (int)dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_CAUTION_LIGHT_STATE])->value;
+            hazrad = (int)dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CAUTION_LIGHT_STATE]);
             
             if( lcctrl_freq_get_last(INST_LCCTRL_HAZARD_LAMP) != 0xFF )
             {
@@ -5148,10 +5599,10 @@ int Inst_lcctrl_check_data_freq()
         }
     }
 
-    if( (tm_get_time() - dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_RIGHT_LIGHT_STATE])->last_uptime) <= 1000 )
+    if( (tm_get_time() - dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_RIGHT_LIGHT_STATE])) <= 1000 )
     {
-        light_r = (int)dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_RIGHT_LIGHT_STATE])->value;
-        light_l = (int)dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_LEFT_LIGHT_STATE])->value;
+        light_r = (int)dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_RIGHT_LIGHT_STATE]);
+        light_l = (int)dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LEFT_LIGHT_STATE]);
 
         if( lcctrl_freq_get_last(INST_LCCTRL_LEFT_LAMP) != 0xFF && lcctrl_freq_get_last( INST_LCCTRL_RIGHT_LAMP) != 0xFF)
         {
@@ -5249,8 +5700,8 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
                 signal value meaning
                 0x0:off;0x1:lock;0x2:unlock;0x3:not used
             */
-            if((tm_get_time() - dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_DRIVER_DOOR_LOCK_STATE])->last_uptime <= 500) \
-            && ((int)(dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_DRIVER_DOOR_LOCK_STATE])->value == lock_vehi_result)))
+            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_DRIVER_DOOR_LOCK_STATE]) <= 500) \
+            && ((int)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_DRIVER_DOOR_LOCK_STATE]) == lock_vehi_result)))
             {
                 return CHECK_OK;
             }
@@ -5263,7 +5714,7 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
         case CTRL_DANGER_OPEN:
             if( car_type )  //M4
             {
-                if( (tm_get_time() - dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_RIGHT_LIGHT_STATE])->last_uptime) <= 500 )
+                if( (tm_get_time() - dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_RIGHT_LIGHT_STATE])) <= 500 )
                 {
                     if( lcctrl_freq_get_cmd_rlt() == CHECK_OK)
                     {
@@ -5281,7 +5732,7 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
             }
             else// other
             {
-                if( (tm_get_time() - dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_CAUTION_LIGHT_STATE])->last_uptime) <= 500 )
+                if( (tm_get_time() - dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_CAUTION_LIGHT_STATE])) <= 500 )
                 {
                     if( lcctrl_freq_get_cmd_rlt() == CHECK_OK )
                     {
@@ -5299,7 +5750,7 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
             }
             break;
         case CTRL_SEEK_VEHI:
-            if( (tm_get_time() - dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_RIGHT_LIGHT_STATE])->last_uptime) <= 500 )
+            if( (tm_get_time() - dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_RIGHT_LIGHT_STATE])) <= 500 )
             {
                 if( lcctrl_freq_get_cmd_rlt() == CHECK_OK)
                 {
@@ -5324,10 +5775,10 @@ int Inst_ft_check_lcctrl_resp_hande_result(double* result , unsigned int timeout
         log_e(LOG_FOTON , "index not included in the dbc" );
         return 0;
     }
-    unsigned int time_cha = tm_get_time() - (dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_BCM_HAND_RESP_RESULT])->last_uptime) ;
+    unsigned int time_cha = tm_get_time() - (dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_BCM_HAND_RESP_RESULT])) ;
     if( time_cha <= timeout )
     {
-        *result = (dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_BCM_HAND_RESP_RESULT])->value);
+        *result = (dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BCM_HAND_RESP_RESULT]));
         return 1;
     }
     
@@ -5343,10 +5794,10 @@ int Inst_ft_check_lcctrl_M_resp_hande_result(double* result, unsigned int timeou
         return 0;
     }
     //计算当前时间与ft_inf对应信号的上次更新时间的差值，是否超时
-    unsigned int time_cha = tm_get_time() - (dbc_get_signal_from_id(ft_inf->cold_info[FT_CTRL_PEPS_HAND_RESP_RESULT])->last_uptime);
+    unsigned int time_cha = tm_get_time() - (dbc_get_signal_last_uptime(ft_inf->cold_info[FT_CTRL_PEPS_HAND_RESP_RESULT]));
     if( time_cha <= timeout )
     {
-        *result = (dbc_get_signal_from_id(ft_inf->cold_info[FT_CTRL_PEPS_HAND_RESP_RESULT])->value);
+        *result = (dbc_get_signal_curr_value(ft_inf->cold_info[FT_CTRL_PEPS_HAND_RESP_RESULT]));
         log_o(LOG_FOTON , "peps hand resp result:%17.6lf",*result);
         return 1;
     }
@@ -5373,10 +5824,10 @@ int Inst_ft_check_remote_operating_local_ctrl_event(void)
                 return FT_CTRL_RESULT_EXE_FAIL;
             }
             
-            if(tm_get_time() - dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_DRVDOORST])->last_uptime <= 1000)
+            if(tm_get_time() - dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_DRVDOORST]) <= 1000)
             {
-                if( dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_DRVDOORST])->value == 1 || \
-                    dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_PASSDOORST])->value == 1 )
+                if( dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_DRVDOORST]) == 1 || \
+                    dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_PASSDOORST]) == 1 )
                 {
                     return FT_CTRL_RESULT_VEH_UNCRTL;
                 }
@@ -5394,16 +5845,16 @@ int Inst_ft_check_remote_operating_local_ctrl_event(void)
                 return FT_CTRL_RESULT_EXE_FAIL;
             }
             
-            if(tm_get_time() - dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_KEY_POSITION_STATE])->last_uptime <= 1000)
+            if(tm_get_time() - dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_KEY_POSITION_STATE]) <= 1000)
             {
-                if(dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_KEY_POSITION_STATE])->value > 0)
+                if(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_KEY_POSITION_STATE]) > 0)
                 {
                     return FT_CTRL_RESULT_VEH_UNCRTL;
                 }
-                if(dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_RIGHT_REAR_DOOR_STATE])->value == 1 || \
-                    dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_LEFT_REAR_DOOR_STATE])->value == 1 || \
-                    dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_RIGHT_FRONT_DOOR_STATE])->value == 1 || \
-                    dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_LEFT_FRONT_DOOR_STATE])->value == 1 )
+                if(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_RIGHT_REAR_DOOR_STATE]) == 1 || \
+                    dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LEFT_REAR_DOOR_STATE]) == 1 || \
+                    dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_RIGHT_FRONT_DOOR_STATE]) == 1 || \
+                    dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LEFT_FRONT_DOOR_STATE]) == 1 )
                 {
                     return FT_CTRL_RESULT_VEH_UNCRTL;
                 }
@@ -5423,16 +5874,16 @@ int Inst_ft_check_remote_operating_local_ctrl_event(void)
                 return FT_CTRL_RESULT_EXE_FAIL;
             }
             
-            if(tm_get_time() - dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_KEY_POSITION_STATE])->last_uptime <= 1000)
+            if(tm_get_time() - dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_KEY_POSITION_STATE]) <= 1000)
             {
-                if(dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_KEY_POSITION_STATE])->value > 0)
+                if(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_KEY_POSITION_STATE]) > 0)
                 {
                     return FT_CTRL_RESULT_VEH_UNCRTL;
                 }
-                if(dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_RIGHT_REAR_DOOR_STATE])->value == 1 || \
-                    dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_LEFT_REAR_DOOR_STATE])->value == 1 || \
-                    dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_DRVDOORST])->value == 1 || \
-                    dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_PASSDOORST])->value == 1 )
+                if(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_RIGHT_REAR_DOOR_STATE]) == 1 || \
+                    dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LEFT_REAR_DOOR_STATE]) == 1 || \
+                    dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_DRVDOORST]) == 1 || \
+                    dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_PASSDOORST]) == 1 )
                 {
                     return FT_CTRL_RESULT_VEH_UNCRTL;
                 }
@@ -5454,13 +5905,13 @@ int Inst_ft_ctrl_nm_check(void)
         return -1;
     }
 
-    if( tm_get_time() - dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_RIGHT_LIGHT_STATE])->last_uptime <= 5100)
+    if( tm_get_time() - dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_RIGHT_LIGHT_STATE]) <= 5100)
     {
         return CHECK_OK;
     }
-
+#ifdef FUNC_CAR_38
     ctrl_nm_mcu(1);
-
+#endif
     return CHECK_NG_TIMEOUT;
 }
 
@@ -5493,6 +5944,7 @@ unsigned char ft_get_doorlock_rep_st()
 /* one second detection once */
 int ft_doorlock_st_det ()
 {
+#ifdef FUNC_CAR_38
     static unsigned char dlc_st_last = 0xFF ;
     static unsigned char drp_st_last = 0xFF ;
     static unsigned long long start_time = 0;
@@ -5518,7 +5970,7 @@ int ft_doorlock_st_det ()
 
     if( onvalue || 
         ((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE])) \
-                        && (0 < dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_CHARGE])->value) ) )
+                        && (0 < dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE])) ) )
     {
         ft_set_doorlock_rep_st(0);
         start_time = 0;
@@ -5544,7 +5996,7 @@ int ft_doorlock_st_det ()
 
     if( (ft_get_dbc_data_tm_diff( ft_inf->vehi.info[FT_VINF_DRIVER_DOOR_LOCK_STATE] )) == 0 )
     {
-        dlc_sig_value = dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_DRIVER_DOOR_LOCK_STATE])->value;
+        dlc_sig_value = dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_DRIVER_DOOR_LOCK_STATE]);
 
         if( dlc_st_last == 0xFF)
         {
@@ -5560,7 +6012,7 @@ int ft_doorlock_st_det ()
 
     if ( (ft_get_dbc_data_tm_diff( ft_inf->vehi.info[FT_VINF_DOOROPENSW] )) == 0 )
     {
-        drp_sig_value = dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_DOOROPENSW])->value;
+        drp_sig_value = dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_DOOROPENSW]);
 
         if( drp_st_last == 0xFF)
         {
@@ -5580,7 +6032,7 @@ int ft_doorlock_st_det ()
         ft_set_doorlock_rep_st(1);
         st_set_vir_on(VIRON_DOORLOCK_WAKEUP);
     }
-
+#endif
     return 0;
 }
 
@@ -5593,19 +6045,19 @@ int ft_nm_check(double* result , unsigned int timeout)
         return -1;
     }
 
-    if(tm_get_time() - (dbc_get_signal_from_id(ft_inf->trigger_info[FT_CTRL_PEPS_POWERMODE])->last_uptime) > timeout)
+    if(tm_get_time() - (dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_PEPS_POWERMODE])) > timeout)
 	{
 		return -1;
 	}
 
-	*result = (dbc_get_signal_from_id(ft_inf->trigger_info[FT_CTRL_PEPS_POWERMODE])->value);
+	*result = (dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_PEPS_POWERMODE]));
 
 	return 0;
 }
 
 int ft_check_operate_status(void)
 {
-    if ((uint8_t)(dbc_get_signal_from_id(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA])->value != 0x02))
+    if ((uint8_t)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA]) != 0x02))
     {
         return FT_CTRL_ERROR_COLD_MACHINE_NOT_STARTED;
     }
@@ -5635,8 +6087,8 @@ uint8_t ft_igon_ready_check(int lcctrl_cmd_type)
 	{
 		case CTRL_ENGINE_IGON:
 
-            if((tm_get_time() - dbc_get_signal_from_id(ft_inf->trigger_info[FT_CTRL_PEPS_POWERMODE])->last_uptime <= 1000) \
-            && ((int)(dbc_get_signal_from_id(ft_inf->trigger_info[FT_CTRL_PEPS_POWERMODE])->value == 0x02)))
+            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_PEPS_POWERMODE]) <= 1000) \
+            && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_PEPS_POWERMODE]) == 0x02)))
             {
                 return FT_CTRL_ERROR_NONE;
             }
@@ -5647,8 +6099,8 @@ uint8_t ft_igon_ready_check(int lcctrl_cmd_type)
             break;
 
 		case CTRL_ENGINE_READY:
-            if((tm_get_time() - dbc_get_signal_from_id(ft_inf->trigger_info[FT_CTRL_VCU_REMOTE_HV])->last_uptime <= 2000) \
-            && ((int)(dbc_get_signal_from_id(ft_inf->trigger_info[FT_CTRL_VCU_REMOTE_HV])->value == 0x01)))
+            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_REMOTE_HV]) <= 2000) \
+            && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VCU_REMOTE_HV]) == 0x01)))
             {
                 return FT_CTRL_ERROR_NONE;
             }
@@ -5659,8 +6111,8 @@ uint8_t ft_igon_ready_check(int lcctrl_cmd_type)
             break;
         case CTRL_ENGINE_IGOFF:
 
-            if((tm_get_time() - dbc_get_signal_from_id(ft_inf->trigger_info[FT_CTRL_PEPS_POWERMODE])->last_uptime <= 1000) \
-            && ((int)(dbc_get_signal_from_id(ft_inf->trigger_info[FT_CTRL_PEPS_POWERMODE])->value == 0x0)))
+            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_PEPS_POWERMODE]) <= 1000) \
+            && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_PEPS_POWERMODE]) == 0x0)))
             {
                 return FT_CTRL_ERROR_NONE;
             }
@@ -5706,8 +6158,8 @@ uint8_t check_remote_cold_event_after_on_before_process(void)
 		return -1;
 	}
 
-    if((tm_get_time() - dbc_get_signal_from_id(ft_inf->cold_info[FT_CTRL_VCU_DOOR_STA])->last_uptime <= 1000) \
-    && ((int)(dbc_get_signal_from_id(ft_inf->cold_info[FT_CTRL_VCU_DOOR_STA])->value != 0)))
+    if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->cold_info[FT_CTRL_VCU_DOOR_STA]) <= 1000) \
+    && ((int)(dbc_get_signal_curr_value(ft_inf->cold_info[FT_CTRL_VCU_DOOR_STA]) != 0)))
     {
         return FT_CTRL_ERROR_DOOR_OPEN;
     }
@@ -5716,29 +6168,29 @@ uint8_t check_remote_cold_event_after_on_before_process(void)
     // {
     //     return FT_CTRL_ERROR_DOOR_OPEN;
     // }
-    if((tm_get_time() - dbc_get_signal_from_id(ft_inf->cold_info[FT_CTRL_VCU_PARKINGBRAKE_SWITCH])->last_uptime <= 1000) \
-    && ((int)(dbc_get_signal_from_id(ft_inf->cold_info[FT_CTRL_VCU_PARKINGBRAKE_SWITCH])->value != 1)))
+    if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->cold_info[FT_CTRL_VCU_PARKINGBRAKE_SWITCH]) <= 1000) \
+    && ((int)(dbc_get_signal_curr_value(ft_inf->cold_info[FT_CTRL_VCU_PARKINGBRAKE_SWITCH]) != 1)))
     //if((int)dbc_get_signal_value(ft_inf->cold_info[FT_CTRL_VCU_PARKINGBRAKE_SWITCH]) != 1)
     {
         return FT_CTRL_ERROR_HANDBRAKE_RELEASED;
     }
 
-    if((tm_get_time() - dbc_get_signal_from_id(ft_inf->cold_info[FT_CTRL_VCU_VBUS_ST_GEARS])->last_uptime <= 1000) \
-    && ((int)(dbc_get_signal_from_id(ft_inf->cold_info[FT_CTRL_VCU_VBUS_ST_GEARS])->value != 0)))
+    if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->cold_info[FT_CTRL_VCU_VBUS_ST_GEARS]) <= 1000) \
+    && ((int)(dbc_get_signal_curr_value(ft_inf->cold_info[FT_CTRL_VCU_VBUS_ST_GEARS]) != 0)))
 //    if((int)dbc_get_signal_value(ft_inf->cold_info[FT_CTRL_VCU_VBUS_ST_GEARS]) != 0)
     {
         return FT_CTRL_ERROR_GEAR_NOT_P_OR_N;
     }
 
-    if((tm_get_time() - dbc_get_signal_from_id(ft_inf->cold_info[FT_CTRL_VCU_ACCELPEDAL_POS])->last_uptime <= 1000) \
-    && ((int)(dbc_get_signal_from_id(ft_inf->cold_info[FT_CTRL_VCU_ACCELPEDAL_POS])->value != 0)))
+    if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->cold_info[FT_CTRL_VCU_ACCELPEDAL_POS]) <= 1000) \
+    && ((int)(dbc_get_signal_curr_value(ft_inf->cold_info[FT_CTRL_VCU_ACCELPEDAL_POS]) != 0)))
 //    if((int)dbc_get_signal_value(ft_inf->cold_info[FT_CTRL_VCU_ACCELPEDAL_POS]) != 0)
     {
         return FT_CTRL_ERROR_ACCEL_PEDAL_ACTIVE;
     }
 
-    if((tm_get_time() - dbc_get_signal_from_id(ft_inf->cold_info[FT_CTRL_VCU_SEC_ALARM])->last_uptime <= 1000) \
-    && ((int)(dbc_get_signal_from_id(ft_inf->cold_info[FT_CTRL_VCU_SEC_ALARM])->value == 3)))
+    if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->cold_info[FT_CTRL_VCU_SEC_ALARM]) <= 1000) \
+    && ((int)(dbc_get_signal_curr_value(ft_inf->cold_info[FT_CTRL_VCU_SEC_ALARM]) == 3)))
 //    if((int)dbc_get_signal_value(ft_inf->cold_info[FT_CTRL_VCU_SEC_ALARM]) != 0)
     {
         return FT_CTRL_ERROR_ALARM_TRIGGERED;
@@ -5781,8 +6233,8 @@ uint8_t lcctrl_check_coldstatus_after_cmd(int* typ, unsigned int* target_result,
 	switch(*typ)
 	{
 		case CTRL_OPEN_COLD_MACHINE:
-            if((tm_get_time() - dbc_get_signal_from_id(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA])->last_uptime <= 1000) \
-            && ((uint8_t)(dbc_get_signal_from_id(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA])->value == 0x2)))
+            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA]) <= 1000) \
+            && ((uint8_t)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA]) == 0x2)))
             {
                 ;
             }
@@ -5791,8 +6243,8 @@ uint8_t lcctrl_check_coldstatus_after_cmd(int* typ, unsigned int* target_result,
                 return FT_CTRL_ERROR_COLD_MACHINE_START_FAILED;
             }
 
-            if((tm_get_time() - dbc_get_signal_from_id(ft_inf->cold_info[FT_CTRL_VCU_TEMP_VAL])->last_uptime <= 1000) \
-            && ((int)(dbc_get_signal_from_id(ft_inf->cold_info[FT_CTRL_VCU_TEMP_VAL])->value == (int)temp)))
+            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->cold_info[FT_CTRL_VCU_TEMP_VAL]) <= 1000) \
+            && ((int)(dbc_get_signal_curr_value(ft_inf->cold_info[FT_CTRL_VCU_TEMP_VAL]) == (int)temp)))
             //if((int)dbc_get_signal_value(ft_inf->cold_info[FT_CTRL_VCU_TEMP_VAL]) != (int)temp)
             {
                 return FT_CTRL_ERROR_NONE;
@@ -5804,8 +6256,8 @@ uint8_t lcctrl_check_coldstatus_after_cmd(int* typ, unsigned int* target_result,
             break;
 
 		case CTRL_CLOSE_COLD_MACHINE:
-            if((tm_get_time() - dbc_get_signal_from_id(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA])->last_uptime <= 1000) \
-            && ((uint8_t)(dbc_get_signal_from_id(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA])->value == 0x1)))        
+            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA]) <= 1000) \
+            && ((uint8_t)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA]) == 0x1)))        
           //  if((uint8_t)dbc_get_signal_value(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA]) != 0x1)
             {
                 return FT_CTRL_ERROR_NONE;
@@ -5819,8 +6271,8 @@ uint8_t lcctrl_check_coldstatus_after_cmd(int* typ, unsigned int* target_result,
 		case CTRL_MANUAL_DEFROST:
             if (defrost == 1) //除霜开启
             {
-	            if((tm_get_time() - dbc_get_signal_from_id(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA])->last_uptime <= 1000) \
-	            && ((uint8_t)(dbc_get_signal_from_id(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA])->value == 0x2)))        
+	            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA]) <= 1000) \
+	            && ((uint8_t)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA]) == 0x2)))        
 	            //if((uint8_t)dbc_get_signal_value(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA]) != 0x2)
 	            {
 	                return FT_CTRL_ERROR_NONE;
@@ -5832,8 +6284,8 @@ uint8_t lcctrl_check_coldstatus_after_cmd(int* typ, unsigned int* target_result,
             }
             else//除霜关闭
             {
-                if((tm_get_time() - dbc_get_signal_from_id(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA])->last_uptime <= 1000) \
-                && ((uint8_t)(dbc_get_signal_from_id(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA])->value == 0x1)))        
+                if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA]) <= 1000) \
+                && ((uint8_t)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA]) == 0x1)))        
                 {
                     return FT_CTRL_ERROR_NONE;
                 }
@@ -5845,8 +6297,8 @@ uint8_t lcctrl_check_coldstatus_after_cmd(int* typ, unsigned int* target_result,
 			break;
 
 		case CTRL_TEMPERATURE_SET:
-            if((tm_get_time() - dbc_get_signal_from_id(ft_inf->cold_info[FT_CTRL_VCU_TEMP_VAL])->last_uptime <= 1000) \
-            && ((int)(dbc_get_signal_from_id(ft_inf->cold_info[FT_CTRL_VCU_TEMP_VAL])->value == (int)temp)))        
+            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->cold_info[FT_CTRL_VCU_TEMP_VAL]) <= 1000) \
+            && ((int)(dbc_get_signal_curr_value(ft_inf->cold_info[FT_CTRL_VCU_TEMP_VAL]) == (int)temp)))        
             //if((int)dbc_get_signal_value(ft_inf->cold_info[FT_CTRL_VCU_TEMP_VAL]) != (int)temp)
             {
                 return FT_CTRL_ERROR_NONE;

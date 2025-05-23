@@ -504,14 +504,14 @@ static int ft_dm1_get_dbc_data_tm_diff(int id,uint32_t time)
   	{
 		if (tm_get_time() <= time)
 		{
-			if (dbc_get_signal_from_id(id)->last_uptime > 0)
+			if (dbc_get_signal_last_uptime(id) > 0)
 				return 0;
 			else
 				return 1;
 		}
 		else
 		{
-			if ((tm_get_time() - dbc_get_signal_from_id(id)->last_uptime) > time)
+			if ((tm_get_time() - dbc_get_signal_last_uptime(id)) > time)
 			{
 		        return 1;		
 		    }

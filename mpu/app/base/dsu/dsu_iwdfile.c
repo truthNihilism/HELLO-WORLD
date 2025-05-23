@@ -382,7 +382,9 @@ void iwd_fault_list_setting(IWD_FAULT_INFO_T *faultinf)
     for (i = 0; i < faultinf->cnt; i++)
     {
         log_i(LOG_DSU, "iwd fault channel is %d,flag:0x%x", faultinf->siglist[i], iwd_attr.fault_flag);
+        #ifdef FUNC_CAR_38_DBC
         dbc_set_signal_flag(faultinf->siglist[i], iwd_attr.fault_flag);
+        #endif
     }
 }
 

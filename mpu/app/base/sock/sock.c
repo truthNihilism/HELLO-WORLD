@@ -547,17 +547,15 @@ int dns_resolve(const char *url, uint32_t *addr, NET_TYPE type)
 
 static int pass_cb(char* buf,int size,int rwflag,void* u)
 {
+    size_t len = 0;
+#ifdef FUNC_CAR_38
 	if(!u || strlen((char*)u) <=0)
 		return 0;
 
 	const char* pwd = (char*)u;
-
-	//LOG_I("pass_cb ,%s",pwd);
-
 	char *pass = NULL;
 	int plen = 0;
-	
-	//Calling szitrus_ certPass calculates pass and plen
+
 	if (0 == ioTSecuSrv_certPass(pwd,strlen(pwd),&pass,&plen)) 
 	{
 		printf("passwd: %s\r\n",pass);
@@ -567,15 +565,11 @@ static int pass_cb(char* buf,int size,int rwflag,void* u)
 	    printf("szitrus_certPass test fail\n");
 	    return 0;
 	}
-	size_t len = plen;
-
+	len = plen;
 	 memcpy(buf, pass, len);
 	 ioTSecuSrv_free(pass);
+#endif
 	 return len;
-//err:
-
-	//return ret;
-	return 0;
 }
 
 //Read private key file, pass_ Cb is a callback interface that calculates passwords
@@ -620,6 +614,7 @@ err:
 
 int tls_ctx_init(tls_t *tls)
 {
+ #ifdef FUNC_CAR_38
 	SSL_CTX*        ctx;
 	EVP_PKEY*       key;
 	EC_KEY*         e_eckey;
@@ -639,14 +634,15 @@ int tls_ctx_init(tls_t *tls)
 	//SSL_load_error_strings();   
     #else
       /*åˆå?‹å??/*/
-  OpenSSL_add_ssl_algorithms(); 
-  /*Prepare for printing debugging information*/
-  SSL_load_error_strings();  
+    OpenSSL_add_ssl_algorithms(); 
+    /*Prepare for printing debugging information*/
+    SSL_load_error_strings();  
     #endif
 
 	/*What protocol to use (SSLv2/SSLv3/TLSv1) is specified here*/
+
 	meth = GMTLS_client_method();
-      
+    
 	/*Apply for SSL session environment*/
 	ctx = SSL_CTX_new (meth);                       
 	if (ctx == NULL)
@@ -674,7 +670,7 @@ int tls_ctx_init(tls_t *tls)
 		ERR_print_errors_fp(stderr);
 		return(-4);
 	}
-#if 1
+
 	key = EVP_PKEY_new();
 	if(!key){
 		SSL_CTX_free(ctx);
@@ -700,14 +696,14 @@ int tls_ctx_init(tls_t *tls)
 		return(-7);
 	}
 	/*Load encryption certificate*/
-  if (SSL_CTX_use_certificate_file(ctx, tls->crt_enc, SSL_FILETYPE_PEM) <= 0) 
-  {
+    if (SSL_CTX_use_certificate_file(ctx, tls->crt_enc, SSL_FILETYPE_PEM) <= 0) 
+    {
 		SSL_CTX_free(ctx);
 		EC_KEY_free(eckey);
 		EVP_PKEY_free(key);
 		ERR_print_errors_fp(stderr);
 		return(-2);
-  }
+    }
   
 	ret = readSM2PrivateKey(&e_eckey,tls->key_enc,PRIVATE_PrePasswd);
 	if(ret){
@@ -796,15 +792,17 @@ int sock_tls_open(sock_t *sock)
 
 int tls_show_peer_info(SSL *ssl)
 {
+    int ret = 0;
+#ifdef FUNC_CAR_38
     X509 *server_cert;
     char *str;
-    int ret;
 
     log_o(LOG_SOCK, "Client Version: %s", SSL_get_version(ssl));
     //log_o(LOG_SOCK, "Using cipher: %s", SSL_get_cipher(ssl));
     
     /* Get server's certificate */
     server_cert = SSL_get_peer_certificate(ssl);
+
     if (!server_cert)
     {
         log_e(LOG_SOCK, "Get Server certificate faild.");
@@ -839,6 +837,7 @@ int tls_show_peer_info(SSL *ssl)
 
 done:
     X509_free(server_cert);
+#endif
     return ret;
 }
 
@@ -1652,7 +1651,9 @@ int sock_open(int type, int sid, const char *url, uint16_t port)
         {
             case SOCK_TYPE_TLS:
             case SOCK_TYPE_GMSSL_PEER:
+            #ifdef FUNC_CAR_38
                 certStatus = ioTSecuSrv_certStatus();
+            #endif
                 log_e(LOG_FOTON,"Start Of Certification, certStatus :%x",certStatus);
                 if (certStatus) //check cert file if ok
                 {

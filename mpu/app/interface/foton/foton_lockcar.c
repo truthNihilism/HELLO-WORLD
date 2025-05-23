@@ -1,7 +1,9 @@
 #include "foton_lockcar.h"
 #include <semaphore.h>
 #include "scom_msg_def.h"
+#ifdef FUNC_CAR_38
 #include "scom_tl.h"
+#endif
 #include "scom_api.h"
 #include <sys/time.h>
 #include <semaphore.h>
@@ -1668,6 +1670,7 @@ return:       0 indicates success;
 *****************************************************************/
 int foton_scom_msg_proc(unsigned char *msg, unsigned int len)
 {
+#ifdef FUNC_CAR_38
     SCOM_TL_MSG_HDR *tl_hdr = (SCOM_TL_MSG_HDR *)msg;
 
     if (len < sizeof(SCOM_TL_MSG_HDR))
@@ -1911,7 +1914,7 @@ int foton_scom_msg_proc(unsigned char *msg, unsigned int len)
             log_e(LOG_FOTON, "invalid message,msgtype:%02x", tl_hdr->msg_type);
          break;
     }
-
+#endif
     return 0;
 }
 

@@ -3,13 +3,9 @@
 #include <stdint.h>
 #include "tcom_api.h"
 
-#ifndef MIN
+#if 0
 #define MIN(a, b)           ((a) < (b) ? (a) : (b))
-#endif
-#ifndef MAX
 #define MAX(a, b)           ((a) > (b) ? (a) : (b))
-#endif
-#ifndef ABS
 #define ABS(d)              ((d) < 0 ? -(d) : (d))
 #endif
 

@@ -133,5 +133,16 @@ typedef enum
     SCOM_TL_CMD_WAKETIMER_RESET_CAN_SEND,   //唤醒周期时长重置
 } SCOM_TL_LCCTRL_TYPE;
 
+//FUNC_CAR_38:
+enum SCOM_TL_FRAME_TYPE
+{
+    SCOM_TL_SINGLE_FRAME = 0,
+    SCOM_TL_START_FRAME,
+    SCOM_TL_MIDDLE_FRAME,
+    SCOM_TL_LAST_FRAME,
+};
+typedef int (*scom_tx_fun)(unsigned char *buf, unsigned int len);
+typedef int (*scom_msg_proc_fun)(unsigned char *msg, unsigned int len);
+
 
 #endif

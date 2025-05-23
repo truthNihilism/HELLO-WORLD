@@ -654,10 +654,31 @@ int cfg_get_para(CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
     return ret;
 }
 
-/*int cfg_get_eol_para(CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
+//j_delete:
+int eol_cfg_register(CFG_PARA_ITEM_ID id, udef_on_changed onchanged)
+{
+    return 0;
+}
+int udef_cfg_init(INIT_PHASE phase)
+{
+    return 0;
+}
+int cfg_set_eol_para(CFG_PARA_ITEM_ID id, void *data, unsigned int len)
+{
+    return 0;
+}
+int cfg_set_clbt_para(CFG_PARA_ITEM_ID id, void *data, unsigned int len)
+{
+    return 0;
+}
+int cfg_get_eol_para(CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
 {
     return cfg_get_para(id, data, len);
-}*/
+}
+int cfg_get_clbt_para(CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
+{
+    return 0;
+}
 
 int cfg_set_para(CFG_PARA_ITEM_ID id, void *data, unsigned int len)
 {

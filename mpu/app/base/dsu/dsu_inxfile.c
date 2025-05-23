@@ -559,7 +559,7 @@ void inx_ch_init(void)
         CanList[i].unit = sig->unit;
         CanList[i].bits = (sig->size == 1 ? 0 : 5);
         CanList[i].saveType = (sig->size == 1 ? STYPE_CHAR : STYPE_FLOAT);
-        CanList[i].valuePtr = (void *)(&sig->value);
+        CanList[i].valuePtr = (void *)(&sig->curr_val);
     }
 
     log_i(LOG_DSU, "inx signal cnt=%d", i);

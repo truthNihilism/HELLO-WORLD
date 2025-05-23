@@ -6,6 +6,11 @@
 #include "cfg_api.h"
 #include "udef_cfg_api.h"
 
+#ifdef FUNC_CAR_38
+    #define SIG_CAN_UPTIME(sig)  ((sig)->can_uptime)
+#else
+    #define SIG_CAN_UPTIME(sig)  ((sig)->message->cycle_time)
+#endif
 
 extern ft_info_t *ft_inf;
 extern uint32_t ft_data_gpsconv(double);
@@ -98,9 +103,10 @@ double zd_get_speed(unsigned int * pTime)
         return 0;
         
     if(pTime)
-        *pTime = sig->can_uptime;
+    #ifdef FUNC_CAR_38
+        *pTime = SIG_CAN_UPTIME(sig);
     
-    return sig->value;
+    return sig->curr_val;
 }
 
 
@@ -112,9 +118,9 @@ double zd_get_current(unsigned int * pTime)
         return 0;
         
     if(pTime)
-        *pTime = sig->can_uptime;
+        *pTime = SIG_CAN_UPTIME(sig);
     
-    return sig->value;
+    return sig->curr_val;
 }
 
 double zd_get_voltage(unsigned int * pTime)
@@ -125,9 +131,9 @@ double zd_get_voltage(unsigned int * pTime)
         return 0;
         
     if(pTime)
-        *pTime = sig->can_uptime;
+        *pTime = SIG_CAN_UPTIME(sig);
     
-    return sig->value;
+    return sig->curr_val;
 }
 
 double zd_get_temp(unsigned int * pTime)
@@ -138,9 +144,9 @@ double zd_get_temp(unsigned int * pTime)
         return 0;
         
     if(pTime)
-        *pTime = sig->can_uptime;
+        *pTime = SIG_CAN_UPTIME(sig);
     
-    return sig->value;
+    return sig->curr_val;
 }
 
 double zd_get_braking(unsigned int * pTime)
@@ -150,9 +156,9 @@ double zd_get_braking(unsigned int * pTime)
         return 0;
 
     if(pTime)
-        *pTime = sig->can_uptime;
+        *pTime = SIG_CAN_UPTIME(sig);
     
-    return sig->value;
+    return sig->curr_val;
 }
 
 double zd_get_steeAngle(unsigned int * pTime)
@@ -162,9 +168,9 @@ double zd_get_steeAngle(unsigned int * pTime)
         return 0;
 
     if(pTime)
-        *pTime = sig->can_uptime;
+        *pTime = SIG_CAN_UPTIME(sig);
     
-    return sig->value;
+    return sig->curr_val;
 }
 
 double zd_get_coolState(unsigned int * pTime)
@@ -174,9 +180,9 @@ double zd_get_coolState(unsigned int * pTime)
         return 0;
 
     if(pTime)
-        *pTime = sig->can_uptime;
+        *pTime = SIG_CAN_UPTIME(sig);
     
-    return sig->value;
+    return sig->curr_val;
 }
 
 double zd_get_heatState(unsigned int * pTime)
@@ -186,9 +192,9 @@ double zd_get_heatState(unsigned int * pTime)
         return 0;
 
     if(pTime)
-        *pTime = sig->can_uptime;
+        *pTime = SIG_CAN_UPTIME(sig);
     
-    return sig->value;
+    return sig->curr_val;
 }
 
 double zd_get_dcacSta(unsigned int * pTime)
@@ -198,9 +204,9 @@ double zd_get_dcacSta(unsigned int * pTime)
         return 0;
 
     if(pTime)
-        *pTime = sig->can_uptime;
+        *pTime = SIG_CAN_UPTIME(sig);
     
-    return sig->value;
+    return sig->curr_val;
 }
 
 /*double zd_get_airRunSta(unsigned int * pTime)
@@ -210,9 +216,9 @@ double zd_get_dcacSta(unsigned int * pTime)
         return 0;
 
     if(pTime)
-        *pTime = sig->can_uptime;
+        *pTime = SIG_CAN_UPTIME(sig);
     
-    return sig->value;
+    return sig->curr_val;
 }
 */
 
@@ -223,9 +229,9 @@ double zd_get_fanGear(unsigned int * pTime)
         return 0;
 
     if(pTime)
-        *pTime = sig->can_uptime;
+        *pTime = SIG_CAN_UPTIME(sig);
     
-    return sig->value;
+    return sig->curr_val;
 }
 
 double zd_get_turnDirection(unsigned int * pTime)
@@ -235,9 +241,9 @@ double zd_get_turnDirection(unsigned int * pTime)
         return 0;
 
     if(pTime)
-        *pTime = sig->can_uptime;
+        *pTime = SIG_CAN_UPTIME(sig);
     
-    return sig->value;
+    return sig->curr_val;
 }
 
 double zd_get_acRunSta(unsigned int * pTime)
@@ -247,9 +253,9 @@ double zd_get_acRunSta(unsigned int * pTime)
         return 0;
 
     if(pTime)
-        *pTime = sig->can_uptime;
+        *pTime = SIG_CAN_UPTIME(sig);
     
-    return sig->value;
+    return sig->curr_val;
 }
 
 
@@ -273,9 +279,9 @@ double zd_get_readySig(unsigned int * pTime)
         return 0;
     
     if(pTime)
-        *pTime = sig->can_uptime;
+        *pTime = SIG_CAN_UPTIME(sig);
 
-    if(sig->can_uptime && zd_get_uptime() > sig->can_uptime + 3 * 100){
+    if(SIG_CAN_UPTIME(sig) && zd_get_uptime() > SIG_CAN_UPTIME(sig) + 3 * 100){
         if(history == 1){
             log_o(LOG_ZONEDDATA, " ready sig timed out");
             history = 0;
@@ -284,7 +290,7 @@ double zd_get_readySig(unsigned int * pTime)
     }
 
     history = 1;
-    return sig->value;
+    return sig->curr_val;
 }
 
 double zd_get_chgState(unsigned int * pTime)
@@ -299,9 +305,9 @@ double zd_get_chgState(unsigned int * pTime)
         return 0;
     
     if(pTime)
-        *pTime = sig->can_uptime;
+        *pTime = SIG_CAN_UPTIME(sig);
 
-    if(sig->can_uptime && zd_get_uptime() > sig->can_uptime + 3 * 100){
+    if(SIG_CAN_UPTIME(sig) && zd_get_uptime() > SIG_CAN_UPTIME(sig) + 3 * 100){
         if(history == 1){
             log_o(LOG_ZONEDDATA, " chgstate sig timed out");
             history = 0;
@@ -311,11 +317,11 @@ double zd_get_chgState(unsigned int * pTime)
 
     if(bLast)
     {
-        if(sig->value != 1)
+        if(sig->curr_val != 1)
         {
-            if(sig->can_uptime >= lastTime + 3 * 100)
+            if(SIG_CAN_UPTIME(sig) >= lastTime + 3 * 100)
             {
-                return sig->value;
+                return sig->curr_val;
             }
             else
             {
@@ -324,23 +330,23 @@ double zd_get_chgState(unsigned int * pTime)
         }
         else
         {
-            lastVal = sig->value;
+            lastVal = sig->curr_val;
             bLast = 0;
         }
     }
     else
     {
-        if((lastVal == 1) && (sig->value != 1))
+        if((lastVal == 1) && (sig->curr_val != 1))
         {
-            lastTime = sig->can_uptime;
+            lastTime = SIG_CAN_UPTIME(sig);
             bLast = 1;
             return 1; /* return a forced 'charging state' */
         }
-        lastVal = sig->value;
+        lastVal = sig->curr_val;
     }
     
     history = 1;
-    return sig->value;
+    return sig->curr_val;
 }
 
 double zd_get_chgDemand(unsigned int * pTime)
@@ -351,12 +357,12 @@ double zd_get_chgDemand(unsigned int * pTime)
         return 0;
     
     if(pTime)
-        *pTime = sig->can_uptime;
+        *pTime = SIG_CAN_UPTIME(sig);
 
-    if(sig->can_uptime && zd_get_uptime() > sig->can_uptime + 3 * 100)
+    if(SIG_CAN_UPTIME(sig) && zd_get_uptime() > SIG_CAN_UPTIME(sig) + 3 * 100)
         return 0;
     
-    return sig->value;
+    return sig->curr_val;
 }
 
 double zd_get_heatDemand(unsigned int * pTime)
@@ -367,12 +373,12 @@ double zd_get_heatDemand(unsigned int * pTime)
         return 0;
     
     if(pTime)
-        *pTime = sig->can_uptime;
+        *pTime = SIG_CAN_UPTIME(sig);
 
-    if(sig->can_uptime && zd_get_uptime() > sig->can_uptime + 3 * 100)
+    if(SIG_CAN_UPTIME(sig) && zd_get_uptime() > SIG_CAN_UPTIME(sig) + 3 * 100)
         return 0;
     
-    return sig->value;
+    return sig->curr_val;
 }
 
 double zd_get_chgMode(unsigned int * pTime)
@@ -383,9 +389,9 @@ double zd_get_chgMode(unsigned int * pTime)
         return 0;
         
     if(pTime)
-        *pTime = sig->can_uptime;
+        *pTime = SIG_CAN_UPTIME(sig);
     
-    return sig->value;
+    return sig->curr_val;
 }
 
 double zd_get_soc(unsigned int * pTime)
@@ -396,9 +402,9 @@ double zd_get_soc(unsigned int * pTime)
         return 0;
         
     if(pTime)
-        *pTime = sig->can_uptime;
+        *pTime = SIG_CAN_UPTIME(sig);
     
-    return sig->value;
+    return sig->curr_val;
 }
 
 double zd_get_odo(unsigned int * pTime)
@@ -424,12 +430,12 @@ double zd_get_odo(unsigned int * pTime)
         return 0;
         
     if(pTime)
-        *pTime = sig->can_uptime;
+        *pTime = SIG_CAN_UPTIME(sig);
 
-    if(sig->value)
+    if(sig->curr_val)
     {
-        lastVal = sig->value;
-        return sig->value;
+        lastVal = sig->curr_val;
+        return sig->curr_val;
     }
 
     return lastVal;

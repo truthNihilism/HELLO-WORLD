@@ -117,6 +117,10 @@ typedef struct
     list_t link;
 } dbc_sig_t;
 
+
+#ifdef FUNC_CAR_38_CAN
+
+
 extern int can_init(INIT_PHASE phase);
 extern int can_run(void);
 extern int can_set_baud(int port, short baud);
@@ -130,6 +134,7 @@ extern int can_get_time(uint32_t uptime, RTCTIME *time);
 extern int can_time_ready(void);
 extern int can_register_callback(can_cb_t cb);
 extern int dbc_register_callback(can_cb_t cb);
+
 /*
 This function is used to request a flag bit for caller, it's return a bit-mask
 which indicate the position of this bit. This flag bit can be used for marking
@@ -187,8 +192,6 @@ extern void dbc_clr_signal_flag(int id, int flags);
 extern int dbc_test_signal_flag(int id, int flags, int and);
 
 extern int dbc_set_offset_signal_from_id( uint32_t id , double offset);
-//extern int dbc_set_max_signal_from_id( uint32_t id , double max );
-//extern int dbc_set_min_signal_from_id( uint32_t id , double min);
 
 /*set default 同步将default baud清零*/
 void can_baud_reset(void);
@@ -197,5 +200,55 @@ short can_get_auto_baud(void);
 
 short get_can2_config_baud(void);
 extern int can_get_active_st(void);
+
+#else
+
+// extern int can_init(INIT_PHASE phase);
+// extern int can_run(void);
+// extern int can_set_baud(int port, short baud);
+// extern short can_get_baud(int port);
+// extern uint32_t can_get_uptime(int port);
+// extern int can_set_default_baud(int port, short baud);
+// extern int can_set_dbc(const char *fpath);
+// extern int can_sync_baud(short *baudlist);
+// extern int can_sync_default_baud(short *baudlist);
+extern int can_get_time(uint32_t uptime, RTCTIME *time);     
+// extern int can_time_ready(void);
+#define can_register_callback(cb)           0
+extern int dbc_register_callback(can_cb_t cb);
+#define dbc_lock()
+#define dbc_unlock()
+// extern int dbc_get_md5(uint8_t *md5);
+// extern char *dbc_get_fpath(char *fpath, int size);
+// extern int dbc_get_signal_cnt(void);
+// extern int dbc_get_signal_id(const char *name);
+// extern int dbc_get_signal_port(int id);
+// extern char *dbc_get_signal_name(int id, char *name, int size);
+// extern char *dbc_get_signal_unit(int id, char *unit, int size);
+// extern char *dbc_get_signal_ecu(int id, char *ecu, int size);
+#define dbc_get_signal_value(id)            0
+extern double dbc_get_signal_lastval(int id);
+// void can_baud_reset(void);
+// void can_auto_baud_rs(void);
+// short can_get_auto_baud(void);
+// short get_can2_config_baud(void);
+#define can_get_active_st()             0   //FUNC_CAR_38
+extern int dbc_request_flag(void);
+
+
+#define dbc_sig_t	dbcsig_t
+#define dbc_get_signal_from_id(id)                      dbc_getsig(id)
+#define dbc_get_signal_last_uptime(id)                  (dbc_getsig(id)->message->time64)
+#define dbc_get_signal_curr_value(id)                   (dbc_getsig(id)->curr_val)
+#define dbc_get_signal_can_uptime(id)                   (dbc_getsig(id)->message->cycle_time)
+#define dbc_get_signal_rawval(id)                       (dbc_getsig(id)->spec_val)
+
+
+extern void dbc_set_signal_flag(int id, int flags);
+extern void dbc_clr_signal_flag(int id, int flags);
+extern int dbc_test_signal_flag(int id, int flags, int and);
+
+
+#endif //end of FUNC_CAR_38_CAN
 
 #endif

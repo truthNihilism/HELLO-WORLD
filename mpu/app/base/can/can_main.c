@@ -11,14 +11,19 @@
 #include "timer.h"
 #include "can_api.h"
 #include "can_main.h"
+#ifdef FUNC_CAR_38
 #include "can_dbc.h"
+#include "can_adp.h"
+#endif
 #include "shell_api.h"
 #include "scom_api.h"
 #include "pm_api.h"
 #include "cfg_api.h"
 #include "scom_msg_def.h"
-#include "can_adp.h"
 #include "dev.h"
+
+#ifdef FUNC_CAR_38
+
 
 #define CAN_MAX_CALLBACK    18
 #define CAN_BUS_TIMEOUT     120000 //10000   10S->120S for foton
@@ -1601,3 +1606,37 @@ int can_get_active_st(void)
     return state.active;
 }
 
+#else 
+
+static pthread_mutex_t can_time_mutex;
+static uint32_t can_basetime;
+
+int can_get_time(uint32_t uptime, RTCTIME *time)
+{
+    struct tm ltime;
+    uint32_t lbase;
+
+    pthread_mutex_lock(&can_time_mutex);
+    lbase = can_basetime;
+    pthread_mutex_unlock(&can_time_mutex);
+
+    if (lbase == 0xffffffff)
+    {
+        return tm_get_abstime(time);
+    }
+
+    lbase += uptime / 100;
+    //ltime = localtime((time_t *)&lbase);
+    //localtime_r((time_t *)&lbase,&ltime);
+    gmtime_r((time_t *)&lbase,&ltime);
+    time->year = ltime.tm_year + 1900;
+    time->mon  = ltime.tm_mon + 1;
+    time->mday = ltime.tm_mday;
+    time->hour = ltime.tm_hour;
+    time->min  = ltime.tm_min;
+    time->sec  = ltime.tm_sec;
+
+    return 0;
+}
+
+#endif //end of FUNC_CAR_38

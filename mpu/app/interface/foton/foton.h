@@ -243,6 +243,34 @@ extern CAN_RX_QUEUE can_sample_all_tmp_buf[3];
 extern pthread_mutex_t can_sample_task0_write_emmc_and_send_mutex,can_sample_task1_write_emmc_and_send_mutex,can_sample_task2_write_emmc_and_send_mutex;
 extern svr_addr_t ft_addr;
 
+typedef struct 
+{
+    char     url[256];
+	char     ip[32];
+    uint16_t      port;
+    char     singl_url[256];
+    uint16_t singl_port;
+    char     double_url[256];
+    uint16_t    double_port;
+    char     user[32];
+    char     password[32];
+    char     vin[18];
+    char     barcode[31];
+    char     oemsn[15];
+    uint8_t state;
+    uint8_t req_disconnect;
+    char    config_byte[64];
+    char    upgrade_url[256];
+    uint8_t link_type;
+    uint32_t recharge_vol;
+    uint32_t intecharg_vol;
+    uint16_t rpt_interval;
+    uint8_t  digitalkey_conf;
+    char  iccid[21];
+    char  eskcode[33];
+    char sn[9];
+    char part_number[11];
+} gl20_prot_t;
 typedef struct
 {
     int online;
@@ -270,6 +298,7 @@ typedef struct
     uint64_t ft_aebs_dwarn_time;
 	uint8_t can2_flag;
 	unsigned long long heartintv;
+    gl20_prot_t prot;
 } ft_stat_t;
 typedef struct
 {
@@ -575,5 +604,7 @@ int ft_pack_head(int type, int dir, uint8_t *buf);
 extern int ft_self_check_wakesrc_report_det();
 extern int ft_dm1_cache_save_all(void);
 extern int ft_get_logint_st();
+
+extern gl20_prot_t *gl20_get_prot_ptr(void);
 
 #endif

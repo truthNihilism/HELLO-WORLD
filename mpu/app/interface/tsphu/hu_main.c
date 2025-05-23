@@ -14,10 +14,12 @@
 #include "fota_api.h"
 #include "dev_api.h"
 #include "file.h"
+#ifdef FUNC_CAR_38
 #include "../fota/fota.h"
 #include "../fota/fota_log.h"
 #include "../fota/fota_upgst_dat.h"
 #include "../fota/fota_prot.h"
+#endif
 
 //int wait_hmi_flag = 0;
 //long long statr_send_hmi = 0xffffffffffffffff;

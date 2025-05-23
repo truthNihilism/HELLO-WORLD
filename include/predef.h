@@ -5,11 +5,7 @@ extern "C" {
 #endif
 
 #ifdef __GNUC__
-#define ABS(_n) (\
-{\
-    __builtin_constant_p(_n) ? ((_n) < 0 ? -(_n) : (_n)) : \
-    ({typeof(_n) __n = _n; __n < 0 ? -__n : __n;});\
-})
+
 #define OP2(_1, _2, _op) (\
 {\
     typeof(_1) __1; typeof(_2) __2; (void)(&__1 == &__2);\
@@ -17,12 +13,25 @@ extern "C" {
     (__builtin_constant_p(_2) ? _op(_1, _2) : ({__2 = _2; _op(_1, __2);})) : \
     (__builtin_constant_p(_2) ? ({__1 = _1; _op(__1, _2);}) : ({__1 = _1; __2 = _2; _op(__1, __2);}));\
 })
+
+#if 1
+#define ABS(d)              ((d) < 0 ? -(d) : (d))
+#define MIN(a, b)           ((a) < (b) ? (a) : (b))
+#define MAX(a, b)           ((a) > (b) ? (a) : (b))
+#else
+#define ABS(_n) (\
+{\
+    __builtin_constant_p(_n) ? ((_n) < 0 ? -(_n) : (_n)) : \
+    ({typeof(_n) __n = _n; __n < 0 ? -__n : __n;});\
+})
+#define MIN(_x, _y)             OP2(_x, _y, OP_MIN)
+#define MAX(_x, _y)             OP2(_x, _y, OP_MAX)
+#endif
+
 #define OP_MIN(_x, _y)          ((_x) < (_y) ? (_x) : (_y))
 #define OP_MAX(_x, _y)          ((_x) > (_y) ? (_x) : (_y))
 #define OP_ROUND_DIV(_n, _d)    (((_n) + (_d) - 1) / (_d))
 #define OP_ROUND(_n, _m)        (((_n) + (_m) - 1) / (_m) *(_m))
-#define MIN(_x, _y)             OP2(_x, _y, OP_MIN)
-#define MAX(_x, _y)             OP2(_x, _y, OP_MAX)
 #define ROUND_DIV(_n, _d)       OP2(_n, _d, OP_ROUND_DIV)
 #define ROUND(_n, _m)           OP2(_n, _m, OP_ROUND)
 

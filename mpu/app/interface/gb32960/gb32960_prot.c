@@ -1515,8 +1515,9 @@ int gb_init(INIT_PHASE phase)
                 gb_regdate = reginf >> 16;
                 gb_regseq  = reginf;
             }
-
+        #ifdef FUNC_CAR_38
             ret |= pm_reg_handler(MPU_MID_GB32960, gb_allow_sleep_handler);
+        #endif
             ret |= shell_cmd_register("gbstat", gb_shell_status, "show GB32960 status");
             ret |= shell_cmd_register_ex("gbsetvin", "setvin", gb_shell_setvin, "set GB32960 vin");
             ret |= shell_cmd_register("gbsetaddr", gb_shell_setaddr, "set GB32960 server address");
@@ -1530,7 +1531,9 @@ int gb_init(INIT_PHASE phase)
 
             ret |= can_register_callback(gb_can_callback);
             //ret |= nm_reg_status_changed(NM_PUBLIC_NET, gb_nm_callback);
+        #ifdef FUNC_CAR_38
             ret |= nm_register_status_changed(gb_nm_callback);
+        #endif
             break;
     }
 

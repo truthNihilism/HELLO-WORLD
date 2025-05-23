@@ -50,7 +50,7 @@ int lcctrl_get_dbc_sig_val(int ctrl_sig_idx, double *val, unsigned int timeout)
 	if(timeout == 0)	//timout: 0 -----No overtime judgment is made.
 	{
 		return 0;
-	}else if(tm_get_time() - (dbc_get_signal_from_id(lcctrl_dbc_inf->ctrl_sig[ctrl_sig_idx])->last_uptime) > timeout)
+	}else if(tm_get_time() - (dbc_get_signal_last_uptime(lcctrl_dbc_inf->ctrl_sig[ctrl_sig_idx])) > timeout)
 	{
 		return 1;
 	}
@@ -190,7 +190,9 @@ int lcctrl_dbc_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
             {
                 if (0 != lcctrl_dbc_inf->ctrl_sig[i])
                 {
+                    #ifdef FUNC_CAR_38_DBC
                     dbc_set_signal_flag(lcctrl_dbc_inf->ctrl_sig[i], lcctrl_dbc_flag);
+                    #endif
                 }
             }
 

@@ -38,7 +38,9 @@
 #include "timer.h"
 #include "foton_extend.h"
 #include "poweron_ecu_diag.h"
+#ifdef FUNC_CAR_38
 #include "../fota/fota_prot.h"
+#endif
 #include "foton_lockcar.h"
 #include "../pki/pki.h"
 //mpu/app/base/dev/upg/fwupg.h
@@ -56,6 +58,7 @@
 #endif
 #ifdef FUNC_CAR_38
 #include "uds_diag_op.h"
+#include "../fota/xml.h"
 #endif
 #include "foton_ctrl.h"
 #include "lcctrl_api.h"
@@ -63,12 +66,15 @@
 #include "../pki/pki.h"
 #include "foton_spe_event.h"
 #include "foton_dyn_event.h"
-#include "../fota/xml.h"
 #include "foton_canacq.h"
 #include "../ftp/ftplib.h"
 #include "dev.h"
+#include "commonapi/ModuleUpgradeClientImpl.h"
+#include "xpc.h"
+#include "mcu.h"
 
 int sock_tmp;
+int ft_pki_flag = 0;    //0:none pki 1:use pki
 
 #define PROT_LOGIN        0x01
 #define PROT_REPORT       0x02
@@ -241,6 +247,7 @@ static char       ft_battcode[64];
 static int        ft_ota_link_state = NM_OTA_LINK_FAULT;
 //static int 		  send_terinfo_cnt = 0;
 static char ft_login_stat = 0;  //0:un login 1:login
+static ft_stat_t state;
 
 timer_t      ft_messagewake_timer;
 int ft_message_allow_login = 0;
@@ -279,8 +286,9 @@ extern int foton_remotediag_init(int phase);
 extern int ft_emergency_unlock_init(int phase);
 
 void foton_check_pki_cert_backups(ft_stat_t *state);
-
+#ifdef FUNC_CAR_38
 extern fota_ftp_param_t fota_upg_xml;
+#endif
 extern unsigned char ecu_upgrade_finish_report_ecu_info_flag;
 
 /****************************************************************
@@ -341,6 +349,18 @@ typedef struct FT_TBOX_VER
     char firmver;
 } FT_TBOX_VER;
 
+typedef struct
+{
+    char mcu_ver[64];
+    char mcu_ver_fromfile[64];
+    char mpu_ver[64];
+    char mpu_ver_fromfile[64];
+    char fw_ver[64];
+    char dbc_ver[64];
+}L5_login_version;
+
+L5_login_version versions;
+
 int get_allow_logout(void)
 {
     return ft_allow_rptdata;
@@ -363,6 +383,7 @@ int ft_get_sms_allow_login(void)
 
 void ft_set_sms_allow_login(int stat)
 {
+#ifdef FUNC_CAR_38
     ft_message_allow_login = stat;
     if(stat == 0)
     {
@@ -375,13 +396,16 @@ void ft_set_sms_allow_login(int stat)
         tm_stop(ft_messagewake_timer);
         tm_start(ft_messagewake_timer, 180*1000, TIMER_TIMEOUT_REL_ONCE);
     }
+#endif
 }
 
 void ft_sms_waketimer_reset()
 {
+#ifdef FUNC_CAR_38
     st_set_vir_on(VIRON_MESSAGE_WAKEUP);
     tm_stop(ft_messagewake_timer);
     tm_start(ft_messagewake_timer, 180*1000, TIMER_TIMEOUT_REL_ONCE);
+#endif
 }
 unsigned char ft_get_login_stat(void)
 {
@@ -390,13 +414,28 @@ unsigned char ft_get_login_stat(void)
 
 char * ft_getvin()
 {
+    param_get_by_id_string(PARA_CFG_GL20_VIN, ft_vin, sizeof(ft_vin));
     return ft_vin;
 }
 
+
 char * ft_geticcid()
 {
+#ifdef FUNC_CAR_38_AT
     at_get_iccid(ft_iccid_at);
+#else
+    param_get_by_id_string(PARA_CFG_SIM_ICCID, ft_iccid_at, sizeof(ft_iccid_at));
+#endif
     return ft_iccid_at;
+}
+
+int at_get_iccid(char *iccid)
+{
+    if(!param_get_by_id_string(PARA_CFG_SIM_ICCID, ft_iccid_at, sizeof(ft_iccid_at)))
+    {
+        memcpy(iccid, ft_iccid_at, CCID_LEN);
+    }
+    return 0;
 }
 
 uint32_t ft_getRegState(void)
@@ -415,6 +454,12 @@ uint32_t ft_getRegState(void)
     }
 
     return cfg_register;
+}
+
+int cfg_set_by_id(CFG_PARA_ITEM_ID id, void *data, unsigned int len, unsigned char silent)
+{
+    //TODO
+    return 0;
 }
 
 int odo_first_flag = 0;//���ڼ�¼�����ϵ��Ƿ��иñ���
@@ -622,6 +667,7 @@ int ft_set_battcode(CAN_MSG *msg)
 
 int ft_get_tbox_ver(unsigned char *version, unsigned int size)
 {
+#ifdef FUNC_CAR_38
     char ver[64]; 
     FT_TBOX_VER sw;
 
@@ -654,6 +700,7 @@ int ft_get_tbox_ver(unsigned char *version, unsigned int size)
         memcpy((void *) & (sw.firmver),  ver + strlen(ver) - 1, 1);
     size = sizeof(sw);
     memcpy( version ,&sw ,size );
+#endif
     return 0;   
 }
 
@@ -662,8 +709,8 @@ int ft_get_tbox_ver(unsigned char *version, unsigned int size)
 
 char *get_custcom_sw_ver(CUSTCOM_SW_VER *sw)
 {
+#ifdef FUNC_CAR_38
     char ver[64]; 
-
     memset(ver, 0, sizeof(ver));
     upg_get_mcu_run_ver((void *)ver, sizeof(ver));
     if (strlen(ver) == 0 || strchr((void *)ver, '[') == NULL)
@@ -706,8 +753,9 @@ char *get_custcom_sw_ver(CUSTCOM_SW_VER *sw)
     memcpy((void *) & (sw->item), "H4", sizeof(sw->item));
     sw->hswid = 'S';
     sw->stage = 'A';
-
+#endif
     return (char *)sw;   
+
 }
 
 unsigned int bigdata_adapted_cartype(void)
@@ -767,6 +815,7 @@ int ft_checksum(uint8_t *data, int len)
 
 bool str_to_bcd(unsigned char *dst, char *src, int srcLen)
 {
+#ifdef FUNC_CAR_38
     unsigned char byteHigh = 0x00;
     unsigned char byteLow = 0x00;
     int dstLen = srcLen/2; //??????????????3/2=1
@@ -784,6 +833,7 @@ bool str_to_bcd(unsigned char *dst, char *src, int srcLen)
     {
         dst[dstLen] = (src[srcLen-1]-'0') << 4;
     }
+#endif
     return true;
 }
 
@@ -1137,8 +1187,9 @@ static int ft_pack_regist(uint8_t *buf)
             case FT_ICCID:
             {	
 				unsigned char bcd[10] = {0};
-				
+				#ifdef FUNC_CAR_38_AT
 				at_get_iccid(ft_iccid);
+                #endif
 				str_to_bcd(bcd, ft_iccid, 20);
 				
                 buf[len++] = FT_ICCID;
@@ -1774,7 +1825,9 @@ static int ft_pack_login(uint8_t *buf)
     buf[len++] = ft_regseq;
 
     /* iccid */
+    #ifdef FUNC_CAR_38_AT
     at_get_iccid(ft_iccid);
+    #endif
     memcpy(buf + len, ft_iccid, 20);
     len += 20;
     /* support only one battery  */
@@ -2113,8 +2166,10 @@ static int ft_handle_query(ft_stat_t *state, uint8_t *data, int len)
 				case FT_ICCID:
 					{	
 						unsigned char bcd[10] = {0};
-						char       iccid[21];
+						char       iccid[21] ={"0"};
+                        #ifdef FUNC_CAR_38_AT
 						at_get_iccid(iccid);
+                        #endif
 						str_to_bcd(bcd, iccid, 20);
 		          
 		                memcpy(sdata + slen, bcd, 10);
@@ -3402,6 +3457,34 @@ static void ft_ftp_cb(int evt, int par)
 }
 
 
+
+extern int snd_upgrade_common(void);
+static void upg_tbox_via_tsp_cb(int evt, char *par)
+{
+    int par_local;
+    switch (evt)
+    {
+        case CURL_EX_FAIL:
+            INFOR("[ftp_upg_via_tsp] fail!");
+            state.ftptrans = 0;
+            break;
+
+        case CURL_EX_OK:
+            INFOR("[ftp_upg_via_tsp] OK!");
+            snd_upgrade_common();
+            break;
+
+        case CURL_EX_PCT:
+            par_local = *((int *)par);
+            INFOR("[ftp_upg_via_tsp] percentage: %d%%", par_local);
+            break;
+
+        default:
+            break;
+    }
+    return;
+}
+
 static void ft_xml_cb(int evt, int par)
 {
     TCOM_MSG_HEADER msg;
@@ -3416,7 +3499,7 @@ static void ft_xml_cb(int evt, int par)
     tcom_send_msg(&msg, &ftpmsg);
 }
 
-
+#ifdef FUNC_CAR_38
 int ft_ftp_request(fota_ftp_param_t* ftpparam)
 {
     int ret = 0;
@@ -3471,6 +3554,7 @@ int ft_ftp_request(fota_ftp_param_t* ftpparam)
     }
     return(ret);
 }
+#endif
 
 static int ft_handle_control(ft_stat_t *state, uint8_t *data, int len)
 {
@@ -3493,44 +3577,61 @@ static int ft_handle_control(ft_stat_t *state, uint8_t *data, int len)
         case 0x01:
             {
                 char *tmp = (char *)data + 7, *url = tmp;
-                char *path = NULL;
-
+                icurl_req_t ftp_req = {0};
+                static char ftpURL[256];
+                int ret = 0;
                 while (*tmp != ';')
                 {
                     tmp++;
                 }
-
                 *tmp = 0;
                 log_i(LOG_FOTON, "get upgrade command, url=%s", url);
 
-                if (tm_get_time() - state->ftpuptime >= 10000)
+                if (tm_get_time() - state->ftpuptime >= (60 * 1000)/* 60 seconds */)
                 {
                     state->ftptrans = 0;
+                    state->ftpuptime = 0;
                 }
 
-                if (strstr(url, ".pkg") || strstr(url, ".PKG"))
+                if (strstr(url, "upgradefile.zip"))
                 {
-                    #ifdef FUNC_CAR_38
-                    path = UPG_FPATH;
-                    #else
-                    #endif
-                    state->upgtype = FT_UPG_PKG;
-                }
-                else if (strstr(url, ".zip"))
-                {
-                    #ifdef FUNC_CAR_38
-                    path = UPG_FW_FPATH;
-                    #else
-                    #endif
-                    state->upgtype = FT_UPG_FW;
+                    if(!state->ftptrans)
+                    {                    
+                        memset(ftpURL, 0, sizeof(ftpURL));
+                        strncpy(ftpURL, url, sizeof(ftpURL) - 1);
+                        ftp_req.url = ftpURL;
+                        ftp_req.localpath = "/mnt/sdcard/update_dir/upgradefile.zip";
+                        strcat(ftp_req.net_interface, "br0");
+                        ftp_req.req = CURL_REQ_GET;
+                        ftp_req.callback = upg_tbox_via_tsp_cb;
+                        ftp_req.timeout = 60 * 3;
+                        ftp_req.retry_times = 2;
+
+                        ret = i_curl_request(&ftp_req);
+                        if(ret >= 0){
+                            log_i(LOG_FOTON, " ftp requested on idx (%d)", ret);
+                            state->ftptrans  = 0x01;
+                            state->ftpuptime = tm_get_time();
+                        }else{
+                            log_e(LOG_FOTON, " ftp request failed (due to ftp download failed)\n");
+                            sdata[3] = 0x02;
+                        }
+                    }
+                    else
+                    {
+                        log_e(LOG_FOTON, " ftp request failed (due to previous work in progress)\n");
+                        sdata[3] = 0x02;
+                    }
                 }
                 else
                 {
-                    state->upgtype = FT_UPG_UNKNOW;
-                    state->ftptrans  = 0x01;
+                    log_e(LOG_FOTON, " ftp request failed (due to bad url)\n");
+                    sdata[3] = 0x02;
                 }
-                #ifdef FUNC_CAR_38
-                if (state->ftptrans || ftp_request(FTP_REQ_GET, FTPLIB_PASSIVE, url, path, ft_ftp_cb) != 0)
+
+                #if 0
+                char *path = NULL;
+                if (state->ftptrans || ftp_request(FTP_REQ_GET, url, path, ft_ftp_cb) != 0)
                 {
                     sdata[3] = 0x02;
                 }
@@ -3539,25 +3640,10 @@ static int ft_handle_control(ft_stat_t *state, uint8_t *data, int len)
                     state->ftptrans  = 0x01;
                     state->ftpuptime = tm_get_time();
                 }
-                #endif
-                log_i(LOG_FOTON, "the path=%s",path);
+                #endif 
             }
             break;
-            #if 0
 
-        case 0x80:
-            ftpreq = FTP_REQ_PUT;
-            fpath  = LOG_FPATH;
-            break;
-
-        case 0x81:
-            ftpreq = FTP_REQ_PUT;
-            fpath  = ERR_FPATH;
-            break;
-
-        case 0x83:
-            break;
-            #endif
 
         default:
             sdata[3] = 0x02;
@@ -3875,7 +3961,9 @@ static int cert_exist_check()
 
     if(cnt == 5)
     {
+        #ifdef FUNC_CAR_38
         pki_file_backup(CERTS_BACKUPS_PATH,CERTS_PATH);
+        #endif
     }
     
     return 0;
@@ -4024,21 +4112,26 @@ static int check_gmssl_sync_pare(void)
         char vin[18];
         char sn[14];
     }ioTSecuSrv_para = {{0},{0}};
-    int sdkstatus = 0;
-    int certStatus = 0;
-    int cert_flag = 0;
-    unsigned int len = 0;
     static int lastIgStatus = 0;
     char cms_url[256]={0};
     char IMEI[16] = {0};
     short cms_port = 0;
 
+    if(ft_pki_flag == 0)
+    {
+        return 0;
+    }
+
     /*PKI-SDK ??*/
     if( (dev_get_KL15_signal()==1) && (lastIgStatus == 0) ) //??IG_ON????
     {
+    #ifdef FUNC_CAR_38
+        int sdkstatus = 0;
+        unsigned int len = 0;
+        int certStatus = 0;
+        int cert_flag = 0;
         sdkstatus = szitrus_check_self_result(); //PKI-SDK ?????
         log_i(LOG_FOTON,"SDK error code %x", sdkstatus);
-        #ifdef FUNC_CAR_38
         if(sdkstatus)
         {
             set_diag_self_check_fault(1);
@@ -4047,7 +4140,7 @@ static int check_gmssl_sync_pare(void)
         {
             set_diag_self_check_fault(0);
         }   
-        #endif
+    
         len = sizeof(cert_flag);
         cfg_get_para ( CFG_ITEM_CERT_USED, &cert_flag, &len);
         if(cert_flag)
@@ -4055,7 +4148,6 @@ static int check_gmssl_sync_pare(void)
             cert_exist_check();
             certStatus = ioTSecuSrv_certStatus();//????
             log_i(LOG_FOTON,"check cert status %x",certStatus);
-            #ifdef FUNC_CAR_38
             if (   certStatus == ERROR_CERT_EXIST 
                 || certStatus == ERROR_CERT_INCOMPLETE 
                 || certStatus == ERROR_CERT_KEY_COMP)
@@ -4066,8 +4158,8 @@ static int check_gmssl_sync_pare(void)
             {
                 set_diag_ca_fault(0);
             }
-            #endif
         }
+    #endif
     }
     lastIgStatus = dev_get_KL15_signal();
 
@@ -4080,13 +4172,13 @@ static int check_gmssl_sync_pare(void)
     {
         char dev_sn[14] = {0};
         unsigned int cfglen = 13;   
-
+#ifdef FUNC_CAR_38
         if (ioTSecuSrv_Is_start()) 
         {
             log_e(LOG_FOTON,"ioTSecuSrv_Is_start fail!!!");
             return -1;
         }
-        
+#endif
         cfg_get_eol_para(EOL_CFG_ITEM_FT_DEV_SN, dev_sn, &cfglen); 
         if (strlen(dev_sn) != 13)
         {
@@ -4112,8 +4204,11 @@ static int check_gmssl_sync_pare(void)
 
         //IMEI
         memset(IMEI, 0, sizeof(IMEI));
+        #ifdef FUNC_CAR_38_AT
         at_get_imei((char *)IMEI);
+        #endif
 
+        #ifdef FUNC_CAR_38
         if (0 == ioTSecuSrv_sync_para(dev_sn,ft_vin, DEV_UIN , IMEI , cms_url , cms_port , PRIVATE_PrePasswd))
         {
             if (ioTSecuSrv_certStatus())
@@ -4138,11 +4233,9 @@ static int check_gmssl_sync_pare(void)
         {
             return -3;
         }
+        #endif
     }
-    else
-    {
-        return 0;
-    }
+    return 0;
 }
 
 //???????PKI???? ?????
@@ -4158,8 +4251,9 @@ int ft_config_ioTSecuSrv(void)
     //??imei??????????? 
     //???????????????????
     memset(dev_imei, 0, sizeof(dev_imei));
+    #ifdef FUNC_CAR_38_AT
     at_get_imei(dev_imei);
-
+    #endif
     cfg_get_eol_para(EOL_CFG_ITEM_FT_DEV_SN, dev_sn, &cfglen); 
     if (strlen(dev_sn) != 13)
     {
@@ -4176,6 +4270,7 @@ int ft_config_ioTSecuSrv(void)
     cfg_get_para(CFG_ITEM_CERT_NET_PORT, &cms_net_port, &cfglen);
 //    cms_net_port = 4443;
 
+#ifdef FUNC_CAR_38
     if (0 == ioTSecuSrv_sync_para(dev_sn,ft_vin,DEV_UIN,dev_imei,cms_net_address,cms_net_port,PRIVATE_PrePasswd))
     {
         log_o(LOG_FOTON, "ioTSecuSrv sync para sueccss");
@@ -4198,7 +4293,7 @@ int ft_config_ioTSecuSrv(void)
         return -1;
         log_e(LOG_FOTON, "ioTSecuSrv sync para fail");
     }
-    
+#endif
     return 0;
 }
 
@@ -4208,10 +4303,11 @@ static int ft_check_ioTsecuSrv(void)
     static long long check_time = 0;
     int cur = 0;
     int ret = 0;
+#ifdef FUNC_CAR_38
     int certStatus;
     static int cert_cnt = 0;
-
     cur = ioTSecuSrv_Is_start ();   //0:???????
+#endif
     if (cur)//????????
     {
         log_e(LOG_FOTON, "ioTSecuSrv Is close");
@@ -4263,6 +4359,7 @@ static int ft_check_ioTsecuSrv(void)
     }
 
     /*??PKI SDK????*/
+ #ifdef FUNC_CAR_38   
     certStatus = ioTSecuSrv_certStatus();
     if (certStatus) //check cert file if ok  
     {
@@ -4296,8 +4393,8 @@ static int ft_check_ioTsecuSrv(void)
         log_e(LOG_SOCK, "wait totsecusrv updata cert , cert file error %x",certStatus);
         cert_cnt++;
         return -1;
-    }
-    else
+    }else
+#endif
     {
         unsigned char cert_flag = 1;
         cfg_set_para(CFG_ITEM_CERT_USED, &cert_flag, 1);
@@ -4787,8 +4884,11 @@ static int ft_do_logout(ft_stat_t *state)
         }
 
     }
-
+#ifdef FUNC_CAR_38
     if(poweron_logout == 1 || ft_get_doorlock_rep_st() || (ft_allow_logout == 1) || get_cold_allow_logout())
+#else
+    if(ft_get_doorlock_rep_st() || (ft_allow_logout == 1))
+#endif
     {
         return 0;
     }
@@ -5376,8 +5476,10 @@ static int ft_do_receive_shell (ft_stat_t *state,unsigned char * buf,int len)
                 tsptime.hour = state->rcvbuf[27];
                 tsptime.min  = state->rcvbuf[28];
                 tsptime.sec  = state->rcvbuf[29];
+                #ifdef FUNC_CAR_38
                 dev_syn_time(&tsptime, TSP_TIME_SOURCE);
-                log_o(LOG_FOTON, "time-calibration succeed");
+                #endif
+                log_o(LOG_FOTON, "time-calibration succeed sec=%d",tsptime.sec);
                 break;
             }
             case PROT_QUREY:
@@ -5402,7 +5504,9 @@ static int ft_do_receive_shell (ft_stat_t *state,unsigned char * buf,int len)
                     log_i(LOG_FOTON, "receive custom command,data[11]=0x%x,data[12]=0x%x",data[11],data[12]);
                     if((0x01 == data[11])&&(0x01 == data[12]))
                     {
+                        #ifdef FUNC_CAR_38
                         ret = ft_handle_remotediag(state, data, dlen);
+                        #endif
                     }
 #if TERMINAL_MANAGE
                     else if(data[11] == 0x4)
@@ -5649,8 +5753,10 @@ static int ft_do_receive(ft_stat_t *state)
                 tsptime.hour = state->rcvbuf[27];
                 tsptime.min  = state->rcvbuf[28];
                 tsptime.sec  = state->rcvbuf[29];
+                #ifdef FUNC_CAR_38
                 dev_syn_time(&tsptime, TSP_TIME_SOURCE);
-                log_o(LOG_FOTON, "time-calibration succeed");
+                #endif
+                log_o(LOG_FOTON, "time-calibration succeed sec=%d",tsptime.sec);
                 break;
             }
             case PROT_QUREY:
@@ -5693,11 +5799,15 @@ static int ft_do_receive(ft_stat_t *state)
                     log_i(LOG_FOTON, "receive custom command:0x%04X", cust_msgid);
                     if (cust_msgid == FOTA_CUST_MSGID_TASK_NTFY)
                     {
+                        #ifdef FUNC_CAR_38
                         fota_tsp_recv_proc(state, data, dlen, ack);
+                        #endif
                     }
                     else if((0x01 == data[11])&&(0x01 == data[12]))
                     {
+                        #ifdef FUNC_CAR_38
                         ret = ft_handle_remotediag(state, data, dlen);
+                        #endif
                     }
 #if TERMINAL_MANAGE
                     else if(data[11] == 0x4)
@@ -5773,7 +5883,9 @@ static int ft_do_receive(ft_stat_t *state)
                     if (cust_msgid == FOTA_CUST_MSGID_VEHI_INFO ||
                         cust_msgid == FOTA_CUST_MSGID_UPGST_RPT)
                     {
+                        #ifdef FUNC_CAR_38
                         fota_tsp_recv_proc(state, data, dlen, ack);
+                        #endif
                     }
                     else if( cust_msgid == TERMINAL_CALC_ENRCY_CREATE )//remote control
                     {
@@ -6331,7 +6443,9 @@ static int ft_do_config(ft_stat_t *state, ft_cfg_t *cfg)
             strcpy(ft_vin, cfg->vin);
             ft_reset(state);
             set_tsp_port_by_pki_enable();
+        #ifdef FUNC_CAR_38
             ft_send_lcctrl_vin_change();
+        #endif
             break;
         }
 
@@ -6626,8 +6740,9 @@ static int ft_certstatus(int argc , const char **argv)
     {
         shellprintf("cert version sdk is ok\r\n");
     }
-
+#ifdef FUNC_CAR_38
     ret = ioTSecuSrv_certStatus();
+#endif
     shellprintf("cert status:%x\r\n",ret);
     return 0;
 }
@@ -7049,6 +7164,83 @@ static int ft_nm_callback(NET_TYPE type, NM_STATE_MSG nmmsg)
     return tcom_send_msg(&msg, &network);
 }
 
+static int paramcb_L5_ACTIVE(unsigned int paramid, paramer_struct *arg1, unsigned int arg2)
+{
+    ERROR(" paramcb_L5_ACTIVE in %u", paramid);
+    
+    if(!arg1)
+    {
+        ERROR("cfg paramer callback arg1 is null !");
+        return -1;
+    }
+
+    paramer_struct *cfg_param = arg1;
+
+    switch(paramid)
+    {
+    #if 0
+        case GB_CFG_VIN:
+            if(strlen((char*)cfg_param->val_s) != 17)break;
+            strcpy(g6_active_vin,(char*)cfg_param->val_s);
+        break;
+
+        case PARAM_CFG_G6_ACTIVE_FLAG:
+            g6_active_flag = cfg_param->val_u;
+        break;
+
+        case PARAM_CFG_G6_ACTIVE_URL:
+            strcpy(g6_active_addr.url,(char*)cfg_param->val_s);
+        break;
+
+        case PARAM_CFG_G6_ACTIVE_PORT:
+            g6_active_addr.port = cfg_param->val_u;
+        break;
+
+        case PARAM_CFG_G6_ACTIVE_INTV:
+            g6_active_intv = cfg_param->val_u;
+        break;
+        
+        case PARA_CFG_FUNC_CONFIG:
+            INFOR("config_byte:%s", (char*)cfg_param->val_s);
+            ConfigCode_Init((char*)cfg_param->val_s);   //设置配置字
+            g6_active_reset(&state);
+        break;
+    #endif
+    
+        case PARA_CFG_NET_APN1_ACT:
+        case PARA_CFG_NET_APN2_ACT:
+        {
+            TCOM_MSG_HEADER msg;
+            int network;
+            
+            if(cfg_param->val_u)
+            {
+                network = 1;
+            }
+            else
+            {
+                network = 0;
+            }
+
+            msg.msgid    = FT_MSG_NETWORK;
+            msg.sender   = MPU_MID_FOTON;
+            msg.receiver = MPU_MID_FOTON;
+            msg.msglen   = sizeof(network);
+
+            return tcom_send_msg(&msg, &network);
+            
+            ERROR(" L5 cell network state:%u with paramid %u", network, paramid);
+            break;
+        }
+        
+        default:
+        break;
+    }
+    return 0;
+}
+DECLARE_PARAMCB(L5_ACTIVE);
+
+
 static int ft_can_callback(uint32_t event, uint32_t arg1, uint32_t arg2)
 {
     int ret = 0;
@@ -7183,6 +7375,7 @@ static int ft_do_heart(ft_stat_t *state)
 	return 0;
 }
 
+void gl_data_update_gnss(GNSS_DATA *gnss_info_p);
 static void foton_force_autoregdown(ft_stat_t * state)
 {
     ft_register = 0;
@@ -7211,12 +7404,38 @@ __attribute__((unused)) static void foton_force_autoregup(ft_stat_t * state)
     state->waittime = 0;
 }
 
+
+void ft_peripheral_state_chk(void)
+{
+    GNSS_DATA gnss_info;
+    unsigned size = sizeof(gnss_info);
+    
+    int ret = moduleGNSS_get_gnss_state_call((uint8_t *)&gnss_info, &size);
+    if(!ret)
+    {
+        gl_data_update_gnss(&gnss_info);
+        
+        #if 0
+        g6_updata_gps_info(&gnss_info);  
+        gb_data_update_gnss(&gnss_info);
+        #else
+        
+        #endif
+    }
+    else
+    {
+        
+    }
+}
+
 void fota_upgxmlst_pack_gen_put(uint16_t state, uint8_t prog)
 {   //[CARXML_STEP5.2:ack_ftp_result type]
+#ifdef FUNC_CAR_38
     fota_upg_xml.filetype = FOTA_UP_FILE_TYPE_XML;
     fota_upg_xml.otast = state; 
     fota_upg_xml.totalprog = prog;
     fota_xmlst_pack_gen_put(&fota_upg_xml, __FUNCTION__);
+#endif
 }
 
 void ft_data_do_save()
@@ -7238,9 +7457,10 @@ void ft_diag_on()
     if( ig_last_st == 0 && ig_st == 1 )// IG_OFF to IG_ON
     {
         log_o(LOG_FOTON,"KL15 OFF->ON");
-
+    #ifdef FUNC_CAR_38
         //req extenal gps dev hw
         gps_dev_extenal_info_check();
+    #endif
     }
     else if( ig_last_st == 1 && ig_st == 0 )//IG_ON to IG_OFF
     {
@@ -7249,7 +7469,7 @@ void ft_diag_on()
     ig_last_st = ig_st;
 }
 
-ft_stat_t state;
+
 static void *ft_main(void)
 {
     int tcomfd;
@@ -7477,7 +7697,9 @@ static void *ft_main(void)
 				ft_power_diag_data_do_pkg((void *)&msgdata, msg.msglen);
 				break;
              case FT_REMOTE_DIAG_MSG_SEND:
+                #ifdef FUNC_CAR_38
 			 	ft_remotediag_report(&state);
+                #endif
 				break;
              case FT_MSG_CTRL_RANDOM_TIMEOUT:
                 log_i( LOG_FOTON , "foton message control command" );
@@ -7555,6 +7777,7 @@ static void *ft_main(void)
                         break;
                     case FTP_ERROR:
                         log_e(LOG_FOTON, "get xml message: ERROR %d%%", msgdata.ftp_par);
+                        #ifdef FUNC_CAR_38
                         switch(msgdata.ftp_par)
                         {
                             case FTP_ERR_INVURL:
@@ -7564,11 +7787,14 @@ static void *ft_main(void)
                                 fota_upgxmlst_pack_gen_put(OTA_ST_FTP_DOWN_ERR,0);
                                 break;
                         }
+                        #endif
                         break;
                     case FTP_FINISH:
                         {
                             log_o(LOG_FOTON, "get xml message: FINISH %d%%", msgdata.ftp_par);
+                            #ifdef FUNC_CAR_38
                             fota_ftpxml_check_result();
+                            #endif
                         }
                         break;
                     default:
@@ -7585,6 +7811,8 @@ static void *ft_main(void)
         ft_do_dm1_process();
         #endif
         
+        ft_peripheral_state_chk();
+
         res = ft_do_checksock(&state) ||
               ft_do_receive(&state) ||
               ft_do_wait(&state) ||            
@@ -7599,7 +7827,9 @@ static void *ft_main(void)
               #endif
               ft_do_suspend(&state) ||
               ft_do_report(&state) ||
+              #ifdef FUNC_CAR_38
               fota_upgrade_report(&state) ||
+              #endif
               #ifdef FOTON_BIGDATA
               ft_do_bigdata_report(&state) ||
               #endif
@@ -7648,9 +7878,10 @@ static void *ft_main(void)
 
         foton_lcctrl_msg_report(&state);
         foton_hfdata_msg_report(&state); //获取ft_hfdata_used链表数据上报
-
+#ifdef FUNC_CAR_38_PKI
         foton_check_pki_cert_backups(&state);
         ft_security_certificate_info_reported(&state);//add pki 230608
+#endif
         ft_diag_on();
         if (state.online == 1)
         {
@@ -7917,6 +8148,8 @@ int  ft_shell_message(int argc, const char **argv)
 	tm_start(ft_messagewake_timer, 180*1000, TIMER_TIMEOUT_REL_ONCE);
 	return 0;
 }
+
+#ifdef FUNC_CAR_38 
 
 extern void test_remotediag_14(void);
 
@@ -8229,6 +8462,8 @@ return 0;
 }
 extern char srv_evt_enable;
 
+#endif //end of FUNC_CAR_38
+
 int ft_shell_settermpara(int argc, const char **argv)
 {
 	uint8_t termpara = 0;
@@ -8510,6 +8745,50 @@ static int ft_vin_sync()
     return 0;
 }
 
+static uint8_t pm_pmst = 1;
+int thr_get_pm_st(void)
+{
+#if 0
+    int st;
+    PM_ST_LOCK();
+    st = pm_pmst;
+    PM_ST_UNLOCK();
+    return st;
+#else
+    return pm_pmst;
+#endif
+}
+
+
+void modulePM_Pm_state_subscribe_cb_func(const uint8_t *data,uint32_t *data_len)
+{
+    static uint8_t last_mode = PM_MS_WKUP;
+    PM_STRUCT info;
+
+    memcpy((char *)&info, (char *)data, *data_len);
+
+#if 0
+	if((info.sleep_mode != last_mode) && (info.sleep_mode == PM_MS_WKUP))
+		pwdg_food(gl20.state.pwdg_id,GL20_PWDG_TIMEOUT_MAX);
+
+    PM_ST_LOCK();
+    pm_pmst = info.sleep_mode;
+    PM_ST_UNLOCK();
+#else
+    pm_pmst = info.sleep_mode;
+#endif
+
+    if(info.sleep_mode == last_mode)
+    {
+        return;
+    }
+    
+    WARNN("modulePM_Pm_state_subscribe_cb_func,sleep_mode:%d",info.sleep_mode);
+    
+    last_mode = info.sleep_mode;
+}
+
+
 extern int ft_canacq_add_init( );
 int ft_init(INIT_PHASE phase)
 {
@@ -8528,6 +8807,7 @@ int ft_init(INIT_PHASE phase)
 	ret |= ft_dm1_init(phase);
 	#endif
 
+#ifdef FUNC_CAR_38
 	ret |= foton_lc_init(phase);
 
 	ret |= ft_emergency_unlock_init(phase);
@@ -8542,6 +8822,8 @@ int ft_init(INIT_PHASE phase)
     ret |= ft_specific_event_init(phase);
     
     ret |= ft_dyn_event_init(phase);    //FOTON_DYNAMIC_EVENT
+#endif //end of FUNC_CAR_38
+
     #ifdef FOTON_DRIVE_BEHAVIOR
     drb_init(phase);
     #endif
@@ -8549,7 +8831,7 @@ int ft_init(INIT_PHASE phase)
     #ifdef FOTON_CCS
     ccs_tsp_init(phase);
     #endif
-	    
+
     switch (phase)
     {
         case INIT_PHASE_INSIDE:
@@ -8722,7 +9004,9 @@ int ft_init(INIT_PHASE phase)
 // pki init end----------
 
             ret |= shell_cmd_register("encode", ft_encodetest, "test encode ");
+            #ifdef FUNC_CAR_38
             ret |= pm_reg_handler(MPU_MID_FOTON, ft_allow_sleep_handler);
+            #endif
             ret |= shell_cmd_register("ftstat", ft_shell_status, "show FOTON status");
             ret |= shell_cmd_register("ftsetvin", ft_shell_setvin, "set FOTON vin");
             ret |= shell_cmd_register("ftsetaddr", ft_shell_setaddr, "set FOTON server address");
@@ -8747,7 +9031,7 @@ int ft_init(INIT_PHASE phase)
 			ret |= shell_cmd_register("ftsetdevsn", ft_shell_setdevsn, "set devices number");
             ret |= shell_cmd_register("ftsettype", ft_shell_settype, "set engine type");
             ret |= shell_cmd_register("ftsetport", ft_shell_setport, "set foton port");		
-			
+		#ifdef FUNC_CAR_38
             ret |= shell_cmd_register("ftsetreg", ft_shell_set_register, "set foton register status");
             ret |= shell_cmd_register("ftrcv", ft_shell_rcv_register, "set foton receive");
 			ret |= shell_cmd_register("ft_msssage", ft_shell_message, "set foton receive");
@@ -8779,12 +9063,16 @@ int ft_init(INIT_PHASE phase)
             ret |= shell_cmd_register ( "setpkienable", shell_set_pki_enable, "set pki/ca enable" );
             ret |= shell_cmd_register ( "cmssetaddr", shell_set_cms_netaddress, "set CMS IP and port" );
             ret |= shell_cmd_register("ftsetplat", ft_shell_set_platform, "set platform config word");
+        #endif
+
         #ifdef FOTON_DRIVE_BEHAVIOR
             ret |= shell_cmd_register ( "drb", shell_drb, "drive behavior tests" );
         #endif
         #ifdef FOTON_CCS
             ret |= shell_cmd_register ( "ccs", shell_ccs, "configurable can sample tests" );
         #endif
+
+#ifdef FUNC_CAR_38
 		#ifdef FOTON_AUTO_REG
 			ret |= eol_cfg_register(EOL_CFG_ITEM_FOTON_VIN, ft_eol_vin_changed);
             ret |= eol_cfg_register(EOL_CFG_ITEM_FT_UDS_VEHICLE_TYPE , ft_eol_cartpye_changed);
@@ -8793,15 +9081,17 @@ int ft_init(INIT_PHASE phase)
             ret |= cfg_register(CFG_ITEM_FT_UDS_VEHICLE_TYPE, ft_cartype_changed);
         #endif
         
-//			ret |= cfg_register(CFG_ITEM_FT_SIM, ft_sim_changed);
-//			ret |= cfg_register(CFG_ITEM_FT_PORT, ft_port_changed);		
+            //ret |= cfg_register(CFG_ITEM_FT_SIM, ft_sim_changed);
+            //ret |= cfg_register(CFG_ITEM_FT_PORT, ft_port_changed);		
+#endif
 
             ret |= can_register_callback(ft_can_callback);
             //ret |= nm_reg_status_changed(NM_PUBLIC_NET, ft_nm_callback);
+#ifdef FUNC_CAR_38            
             ret |= nm_register_status_changed(ft_nm_callback);
             
             ret |= nm_register_get_ota_status(ft_get_ota_status);
-
+#endif
             ret |= can_sample_creat_timer();
 
 			ret |= tm_create(TIMER_REL, FT_MESSAGE_WAKEUP, MPU_MID_FOTON, &ft_messagewake_timer);
@@ -8819,6 +9109,88 @@ int ft_init(INIT_PHASE phase)
     return ret;
 }
 
+
+int init_ft_init(void)
+{
+    int ret = 0;
+
+    printf(" [L5_STARTUP] mpu initing ... \n");
+
+    //paramcb_resigster((paramcb_t *)PARAMCB_NODE(L5_ACTIVE),1);
+    param_register_client();
+
+#if 0
+    ret |= moduleModemNetDial_register_client("ModuleModemNM_Client_L5");
+#endif
+
+    ret |= moduleGNSS_register_client("ModuleGNSS_Client_L5");
+
+    ret |= moduleUpgrade_register_client("moduleUpgrade_Client_L5");
+
+    //ret |= moduleUpgrade_UpgradeChange_subscribe(moduleUpgrade_state_subscribe_L5_callback);
+    ret |= modulePM_register_client("ModulePM_register_L5");
+
+    ret |= modulePM_Pm_state_subscribe(modulePM_Pm_state_subscribe_cb_func);
+    
+    tcom_init(INIT_PHASE_INSIDE);
+    tcom_init(INIT_PHASE_RESTORE);
+    tcom_init(INIT_PHASE_OUTSIDE);
+
+    shell_init(INIT_PHASE_INSIDE);
+    shell_init(INIT_PHASE_RESTORE);
+    shell_init(INIT_PHASE_OUTSIDE);
+#ifdef FUNC_CAR_38
+    sock_init(INIT_PHASE_INSIDE);
+    sock_init(INIT_PHASE_RESTORE);
+    sock_init(INIT_PHASE_OUTSIDE);
+#endif
+    ft_init(INIT_PHASE_INSIDE);
+    ft_init(INIT_PHASE_RESTORE);
+    ft_init(INIT_PHASE_OUTSIDE);
+
+    gb_init(INIT_PHASE_INSIDE);
+    gb_init(INIT_PHASE_RESTORE);
+    gb_init(INIT_PHASE_OUTSIDE);
+
+    nevlink0_init(INIT_PHASE_INSIDE);
+    nevlink0_init(INIT_PHASE_RESTORE);
+    nevlink0_init(INIT_PHASE_OUTSIDE);
+
+    nevlink1_init(INIT_PHASE_INSIDE);
+    nevlink1_init(INIT_PHASE_RESTORE);
+    nevlink1_init(INIT_PHASE_OUTSIDE);
+
+    set_dbg_level(3);
+
+    {
+        int ret;
+        char dbc[256] = {0};
+        
+        ret = param_get_by_id_string(PARA_CFG_DBC_PATH, dbc, sizeof(dbc) - 1);
+        if(!ret){
+            init_dbc(dbc);
+            //init_dbc("/usrdata/current/data/image/dbc/FOTON_M4_[0]_192_96_24_250_V1.5.15_X.dbc");
+            printf(" [L5_STARTUP] init_dbc by %s\n", dbc);
+        }else{
+            init_dbc("/oemapp/current/data/dbc/default.dbc");
+            printf(" [L5_STARTUP] init_dbc by default.dbc\n");
+        }
+    }
+    
+    printf(" [L5_STARTUP] mpu inited. \n");
+    
+    tcom_run();
+    ft_run();
+#if 0
+    gb_run();
+    nevlink0_run();
+    nevlink1_run();
+#endif
+    return 0;
+}
+DECLARE_INIT(ft_init);
+
+
 int ft_run(void)
 {
     int ret = 0;
@@ -8833,6 +9205,38 @@ int ft_run(void)
     }
 
     return 0;
+}
+
+
+int gl20_xpc_send_msg(MPU_CMD_TYPE_ENUM cmd_type, uint8_t *data, unsigned size)
+{
+   int retv = 0;
+   unsigned _cmd_type = 0;
+
+    if(_cmd_type >= MPU_CMD_MAX)
+    {
+        ERROR("cmd_typ(%u) is error!",cmd_type);
+    }
+
+   _cmd_type = cmd_type;
+
+   IDUMP("xpc_send_msg",data,size);
+   INFOR("_cmd_type = %d\n", _cmd_type);
+
+   errno = xpc_call("MPU_CMD_MSG", &retv, "%u%*p%u", _cmd_type,size, (void*)data, size);
+
+   if(errno || retv)
+   {
+      ERROR("error :%d,retv = %d \n", errno, retv);
+      return -1;
+   }
+
+   return 0;
+}
+
+gl20_prot_t *gl20_get_prot_ptr(void)
+{
+    return &state.prot;
 }
 
 int ft_set_addr(const char *url, uint16_t port)
@@ -9035,13 +9439,183 @@ int ft_shell_rcv_register(int argc, const char **argv)
     return 0;
 }
 
+
+static int shcmd_ftstat(unsigned argc, const char** argv)
+{
+#if 0
+    unsigned apn_ch1 =0;
+    if (argc > 2) {
+        sh_leave(-1, "Invaild param\n");
+    }
+    char IP[256] = {0};
+    if(argc == 2)
+    {
+        if (sscanf(argv[1], "%u", &apn_ch1) != 1)
+        {
+            sh_print(" error: \"%s\" is a invalid apn_ch1\r\n", argv[1]);
+            return -1;
+        }
+    }
+    else 
+        apn_ch1 = GL20_APN_CHN;
+    if(!net_GetIpAddresByURL(apn_ch1,(const char*)argv[0],IP,sizeof(IP)))
+    {
+         INFOR("ip:%s",  IP);
+    }
+#else
+    if (argc > 2) {
+        sh_leave(-1, "Invaild param\n");
+    }
+    sh_print(" forwarding to main control %s\r\n", argv[1]);
+    ft_shell_status(argc, argv);
+#endif
+    sh_leave(0, 0);
+}
+DECLARE_SHCMD(ftstat, "ftstat", "Usage:ftstat\n");
+
+
+void L5_check_version(void)
+{
+
+    char appv[64];
+    int retv;
+#if 0
+    char *chr_mcu;
+    char *chr_dbc;
+    char path[128];
+    unsigned errn = param_get_by_id_string(GB_CFG_DBC_PATH,path,sizeof(path));
+    if (errn) 
+    {
+        WARNN("Failed to get parameter 'dbc_path': %d", errn);
+    }
+    else
+    {
+        chr_dbc = strchr(path,'V');
+        if(chr_dbc!=NULL)
+        {
+            sprintf(login_version.dbc_ver,"%.2s",chr_dbc+1);
+            // strncpy((char *)buf + len,dbc,2);       
+            INFOR("DBC: %s\n",login_version.dbc_ver);
+        }
+    }
+#endif
+
+    inst_mpuver_read(APP_FW_VERSION_PATH, versions.mpu_ver_fromfile, sizeof(versions.mpu_ver_fromfile));
+    memcpy(versions.mpu_ver, COM_APP_MAIN_VER, sizeof(COM_APP_MAIN_VER));
+
+    inst_mcuver_read(APP_FW_VERSION_PATH, versions.mcu_ver_fromfile, sizeof(versions.mcu_ver_fromfile));
+    retv = mcu_appver(appv, sizeof(appv));
+    if (retv >= 0) 
+    {
+        ERROR(" read ver from mcu: (%d)(%s) \n", retv, appv);
+        snprintf(versions.mcu_ver, sizeof(versions.mcu_ver) - 1, "%s", appv);
+    }
+    else
+    {
+        ERROR(" read ver from mcu failed: (%d) \n", retv);
+    }
+    inst_fwver_read(APP_FW_VERSION_PATH, versions.fw_ver, sizeof(versions.fw_ver));
+
+}
+
+
+static int shcmd_versions(unsigned argc, const char** argv)
+{
+    L5_check_version();
+    sh_print(" mpu : %s\r\n", versions.mpu_ver);
+    sh_print(" mcu : %s\r\n", versions.mcu_ver);
+    sh_print(" mpu_: %s\r\n", versions.mpu_ver_fromfile);
+    sh_print(" mcu_: %s\r\n", versions.mcu_ver_fromfile);
+    sh_print(" fw_ : %s\r\n", versions.fw_ver);
+    sh_leave(0, 0);
+}
+DECLARE_SHCMD(versions, "versions", "Usage:versions\n");
+
+
+static void test_upg_tbox_cb(int evt, char *par)
+{
+    int par_local;
+    switch (evt)
+    {
+        case CURL_EX_FAIL:
+            INFOR("[ftp download] fail!");
+            break;
+
+        case CURL_EX_OK:
+            INFOR("[ftp download] OK!");
+            //snd_upgrade_common();
+            break;
+
+        case CURL_EX_PCT:
+            par_local = *((int *)par);
+            INFOR("[ftp download] percentage: %d%%", par_local);
+            break;
+
+        default:
+            break;
+    }
+    return;
+}
+
+static int shcmd_ftptest(unsigned argc, const char** argv)
+{
+    icurl_req_t ftp_req = {0};
+    static char ftpURL[256];
+    int ret;
+    
+    if (argc != 2) {
+        sh_leave(-1, "Invaild param\n");
+    }
+
+    INFOR(" getting from url0: (%s)", argv[0]);
+    INFOR(" getting from url1: (%s)", argv[1]);
+    
+    memset(ftpURL, 0, sizeof(ftpURL));
+    strncpy(ftpURL, argv[1], sizeof(ftpURL) - 1);
+    ftp_req.url = ftpURL;
+    ftp_req.localpath = "/mnt/sdcard/update_dir/upgradefile.zip"; /* strlen(localpath) < 128 */
+    //icurl_get_interface(ftp_req.net_interface, sizeof(ftp_req.net_interface), NET_APN_2);
+    strcat(ftp_req.net_interface, "br0");
+    ftp_req.req = CURL_REQ_GET;
+    ftp_req.callback = test_upg_tbox_cb;
+    ftp_req.timeout = 60 * 3;
+    ftp_req.retry_times = 2;
+
+    ret = i_curl_request(&ftp_req);
+    if(ret >= 0){
+        sh_print(" ftp requested on idx (%d)", ret);
+        WARNN(" ftp requested on idx (%d)", ret);
+        sh_leave(0, 0);
+    }else{
+        sh_leave(-1, " ftp request failed\n");
+    }
+}
+DECLARE_SHCMD(ftptest, "ftptest", "Usage:ftptest <url>\n");
+
+static int shcmd_dumpcfg(unsigned argc, const char **argv)
+{
+    sh_print("FOTON_VIN    : %s\n", ft_vin);
+    sh_print("FOTON_URL    : %s\n", ft_addr.url);
+    sh_print("FOTON_PORT   : %hu\n", ft_addr.port);
+    sh_print("REG_INTERVAL : %hu\n", ft_regintv);
+    sh_print("FT_TIMEOUT   : %hu\n", ft_timeout);
+    sh_print("FT_REGSTAT   : %hhu\n", ft_register);
+	sh_leave(0);
+
+    return 0; 
+}
+DECLARE_SHCMD(dumpcfg, "get foton cfg", "Usage: dumpcfg\n");
+
+
 void foton_check_pki_cert_backups(ft_stat_t *state)
 {
     static char last_lg = 0;
 
     if( last_lg == 0 && state->login == 1 ) //logout -> login
     {
+        #ifdef FUNC_CAR_38
         pki_file_backup(CERTS_PATH,CERTS_BACKUPS_PATH);
+        #endif
     }
     last_lg = state->login;
 }
@@ -9050,3 +9624,4 @@ int ft_get_logint_st()
 {
     return state.login;
 }
+

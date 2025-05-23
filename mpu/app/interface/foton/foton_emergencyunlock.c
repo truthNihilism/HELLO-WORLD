@@ -1,6 +1,8 @@
 #include "foton_emergencyunlock.h"
+#ifdef FUNC_CAR_38
 #include "scom_msg_def.h"
 #include "scom_tl.h"
+#endif
 #include "scom_api.h"
 #include "math.h"
 
@@ -173,7 +175,11 @@ static int foton_shell_setacc(int argc , const const char **argv)
 /**********Get IGN ON timestamp***************************/
 unsigned long long foton_emergency_unlock_ontime(void)
 {
+#ifdef FUNC_CAR_38
 	return get_on_changed_time();
+#else
+	return 0;
+#endif
 }
 
 /******************Get IGN status***********************/

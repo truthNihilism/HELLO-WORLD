@@ -479,6 +479,7 @@ int ft_newlcctrl_clean_ctrl_tbl(unsigned char cmd)
 //密钥检验
 int ft_lcctrl_secret_check(const unsigned char* recv_key , const FT_LCCTRL_ST* cmd)
 {
+#ifdef FUNC_CAR_38
     unsigned char id[6] = {0};
     unsigned char key[16] = {0};
     unsigned char msg[16] = {0};
@@ -506,15 +507,18 @@ int ft_lcctrl_secret_check(const unsigned char* recv_key , const FT_LCCTRL_ST* c
     log_buf_dump(LOG_FOTON,"platform decrypt data",  recv_msg, 16);
 
     return !memcmp(recv_msg , msg , 16);
-#if 0
-    if ( !memcmp(recv_msg , msg , 16) )
-    {
-        return 1;
-    }
-    else
-    {
-        return 0;
-    }
+    #if 0
+        if ( !memcmp(recv_msg , msg , 16) )
+        {
+            return 1;
+        }
+        else
+        {
+            return 0;
+        }
+    #endif
+#else
+    return 0;
 #endif
 }
 
@@ -994,6 +998,7 @@ int ft_lcctrl_local_id_send(char* buf,int length)
 //密钥上报平台
 int ft_lcctrl_send_calc_enrcy_create( ft_stat_t *state )
 {
+#ifdef FUNC_CAR_38
     unsigned char tsp_key[16] = { 0x0f , 0x0e , 0x0d , 0x0c , 0x0b , 0x0a , 0x09 , 0x08 , 0x07 , 0x06 , 0x05 , 0x04 , 0x03 , 0x02 , 0x01 , 0x00};
     unsigned char empty_key[16];
     memset( empty_key , 0 , 16);
@@ -1017,6 +1022,7 @@ int ft_lcctrl_send_calc_enrcy_create( ft_stat_t *state )
 
     //ft_extend_ctrl_do_send((unsigned char*)&data , sizeof( FT_CTRL_MSG_85A2 ) , TERMINAL_CALC_ENRCY_CREATE ,FT_EXTEND_UP_COMMAND );
     ft_lcctrl_do_send( FT_EXTEND_UP ,(unsigned char*)&data , sizeof( FT_CTRL_MSG_85A2 ) , TERMINAL_CALC_ENRCY_CREATE , FT_EXTEND_UP_COMMAND );
+#endif
     return 0;
 }
 

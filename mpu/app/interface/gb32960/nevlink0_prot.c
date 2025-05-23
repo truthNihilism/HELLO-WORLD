@@ -1217,8 +1217,9 @@ int nevlink0_init(INIT_PHASE phase)
             }
             cfglen = sizeof(nevlink0_enable);
             ret |= cfg_get_para(CFG_ITEM_GB32960_0_ENABLE, &nevlink0_enable, &cfglen);
-
+            #ifdef FUNC_CAR_38
             ret |= pm_reg_handler(MPU_MID_NEVLINK0, gb_allow_sleep_handler);
+            #endif
             ret |= shell_cmd_register("gbstat0", gb_shell_status, "show nevlink0 status");
             ret |= shell_cmd_register_ex("gbsetvin0", "setvin0", gb_shell_setvin, "set nevlink0 vin");
             ret |= shell_cmd_register("gbsetaddr0", gb_shell_setaddr, "set nevlink0 server address");
@@ -1231,7 +1232,9 @@ int nevlink0_init(INIT_PHASE phase)
 
             ret |= can_register_callback(gb_can_callback);
             //ret |= nm_reg_status_changed(NM_PUBLIC_NET, gb_nm_callback);
+        #ifdef FUNC_CAR_38
             ret |= nm_register_status_changed(gb_nm_callback);
+        #endif
             break;
     }
 
