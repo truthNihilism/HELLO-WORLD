@@ -1935,7 +1935,6 @@ void *can_sample_send_task2(void)
 #endif
 void can_sample_data_send(ft_stat_t *state)
 {
-#ifdef FUNC_CAR_38_ADD
     if(ft_get_sms_allow_login() == 1 || ft_self_check_wakesrc_report_det() == 1 )
     {
         return;
@@ -2060,7 +2059,6 @@ void can_sample_data_send(ft_stat_t *state)
             cb_foton_unlock(i);
         }
     }
-#endif
 }
 
 void set_task_write_emmc_and_send_status(uint8_t task_num,WRITE_DATA_EMMC_STATUS ret)

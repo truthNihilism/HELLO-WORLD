@@ -13,7 +13,6 @@
 #include "emmc.h"
 #include "foton.h"
 #include "dev.h"
-#include "foton_queue.h"//j_delete
 
 //-----------------------------------------------//dev
 int st_get(ST_DEF_ITEM_ID id, unsigned char *data, unsigned int *len)
@@ -242,17 +241,5 @@ int can_get_time(uint32_t uptime, RTCTIME *time)
     time->min  = ltime->tm_min;
     time->sec  = ltime->tm_sec;
 
-    return 0;
-}
-
-//#ifdef FUNC_CAR_38_ADD:
-FOTON_QUEUE acc_queue;
-FOTON_QUEUE dec_queue;
-char srv_evt_enable = 0;
-int  ft_self_check_allow_login = 0;
-uint16_t Reverse16(uint16_t value) \
-	{ return (value & 0xFF00U) >> 8 | (value & 0x00FFU) << 8; }
-int ft_ext_data_nosending(void)
-{
     return 0;
 }
