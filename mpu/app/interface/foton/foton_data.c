@@ -1957,11 +1957,12 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     candata_change_report_t general_info_rpt;
 	candata_block_info_t * pInfo = &general_info_rpt.data_group_info.data_block_info;
 	//int cartype = get_car_type(); //获取车辆类型 此处需要关联车型和车型配置字，车型符合才开启此功能
+#ifdef FUNC_CAR_38_ADD
     if (get_car_type() < 0)
     {
         return -1;
     }
-	
+#endif
 	memset(&general_info_rpt,0,sizeof(general_info_rpt));
 
     general_info_rpt.pkg_total_snum = 1;
@@ -2230,7 +2231,9 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
             buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_CHARGING_KEEPWARM_STA]);
         }
     }
+    #ifdef FUNC_CAR_38_ADD
     ft_lcctrl_do_send( FT_EXTEND_UP ,(unsigned char*)buf , len, FT_CANDATA_REPORT_MSGID , FT_EXTEND_UP_COMMAND );
+    #endif
     return len;
 }
 
@@ -2249,10 +2252,12 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
     candata_change_report_t general_info_rpt;
 	candata_block_info_t * pInfo = &general_info_rpt.data_group_info.data_block_info;
 //	int cartype = get_car_type(); //获取车辆类型 此处需要关联车型和车型配置字，车型符合才开启此功能
+#ifdef FUNC_CAR_38_ADD
 	if (get_car_type() < 0)
     {
         return -1;
     }
+#endif
 	memset(&general_info_rpt,0,sizeof(general_info_rpt));
 
     general_info_rpt.pkg_total_snum = 1;
@@ -2309,15 +2314,15 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
     pInfo->candata_info_len = Reverse16(pInfo->candata_info_len); //can数据信息长度
     memcpy(buf+len, &pInfo->candata_info_len, 2);
     len += 2; 
-
+#ifdef FUNC_CAR_38_ADD
     FT_LCCTRLNEW_ST *re_cmd = ft_lcctrl_get_ctrlcmd(FT_CTRL_OPEN_BATTERY_HEART);
     if (re_cmd != NULL)
     {
         buf[len++] = re_cmd->ctrl_parameter.ordertime[1]; //分钟
         buf[len++] = re_cmd->ctrl_parameter.ordertime[0];//小时
         buf[len++] = re_cmd->ctrl_parameter.orderheat_reset;
-    }
-    else
+    }else
+#endif
     {
         buf[len++] = 0x3F; 
         buf[len++] = 0x1F;
@@ -2335,8 +2340,9 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
     }
 
     }
-
+    #ifdef FUNC_CAR_38_ADD
     ft_lcctrl_do_send( FT_EXTEND_UP ,(unsigned char*)buf , len, FT_CANDATA_REPORT_MSGID , FT_EXTEND_UP_COMMAND );
+    #endif
     return 0;
 }
 
@@ -2412,10 +2418,12 @@ uint32_t ft_hfdata_ctrl_cycle_report(ft_info_t *ftinf)
     uint8_t buf[128]={0};
     candata_change_report_t general_info_rpt;
 	candata_block_info_t * pInfo = &general_info_rpt.data_group_info.data_block_info;
+#ifdef FUNC_CAR_38_ADD
 	if (get_car_type() < 0)
     {
         return -1;
     }
+#endif
 	memset(&general_info_rpt,0,sizeof(general_info_rpt));
     general_info_rpt.pkg_total_snum = 1;
 	general_info_rpt.pkg_total_snum = Reverse16(general_info_rpt.pkg_total_snum);
@@ -4346,13 +4354,13 @@ static void ft_data_periodic(ft_info_t *ftinf, int intv, uint32_t uptime)
     static int ticks = 0, times = 0, triger = 0;
 
     ft_adapt_timeout_check();
-
+#ifdef FUNC_CAR_38_ADD
     if(foton_dynainfo_determined() <= 0)
     {
         log_e(LOG_FOTON, " skip (due to foton_dynainfo not determined)");
         return;
     }
-
+#endif
     if (ftinf->warntrig)
     {
         RTCTIME time;
@@ -5072,6 +5080,7 @@ static int ft_shell_setintv(int argc, const const char **argv)
 
 static int ft_shell_sms_send(int argc, const char **argv)
 {
+#ifdef FUNC_CAR_38_ADD
     uint8_t buf[100] = {0};
     if (1 != argc || 1 != sscanf(argv[0],"%99s",buf))
     {
@@ -5079,6 +5088,9 @@ static int ft_shell_sms_send(int argc, const char **argv)
         return -1;
     }
     return ft_send_sms(buf , strlen((const char *)buf),0);
+#else
+    return 0;
+#endif
 }
 
 

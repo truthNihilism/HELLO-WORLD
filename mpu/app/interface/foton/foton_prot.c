@@ -105,7 +105,12 @@ int ft_pki_flag = 0;    //0:none pki 1:use pki
 #define STBIT(a,b)				(a |= (1<<b))
 #define CLBIT(a,b)				(a &= ~(1<<b))
 
+#ifdef FUNC_CAR_38_ADD
 #define TERMINAL_MANAGE 		1
+#else
+#define TERMINAL_MANAGE 		0
+#endif
+
 extern int ft_terminal_para_report_judge(ft_stat_t *state);
 extern int ft_handle_terminal_manage(ft_stat_t *state, uint8_t *data, int len);
 extern int ft_ext_data_nosending(void);
@@ -383,8 +388,8 @@ int ft_get_sms_allow_login(void)
 
 void ft_set_sms_allow_login(int stat)
 {
-#ifdef FUNC_CAR_38
     ft_message_allow_login = stat;
+#ifdef FUNC_CAR_38
     if(stat == 0)
     {
         st_clean_vir_on(VIRON_MESSAGE_WAKEUP);
@@ -931,16 +936,16 @@ int can_sample_checksum(uint8_t *data, int len)
 // ????????,???????,???????(?????????????)
 void ft_security_certificate_info_reported(ft_stat_t *state)//add pki 230608
 {
+#ifdef FUNC_CAR_38_ADD
     static uint8_t first_reported_flag = 0;
     static uint8_t sdkenable = 0xFF;
     uint8_t sdkenable_st = 0;
     uint32_t sdk_ab_length = 1;
-    
     if ( cfg_get_para(CFG_PKI_ENABLE,&sdkenable_st,&sdk_ab_length))
     {
         log_e(LOG_FOTON,"get PKI SDK enable fail");
     }
-    
+
     int ret = 0;
     if(!first_reported_flag || (sdkenable != sdkenable_st && sdkenable_st && sdkenable!=0xFF ))
     {
@@ -956,10 +961,10 @@ void ft_security_certificate_info_reported(ft_stat_t *state)//add pki 230608
                 first_reported_flag = 1;
                 log_i(LOG_FOTON, "rebooting reported security certificate info successful! enable last %d now %d",sdkenable,sdkenable_st);
             }
-
         }
     }
     sdkenable = sdkenable_st;
+#endif
 }
 
 #ifdef FOTON_BIGDATA
@@ -3823,6 +3828,7 @@ static int ft_do_fda_reply(ft_stat_t *state)
 
 static int ft_do_fda_report(ft_stat_t *state)
 {
+#ifdef FUNC_CAR_38_ADD
     if(ft_get_sms_allow_login() == 1  || ft_self_check_wakesrc_report_det() == 1 )
     {
         return 0;
@@ -3836,7 +3842,7 @@ static int ft_do_fda_report(ft_stat_t *state)
     {
         ft_data_sendReport(state, rpttime, flowid, queryId, qIdLen);
     }
-
+#endif
     return 0;
 }
 #endif
@@ -3866,6 +3872,7 @@ extern void drb_tsp_flush(void);
 
 static int ft_do_drb_report(ft_stat_t *state)
 {
+#ifdef FUNC_CAR_38_ADD
     uint8_t buf[1024 + 256];
     int len, flowid;
     uint32_t dataLen = sizeof(g_data);
@@ -3932,7 +3939,7 @@ static int ft_do_drb_report(ft_stat_t *state)
         sock_send(state->socket, buf, len, NULL);
         protocol_dump(LOG_FOTON, "DRIVE_BEHAVIOR", buf, len, 1);
     }
-    
+#endif
     return 0;
 }
 #endif
@@ -3986,6 +3993,7 @@ uint8_t  g_ccsTbl[128];
 #include "ccs.h"
 static int ft_do_ccs_report(ft_stat_t *state)
 {
+#ifdef FUNC_CAR_38_ADD
     CCS_SAMPLE sample;
 
     if(ft_get_sms_allow_login() == 1 || ft_self_check_wakesrc_report_det() == 1)
@@ -4022,7 +4030,7 @@ static int ft_do_ccs_report(ft_stat_t *state)
     {
         ccs_report_sample(state->socket);
     }
-    
+#endif
     return 0;
 }
 
@@ -4117,7 +4125,7 @@ static int check_gmssl_sync_pare(void)
     char IMEI[16] = {0};
     short cms_port = 0;
 
-    if(ft_pki_flag == 0)
+    if(!ft_pki_flag)
     {
         return 0;
     }
@@ -4804,6 +4812,7 @@ static int ft_do_login(ft_stat_t *state)
 
 static int ft_do_suspend(ft_stat_t *state)
 {
+#ifdef FUNC_CAR_38_ADD
     if(ft_get_sms_allow_login() == 1 || ft_self_check_wakesrc_report_det() == 1 )
     {
         return 0;
@@ -4823,7 +4832,7 @@ static int ft_do_suspend(ft_stat_t *state)
         return -1;
         }
     }
-
+#endif
     return 0;
 }
 
@@ -4919,37 +4928,37 @@ static int ft_do_logout(ft_stat_t *state)
         &&!ft_message_allow_login&& (tm_get_time() - state->caltime) > 5000 && ft_ext_data_nosending()&& !ft_self_check_allow_login) 
     #endif   
     {
-        #ifdef FOTON_AEBS_DWARN
+    #ifdef FOTON_AEBS_DWARN
         if (ft_aebs_dwarn_nosending())
     #endif   
-    {
-        uint8_t buf[256];
-        int len, res;
-        log_i(LOG_FOTON, "start to log out from server  %d",ft_message_allow_login);
-
-        log_i(LOG_FOTON, "start to log out from server");
-
-        len = ft_pack_logout(buf);
-        pthread_mutex_lock(&send_mutex);
-        res = sock_send(state->socket, buf, len, NULL);
-        protocol_dump(LOG_FOTON, "FOTON", buf, len, 1);
-
-        if (res < 0)
         {
-            log_e(LOG_FOTON, "socket send error, reset protocol");
-            ft_reset(state);
-        }
-        else if (res == 0)
-        {
-            log_e(LOG_FOTON, "unack list is full, send is canceled");
-        }
-        else
-        {
-            state->wait = PROT_LOGOUT;
-            state->waittime = tm_get_time();
-        }
-        pthread_mutex_unlock(&send_mutex);
-        return -1;
+            uint8_t buf[256];
+            int len, res;
+            log_i(LOG_FOTON, "start to log out from server  %d",ft_message_allow_login);
+
+            log_i(LOG_FOTON, "start to log out from server");
+
+            len = ft_pack_logout(buf);
+            pthread_mutex_lock(&send_mutex);
+            res = sock_send(state->socket, buf, len, NULL);
+            protocol_dump(LOG_FOTON, "FOTON", buf, len, 1);
+
+            if (res < 0)
+            {
+                log_e(LOG_FOTON, "socket send error, reset protocol");
+                ft_reset(state);
+            }
+            else if (res == 0)
+            {
+                log_e(LOG_FOTON, "unack list is full, send is canceled");
+            }
+            else
+            {
+                state->wait = PROT_LOGOUT;
+                state->waittime = tm_get_time();
+            }
+            pthread_mutex_unlock(&send_mutex);
+            return -1;
         }
     }
 
@@ -4958,10 +4967,12 @@ static int ft_do_logout(ft_stat_t *state)
 
 static int ft_do_report(ft_stat_t *state)
 {
+#ifdef FUNC_CAR_38
     if(ft_get_sms_allow_login() == 1)
     {
         return 0;
     }
+#endif
     ft_pack_t *rpt;
     uint8_t buf[1280];
 
@@ -4969,7 +4980,6 @@ static int ft_do_report(ft_stat_t *state)
         (sizeof(buf) + FT_SOCKET_RSVD) <= sock_bufsz(state->socket))
     {
         int len, res;
-
         log_i(LOG_FOTON, "start to send report to server");
 
         len = ft_pack_report(buf, rpt,sizeof(buf));
@@ -5091,6 +5101,7 @@ static int ft_do_aebs_dwarn_send(ft_stat_t *state)
 #ifdef FOTON_BIGDATA
 static int ft_do_bigdata_report(ft_stat_t *state)
 {
+#ifdef FUNC_CAR_38_ADD
     if(ft_get_sms_allow_login() == 1 || ft_self_check_wakesrc_report_det() == 1)
     {
         return 0;
@@ -5130,6 +5141,7 @@ static int ft_do_bigdata_report(ft_stat_t *state)
         }
         pthread_mutex_unlock(&send_mutex);
     }
+#endif
     return 0;
 }
 #endif
@@ -5205,6 +5217,7 @@ static int ft_dm1_check_wait(ft_stat_t *state)
 }
 static int ft_do_dm1_send(ft_stat_t *state)
 {
+#ifdef FUNC_CAR_38_ADD
     if(ft_get_sms_allow_login() == 1 || ft_self_check_wakesrc_report_det() == 1)
     {
         return 0;
@@ -5226,6 +5239,9 @@ static int ft_do_dm1_send(ft_stat_t *state)
         ft_dm1_print_node_cnt();
         
     return res;
+#else
+    return 0;
+#endif
 }
 #endif
 
@@ -5536,8 +5552,10 @@ static int ft_do_receive_shell (ft_stat_t *state,unsigned char * buf,int len)
                 break;
 
             case PROT_LOCK:
+                #ifdef FUNC_CAR_38_ADD
                 log_i(LOG_FOTON, "receive Financial lock car command");
                 ret = ft_handle_lock(state, data, dlen);
+                #endif
             break;
             case PROT_LOCK_ACK:
                 log_i(LOG_FOTON, "receive Financial lock car ack");
@@ -5634,20 +5652,18 @@ static int ft_do_receive(ft_stat_t *state)
                 {
                     ft_regseq = 1;
                 }
-
+                log_o(LOG_FOTON, "login is succeed");
+            #ifdef FUNC_CAR_38
                 {
                     uint32_t reginf = (ft_regdate << 16) + ft_regseq;
                     rds_update_once(RDS_FOTON_REGSEQ, (unsigned char *)&reginf, sizeof(reginf));
                 }
-
-                log_o(LOG_FOTON, "login is succeed");
-                
                 if(ft_get_sms_allow_login())
                 {
                     state->heartintv = tm_get_time();
                     log_o(LOG_FOTON,"message allow login %llu",state->heartintv);
                 }
-                
+            #endif
                 break;
 
             case PROT_LOGOUT:
@@ -5835,7 +5851,9 @@ static int ft_do_receive(ft_stat_t *state)
                              (cust_msgid == TSPTOTBOX_CONTROL_CMD_NEW) )
                     {
                         //log_i(LOG_FOTON, "receive remote control CMD, control_cmdid:0x%04X", cust_msgid);
+                        #ifdef FUNC_CAR_38_ADD
                         Inst_ft_lcctrl_recv_proc( cust_msgid, data, dlen );
+                        #endif
                     }
                     else
                     {
@@ -5860,9 +5878,10 @@ static int ft_do_receive(ft_stat_t *state)
 
 #if 1
 			case PROT_LOCK:
+                #ifdef FUNC_CAR_38_ADD
 				log_i(LOG_FOTON, "receive Financial lock car command");
 				ret = ft_handle_lock(state, data, dlen);
-            
+                #endif
                 if(ft_get_sms_allow_login())
                 {
                     log_i(LOG_FOTON,"ft_get_sms_allow_login PROT_LOCK reset sms_waketimer");
@@ -5890,7 +5909,9 @@ static int ft_do_receive(ft_stat_t *state)
                     else if( cust_msgid == TERMINAL_CALC_ENRCY_CREATE )//remote control
                     {
                         //log_i(LOG_FOTON, "receive remote control CMD, control_cmdid:0x%04X", cust_msgid);
+                        #ifdef FUNC_CAR_38_ADD
                         Inst_ft_lcctrl_recv_proc( cust_msgid, data, dlen );
+                        #endif
                     }
                 }
                 {
@@ -7440,6 +7461,7 @@ void fota_upgxmlst_pack_gen_put(uint16_t state, uint8_t prog)
 
 void ft_data_do_save()
 {
+#ifdef FUNC_CAR_38_ADD
     ft_data_save_doing = 1;
     ft_cache_save_all();
     ft_bigdata_cache_save_all();
@@ -7447,6 +7469,7 @@ void ft_data_do_save()
     ft_ext_data_cache_save_all();
     ft_dm1_cache_save_all();
     ft_data_save_doing = 0;
+#endif
 }
 
 void ft_diag_on()
@@ -7597,9 +7620,11 @@ static void *ft_main(void)
                 break;
                 
             case PM_MSG_RUNNING:
+            #ifdef FUNC_CAR_38_ADD
                 log_i(LOG_FOTON, "get RUNNING message");
                 ft_data_emergence(0);
                 ft_init_self_check();
+            #endif
                 break;
 
             case FT_MSG_CANON:
@@ -7659,7 +7684,9 @@ static void *ft_main(void)
                 break;
             case AT_MSG_ID_SMS_REC:
                 log_i(LOG_FOTON, "reaceive a short message,MSGID %#X",AT_MSG_ID_SMS_REC);
+                #ifdef FUNC_CAR_38_ADD
                 ft_do_sms(msgdata.sms_t.buf, msgdata.sms_t.len);
+                #endif
                 break;
                 
             case MPU_MID_MID_PWDG:
@@ -7690,11 +7717,15 @@ static void *ft_main(void)
                 }
                 break;
 			 case FT_SELF_CHECK_TIMEOUT:
+                #ifdef FUNC_CAR_38_ADD
 			 	ft_do_self_check(&state); 
+                #endif
 			 	break;
 			 case FT_POWERON_DIAG_SEND:
+             #ifdef FUNC_CAR_38_ADD
 				log_i(LOG_FOTON,"sock send poweron_diag data");
 				ft_power_diag_data_do_pkg((void *)&msgdata, msg.msglen);
+            #endif
 				break;
              case FT_REMOTE_DIAG_MSG_SEND:
                 #ifdef FUNC_CAR_38
@@ -7702,34 +7733,48 @@ static void *ft_main(void)
                 #endif
 				break;
              case FT_MSG_CTRL_RANDOM_TIMEOUT:
+            #ifdef FUNC_CAR_38_ADD
                 log_i( LOG_FOTON , "foton message control command" );
                 Inst_ft_random_timeout();
+            #endif
                 break;
              case FT_MSG_LCCTRL_SEND_RESULT:
+             #ifdef FUNC_CAR_38_ADD
                 log_e(LOG_FOTON, "receive control result event,did 0x%2x!",msgdata.ctrl_t.ctrlid);
                 ft_lcctrl_result_send( &state , (tsp_ctrl_msg*)&msgdata);
+            #endif
                 break;
              case FT_MSG_LCCTRL_SEND_ID_TSP:
+            #ifdef FUNC_CAR_38_ADD
                 ft_lcctrl_local_id_send((void *)&msgdata, msg.msglen);
+            #endif
                 break;
              case FT_MSG_LCCTRL_SEND_TSP_ID:
+             #ifdef FUNC_CAR_38_ADD
                 ft_lcctrl_set_id_key_resp(0);
                 ft_lcctrl_send_calc_enrcy_create( &state );
+            #endif
                 break;
              case FT_MSG_DOORLOCK_REP_TICK:
                 ft_doorlock_st_det();
                 break;
              case FT_MSG_LCCTRL_COLD_RESULT: //发送结果的逻辑控制消息
+             #ifdef FUNC_CAR_38_ADD
                 log_e(LOG_FOTON, "receive control cold result event,did 0x%2x!",msgdata.ctrl_t.ctrlid);
                 ft_lcctrl_cold_result_send( &state , (tsp_ctrl_msg*)&msgdata);
+            #endif
                 break;
              case FT_MSG_LCCTRL_CHARGE_KEEPWARM_RESULT: //发送结果的逻辑控制消息
+             #ifdef FUNC_CAR_38_ADD
                 log_e(LOG_FOTON, "receive control charge keepwarm result event,did 0x%2x!",msgdata.ctrl_t.ctrlid);
                 ft_lcctrl_charge_keepwarm_result_send( &state , (tsp_ctrl_msg*)&msgdata);
+            #endif
                 break;
              case FT_MSG_LCCTRL_BLUETOOTH_KEY_RESULT: //蓝牙钥匙唤醒整车
                 log_e(LOG_FOTON, "receive control bluetooth_key wakeup car result event,did 0x%2x!",msgdata.ctrl_t.ctrlid);
+                #ifdef FUNC_CAR_38_ADD
                 ft_lcctrl_bluetooth_key_result_send( &state , (tsp_ctrl_msg*)&msgdata);
+                #endif
                 break;
              case FT_MSG_LCCTRL_TIMING_PREHEAT_RESULT: //发送结果的逻辑控制消息
              case FT_MSG_LCCTRL_BATTHEAT_RESULT: //电池加热结果
@@ -7737,10 +7782,14 @@ static void *ft_main(void)
                 //控制结果上报，终端组数据上报至平台，终端反馈控制状态(0x86A1)  --上行
                 if (msg.msgid == FT_MSG_LCCTRL_BATTHEAT_RESULT)
                 {
-                ft_lcctrl_battheat_result_send( &state , (tsp_ctrl_msg*)&msgdata);  //此处msgdata原格式为ft_msg_t
+                #ifdef FUNC_CAR_38_ADD
+                    ft_lcctrl_battheat_result_send( &state , (tsp_ctrl_msg*)&msgdata);  //此处msgdata原格式为ft_msg_t
+                #endif
                 }
                 else{
+                    #ifdef FUNC_CAR_38_ADD
                     ft_lcctrl_timing_preheat_result_send( &state , (tsp_ctrl_msg*)&msgdata);
+                    #endif
                 }
                 //根据mcu返回状态进行处理 
                 if (msgdata.ctrl_t.result.ctrl_cmd_result == FT_CTRL_EXECUTION_TERM_LOGIN)//终端登入
@@ -7833,9 +7882,10 @@ static void *ft_main(void)
               #ifdef FOTON_BIGDATA
               ft_do_bigdata_report(&state) ||
               #endif
+#ifdef FUNC_CAR_38_PKI
 			  ft_extend_do_timeout_chk(&state) ||
 			  ft_do_ext_data_send(&state)||
-
+#endif
               #ifdef FOTON_AEBS_DWARN
               ft_aebs_dwarn_check_wait(&state) ||
               ft_do_aebs_dwarn_send(&state) ||
@@ -7856,33 +7906,35 @@ static void *ft_main(void)
               #endif
 			  ft_do_heart(&state)     ||
               ft_do_logout(&state);
-              
+#ifdef FUNC_CAR_38_PKI
         ft_lcctrl_check_enrcy_resp ( &state );
+#endif
         all_can_sample_st();
         can_sample_data_send(&state);
-		#if 1
+#ifdef FUNC_CAR_38_PKI
 		ft_lock_car_report(&state);
 		ft_emergency_unlock_main(&state);
-
-		#endif
-
+#endif
+#ifdef FUNC_CAR_38_PKI
         if(ft_getRegState())
         {
             ft_specific_event_deal_main();
             ft_dyn_event_deal_main();   //FOTON_DYNAMIC_EVENT
         }
-        
+ #endif       
 		#if TERMINAL_MANAGE
 		ft_terminal_para_report_judge(&state);
 		#endif
-
+#ifdef FUNC_CAR_38_PKI
         foton_lcctrl_msg_report(&state);
         foton_hfdata_msg_report(&state); //获取ft_hfdata_used链表数据上报
+#endif
 #ifdef FUNC_CAR_38_PKI
         foton_check_pki_cert_backups(&state);
         ft_security_certificate_info_reported(&state);//add pki 230608
-#endif
+
         ft_diag_on();
+#endif
         if (state.online == 1)
         {
             tsp_connect_flag = 1;
@@ -8794,7 +8846,9 @@ int ft_init(INIT_PHASE phase)
 {
     int ret = 0,i;
     uint32_t reginf = 0, cfglen;
+#if TERMINAL_MANAGE
 	uint8_t char_tmp = 0;
+#endif
     char ver[COM_APP_VER_LEN];
     ret |= ft_data_init(phase);
 	#ifdef FOTON_BIGDATA

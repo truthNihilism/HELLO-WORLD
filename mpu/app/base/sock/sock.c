@@ -116,6 +116,7 @@ static sock_t sock_tbl[SOCK_MAX_SOCKET];
 extern void nm_dial_get_pri_dns(char *dns);
 extern void nm_dial_add_pri_route(char *ip);
 
+extern int ft_pki_flag;
 
 int sock_status(int sid)
 {
@@ -1122,12 +1123,13 @@ static void *sock_open_proc(sock_t *sock)
         log_e(LOG_SOCK, "socket(%s) create socket fail: %s", sock->name, strerror(errno));
         return sock_finish(sock, -1, SOCK_STAT_CLOSED,aires);
     }
-
-    res = nm_set_net(sockfd, sock->apn_type);
-    if( res != 0 )
-    {
-        log_e(LOG_SOCK, "res = %d,nm_set_net failed!!!", res);
-        return sock_finish(sock, sockfd, SOCK_STAT_CLOSED,aires);
+    if(ft_pki_flag){
+        res = nm_set_net(sockfd, sock->apn_type);
+        if( res != 0 )
+        {
+            log_e(LOG_SOCK, "res = %d,nm_set_net failed!!!", res);
+            return sock_finish(sock, sockfd, SOCK_STAT_CLOSED,aires);
+        }
     }
 
 #ifndef SOCK_BLOCKING
@@ -1197,7 +1199,6 @@ static void *sock_open_proc(sock_t *sock)
 }
 
 #else
-
 
 static void *sock_open_proc(sock_t *sock)
 {
@@ -1298,8 +1299,8 @@ static void *sock_open_proc(sock_t *sock)
 
     return sock_finish(sock, sockfd, SOCK_STAT_CLOSED);
 }
-
 #endif
+
 static void sock_cleanup(sock_t *sock, const char *url, uint16_t port)
 {
     strncpy(sock->url, url, SOCK_MAX_URLLEN - 1);
@@ -1654,7 +1655,10 @@ int sock_open(int type, int sid, const char *url, uint16_t port)
             #ifdef FUNC_CAR_38
                 certStatus = ioTSecuSrv_certStatus();
             #endif
-                log_e(LOG_FOTON,"Start Of Certification, certStatus :%x",certStatus);
+                log_e(LOG_FOTON,"Start Of Certification, certStatus:%x type:%d pki=%d",certStatus,sock->type,ft_pki_flag);
+                if(!ft_pki_flag){
+                    break;
+                }
                 if (certStatus) //check cert file if ok
                 {
                     log_e(LOG_SOCK, "cert file error %d",certStatus);

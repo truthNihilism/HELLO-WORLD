@@ -13,6 +13,7 @@
 #include "emmc.h"
 #include "foton.h"
 #include "dev.h"
+#include "foton_queue.h"//j_delete
 
 //-----------------------------------------------//dev
 int st_get(ST_DEF_ITEM_ID id, unsigned char *data, unsigned int *len)
@@ -215,4 +216,43 @@ void pwdg_feed(unsigned short mid)
     wdg_food = wdg_food | (1 << MID_TO_INDEX(mid));
     pthread_mutex_unlock(&wdg_mutex);
 #endif
+}
+
+//-----------------------------------------------can
+static int64_t rtc_get_second(void)
+{
+    unsigned time_s, time_ms;
+    int64_t timestamp_s;
+
+    rtc_gettime(&time_s, &time_ms);
+    timestamp_s = rtc_time2sec(time_s) + UnixSec_20000101;
+    return timestamp_s;
+}
+
+int can_get_time(uint32_t uptime, RTCTIME *time)
+{
+    uint32_t lbase;
+    struct tm *ltime;
+    lbase = rtc_get_second();
+    ltime = localtime((time_t *)&lbase);
+    time->year = ltime->tm_year + 1900;
+    time->mon  = ltime->tm_mon + 1;
+    time->mday = ltime->tm_mday;
+    time->hour = ltime->tm_hour;
+    time->min  = ltime->tm_min;
+    time->sec  = ltime->tm_sec;
+
+    return 0;
+}
+
+//#ifdef FUNC_CAR_38_ADD:
+FOTON_QUEUE acc_queue;
+FOTON_QUEUE dec_queue;
+char srv_evt_enable = 0;
+int  ft_self_check_allow_login = 0;
+uint16_t Reverse16(uint16_t value) \
+	{ return (value & 0xFF00U) >> 8 | (value & 0x00FFU) << 8; }
+int ft_ext_data_nosending(void)
+{
+    return 0;
 }
