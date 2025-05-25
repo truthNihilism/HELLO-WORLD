@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <sys/types.h>
 #include <assert.h>
+#include <ctype.h>
 #include "dev_api.h"
 #include "can_api.h"
 #include "scom_msg_def.h"
@@ -217,6 +218,42 @@ void pwdg_feed(unsigned short mid)
 #endif
 }
 
+int tsp_get_data_bluetooth(unsigned char*buff,unsigned int did)
+{
+#if 1
+    unsigned char buf_len = 0;   //len size
+    buff[0] = buf_len;
+    //TODO
+    return(1+buf_len);
+#else
+    if(buff == NULL)
+    {
+        log_e(LOG_POWERON_DIAG,"Input Buff Error");
+        return -1;
+    }
+
+    if(did < BT_KEY_HWDEVICESN || did >= BT_KEY_DID_MAX)
+    {
+        log_e(LOG_POWERON_DIAG,"invalid did 0x%04x",did);
+        return -1;
+    }
+
+    int i = did - 0x4001;
+    unsigned char length = 0;
+    const unsigned char len_table[BT_KEY_DIAG_NUM] ={0, 0, 0, 0, 0, 0}; //constant length
+
+    length = bluetooth_table[i].diag_length?(bluetooth_table[i].diag_length):len_table[i];
+    buff[0] = length;
+    if(buff[0])
+    {
+    	memcpy(buff+1 , bluetooth_table[i].diag_data , length);
+    }
+    length+=1;
+
+    log_i(LOG_POWERON_DIAG , "did 0x%04x length %d" ,did,length);
+    return length;
+#endif
+}
 //-----------------------------------------------can
 static int64_t rtc_get_second(void)
 {
@@ -241,5 +278,68 @@ int can_get_time(uint32_t uptime, RTCTIME *time)
     time->min  = ltime->tm_min;
     time->sec  = ltime->tm_sec;
 
+    return 0;
+}
+
+int gps_atgm_get_serial(char* buff,int buff_len)
+{
+    //TODO
+    return 0;
+}
+
+int gps_atgm_get_hwinfo( char* buff ,int buff_len )
+{
+    //TODO
+    return 0;
+}
+
+
+//贴片SIM卡号码，例如：BCD码“01 23 45 67 89 01 23”表示手机号码“1234567890123”
+int string2bcd(char *strDigitData, int strDigitDataLen, unsigned char *pcBCDBuf, int iBCDBufLen)
+{
+    int  iPosFlag = 0;
+
+    if (strDigitData==NULL || pcBCDBuf==NULL)
+    {
+        printf("String2BCD: strDigitData==NULL || pcBCDBuf==NULL!\n");
+        return -1;
+    }
+	
+    if (strDigitDataLen > 2 * iBCDBufLen)
+    {
+        printf("String2BCD: strDigitDataLen(%d) > 2 * iBCDBufLen(%d)!\n", strDigitDataLen, iBCDBufLen);
+        return -1;
+    }
+
+	//12345  strDigitDataLen=5     iPosFlag=4        01 23 45
+	//123456 strDigitDataLen=6     iPosFlag=5        12 34 56
+    for (iPosFlag = strDigitDataLen-1; iPosFlag >= 0 ; iPosFlag-=2)
+    {
+        if (!isdigit(strDigitData[iPosFlag]))
+        {
+            printf("String2BCD: strDigitData[%d] is not digit!\n", iPosFlag);
+            return -2;
+        }
+
+		if ((iPosFlag - 1 < 0))
+	   	{
+		   pcBCDBuf[iPosFlag / 2] = strDigitData[iPosFlag] - '0';
+		   break;
+	   	}
+
+		
+        pcBCDBuf[iPosFlag / 2] = strDigitData[iPosFlag-1] - '0';
+		pcBCDBuf[iPosFlag / 2] <<= 4;
+
+   
+        if (!isdigit(strDigitData[iPosFlag]))
+        {
+            printf("String2BCD: isdigit(strDigitData[%d] is not digit!\n", iPosFlag);
+            return -2;
+        }
+        pcBCDBuf[iPosFlag / 2] += strDigitData[iPosFlag] - '0';
+		
+    }
+    
     return 0;
 }

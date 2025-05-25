@@ -46,6 +46,12 @@ int tsp_bluetooth_init()
 //用于获取蓝牙诊断信息的函数,该函数根据给定的诊断标识符（DID）从蓝牙诊断表中提取相应的诊断数据，并将结果存储在提供的缓冲区中
 int tsp_get_data_bluetooth(unsigned char*buff,unsigned int did)
 {
+#if 1
+    unsigned char length = 1;   //len size 1
+    buff[0] = 0;                //len : default value
+    //TODO
+    return length;
+#else
     if(buff == NULL)
     {
         log_e(LOG_POWERON_DIAG,"Input Buff Error");
@@ -72,6 +78,7 @@ int tsp_get_data_bluetooth(unsigned char*buff,unsigned int did)
 
     log_i(LOG_POWERON_DIAG , "did 0x%04x length %d" ,did,length);
     return length;
+#endif
 }
 
 //诊断蓝牙密钥信息的函数,函数通过发送诊断请求并处理响应来获取特定的蓝牙信息

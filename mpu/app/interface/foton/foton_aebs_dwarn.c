@@ -4514,6 +4514,7 @@ int ft_charge_info_collect_report(ft_stat_t *state)
 
 static uint32_t ft_aebs_dwarn_8401(int flowid)
 {
+#ifdef FOTON_AEBS_DWARN
     uint32_t len = 0;
     uint32_t param_count = 0;
     uint32_t param_cnt_offset = 0;
@@ -4523,19 +4524,14 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     char tmpbuffer[128] = {0};
     unsigned int length = 0;
     unsigned int i,j,k,m;
-#ifdef FUNC_CAR_38
     unsigned char i_bcd[FT_PTF_CONFIG_WORD_LENGTH] = {0};
     unsigned int  i_bcd_len;
-#endif
+
     char plat[FT_PTF_CONFIG_WORD_LENGTH];
     memset(plat , 0 ,FT_PTF_CONFIG_WORD_LENGTH );
     unsigned int plat_len = FT_PTF_CONFIG_WORD_LENGTH;
-#if 1 //20250523  
-    return 0;   //TODO  ft_aebs_dwarn_get_unuse_node  error!!!!
-#else
     AEBS_DWARN_LOCK();
     rpt = ft_aebs_dwarn_get_unuse_node(&ft_aebs_dwarn_realtm_lst,node_insert_before);
-#endif
     len = ft_aebs_dwarn_pack_head_abstime(rpt->data,flowid);
 
     rpt->data[len++] = 0x84;
@@ -4598,7 +4594,6 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
         log_o(LOG_FOTON," 8401 reporting ccs_switch %u", ccs_switch);
     }
 	
-//#ifdef FUNC_CAR_38
     //0xF00B
     param_count++;
     rpt->data[len++] = 0xF0;    
@@ -4641,9 +4636,7 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     memcpy((rpt->data)+len , plat , FT_PTF_CONFIG_WORD_LENGTH );
     len+=FT_PTF_CONFIG_WORD_LENGTH; 
     data_len+=(3+FT_PTF_CONFIG_WORD_LENGTH);
-//#endif 
 
-#ifdef FUNC_CAR_38
     //0xF00D
     param_count++;
     rpt->data[len++] = 0xF0;
@@ -4667,7 +4660,6 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     memcpy( (rpt->data)+len , i_bcd , i_bcd_len);
     len += i_bcd_len;
     data_len += (3 + i_bcd_len);
-#endif
 
     //0xF00F
     param_count++;
@@ -4748,6 +4740,7 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
 	rpt->dir = 0xFE;
 
     AEBS_DWARN_UNLOCK();
+#endif //end of FOTON_AEBS_DWARN
 	return 0;
 }
 

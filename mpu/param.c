@@ -654,7 +654,7 @@ int cfg_get_para(CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
     return ret;
 }
 
-//j_delete:
+//TODO j_delete:
 int eol_cfg_register(CFG_PARA_ITEM_ID id, udef_on_changed onchanged)
 {
     return 0;

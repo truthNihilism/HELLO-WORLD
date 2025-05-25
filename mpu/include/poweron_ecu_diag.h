@@ -32,7 +32,6 @@ enum
 };
 extern char poweron_logout;
 
-#ifdef FUNC_CAR_38_POWERON
 extern int poweron_diag_init(INIT_PHASE phase);
 extern int poweron_diag_run(void);
 extern void set_poweron_code(int code);
@@ -40,14 +39,6 @@ extern char poweron_get_diag_state();
 extern int tsp_get_data_bluetooth(unsigned char*buff,unsigned int did);
 extern unsigned char get_bt_diag_st();
 extern void set_bt_diag_st(unsigned char set);
-#else
-// extern int poweron_diag_init(INIT_PHASE phase);
-// extern int poweron_diag_run(void);
-// extern void set_poweron_code(int code);
-// extern char poweron_get_diag_state();
-#define tsp_get_data_bluetooth(buff,did)        0
-// extern unsigned char get_bt_diag_st();
-// extern void set_bt_diag_st(unsigned char set);
-#endif //end of FUNC_CAR_38_POWERON
+
 
 #endif //end of file
