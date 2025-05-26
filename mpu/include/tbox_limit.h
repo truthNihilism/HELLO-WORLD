@@ -55,5 +55,23 @@ author        yuzhimin
 #define HW_VERSION                    "H4HA0002180814"
 #define VIN_DEFAUTL				      "00000000000000000"
 
+#ifdef FUNC_CAR_38
+#ifdef FOTON_AUTO_REG
+#define FTZK_HW_VERSION               "K2103"
+#define FTZK_HW_VERSION_92            "K2104"
+
+    #if FOTON_FIRMWARE_INTB
+        #define FTZK_SW_VERSION               "K0P50"   //other figure number such as 38 52 2A0
+        #define FTZK_SW_VERSION_92            "K0H50"   //figure number such as 92
+    #elif FOTON_FIRMWARE_AMT
+        #define FTZK_SW_VERSION               "K0Y50"   //102 figure number
+    #endif
+
+#else
+#define FTZK_HW_VERSION               "K2100"
+#define FTZK_SW_VERSION               "K0M50"
+#endif
+#endif //end of FUNC_CAR_38
+
 #endif
 

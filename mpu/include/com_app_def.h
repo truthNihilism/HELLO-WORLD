@@ -43,6 +43,12 @@ author        liuzhongwen
 
 #define COM_APP_VER_LEN            (32)
 
+#define CUSTOM_EXTENSION_MAJOR_VER    0x06  // protocol major version number of the user-defined communication protocol
+#define CUSTOM_EXTENSION_MINOR_VER    0x06  // custom protocol revision number
+
+#define CAN_BUS_DATA_OR_LC_DATA_MAJOR_VER     0x42      //example : 6.2  report 60(0x3C)
+#define CAN_BUS_DATA_OR_LC_DATA_MINOR_VER     0x00      //example : 6.2  report 2
+
 #ifdef FOTON_BIGDATA
 #ifdef FOTON_AUTO_REG 
 #define COM_APP_MAIN_VER           "MPU_T106FT_AL5001[A_01]"
@@ -133,5 +139,14 @@ author        liuzhongwen
 
 void L5_check_version(void);
 #define UnixSec_20000101         946656000l
+
+#ifdef FUNC_CAR_38
+#define COM_APP_PKG_DIR             COM_SDCARD_DIR"/pkg"
+#define COM_APP_UPG_FW_ALL_DIR      COM_SDCARD_DIR"/fwupgrade"
+#define COM_FW_UPDATE              "update.zip"
+#define COM_PKG_FILE               "TerminalUpdates.pkg"
+#define UPG_FPATH      COM_APP_PKG_DIR"/"COM_PKG_FILE
+#define UPG_FW_FPATH   "/usrdata/"COM_FW_UPDATE
+#endif
 
 #endif

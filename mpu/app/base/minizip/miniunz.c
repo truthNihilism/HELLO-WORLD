@@ -384,7 +384,7 @@ static int do_extract_currentfile(uf,popt_extract_without_path,popt_overwrite,pa
                 fclose(ftestexist);
                 do
                 {
-                    char answer[128];
+                    char answer[2];
                     int ret;
 
                     printf("the file %s exists. Overwrite ? [y]es, [n]o, [A]ll: ",write_filename);

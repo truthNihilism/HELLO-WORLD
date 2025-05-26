@@ -8,6 +8,8 @@
 #include "diag.h"
 #include "tcom_api.h"
 
+extern bool dev_is_time_syn(void);
+
 static volatile uint64_t report_pack_sequence_no;                                     /* current pack sequence no */
 static volatile uint64_t report_send_sequence_no;                                     /* current send sequence no */
 static uint8_t package_index;                                                /* current package index */
@@ -26,7 +28,6 @@ static pthread_mutex_t send_seqno_mutex;
 static pthread_mutex_t emmc_min_seqno_mutex;
 static pthread_mutex_t emmc_max_seqno_mutex;
 static pthread_mutex_t emmc_havedata_flag_mutex;
-
 
 /* CANID range table for groups */
 static CanID_Range_Structure canid_range_table[CAN_GROUP_COUNTER_MAX] = {
@@ -345,6 +346,57 @@ static int Can_Msg_Sample_Check(uint32_t canid, uint8_t *GrpId, uint8_t *indexIn
     return 0;
 }
 
+static void CanMsg_Sample_Once(uint32_t curUptime, uint32_t lastReportUptime)
+{
+    uint8_t i, j;
+    uint32_t time_offset;
+
+    for(i = 0; i < CAN_GROUP_COUNTER_MAX; i++)
+    {
+        for(j = 0; j < Raw_Can_data[i].canid_counter; j++)
+        {
+            Can_Message_Data_Structure * pMsg = &Raw_Can_data[i].can_message[j];
+
+            if(!pMsg->last_pack_time)
+                pMsg->last_pack_time = lastReportUptime;
+                
+            if( pMsg->canid && pMsg->pack_period )
+            {
+                if(pMsg->msg_uptime + pack_info.upload_period /* pMsg->pack_period */ > lastReportUptime) /* to see if specific can id has timed out */
+                {
+                    if(curUptime >= pMsg->last_pack_time + pMsg->pack_period)
+                    {                        
+                        if(pack_info.json_root_init_flag == 0)
+                        {
+                            pack_info.pack_base_time = lastReportUptime;
+                            if(Raw_CANmsg_Pack_Header_Init(&pack_info, curUptime) != 0)
+                            {
+                                log_e(LOG_RAWCANHTTP, "Package header init failed!");
+                                return;
+                            }
+                        }
+
+                        time_offset = (curUptime - pack_info.pack_base_time) * 10;
+                        if(Raw_CANmsg_Data_Add_Canmsg(&pack_info, time_offset, pMsg->canid, (const char *)pMsg->msg_data) == 0)
+                        {
+                            pack_info.msg_counter += 1;
+                        }
+                        else
+                        {
+                            log_e(LOG_RAWCANHTTP, "add json can message failed.");
+                        }
+                        pMsg->last_pack_time += ((curUptime - pMsg->last_pack_time) / pMsg->pack_period) * pMsg->pack_period;
+                    }
+                }
+                else
+                {
+                    pMsg->last_pack_time = lastReportUptime;
+                }
+            }
+        }
+    }
+}
+
 /******************************************************************
  function:     Raw_Can_Sample
  description:  sample raw can message
@@ -355,43 +407,78 @@ static int Can_Msg_Sample_Check(uint32_t canid, uint8_t *GrpId, uint8_t *indexIn
  *******************************************************************/
 static int Raw_Can_Sample(CAN_MSG *msg)
 {
+    static uint32_t tMsgUptime, tMsgUptimeLast, cMsgUptime, reportUptime;
     uint8_t group_id, indexInGrp;
-    uint32_t last_sample_time, sample_period_min, /*sample_period_max,*/ time_offset;
 
-    if(Can_Msg_Sample_Check((msg->MsgID & 0x7FFFFFFF), &group_id, &indexInGrp) == -1)
-    {
+    if(!dev_is_time_syn())
         return -1;
-    }
-    
-    last_sample_time = Raw_Can_data[group_id].can_message[indexInGrp].last_pack_time;
-    sample_period_min = (uint32_t)((Raw_Can_data[group_id].can_message[indexInGrp].pack_period)/* - 1*/);
-    if(((msg->uptime - last_sample_time >= sample_period_min)  /*&& 
-        (msg->uptime - last_sample_time <= sample_period_max)*/) ||
-        (last_sample_time == 0))
+        
+    if(msg->type == 'T')
     {
-        if(pack_info.json_root_init_flag == 0)
+        tMsgUptimeLast = tMsgUptime;
+        tMsgUptime = msg->uptime;
+        if(tMsgUptime < tMsgUptimeLast)
         {
-            pack_info.pack_base_time = msg->uptime;
-            if(Raw_CANmsg_Pack_Header_Init(&pack_info, msg->uptime) != 0)
+            /* uptime maybe overflowed */
+            tMsgUptime = tMsgUptimeLast = msg->uptime;
+            cMsgUptime = 0;
+            reportUptime = 0;
+        }
+
+        if(!reportUptime)
+            reportUptime = tMsgUptime;
+        
+        /* do a sample */
+        CanMsg_Sample_Once(tMsgUptime, reportUptime); /* The second param is last report time */
+        
+        /* do a report */
+        if(tMsgUptime >= reportUptime + pack_info.upload_period)
+        {
+            if(!pack_info.json_root_init_flag)
             {
-                log_e(LOG_RAWCANHTTP, "Package header init failed!");
-                return -1;
+                // generate a hearbeat report
+                if(pack_info.json_root_init_flag == 0)
+                {
+                    pack_info.pack_base_time = reportUptime;
+                    if(Raw_CANmsg_Pack_Header_Init(&pack_info, tMsgUptime) != 0)
+                    {
+                        log_e(LOG_RAWCANHTTP, "Package header init failed!");
+                        reportUptime = tMsgUptime;
+                        return -1;
+                    }
+                }
+
+                log_o(LOG_RAWCANHTTP, " heart beat, %u, (%u,%u,diff:%u)", pack_info.upload_period, reportUptime, tMsgUptime, tMsgUptime - reportUptime);
+                reportUptime = tMsgUptime;
+                return 0;
+            }
+            else
+            {
+                // generate a regular report
+                log_o(LOG_RAWCANHTTP, " normal report, %u, (%u,%u,diff:%u)", pack_info.upload_period, reportUptime, tMsgUptime, tMsgUptime - reportUptime);
+                reportUptime = tMsgUptime;
+                return 0;
             }
         }
+    }
+    else if(msg->type == 'C')
+    {
+        if(Can_Msg_Sample_Check((msg->MsgID & 0x7FFFFFFF), &group_id, &indexInGrp) == -1)
+        {
+            return -1;
+        }
+        cMsgUptime = msg->uptime;
 
-        time_offset = (msg->uptime - pack_info.pack_base_time)*10;
-        if(Raw_CANmsg_Data_Add_Canmsg(&pack_info, time_offset, msg->MsgID, (const char *)msg->Data) == 0)
-        {
-            pack_info.msg_counter += 1;
-            Raw_Can_data[group_id].can_message[indexInGrp].last_pack_time = msg->uptime;
-        }
-        else
-        {
-            log_e(LOG_RAWCANHTTP, "add json can message failed.");
-        }
+        /* store can frame */
+        memcpy(Raw_Can_data[group_id].can_message[indexInGrp].msg_data, msg->Data, 8);
+        Raw_Can_data[group_id].can_message[indexInGrp].msg_uptime = cMsgUptime;
+    }
+    else
+    {
+        // do nothing
     }
 
-    return 0;
+    return -1;
 }
 
 /******************************************************************
@@ -431,7 +518,7 @@ int shell_set_count2(int argc,const char **argv)
 int Raw_Can_Data_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 {
     CAN_MSG *canmsg;
-    uint8_t i;
+    uint32_t i;
     
     if(event == CAN_EVENT_DATAIN)
     {
@@ -440,7 +527,7 @@ int Raw_Can_Data_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
         count1 += arg2;
         for(i=0; i<arg2; i++)
         {
-            if((canmsg[i].type == 'C') && (Get_Can_Acquire_Start() == 1))
+            if(((canmsg[i].type == 'C') || (canmsg[i].type == 'T')) && (Get_Can_Acquire_Start() == 1))
             {
                 count2++;
                 
@@ -449,20 +536,22 @@ int Raw_Can_Data_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
                     continue;
                 }
             }
-                if((pack_info.json_root_init_flag == 1) && 
-                   ((canmsg[i].uptime - pack_info.pack_base_time >= pack_info.upload_period) ||
-                   (pack_info.msg_counter >= CAN_MESSAGE_COUNTER_PER_PACK_MAX)))
+
+            if((pack_info.json_root_init_flag == 1) && 
+               ((canmsg[i].uptime - pack_info.pack_base_time >= pack_info.upload_period) ||
+               (pack_info.msg_counter >= CAN_MESSAGE_COUNTER_PER_PACK_MAX)))
+            {
+                package_index = (uint8_t)(report_pack_sequence_no % (RAW_CAN_PACKAGES_MAX*2));
+                if(Raw_CANmsg_Data_Pack(&pack_info, Pack_Packages[package_index].json_package) == 0)
                 {
-                    package_index = (uint8_t)(report_pack_sequence_no % (RAW_CAN_PACKAGES_MAX*2));
-                    if(Raw_CANmsg_Data_Pack(&pack_info, Pack_Packages[package_index].json_package) == 0)
-                    {
-                        log_o(LOG_RAWCANHTTP, "pack message seqno:%lld", report_pack_sequence_no);
-                        pack_info.msg_counter = 0;
-                        Pack_Packages[package_index].datalen = strlen(Pack_Packages[package_index].json_package);
-                        Pack_Packages[package_index].dataSeqNo = report_pack_sequence_no;
-                        Set_Cur_Pack_Seq_No(report_pack_sequence_no + 1);
-                    }
+                    log_o(LOG_RAWCANHTTP, "pack message seqno:%lld", report_pack_sequence_no);
+                    pack_info.msg_counter = 0;
+                    Pack_Packages[package_index].datalen = strlen(Pack_Packages[package_index].json_package);
+                    Pack_Packages[package_index].dataSeqNo = report_pack_sequence_no;
+                    Set_Cur_Pack_Seq_No(report_pack_sequence_no + 1);
                 }
+            }
+            
             if((Get_Can_Acquire_Start() == 0) && (pack_info.json_root_init_flag == 1))
             {
                 package_index = (uint8_t)(report_pack_sequence_no % (RAW_CAN_PACKAGES_MAX*2));
@@ -615,7 +704,7 @@ int Delete_Packages_File_In_Emmc(uint32_t seqno)
     char abs_file_path[64];
     uint64_t seq_min, seq_max;
 
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    if (DIAG_EMMC_OK != get_emmc_status())
     {
         log_e(LOG_RAWCANHTTP, "emmc status error");
         return -1;
@@ -634,7 +723,7 @@ int Delete_Packages_File_In_Emmc(uint32_t seqno)
 
         if(ptr->d_type == 8)
         {
-            sscanf(ptr->d_name, "%lld_%lld", &seq_min, &seq_max);
+            sscanf(ptr->d_name, "%lld_%lld", (long long* )&seq_min, (long long* )&seq_max);
 
             if(seqno > seq_max)
             {
@@ -670,7 +759,7 @@ int Delete_All_Http_File(void)
     struct dirent *ptr;
     char abs_file_path[64];
 
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    if (DIAG_EMMC_OK != get_emmc_status())
     {
         log_e(LOG_FOTON, "emmc status error");
         return -1;
@@ -778,16 +867,16 @@ int Write_Packages_To_Emmc(uint64_t seqno, uint8_t counter)
         return -1;
     }
 
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    if (DIAG_EMMC_OK != get_emmc_status())
     {
         log_e(LOG_RAWCANHTTP, "emmc status error");
         return -1;
     }
 
     if((seqno + counter - 1) >= report_pack_sequence_no)
-        sprintf(file_name, "%s%lld_%lld", HTTP_DATA_EMMC_PATH, seqno, (report_pack_sequence_no - 1));
+        sprintf(file_name, "%s%lld_%lld", HTTP_DATA_EMMC_PATH,(long long) seqno,(long long) (report_pack_sequence_no - 1));
     else
-        sprintf(file_name, "%s%lld_%lld", HTTP_DATA_EMMC_PATH, seqno, (seqno + counter - 1));
+        sprintf(file_name, "%s%lld_%lld", HTTP_DATA_EMMC_PATH,(long long) seqno,(long long) (seqno + counter - 1));
 
     if ((fd = open(file_name , O_WRONLY | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
     {
@@ -872,7 +961,7 @@ static int Get_File_From_Seqno(uint64_t seqno, const char *filename)
 {
     uint64_t seq_min, seq_max;
 
-    sscanf(filename, "%lld_%lld", &seq_min, &seq_max);
+    sscanf(filename, "%lld_%lld", (long long*)&seq_min, (long long*)&seq_max);
 
     if(seq_min > seq_max)
     {
@@ -948,7 +1037,7 @@ int Get_Packages_From_Emmc(void)
     char abs_file_path[64];
     int fd, counter;
 
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    if (DIAG_EMMC_OK != get_emmc_status())
     {
         log_e(LOG_FOTON, "emmc status error");
         return -1;

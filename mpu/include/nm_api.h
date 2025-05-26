@@ -18,6 +18,7 @@ author        wangqinglong
 /* nm timer definition */
 #define NM_RECALL_INTERVAL   (5000)
 #define NM_DIAG_INTERVAL     (30000)   /* 30s */
+#define NM_DIAG_3G_INTERVAL     (10000)   /* 10s */
 
 /* define net type */
 typedef enum NET_TYPE
@@ -42,6 +43,7 @@ typedef enum  NM_MSG_ID
     NM_MSG_ID_PRIVATE_TIMER_RECALL,
     NM_MSG_ID_PUBLIC_TIMER_RECALL,
     NM_MSG_ID_DIAG_TIMER,
+    NM_MSG_ID_DIAG_3G_TIMER,
     NM_MSG_ID_MAX,
 } NM_MSG_ID;
 
@@ -102,7 +104,7 @@ bool nm_get_net_status_ex(NET_TYPE type);
 bool nm_net_is_apn_valid(NET_TYPE type);
 int  nm_register_status_changed(nm_status_changed callback);
 int  nm_register_get_ota_status(nm_ota_status_get callback);
-
+int nm_get_interface(NET_TYPE type,char *interface);
 
 #endif
 

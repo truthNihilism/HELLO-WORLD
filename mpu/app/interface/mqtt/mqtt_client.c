@@ -10,7 +10,7 @@
 #include "list.h"
 #include "timer.h"
 #include "sock_api.h"
-#include "../support/protocol.h"
+#include "../support/protocol_038.h"
 
 #include "mqtt_client.h"
 #include "MQTTConnect.h"
@@ -31,7 +31,7 @@ static int mqtt_client_getfn(void *sck, uint8_t *buf, int len)
 
         if (wp == rp)
         {
-            rlen = socks_recv(mqc->sock, rbuf, 1024);
+            rlen = sock_recv(mqc->sock, rbuf, 1024);
 
             if (rlen > 0)
             {
@@ -59,7 +59,7 @@ static int mqtt_client_send(mqtt_client_t *mqc)
 {
     protocol_dump(mqc->logid, "MQTT", mqc->buf, mqc->plen, 1);
 
-    if (socks_send(mqc->sock, mqc->buf, mqc->plen, NULL) > 0)
+    if (sock_send(mqc->sock, mqc->buf, mqc->plen, NULL) > 0)
     {
         mqc->pingtime = tm_get_time();
         return 0;
@@ -122,7 +122,7 @@ mqtt_client_t *mqtt_client_create(
         }
 
         /* NM_PUBLIC_NET:apn2,setting according to actual use */
-        if ((mqc->sock = socks_create(name, type)) < 0)
+        if ((mqc->sock = sock_create(name, type)) < 0)
         {
             log_e(logid, "create socket fail");
             free(mqc);
@@ -135,7 +135,7 @@ mqtt_client_t *mqtt_client_create(
 
 void mqtt_client_delete(mqtt_client_t *mqc)
 {
-    socks_delete(mqc->sock);
+    sock_delete(mqc->sock);
     free(mqc);
 }
 
@@ -166,7 +166,7 @@ int mqtt_client_connect(mqtt_client_t *mqc, const char *url, uint16_t port,
         {
             log_e(mqc->logid, "keep alive time is too large(max 65535)");
         }
-        else if ((res = socks_open(mqc->net_type, mqc->sock, url, port)) != 0)
+        else if ((res = sock_open(mqc->net_type, mqc->sock, url, port)) != 0)
         {
             log_e(mqc->logid, "open socket fail");
         }
@@ -275,8 +275,8 @@ int mqtt_client_subscribe(mqtt_client_t *mqc, int cnt, uint16_t packid,
 void mqtt_client_disconnect(mqtt_client_t *mqc)
 {
     int len = MQTTSerialize_disconnect(mqc->buf, sizeof(mqc->buf));
-    socks_send(mqc->sock, mqc->buf, len, NULL);
-    socks_close(mqc->sock);
+    sock_send(mqc->sock, mqc->buf, len, NULL);
+    sock_close(mqc->sock);
     mqc->stat = MQTT_STAT_CLOSED;
 }
 
@@ -441,7 +441,7 @@ static int mqtt_client_send_ping(mqtt_client_t *mqc)
 
 static int mqtt_client_timeout(mqtt_client_t *mqc)
 {
-    list_t *node;
+    list_t *node = NULL;
     uint64_t time = tm_get_time();
 
     list_for_each(node, &mqc->sendlst, next)
@@ -472,7 +472,7 @@ int mqtt_client_status(mqtt_client_t *mqc)
     switch (mqc->stat)
     {
         case MQTT_STAT_NEWCONN:
-            tmp = socks_status(mqc->sock);
+            tmp = sock_status(mqc->sock);
 
             if (tmp == SOCK_STAT_OPENED)
             {

@@ -10,18 +10,19 @@
 #include <sys/stat.h>
 #include "can_api.h"
 
-#define ENABLE_COMPRESS    (0)
+#define ENABLE_COMPRESS    (1)
 #define RAM_FILE_CNT       (2)
 
-//#define RAM_BUF_MAXLEN     (6 * 1024 * 1024)
 #define RAM_BUF_MAXLEN     (22 * 2000)
+#define RAM_BUF_CNT        (6)
 
 #define FILE_NAME_NAMELEN  (64)
 
 #define FDA_TMP_PATH       "/mnt/sdcard/fda/tmp/"
+#define FDA_ZIP_PATH       "/mnt/sdcard/fda/zip/"
 #define FDA_DATA_PATH      "/mnt/sdcard/fda/data/"
 #define FDA_CMD_PATH       "/mnt/sdcard/fda/cmd/"
-#define FDA_PROGRESS_PATH  "/mnt/sdcard/fda/progress/"
+#define FDA_PROGRESS_PATH  "/mnt/sdcard/fda/progress/" 
 
 #define MAX_FILEITEM_NUM  (1000)
 #define MAX_DATA_DIR_SIZE (2ul * 1024ul * 1024ul * 1024ul)
@@ -68,7 +69,9 @@ typedef enum _COMPRESSOR_EVT
 {
     COMP_EVT_PROGRESS,
     COMP_EVT_START,
-    COMP_EVT_DONE
+    COMP_EVT_TIDYUP,
+    COMP_EVT_DONE,
+    COMP_EVT_COMPRESS
 }COMPRESSOR_EVT;
 
 typedef struct _RAM_FILE
@@ -79,12 +82,23 @@ typedef struct _RAM_FILE
     unsigned int startUpTime; // sys tick
     unsigned int duration;
 
-    unsigned int  ramDataLen;
-    unsigned char ramData[RAM_BUF_MAXLEN];
-    char ramfilePath[FILE_NAME_NAMELEN];
+    unsigned int  ramDataLen;          /* buf data len before zip */
 
-    unsigned int fileDataLen;
+    unsigned char last_rd;             /* memorize last used rd */
+    
+    unsigned char rd0_writing;         /* ram data 0, being written into */
+    unsigned int  rd0_len;             /* ram data 0, current data length */
+    unsigned char rd0[RAM_BUF_MAXLEN * RAM_BUF_CNT]; /* ram data 0, can data buf */
+    
+    unsigned char rd1_writing;         /* ram data 1, being written into */
+    unsigned int  rd1_len;             /* ram data 1, current data length */
+    unsigned char rd1[RAM_BUF_MAXLEN * RAM_BUF_CNT]; /* ram data 1, can data buf */
+    
+    unsigned int fileDataLen;          /* total length before zip */
     char filePath[FILE_NAME_NAMELEN];
+
+    struct gzFile_s * zipfile;
+    unsigned int errCnt;
 }RAM_FILE;
 
 typedef void (*FDA_CALLBACK)(COMPRESSOR_EVT, void * p);

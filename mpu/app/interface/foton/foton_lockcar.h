@@ -10,9 +10,9 @@
 #include <sys/time.h>
 #include <limits.h>        /* for CHAR_BIT */
 #include "com_app_def.h"
-#include "init.h"
+#include "init_038.h"
 #include "log_038.h"
-#include "list.h"
+#include "list_038.h"
 #include "can_api.h"
 #include "gps_api.h"
 #include "foton.h"
@@ -20,7 +20,7 @@
 #include "cfg_api.h"
 #include "shell_api.h"
 #include "timer.h"
-#include "../support/protocol.h"
+#include "../support/protocol_038.h"
 #include "dev_rw.h"
 #include "dir.h"
 #include "diag.h"
@@ -30,8 +30,44 @@
 #include "sock_api.h"
 
 #define TIMESTAMP_LENGTH 6
-#define FOTON_LC_MAJOR_VER 0x3
-#define FOTON_LC_MINOR_VER 0x1
+#define FOTON_LC_MAJOR_VER CAN_BUS_DATA_OR_LC_DATA_MAJOR_VER   // 锁车协议 v6.2 
+#define FOTON_LC_MINOR_VER CAN_BUS_DATA_OR_LC_DATA_MINOR_VER
+
+
+#define SCOM_LOCK_MSG_LEN 32
+
+typedef struct
+{
+    uint8_t _lc_bind_st;        //绑定状态
+    uint8_t _lc_lock_st;        //锁车状态
+    uint8_t _lc_bind_from;      //绑定指令来源
+    uint8_t _lc_lock_check_st;  //锁车验证状态
+    uint8_t _lc_offline_st;//下线状态
+    uint8_t _lc_auto_lock_st;//自动锁车状态
+    uint8_t _lc_vcu_version; // VCU类型
+}_F001_CMD_T;
+
+typedef struct
+{
+    uint8_t _lc_can_bind;//can 绑定指令
+}_F002_CMD_T;
+
+typedef struct
+{
+    uint8_t _858B_cmd_type;
+    uint8_t _858B_test_rl;
+    uint8_t _858B_tbox_status;
+}_858B_CMD_T;
+
+#pragma pack(1)
+typedef struct
+{
+    uint8_t _8303_time[6];
+    uint16_t _8303_eventid;
+    uint16_t _8303_length;
+    uint8_t _8303_data;
+}_8303_CMD_T;
+#pragma pack(0)
 
 
 /*  MPU给MCU下发的变量都是以_0X开头、MCU给MPU上报的变量都是以_Fx开头(x~(1~10))*/
@@ -56,6 +92,7 @@ typedef struct
         	//uint8_t  _F1_type_id;     //mpu下发的04和05
             uint8_t  _F1_pfm_type;    //操作类型
 			uint8_t  _F1_pfm_rst;     //执行结果
+            uint8_t  flowid_time[6];  // 平台下发的流水时间
         } __attribute__((packed));
 		
 		/* mcu 需要在上电的时候或者状态报文变化的时候上发*/
@@ -121,16 +158,29 @@ typedef struct
 		struct             //用ID= 0xF1回mpu
         {
             uint8_t  _04_pfm_type;  /*****0：绑定    1：解绑****/
+            uint8_t  _04_flowid_time[6]; // 平台下发的流水时间
         } __attribute__((packed));
-		
+		struct  // 83 -> 04 下行数据应答   add 20231013 锁车新需求
+        {
+            uint8_t  _8304_pfm_type;   // 操作类型
+            uint8_t  _8304_pfm_rst;   // 应答结果
+            uint8_t  _8304_flowid_time[6]; 
+        } __attribute__((packed));
 		/*mpu下发锁车命令给mcu*/
         struct              //用ID= 0xF1回mpu
         {
             uint8_t  _05_pfm_type;
             uint16_t _05_limit_max;
             uint8_t  _05_limit_type;
+            uint8_t  _05_emergencyunlock_flag;  // 紧急解锁标志
+            uint8_t  _05_flowid_time[6]; // 平台下发的流水时间
         } __attribute__((packed));
-
+        struct  // 83 -> 05 下行数据应答   add 20231013 锁车新需求
+        {
+            uint8_t  _8305_pfm_type;       // 操作类型
+            uint8_t  _8305_pfm_rst;       // 应答结果
+            uint8_t  _8305_flowid_time[6]; 
+        } __attribute__((packed));
 		/*mpu下发查询锁车状态*/
         struct        //ID = F7 应答
         {
@@ -148,6 +198,19 @@ typedef struct
         {
             uint8_t  _08_key[8];
         } __attribute__((packed));
+
+        /*sync lock car relevant information ,MCU to MPU*/
+        _F001_CMD_T cmd_F001;
+
+        /*can bind infor ,MPU to MCU*/
+       _F002_CMD_T cmd_F002;
+        
+         /*can lock bind card ,MPU to MCU*/
+         _858B_CMD_T cmd_858B;
+
+        /*can instrument ,MPU to MCU*/
+         _8303_CMD_T cmd_8303;
+
     };
 }__attribute__ ((packed)) foton_lc_spi_cmd;
 typedef struct
@@ -156,18 +219,83 @@ typedef struct
     foton_lc_spi_cmd cmd;
 }__attribute__ ((packed)) foton_lc_sync_msg;
 
+typedef struct LC_LOGSTR
+{
+    unsigned char log_msg[248];
+    unsigned short msg_len;
+}LC_LOGSTR;
+
+typedef enum 
+{
+  SCOM_LC_OK = 0,
+  SCOM_LC_FAILD_PARAID_NOT_FIND,
+  SCOM_LC_FAILD_PARAINF_TOOLONG,
+  SCOM_LC_FAILD_PARAINF_TOOSHORT,
+  SCOM_LC_FAILD_PARARES_TOOLONG,
+  SCOM_LC_FAILD_PARARES_TOOSHORT,
+  SCOM_LC_PARA_ERROR,
+  SCOM_LC_SEND_FAILD,
+  SCOM_LC_BUSY,
+  SCOM_LC_TMO,
+  SCOM_LC_UNKNOW
+}scom_lockmsg_errcode_e;
+  
+typedef struct 
+{
+    unsigned char flowid;
+    unsigned char usedflag;
+    unsigned int result;
+    unsigned int msglen;
+}__attribute__ ((packed)) scom_tl_lockmsg_header_t; 
+
+typedef struct 
+{
+    scom_tl_lockmsg_header_t header;
+    unsigned char data[SCOM_LOCK_MSG_LEN];
+}__attribute__ ((packed)) scom_tl_lock_msg_t; 
+
+typedef struct
+{
+    unsigned char bind;//终端绑定状态
+    unsigned char lock;//终端锁车状态
+    unsigned char bind_cmd_from;//绑定指令来源 F107
+    unsigned char lock_check_st;//锁车下线检测 F107
+    unsigned char auto_lock_st; //自动锁车状态 FE17
+    unsigned char offline_st;   //锁车下线状态
+}foton_lc_infor;
+
+enum
+{
+    UNBIND = 0,
+    BIND,
+    BIND_RESERVE,
+    BIND_NOCARE,
+};
+
+enum
+{
+    UNLOCK = 0,
+    LOCK,
+    LIMIT,
+    LOCK_RESERVE,
+};
+
+typedef struct
+{
+    unsigned char bindst;//终端绑定状态
+    unsigned char lockst;//终端锁车状态 
+    unsigned char reserve[8];
+}__attribute__ ((packed)) mcu_lc_para_back_t;
+
 extern int ft_pack_head(int type, int dir, uint8_t *buf);
 extern int ft_checksum(uint8_t *data, int len);
-extern int foton_msg_data(ft_stat_t *state,foton_lc_spi_cmd *result);
+extern int foton_msg_data(ft_stat_t *state,foton_lc_spi_cmd *result,unsigned char * timestamp, unsigned int timestamp_len);
 extern int foton_msg_data_resp_vcustate(ft_stat_t *state,foton_lc_spi_cmd *result);
 extern int foton_msg_data_resp_key(ft_stat_t *state,foton_lc_spi_cmd *result);
 extern int ft_hand_resp_query_key(ft_stat_t *state,foton_lc_spi_cmd *result);
 extern void foton_engine_msg_check(CAN_MSG * pMsg);
 extern void foton_reset_lock_flag(void);
-
+extern void ft_lockcarcmd_msg_send(unsigned char * data,unsigned int len);
+extern void scom_locktypecmd_receive(unsigned char * data,unsigned int len);
 
 #endif
-
-
-
-

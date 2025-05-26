@@ -10,7 +10,9 @@
 #include "gb32960_api.h"
 #include "shell_api.h"
 #include "pm_api.h"
-//#include "ft_uds_tbox_rule.h"
+#ifdef FUNC_CAR_38
+#include "ft_uds_tbox_rule.h"
+#endif
 #include "foton_api.h"
 #ifdef FOTON_AUTO_REG
 #include "udef_cfg_api.h"
@@ -30,6 +32,9 @@
 //#define CAN_SAMPLE_CACHE_MASK   (FT_CACHE_SIZE - 1)
 #define CAN_SAMPLE_CACHE_GRADE  100
 #define ALL_CAN_SAMPLE_QUEUE_LIMIT 2000
+
+#define CAN_BUS_DATA_REPORT_MAJOR_VER   CAN_BUS_DATA_OR_LC_DATA_MAJOR_VER
+#define CAN_BUS_DATA_REPORT_MINOR_VER   CAN_BUS_DATA_OR_LC_DATA_MINOR_VER
 
 WRITE_DATA_EMMC_STATUS can_sample_task0_write_emmc_and_send=WRITE_DATA_EMMC_NOTHING;
 WRITE_DATA_EMMC_STATUS can_sample_task1_write_emmc_and_send=WRITE_DATA_EMMC_NOTHING;
@@ -265,7 +270,7 @@ int insert_can_sample_task(ft_can_sample_para_set_t can_sample_para_set ,uint8_t
                 
                 if(tm_start(can_sample_task[i].timeout_fd, CAN_SAMPLE_TIME, TIMER_TIMEOUT_REL_PERIOD))
                 {
-                    log_e(LOG_FOTON, "start dst can sample task timer failed");
+                    log_e(LOG_FOTON, "start %dst can sample task timer failed");
                     can_sample_task[i].can_sample_type = FT_CAN_SAMPLE_INVALID;
                     ret = -2;
                 }
@@ -562,12 +567,8 @@ uint32_t can_sample_data_save_multi(int total_pack_num, int pack_num, int can_da
 
     len +=6;
 
-    //protocal version 2.7
-    buf[len++] = 0x1B;
-
-    //protocal small version
-
-    buf[len++] = 0x00;
+    buf[len++] = CAN_BUS_DATA_REPORT_MAJOR_VER;
+    buf[len++] = CAN_BUS_DATA_REPORT_MINOR_VER;
 
     buf[len++] = (total_pack_num >> 8) & 0xFF;
 
@@ -610,7 +611,7 @@ uint32_t can_sample_data_save_multi(int total_pack_num, int pack_num, int can_da
         }
         else
         {
-            log_e(LOG_FOTON, "the dst task can data dequeue failed");
+            log_e(LOG_FOTON, "the %dst task can data dequeue failed");
         }
     }
 
@@ -660,12 +661,8 @@ uint32_t can_sample_data_save_all(int total_pack_num, int pack_num, int can_data
 
     len +=6;
 
-    //protocal version 2.7
-    buf[len++] = 0x1B;
-
-    //protocal small version
-
-    buf[len++] = 0x00;
+    buf[len++] = CAN_BUS_DATA_REPORT_MAJOR_VER;
+    buf[len++] = CAN_BUS_DATA_REPORT_MINOR_VER;
 
     buf[len++] = (total_pack_num >> 8) & 0xFF;
 
@@ -772,12 +769,13 @@ uint32_t can_sample_data_save_all(int total_pack_num, int pack_num, int can_data
 int can_sample_creat_timer(void)
 {
 	int ret=0;
+#ifdef FUNC_CAR_38
 	uint8_t i;
 	for(i=0;i<CAN_TASK_NUM;i++)
 	{
 		ret |= tm_create(TIMER_REL, can_sample_task[i].timer_name, MPU_MID_FOTON, &can_sample_task[i].timeout_fd);
 	}
-	
+#endif
 	return ret;
 }
 
@@ -807,7 +805,7 @@ int can_sample_cache_read(int fd, uint8_t *buf, int len)
     {
         /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
 
-        if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+        if (DIAG_EMMC_OK != get_emmc_status())
         {
             log_e(LOG_FOTON, "emmc status error");
             return -2; //formatting
@@ -846,7 +844,7 @@ int can_sample_cache_write(int fd, uint8_t *buf, int len)
     {
         /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
 
-        if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+        if (DIAG_EMMC_OK != get_emmc_status())
         {
             log_e(LOG_FOTON, "emmc status error");
             return -2; //formatting
@@ -903,7 +901,7 @@ static int can_sample_cache_load(uint8_t i, uint16_t num, uint8_t *buf, int *len
 
     /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
 
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    if (DIAG_EMMC_OK != get_emmc_status())
     {
         log_e(LOG_FOTON, "emmc status error");
         return -2; //formatting
@@ -967,7 +965,7 @@ static int can_sample_cache_save(uint8_t i)
 
     /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
 
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    if (DIAG_EMMC_OK != get_emmc_status())
     {
         log_e(LOG_FOTON, "emmc status error");
         return -2; //formatting
@@ -1039,7 +1037,7 @@ int can_sample_cache_save_all(uint8_t i)
 
     /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
 
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    if (DIAG_EMMC_OK != get_emmc_status())
     {
         log_e(LOG_FOTON, "emmc status error");
         return -2; //formatting
@@ -1439,7 +1437,9 @@ bool can_sample_process(P_CAN_RX_QUEUE q, CAN_MSG *msg, uint8_t task_num)
                 if(can_sample_task[task_num].can_sample_all_flag == 1)
                 {
                     can_sample_task[task_num].can_sample_all_flag = 0;
+                    #ifdef FUNC_CAR_38
                     gettimeofday(&can_sample_task[task_num].tv_now, NULL);
+                    #endif
                     log_i(LOG_FOTON, "can_sample_task %dst,start time[%d]",task_num,can_sample_task[task_num].tv_now.tv_sec);
                 }
                 if(can_sample_queue_get_len(&can_sample_task[task_num].can_sample_queue,task_num) >= ALL_CAN_SAMPLE_QUEUE_LIMIT)
@@ -1498,7 +1498,8 @@ void can_sample_run(CAN_MSG *msg)
     {
         cb_foton_lock(i);
         if(can_sample_try_lock(i) == 0)
-        {
+        {
+
             if(can_sample_task[i].can_sample_type == FT_CAN_SAMPLE_INVALID)
         	{
                 can_sample_unlock(i);
@@ -1526,7 +1527,6 @@ void can_sample_run(CAN_MSG *msg)
 
 void *can_sample_send_task0(ft_stat_t *state)
 {
-#if 0
     int pack_num;
     int file_pack_num=0;
     int file_pack_remain=0;
@@ -1553,6 +1553,12 @@ void *can_sample_send_task0(ft_stat_t *state)
                 set_task_write_emmc_and_send_status(0,WRITE_DATA_EMMC_NOTHING);
                 can_sample_cache_save(0);
                 break;
+#if 0
+            case WRITE_DATA_EMMC_FINISH:
+                set_task_write_emmc_and_send_status(0,WRITE_DATA_EMMC_NOTHING);
+                can_sample_cache_save_all(0);
+                break;
+#endif
             case WRITE_DATA_EMMC_FINISH_AND_SEND:
                 {
                     if(can_sample_queue_tmp_get_len(&can_sample_all_tmp_buf[0], 0) > 0)
@@ -1609,12 +1615,10 @@ void *can_sample_send_task0(ft_stat_t *state)
                 break;
         }
    }
-#endif
 }
 
 void *can_sample_send_task1(ft_stat_t *state)
 {
-#if 0
     int pack_num;
     int file_pack_num=0;
     int file_pack_remain=0;
@@ -1703,12 +1707,10 @@ void *can_sample_send_task1(ft_stat_t *state)
                 break;
         }
    }
-#endif
 }
 
 void *can_sample_send_task2(ft_stat_t *state)
 {
-#if 0
     int pack_num;
     int file_pack_num=0;
     int file_pack_remain=0;
@@ -1735,6 +1737,12 @@ void *can_sample_send_task2(ft_stat_t *state)
                 set_task_write_emmc_and_send_status(2,WRITE_DATA_EMMC_NOTHING);
                 can_sample_cache_save(2);
                 break;
+#if 0
+            case WRITE_DATA_EMMC_FINISH:
+                set_task_write_emmc_and_send_status(2,WRITE_DATA_EMMC_NOTHING);
+                can_sample_cache_save_all(2);
+                break;
+#endif
             case WRITE_DATA_EMMC_FINISH_AND_SEND:
                 {
                     if(can_sample_queue_tmp_get_len(&can_sample_all_tmp_buf[2], 2) > 0)
@@ -1791,11 +1799,146 @@ void *can_sample_send_task2(ft_stat_t *state)
                 break;
         }
    }
-#endif
 }
 
+#if 0
+void *can_sample_send_task0(void)
+{
+    int pack_num;
+    int file_pack_num=0;
+    int file_pack_remain=0;
+    int can_data_len;
+    
+    log_i(LOG_FOTON, "this is can_sample_send_task0");
+
+    can_sample_lock(0);
+    
+    if((can_sample_task[0].can_sample_type == FT_CAN_SAMPLE_ALL_ID) && (can_sample_task[0].w_index > 0))
+    {
+        file_pack_num = (can_sample_task[0].w_index + CAN_SAMPLE_NUM_IN_PACK -1)/ CAN_SAMPLE_NUM_IN_PACK - 1;
+        if(file_pack_num == 0)
+        {
+            file_pack_remain = can_sample_task[0].w_index;
+        }
+        else
+        {
+            file_pack_remain = can_sample_task[0].w_index - file_pack_num * CAN_SAMPLE_NUM_IN_PACK;
+        }
+            log_i(LOG_FOTON, "file_pack_num = %d, file_pack_remain = %d",file_pack_num,file_pack_remain);
+    }
+                
+    pack_num = (can_sample_queue_get_len(&can_sample_task[0].can_sample_queue, 0) + can_sample_task[0].w_index + CAN_SAMPLE_NUM_IN_PACK -1)/ CAN_SAMPLE_NUM_IN_PACK;
+    if(pack_num == 0)
+    {
+        pack_num = 1;
+    }
+    log_i(LOG_FOTON, "pack_num = %d",pack_num);
+
+    can_data_len = can_sample_queue_get_len(&can_sample_task[0].can_sample_queue, 0) + can_sample_task[0].w_index;
+    log_i(LOG_FOTON, "the 0st task queue len %d",can_data_len);
+
+    log_i(LOG_FOTON, "can_sample_task 0st head[%d] tail[%d]",can_sample_task[0].can_sample_queue.head,can_sample_task[0].can_sample_queue.tail);
+    log_i(LOG_FOTON, "can_sample_task 1st head[%d] tail[%d]",can_sample_task[1].can_sample_queue.head,can_sample_task[1].can_sample_queue.tail);
+    log_i(LOG_FOTON, "can_sample_task 2st head[%d] tail[%d]",can_sample_task[2].can_sample_queue.head,can_sample_task[2].can_sample_queue.tail);
+    log_i(LOG_FOTON, "can_sample_all_tmp_buf 0st head[%d] tail[%d]",can_sample_all_tmp_buf[0].head,can_sample_all_tmp_buf[0].tail);
+    log_i(LOG_FOTON, "can_sample_all_tmp_buf 1st head[%d] tail[%d]",can_sample_all_tmp_buf[1].head,can_sample_all_tmp_buf[1].tail);
+    log_i(LOG_FOTON, "can_sample_all_tmp_buf 2st head[%d] tail[%d]",can_sample_all_tmp_buf[2].head,can_sample_all_tmp_buf[2].tail);
+    log_i(LOG_FOTON, "can_sample_task 0st file head[%d] tail[%d]",can_sample_task[0].r_index,can_sample_task[0].w_index);
+
+    can_sample_data_pack(0,pack_num,file_pack_num,file_pack_remain,can_data_len);
+    
+    can_sample_unlock(0);
+    return NULL;
+}
+
+void *can_sample_send_task1(void)
+{
+    int pack_num;
+    int file_pack_num=0;
+    int file_pack_remain=0;
+    int can_data_len;
+    
+    log_i(LOG_FOTON, "this is can_sample_send_task1");
+
+    can_sample_lock(1);
+    
+    if((can_sample_task[1].can_sample_type == FT_CAN_SAMPLE_ALL_ID) && (can_sample_task[1].w_index > 0))
+    {
+        file_pack_num = (can_sample_task[1].w_index + CAN_SAMPLE_NUM_IN_PACK -1)/ CAN_SAMPLE_NUM_IN_PACK - 1;
+        if(file_pack_num == 0)
+        {
+            file_pack_remain = can_sample_task[1].w_index;
+        }
+        else
+        {
+            file_pack_remain = can_sample_task[1].w_index - file_pack_num * CAN_SAMPLE_NUM_IN_PACK;
+        }
+            log_i(LOG_FOTON, "file_pack_num = %d, file_pack_remain = %d",file_pack_num,file_pack_remain);
+    }
+                
+    pack_num = (can_sample_queue_get_len(&can_sample_task[1].can_sample_queue, 1) + can_sample_task[1].w_index + CAN_SAMPLE_NUM_IN_PACK -1)/ CAN_SAMPLE_NUM_IN_PACK;
+    if(pack_num == 0)
+    {
+        pack_num = 1;
+    }
+    log_i(LOG_FOTON, "pack_num = %d",pack_num);
+
+    can_data_len = can_sample_queue_get_len(&can_sample_task[1].can_sample_queue, 1) + can_sample_task[1].w_index;
+    log_i(LOG_FOTON, "the 1st task queue len %d",can_data_len);
+
+    can_sample_data_pack(1,pack_num,file_pack_num,file_pack_remain,can_data_len);
+    
+    can_sample_unlock(1);
+    return NULL;
+}
+
+void *can_sample_send_task2(void)
+{
+    int pack_num;
+    int file_pack_num=0;
+    int file_pack_remain=0;
+    int can_data_len;
+    
+    log_i(LOG_FOTON, "this is can_sample_send_task2");
+
+    can_sample_lock(2);
+    
+    if((can_sample_task[2].can_sample_type == FT_CAN_SAMPLE_ALL_ID) && (can_sample_task[2].w_index > 0))
+    {
+        file_pack_num = (can_sample_task[2].w_index + CAN_SAMPLE_NUM_IN_PACK -1)/ CAN_SAMPLE_NUM_IN_PACK - 1;
+        if(file_pack_num == 0)
+        {
+            file_pack_remain = can_sample_task[2].w_index;
+        }
+        else
+        {
+            file_pack_remain = can_sample_task[2].w_index - file_pack_num * CAN_SAMPLE_NUM_IN_PACK;
+        }
+            log_i(LOG_FOTON, "file_pack_num = %d, file_pack_remain = %d",file_pack_num,file_pack_remain);
+    }
+                
+    pack_num = (can_sample_queue_get_len(&can_sample_task[2].can_sample_queue, 2) + can_sample_task[2].w_index + CAN_SAMPLE_NUM_IN_PACK -1)/ CAN_SAMPLE_NUM_IN_PACK;
+    if(pack_num == 0)
+    {
+        pack_num = 1;
+    }
+    log_i(LOG_FOTON, "pack_num = %d",pack_num);
+
+    can_data_len = can_sample_queue_get_len(&can_sample_task[2].can_sample_queue, 2) + can_sample_task[2].w_index;
+    log_i(LOG_FOTON, "the 2st task queue len %d",can_data_len);
+
+    can_sample_data_pack(2,pack_num,file_pack_num,file_pack_remain,can_data_len);
+    
+    can_sample_unlock(2);
+    return NULL;
+}
+#endif
 void can_sample_data_send(ft_stat_t *state)
 {
+    if(ft_get_sms_allow_login() == 1 || ft_self_check_wakesrc_report_det() == 1 )
+    {
+        return;
+    }
     uint8_t i;
 //    unsigned char buf[1024];
 //    int ret = 0;

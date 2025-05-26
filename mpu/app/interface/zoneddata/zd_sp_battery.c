@@ -148,7 +148,7 @@ static unsigned int stop_sp_battery(ZONEDDATA * zd, VEHIWORK_STATE state)
     
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "sp_battery not started");
+        //log_e(LOG_ZONEDDATA, "sp_battery not started");
         return 0;
     }
 
@@ -240,7 +240,7 @@ static void tick_sp_battery(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int t
                             {
                                 pwFlog[ii][jj + 1] = 1;
                                 subobj2.mileage2[ii][jj + 1] += 0;
-                                log_o(LOG_ZONEDDATA, "zd_battery mileage[%u][%u]", ii, jj + 1);
+                                log_i(LOG_ZONEDDATA, "zd_battery mileage[%u][%u]", ii, jj + 1);
                                 break;
                             }
                         }
@@ -250,7 +250,7 @@ static void tick_sp_battery(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int t
                             {
                                 pwFlog[ii + 1][jj] = 1;
                                 subobj2.mileage2[ii + 1][jj] += (speed / 3.6f * 0.001f) * 10;      //0.1km
-                                log_o(LOG_ZONEDDATA, "zd_battery mileage[%u][%u]", ii + 1, jj);
+                                log_i(LOG_ZONEDDATA, "zd_battery mileage[%u][%u]", ii + 1, jj);
                                 break;
                             }
                         }
@@ -260,7 +260,7 @@ static void tick_sp_battery(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int t
                             {
                                 pwFlog[ii][jj] = 1;
                                 subobj2.mileage2[ii][jj] += 0;
-                                log_o(LOG_ZONEDDATA, "zd_battery mileage[%u][%u]", ii, jj);
+                                log_i(LOG_ZONEDDATA, "zd_battery mileage[%u][%u]", ii, jj);
                                 break;
                             }
                         }
@@ -268,7 +268,7 @@ static void tick_sp_battery(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int t
                         {
                             pwFlog[ii + 1][jj + 1] = 1;
                             subobj2.mileage2[ii + 1][jj + 1] += (speed / 3.6f * 0.001) * 10;      //0.1km
-                            log_o(LOG_ZONEDDATA, "zd_battery mileage[%u][%u]", ii + 1, jj + 1);
+                            log_i(LOG_ZONEDDATA, "zd_battery mileage[%u][%u]", ii + 1, jj + 1);
                             break;
                         }
                     }
@@ -329,7 +329,7 @@ static void split_sp_battery(ZONEDDATA * zd, VEHIWORK_STATE state)
     
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "sp_battery not started");
+        //log_e(LOG_ZONEDDATA, "sp_battery not started");
         return;
     }
     

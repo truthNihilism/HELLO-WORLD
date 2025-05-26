@@ -1,14 +1,13 @@
 #ifndef __GB32960_INFO_H__
 #define __GB32960_INFO_H__
 
+
 typedef struct
 {
     const char *name;
     int trans;
     const char *(*strfunc)(int);
 } gb_disp_t;
-
-#define member_offset(type, member)     ((unsigned int)&(((type*)0)->member))
 
 static inline const char *str_vehi_type(const int type)
 {
@@ -218,18 +217,22 @@ static inline void gb_disp_vinf(const gb_vehi_t *vehi)
 
     for (i = 0; i < GB_VINF_MAX; i++)
     {
+        if(i >= sizeof(disp_vinf)/sizeof(disp_vinf[0]))
+        {
+            break;
+        }
         const dbc_sig_t *sig;
 
         shellprintf(" |-[%s]:", disp_vinf[i].name);
 
         if ((sig = dbc_get_signal_from_id(vehi->info[i])) != NULL)
         {
-            shellprintf("     %-40s 总线值: %-16.6lf %-8s", sig->name, sig->value, sig->unit);
+            shellprintf("     %-40s 总线值: %-16.6lf %-8s", sig->name, sig->curr_val, sig->unit);
 
             if (disp_vinf[i].trans >= 0)
             {
                 uint8_t *trans_tbl = (uint8_t *)vehi + disp_vinf[i].trans;
-                uint8_t trans_val = trans_tbl[(uint8_t)(sig->value)];
+                uint8_t trans_val = trans_tbl[(uint8_t)(sig->curr_val)];
 
                 shellprintf(" 转换值: %s(0x%02X)", disp_vinf[i].strfunc(trans_val), trans_val);
             }
@@ -325,12 +328,12 @@ static inline void gb_disp_minf(const gb_motor_t *motor)
 
         if ((sig = dbc_get_signal_from_id(motor->info[i])) != NULL)
         {
-            shellprintf("     %-40s 总线值: %-16.6lf %-8s", sig->name, sig->value, sig->unit);
+            shellprintf("     %-40s 总线值: %-16.6lf %-8s", sig->name, sig->curr_val, sig->unit);
 
             if (disp_minf[i].trans >= 0)
             {
                 uint8_t *trans_tbl = (uint8_t *)motor + disp_minf[i].trans;
-                uint8_t trans_val = trans_tbl[(uint8_t)(sig->value)];
+                uint8_t trans_val = trans_tbl[(uint8_t)(sig->curr_val)];
 
                 shellprintf(" 转换值: %s(0x%02X)", disp_minf[i].strfunc(trans_val), trans_val);
             }
@@ -378,16 +381,20 @@ static inline void gb_disp_finf(const gb_fuelcell_t *fuel)
 
     for (i = 0; i < GB_FCINF_MAX; i++)
     {
+        if(i >= sizeof(disp_finf)/sizeof(disp_finf[0]) )
+        {
+            break;
+        }
         shellprintf(" |-[%-22s]:", disp_finf[i].name);
 
         if ((sig = dbc_get_signal_from_id(fuel->info[i])) != NULL)
         {
-            shellprintf("     %-40s 总线值: %-16.6lf %-8s", sig->name, sig->value, sig->unit);
+            shellprintf("     %-40s 总线值: %-16.6lf %-8s", sig->name, sig->curr_val, sig->unit);
 
             if (disp_finf[i].trans >= 0)
             {
                 uint8_t *trans_tbl = (uint8_t *)fuel + disp_finf[i].trans;
-                uint8_t trans_val = trans_tbl[(uint8_t)(sig->value)];
+                uint8_t trans_val = trans_tbl[(uint8_t)(sig->curr_val)];
 
                 shellprintf(" 转换值: %s(0x%02X)", disp_finf[i].strfunc(trans_val), trans_val);
             }
@@ -405,7 +412,7 @@ static inline void gb_disp_finf(const gb_fuelcell_t *fuel)
     {
         const dbc_sig_t *temp;
         temp = dbc_get_signal_from_id(fuel->temp[i]);
-        shellprintf(" |-[探针-%d]     %-30s 总线值: %-16.6lf %-8s\r\n", i, temp->name, temp->value, temp->unit);
+        shellprintf(" |-[探针-%d]     %-30s 总线值: %-16.6lf %-8s\r\n", i, temp->name, temp->curr_val, temp->unit);
     }
     
     shellprintf(" |-[转 换 表]\r\n");
@@ -432,7 +439,7 @@ static inline void gb_disp_binf(const gb_batt_t *batt)
 
     if ((sig = dbc_get_signal_from_id(batt->voltage)) != NULL)
     {
-        shellprintf("     %-40s 总线值: %-16.6lf %-8s\r\n", sig->name, sig->value, sig->unit);
+        shellprintf("     %-40s 总线值: %-16.6lf %-8s\r\n", sig->name, sig->curr_val, sig->unit);
     }
     else
     {
@@ -443,7 +450,7 @@ static inline void gb_disp_binf(const gb_batt_t *batt)
 
     if ((sig = dbc_get_signal_from_id(batt->current)) != NULL)
     {
-        shellprintf("     %-40s 总线值: %-16.6lf %-8s\r\n", sig->name, sig->value, sig->unit);
+        shellprintf("     %-40s 总线值: %-16.6lf %-8s\r\n", sig->name, sig->curr_val, sig->unit);
     }
     else
     {
@@ -458,7 +465,7 @@ static inline void gb_disp_binf(const gb_batt_t *batt)
 
         if ((sig = dbc_get_signal_from_id(batt->cell[i])) != NULL)
         {
-            shellprintf("  %-40s 总线值: %-16.6lf %-8s\r\n", sig->name, sig->value, sig->unit);
+            shellprintf("  %-40s 总线值: %-16.6lf %-8s\r\n", sig->name, sig->curr_val, sig->unit);
         }
         else
         {
@@ -474,7 +481,7 @@ static inline void gb_disp_binf(const gb_batt_t *batt)
 
         if ((sig = dbc_get_signal_from_id(batt->temp[i])) != NULL)
         {
-            shellprintf("  %-40s 总线值: %-16.6lf %-8s\r\n", sig->name, sig->value, sig->unit);
+            shellprintf("  %-40s 总线值: %-16.6lf %-8s\r\n", sig->name, sig->curr_val, sig->unit);
         }
         else
         {
@@ -511,7 +518,7 @@ static inline void gb_disp_xinf(const int *extr)
 
         if ((sig = dbc_get_signal_from_id(extr[i])) != NULL)
         {
-            shellprintf(" %-40s 总线值: %-16.6lf %-8s\r\n", sig->name, sig->value, sig->unit);
+            shellprintf(" %-40s 总线值: %-16.6lf %-8s\r\n", sig->name, sig->curr_val, sig->unit);
         }
         else
         {
@@ -539,12 +546,12 @@ static inline void gb_disp_einf(const gb_engin_t *engin)
 
         if ((sig = dbc_get_signal_from_id(engin->info[i])) != NULL)
         {
-            shellprintf("     %-40s 总线值: %-16.6lf %-8s", sig->name, sig->value, sig->unit);
+            shellprintf("     %-40s 总线值: %-16.6lf %-8s", sig->name, sig->curr_val, sig->unit);
 
             if (disp_einf[i].trans >= 0)
             {
                 uint8_t *trans_tbl = (uint8_t *)engin + disp_einf[i].trans;
-                uint8_t trans_val = trans_tbl[(uint8_t)(sig->value)];
+                uint8_t trans_val = trans_tbl[(uint8_t)(sig->curr_val)];
 
                 shellprintf(" 转换值: %s(0x%02X)", disp_einf[i].strfunc(trans_val), trans_val);
             }
@@ -606,7 +613,7 @@ static inline void gb_disp_winf(const int *warn)
 
         if ((sig = dbc_get_signal_from_id(warn[i])) != NULL)
         {
-            shellprintf(" %-40s 总线值: %-16.6lf %-8s\r\n", sig->name, sig->value, sig->unit);
+            shellprintf(" %-40s 总线值: %-16.6lf %-8s\r\n", sig->name, sig->curr_val, sig->unit);
         }
         else
         {

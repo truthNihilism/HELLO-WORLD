@@ -142,7 +142,7 @@ int http_download_request(const char *url, const char *fpath, uint8_t *md5, int 
     pthread_t tid;
     pthread_attr_t ta;
     static http_req_t req = {.busy = 0};
-   // static char ota_url_report_file[]="/media/sdcard/fota/url_report.txt";
+   // static char ota_url_report_file[]="/mnt/sdcard/fota/url_report.txt";
     static char ota_url_report_file[]="/usrdata/fota/url_report.txt";
     int ret = 0;	
     

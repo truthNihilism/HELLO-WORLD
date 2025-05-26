@@ -28,7 +28,7 @@ enum
     FTP_REQ_PUT,
 };
 
-extern int ftp_request(int req, const char *url, const char *fpath, void (*callback)(int, int));
+extern int ftp_request(int req, int cmode, const char *url, const char *fpath, void (*callback)(int, int));
 extern int ftp_init(int phase);
 extern const char *ftp_errstr(int err);
 

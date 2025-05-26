@@ -54,7 +54,7 @@ static inline unsigned char msg_checksum(const unsigned char *buf, int len, unsi
 }
 
 void msg_decodex(MSG_RX *rx, msg_handler msg_proc, void *para);
-void msg_decode(int *r_pos, int *w_pos, unsigned char *msg, msg_proc msg_proc);
+void msg_decode(int *r_pos, int *w_pos, unsigned char *msg,int buf_size, msg_proc msg_proc);
 
 int msg_encode(unsigned char *imsg, unsigned int ilen, unsigned char *omsg, unsigned int olen,
                unsigned char flag , unsigned char *base_cs);

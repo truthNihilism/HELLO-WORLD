@@ -8,4 +8,8 @@ void* CipherString(void* input, int length,unsigned char* key);
 
 void* InvCipherString(void* input, int length,unsigned char* key);
 
+void AEScrypt(void* data, int length,unsigned char* key);
+
+void AESdecrypt(void* data, int length,unsigned char* key);
+
 #endif

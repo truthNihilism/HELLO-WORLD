@@ -10,7 +10,7 @@ int pwdg_init(unsigned short mid);
 
 void pwdg_feed(unsigned short mid);
 
-unsigned int pwdg_food(void);
+uint64_t pwdg_food(void);
 
 
 #endif

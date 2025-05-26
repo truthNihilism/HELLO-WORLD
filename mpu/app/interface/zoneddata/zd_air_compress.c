@@ -49,7 +49,7 @@ static unsigned int stop_air_compress(ZONEDDATA * zd, VEHIWORK_STATE state)
     unsigned int ii;
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "air_compress not started");
+        //log_e(LOG_ZONEDDATA, "air_compress not started");
         return 0;
     }
     if(runFlag == 1)
@@ -94,7 +94,7 @@ static void tick_air_compress(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int
     if( ((tick += tc) % (subobj9.samplePeriod * 10) == 0) )
     {
         float dcacSta = zd_get_dcacSta(&u_voltt);
-        //log_o(LOG_ZONEDDATA, "dcacSta(%f) u_voltt(%u)",  dcacSta, u_voltt);
+        //log_o(LOG_ZONEDDATA, "dcacSta(%f) u_voltt(%u) runFlag(%u)",  dcacSta, u_voltt, runFlag);
         
         if(dcacSta == 1 && runFlag == 0)
         {
@@ -115,7 +115,9 @@ static void tick_air_compress(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int
             memcpy(&subobj9.endTime[times][0], b , sizeof(b));
             //log_o(LOG_ZONEDDATA, "endtime(%s) times(%u)", &subobj9.endTime[times][0], times);
             runFlag = 0;
-            times++;
+            if(times + 1 < TIMES){
+                times++;
+            }
         }
         if(tick % (subobj9.samplePeriod * 10) == 0)
             tick = 0;
@@ -132,7 +134,7 @@ static void split_air_compress(ZONEDDATA * zd, VEHIWORK_STATE state)
     
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "air_compress not started");
+        //log_e(LOG_ZONEDDATA, "air_compress not started");
         return;
     }
     

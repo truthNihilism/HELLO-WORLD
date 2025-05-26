@@ -1,5 +1,3 @@
-#include "poweron_ecu_diag.h"
-#include "log.h"
 #include <stdint.h>
 #include <string.h>
 #include <stdio.h>
@@ -11,10 +9,11 @@
 #include <unistd.h>
 #include <errno.h>
 #include <stdint.h>
-#include "init.h"
-#include "log.h"
+#include "poweron_ecu_diag.h"
+#include "init_038.h"
+#include "log_038.h"
 #include "tcom_api.h"
-#include "../support/protocol.h"
+#include "../support/protocol_038.h"
 #include "mid_def.h"
 #include "shell_api.h"
 #include "pm_api.h"
@@ -24,12 +23,16 @@
 #include "../foton/foton.h"
 #include "poweron_diag.h"
 #include "uds_proxy.h"
+#include <diag.h>
+#include "../foton/foton_remotediag.h"
+#include "dev.h"
 
 #define MAX_SIZE 	3*1024
 
 enum
 {
     POWERON_DIAG_TIMEOUT = MPU_MID_POWERON_DIAG,
+    //POWERON_DIAG_DTC_CHECK,
 };
 
 
@@ -39,6 +42,13 @@ static ECU_DIAG_PARA poweron_diag_ecu[ECU_DIAG_MAX] =
     {ECU_VCU, 	0,      0,      0x7E2,      0x7EA,      0x7DF},
     {ECU_BMS, 	0,      0,      0x7E1,      0x7E9,      0x7DF},
     {ECU_MCU, 	0,      0,      0x724,      0x7A4,      0x7DF}
+};
+
+static ECU_DIAG_PARA poweron_diag_ecu_92[ECU_DIAG_MAX] =
+{
+    {ECU_VCU, 	0,      1,      0x7E2,      0x7EA,      0x7DF},
+    {ECU_BMS, 	0,      1,      0x7E1,      0x7E9,      0x7DF},
+    {ECU_MCU, 	0,      1,      0x724,      0x7A4,      0x7DF}
 };
 
 static timer_t poweron_diag_timer;
@@ -51,6 +61,122 @@ char poweron_logout = 0;
 int poweron_diag_code;
 unsigned char poweron_rsp_sid;
 
+
+/*    DTC fault upload    */
+
+#define TBOX_TX_CANID         0x782
+#define TBOX_RX_CANID         0x78A
+#define DTC_DATA_LENGTH       26
+
+//static timer_t Dtc_upload_timer;
+static unsigned char dtc_data[DTC_DATA_LENGTH];
+
+int Dtc_upload_do_send(unsigned char* data , unsigned int length)
+{
+    TCOM_MSG_HEADER msg;
+    unsigned char tembuf[1024] = {0};
+    unsigned int datalen = 0;
+
+    datalen = length;
+    memcpy(tembuf, data, datalen);
+
+    protocol_dump(LOG_POWERON_DIAG, "DTC_UPLOAD", tembuf, datalen, 1);
+
+    msg.sender = MPU_MID_POWERON_DIAG;
+    msg.receiver = MPU_MID_FOTON;
+    msg.msgid = FT_POWERON_DIAG_SEND;
+    msg.msglen = datalen;
+    log_e(LOG_POWERON_DIAG, "send DTC upload result");
+
+    tcom_send_msg(&msg, tembuf);
+
+    return 0;
+}
+
+void Dtc_upload_do_pkg()
+{
+    unsigned char data[1024];
+    unsigned char dtc[1000];
+    unsigned int length = 0,dtc_len = 0;
+    unsigned int can_id = TBOX_RX_CANID;
+    dtc_len = Uds_Get_Dtc_data(dtc);
+
+	data[length++] = 0x01;      //开机上报
+    data[length++] = 0x00;      //上报标志:诊断信息上报
+
+    data[length++] = 0x00;
+	data[length++] = 0x01;      //总包数
+
+    data[length++] = 0x00;
+	data[length++] = 0x01;      //本包序号
+
+    data[length++] = 0x01;      //诊断数量
+
+    data[length++] = 0x01;      //被诊断模块序号
+
+    data[length++] = ECU_TBOX;      //模块ID
+    data[length++] = 0x00;          //属性
+
+    data[length++] = can_id >> 24;  //CANID
+    data[length++] = can_id >> 16;
+    data[length++] = can_id >> 8;
+    data[length++] = can_id;
+
+    data[length++] = (dtc_len+2) >> 8;//数据长度
+    data[length++] = dtc_len+2;
+
+    data[length++] = 0x19;
+    data[length++] = 0x02;
+
+    memcpy(data + length , dtc , dtc_len);
+    length += dtc_len;
+
+    Dtc_upload_do_send(data,length);//8104上报
+}
+
+void Dtc_data_init()
+{
+    memset(dtc_data , 0 , DTC_DATA_LENGTH);
+    dev_diag_dtc_current_status(dtc_data);
+
+}
+
+/*
+void Dtc_fault_do_check()
+{
+    unsigned char dtc[26];
+    memset(dtc , 0 , 26);
+    int i = 0;
+
+    //log_o(LOG_POWERON_DIAG,"dtc period check");
+
+    if(!dev_get_KL15_signal())
+    {
+        tm_stop(Dtc_upload_timer);
+        log_e(LOG_POWERON_DIAG,"Dtc period check timer stop");
+        return;
+    }
+
+    dev_diag_dtc_current_status(dtc);
+
+    for(i= 0; i < DTC_DATA_LENGTH; i++)
+    {
+        if(dtc_data[i] != dtc[i] && dtc[i] != 0)
+        {
+            log_e(LOG_POWERON_DIAG,"Dtc fault happen need upload");
+            break;
+        }
+    }
+
+    memcpy(dtc_data , dtc ,DTC_DATA_LENGTH);
+
+}
+*/
+
+/*    DTC fault upload end    */
+
+
+
 char poweron_get_diag_state()
 {
     return poweron_diag_state;
@@ -58,12 +184,29 @@ char poweron_get_diag_state()
 void poweron_diag_check_ign(void)
 {
     static uint8_t ign_stat = 0;
+    static unsigned long long bt_stat_time = 0;//bluetooth diagnose time 记录蓝牙诊断开始的时间
     if ((!ign_stat) && dev_get_KL15_signal())
     {
         log_o(LOG_POWERON_DIAG, "The poweron diag start");
         poweron_diag_state = POWERON_DIAG_NONE;
         memset(&poweron_diag_pack_iteam, 0, sizeof(POWERON_DIAG_PACK_INFO));
         tm_start(poweron_diag_timer, 500, TIMER_TIMEOUT_REL_PERIOD);
+
+        //DTC故障上报
+        Dtc_upload_do_pkg();
+        bt_stat_time = tm_get_time();//start time record
+    }
+    else if( ign_stat && (!dev_get_KL15_signal()))      //KL15 ON  ---->  OFF
+    {
+        set_bt_diag_st(PON_BT_DIAG_ST_DEFAULT);
+        tsp_bluetooth_init();
+    }
+
+    if( ( poweron_get_diag_state() == POWERON_DIAG_PACK ) &&\
+        ( get_bt_diag_st() == PON_BT_DIAG_ST_DEFAULT ) &&\
+        ( ( tm_get_time() - bt_stat_time ) <= 60*1000 ) )
+    {
+        tsp_check_bluetooth_data();//检查蓝牙数据，上电60s内
     }
     ign_stat = dev_get_KL15_signal();
 }
@@ -76,7 +219,7 @@ int poweron_diag_execute_1902(DIAG_ECU *ecu_info, char *response_data, int *resp
 	unsigned char pbuf[1024] = {0};
 	unsigned char sure[]={0x59,0x02};
 	unsigned char deny[]={0x7F,0x19};
-	char rep = 0;
+	//char rep = 0;
     
 	poweron_diag_code = 0;
 	poweron_rsp_sid = 0x00;
@@ -90,8 +233,7 @@ int poweron_diag_execute_1902(DIAG_ECU *ecu_info, char *response_data, int *resp
     }  
 	for(i = 0 ; i < DIAG_RETRY_MAX; i++ )
 	{
-		rep = 0;
-		ret = poweron_uds_serv_19h2(ecu_info->ecu_para.ecu_canport,ecu_info->ecu_para.uds_tx_canid,ecu_info->ecu_para.uds_rx_canid,subfun,pbuf,&len);
+		ret = poweron_uds_serv_19h2(ecu_info->ecu_para.ecu_canport,ecu_info->ecu_para.uds_tx_canid,ecu_info->ecu_para.uds_rx_canid,subfun,(char*)pbuf,&len);
         
 		poweron_diag_code = remotediag_get_uds_code();
 		poweron_rsp_sid = remotediag_get_rsp_sid();
@@ -139,7 +281,6 @@ int poweron_diag_execute_1902(DIAG_ECU *ecu_info, char *response_data, int *resp
 		}
 		else if(ret == 0x00 && poweron_rsp_sid == 0x59)
 		{
-			rep = 1;
 			memcpy(response_data,sure,2);
 			memcpy(response_data+2,pbuf,len);
 			*response_len = 2 + len;
@@ -153,9 +294,9 @@ int poweron_diag_execute_1902(DIAG_ECU *ecu_info, char *response_data, int *resp
 
     //释放uds资源
     uds_cli_rsrc_rls(UDS_CLI_REQ_POWERON_DIAG);
-    
-	protocol_dump(LOG_POWERON_DIAG, "POWERON_UDS_DATA", pbuf, len, 1);
-	protocol_dump(LOG_POWERON_DIAG, "POWERON_res_data", response_data, *response_len, 1);
+
+	protocol_dump(LOG_POWERON_DIAG, "POWERON_UDS_DATA", (const unsigned char*)pbuf, len, 1);
+	protocol_dump(LOG_POWERON_DIAG, "POWERON_res_data", (const unsigned char*)response_data, *response_len, 1);
 	return ret;
 }
 
@@ -429,7 +570,6 @@ int poweron_diag_process(void)
 			
         case POWERON_DIAG_VCU_ING:
         {
-            poweron_logout = 1;
             log_o(LOG_POWERON_DIAG, "VCU start diag");
             if(poweron_diag_execute(&poweron_diag_pack_iteam, &diag_ecu_contain[ECU_VCU]) != 0)
             {
@@ -449,10 +589,12 @@ int poweron_diag_process(void)
             }
             
             poweron_diag_state = POWERON_DIAG_PACK;
+            poweron_logout = 1;
             break;
         }
         case POWERON_DIAG_PACK:
         {
+            log_o(LOG_POWERON_DIAG , "diagnose stage end " );
         	poweron_diag_do_onepack_pkg(&poweron_diag_pack_iteam, diag_ecu_contain);
             //poweron_diag_do_pkg(&poweron_diag_pack_iteam, diag_ecu_contain);
             poweron_diag_state = POWERON_DIAG_UPLOAD;
@@ -479,12 +621,11 @@ void poweron_diag_timechk_handle(void)
     
     time_tick++;
     
-    if ((poweron_diag_state == POWERON_DIAG_OVER) ||
-        (dev_get_KL15_signal() == 0))
+    if ( (poweron_diag_state == POWERON_DIAG_OVER) || ( (dev_get_KL15_signal() == 0) && ( poweron_diag_state < POWERON_DIAG_VCU_ING ) ) )
     {
         time_tick = 0;
         tm_stop(poweron_diag_timer);
-
+        poweron_logout = 0;
         log_i(LOG_POWERON_DIAG, "stop poweron_diag_timer");
 		return;
     }
@@ -518,7 +659,14 @@ int poweron_diag_ecu_para_init()
 
     for (i = 0; i < ECU_DIAG_MAX; i++)
     {
-        memcpy(&diag_ecu_contain[i].ecu_para, &poweron_diag_ecu[i], sizeof(ECU_DIAG_PARA));
+        if(dev_get_part_no() == L179400000092)
+        {
+            memcpy(&diag_ecu_contain[i].ecu_para, &poweron_diag_ecu_92[i], sizeof(ECU_DIAG_PARA));
+        }
+        else
+        {
+            memcpy(&diag_ecu_contain[i].ecu_para, &poweron_diag_ecu[i], sizeof(ECU_DIAG_PARA));
+        }
     }
     return 0;
 }
@@ -537,8 +685,11 @@ int poweron_diag_init(INIT_PHASE phase)
 
         case INIT_PHASE_OUTSIDE:
 			ret |= tm_create(TIMER_REL, POWERON_DIAG_TIMEOUT, MPU_MID_POWERON_DIAG, &poweron_diag_timer);
+            //ret |= tm_create(TIMER_REL, POWERON_DIAG_DTC_CHECK, MPU_MID_POWERON_DIAG, &Dtc_upload_timer);
 			memset(&poweron_diag_pack_iteam, 0, sizeof(POWERON_DIAG_PACK_INFO));
             poweron_diag_ecu_para_init();
+            Dtc_data_init();
+            tsp_bluetooth_init();
             break;
 
         default:
@@ -586,8 +737,18 @@ static void *poweron_diag_main(void)
             case POWERON_DIAG_TIMEOUT:
                 poweron_diag_timechk_handle();
                 break;
+            /*
+            case POWERON_DIAG_DTC_CHECK:
+                Dtc_fault_do_check();
+                break;*/
+            case FT_REMOTE_DIAG_MSG_RECV:
+            {
+                ft_hand_remotediag_request((void *)&msgdata, msg.msglen);
+                break;
+            }
         }
         poweron_diag_check_ign();
+	    ft_remotediag_handle_main();
     }
     return NULL;
 }
@@ -596,8 +757,12 @@ int poweron_diag_run(void)
 {
     int ret = 0;
     pthread_t tid;
+    pthread_attr_t ta;
 
-    ret = pthread_create(&tid, NULL, (void *)poweron_diag_main, NULL);
+    pthread_attr_init(&ta);
+    pthread_attr_setdetachstate(&ta, PTHREAD_CREATE_DETACHED);
+
+    ret = pthread_create(&tid, &ta, (void *)poweron_diag_main, NULL);
     if (ret != 0)
     {
         log_e(LOG_POWERON_DIAG, "pthread_create failed, error: %s", strerror(errno));

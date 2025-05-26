@@ -2392,7 +2392,21 @@ NS_INTERNAL int bi_compare(bigint *bia, bigint *bib) {
 static void more_comps(bigint *bi, int n) {
   if (n > bi->max_comps) {
     bi->max_comps = max(bi->max_comps * 2, n);
-    bi->comps = (comp *) realloc(bi->comps, bi->max_comps * COMP_BYTE_SIZE);
+    
+    char* ptr = (char*)bi->comps;
+    if( bi->comps )
+    {
+        bi->comps = (comp *) realloc(bi->comps, bi->max_comps * COMP_BYTE_SIZE);
+    }
+    else
+    {
+        bi->comps = (comp *) calloc(1, bi->max_comps * COMP_BYTE_SIZE);
+    }
+    if( bi->comps == NULL )
+    {
+        bi->comps = (comp *)ptr;
+        return;
+    }
   }
 
   if (n > bi->size) {
@@ -7738,8 +7752,24 @@ static int decode_extension(X509 *cert, const uint8_t *oid, size_t oid_len,
       ptr = ber_decode_tag(&tag, ptr, end - ptr);
       if (ptr == NULL) return 0;
       if (tag.ber_tag != 0x30) return 0; /* Sequence. */
-      cert->alt_names.ptr = realloc(cert->alt_names.ptr, tag.ber_len);
-      if (cert->alt_names.ptr == NULL) return 0;
+
+      //char* pptr = (char*)cert->alt_names.ptr ;
+      X509 *pptr = cert;
+      
+      if(cert->alt_names.ptr)
+      {
+         cert->alt_names.ptr = realloc(cert->alt_names.ptr, tag.ber_len);
+      }
+      else 
+      {
+        cert->alt_names.ptr = calloc(1, tag.ber_len);
+      }
+      
+      if (cert->alt_names.ptr == NULL)
+      {
+          cert->alt_names.ptr = pptr->alt_names.ptr;
+          return 0;
+      }
       memcpy(cert->alt_names.ptr, ptr, tag.ber_len);
       cert->alt_names.len = tag.ber_len;
       return 1;

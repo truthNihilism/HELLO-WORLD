@@ -6,6 +6,9 @@
  */
 
 #include "dsu_main.h"
+#include "log_file_mgr.h"
+#define COREDUMP_PATH "/home/root/coredump"
+#define SD_FSCK_PATH "/mnt/sdcard/"
 
 static pthread_t dsu_tid; /* thread id */
 static unsigned char dsu_msgbuf[TCOM_MAX_MSG_LEN];
@@ -816,6 +819,50 @@ int dsu_init(INIT_PHASE phase)
     return 0;
 }
 
+static int dsu_rm_coredump_dir(void)
+{
+    if (dir_exists(COREDUMP_PATH))
+    {
+        if (dir_remove_path(COREDUMP_PATH))
+        {
+            log_e(LOG_DSU, "Fail to delet \"%s\"", COREDUMP_PATH);
+            return -1;
+        }
+    }
+    return 0;
+}
+static void dsu_rm_FSCK_file(void)
+{
+    struct dirent *file;
+    DIR *dir;
+    char tarPath[256];
+     if ((dir = opendir(COM_SDCARD_DIR)) == NULL)
+    {
+        log_e(LOG_DSU, "Fail to open dir, error:%s, path;%s", strerror(errno), COM_SDCARD_DIR);
+    }
+    while ((file = readdir(dir)) != NULL)
+    {
+        if (strcmp(file->d_name, ".") == 0 || strcmp(file->d_name, "..") == 0)
+        {
+            continue;
+        }
+		if (DT_REG == file->d_type)
+        {
+			if (strstr(file->d_name, "FSCK"))
+            {
+                strcpy(tarPath, SD_FSCK_PATH);
+                strcat(tarPath, file->d_name);
+                log_e(LOG_DSU, "del file \"%s\"", tarPath);
+                if (dir_remove_path(tarPath))
+                {
+                    log_o(LOG_DSU, "Fail to delet \"%s\"", tarPath);
+                    break;
+                }
+            }
+        }
+    }
+    closedir(dir);
+}
 /****************************************************************
  * function:     dsu_main
  * description:  DataStorageUnit module main function
@@ -838,6 +885,8 @@ static void *dsu_main(void)
     {
         return NULL;
     }
+    dsu_rm_coredump_dir();
+    dsu_rm_FSCK_file();
 
     while (1)
     {
@@ -876,6 +925,8 @@ static void *dsu_main(void)
 
                             case PM_MSG_RUNNING:
                                 dsu_do_wakeup();
+                                dsu_rm_coredump_dir();
+                                dsu_rm_FSCK_file();
                                 break;
 
                             default:

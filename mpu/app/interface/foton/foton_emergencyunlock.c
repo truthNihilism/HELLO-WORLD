@@ -1,6 +1,8 @@
 #include "foton_emergencyunlock.h"
+#ifdef FUNC_CAR_38
 #include "scom_msg_def.h"
 #include "scom_tl.h"
+#endif
 #include "scom_api.h"
 #include "math.h"
 
@@ -74,7 +76,8 @@ static int foton_shell_unlockcommand(int argc , const const char **argv)
     cmd._05_pfm_type = 1;  //下发请求解锁
     cmd._05_limit_max = 0xfffe;
     cmd._05_limit_type = 0;
-    cmd.usrlen = 4;
+	memset(cmd._05_flowid_time,0x00,6);
+    cmd.usrlen = 11;   // 
 	scom_tl_send_frame(SCOM_TL_CMD_LC_CMD, SCOM_TL_SINGLE_FRAME, 0, (unsigned char*) &cmd, 4 + cmd.usrlen);
     return 0;
 }
@@ -87,7 +90,8 @@ static int foton_shell_lockcommand(int argc , const const char **argv)
     cmd._05_pfm_type = 0;  //下发请求锁车
     cmd._05_limit_max = 0;
     cmd._05_limit_type = 0;
-    cmd.usrlen = 4;
+	memset(cmd._05_flowid_time,0x00,6);
+    cmd.usrlen = 11;   // 
 	scom_tl_send_frame(SCOM_TL_CMD_LC_CMD, SCOM_TL_SINGLE_FRAME, 0, (unsigned char*) &cmd, 4 + cmd.usrlen);
     return 0;
 }
@@ -171,7 +175,11 @@ static int foton_shell_setacc(int argc , const const char **argv)
 /**********Get IGN ON timestamp***************************/
 unsigned long long foton_emergency_unlock_ontime(void)
 {
+#ifdef FUNC_CAR_38
 	return get_on_changed_time();
+#else
+	return 0;
+#endif
 }
 
 /******************Get IGN status***********************/
@@ -480,6 +488,7 @@ void foton_emergency_unlock_runtime(void)
 				{
 					log_e(LOG_FOTON,"Failed to write ey_running_time");
 				}
+                log_e(LOG_FOTON,"ey_running_time -------------> %u",ey_running_time);
 			}
 			
 			if(ey_running_time > ey_running_time_max * 60)  //紧急解锁失效
@@ -494,10 +503,11 @@ void foton_emergency_unlock_runtime(void)
 
 				foton_lc_spi_cmd cmd;
 				cmd.msgid = 0x05;
-        		cmd._05_pfm_type = 0;  //下发请求锁车
+        		cmd._05_pfm_type = 0xF0;  //下发请求锁车
         		cmd._05_limit_max = 0;
         		cmd._05_limit_type = 0;
-        		cmd.usrlen = 4;
+				memset(cmd._05_flowid_time,0x00,6);
+        		cmd.usrlen = 11;   // 
 				scom_tl_send_frame(SCOM_TL_CMD_LC_CMD, SCOM_TL_SINGLE_FRAME, 0, (unsigned char*) &cmd, 4 + cmd.usrlen);
 			}
 		}
@@ -511,6 +521,54 @@ void foton_emergency_unlock_runtime(void)
 }
 
 
+static int ft_emergency_lock_test(int argc , char* argv[])
+{
+    if(argc != 1)
+    {
+        shellprintf("parameter is 1/0,1 emergency lock 0 emergency unlock");
+        return 0;
+    }
+    int para=0;
+    sscanf(argv[0],"%d",&para);
+    foton_lc_spi_cmd cmd;
+    if(para == 1)
+    {
+        shellprintf("input: %d,emergency lock happen",para);
+        foton_ey_timeout = 1;
+        ey_running_time = 0;       //紧急解锁运行时间清0
+        if(cfg_set_para(CFG_ITEM_RUNNINGTIME, &ey_running_time, sizeof(ey_running_time)))
+        {
+            log_e(LOG_FOTON,"Failed to write ey_running_time");
+        }
+        cmd.msgid = 0x05;
+        cmd._05_pfm_type = 0xF0;  //下发请求锁车
+        cmd._05_limit_max = 0;
+        cmd._05_limit_type = 0;
+		memset(cmd._05_flowid_time,0x00,6);
+        cmd.usrlen = 11;   // 
+        scom_tl_send_frame(SCOM_TL_CMD_LC_CMD, SCOM_TL_SINGLE_FRAME, 0, (unsigned char*) &cmd, 4 + cmd.usrlen);
+
+    }
+    else if(para == 0)
+    {
+        shellprintf("input: %d,emergency unlock happen",para);
+
+        cmd.msgid = 0x05;
+        cmd._05_pfm_type = 0xF1;  //下发请求解锁
+        cmd._05_limit_max = 0xfffe;
+        cmd._05_limit_type = 0;
+		memset(cmd._05_flowid_time,0x00,6);
+        cmd.usrlen = 11;   // 
+        scom_tl_send_frame(SCOM_TL_CMD_LC_CMD, SCOM_TL_SINGLE_FRAME, 0, (unsigned char*) &cmd, 4 + cmd.usrlen);
+        foton_eyunlock_cmd_flag = 1;  //记录本地下发了紧急解锁的标志
+        //foton_emergency_unlock_stage = FOTON_EMERGENCY_UNLOCK_WAITONCHANGE;
+    }
+    else
+    {
+        shellprintf("input %d,para default");
+    }
+    return 0;
+}
 /************emergency_unlock_main*****************/
 void ft_emergency_unlock_main(ft_stat_t *state)
 {
@@ -609,10 +667,11 @@ void ft_emergency_unlock_main(ft_stat_t *state)
 		{
 			foton_lc_spi_cmd cmd;
 			cmd.msgid = 0x05;
-            cmd._05_pfm_type = 1;  //下发请求解锁
+            cmd._05_pfm_type = 0xF1;  //下发请求解锁
             cmd._05_limit_max = 0xfffe;
             cmd._05_limit_type = 0;
-            cmd.usrlen = 4;
+			memset(cmd._05_flowid_time,0x00,6);
+            cmd.usrlen = 11;   // 
 			scom_tl_send_frame(SCOM_TL_CMD_LC_CMD, SCOM_TL_SINGLE_FRAME, 0, (unsigned char*) &cmd, 4 + cmd.usrlen);
 			foton_eyunlock_cmd_flag = 1;  //记录本地下发了紧急解锁的标志
 			foton_emergency_unlock_stage = FOTON_EMERGENCY_UNLOCK_WAITONCHANGE;
@@ -668,6 +727,7 @@ int ft_emergency_unlock_init(int phase)
 			ret |= shell_cmd_register("ftsetacc", foton_shell_setacc, "set acc");
 			ret |= shell_cmd_register("ftsetunlockflag", foton_shell_setunlockflag, "set unlock flag");
 			ret |= shell_cmd_register("ftsetruntime", foton_shell_setruntime, "set run time yuzhi");
+            ret |= shell_cmd_register("ftemtest", ft_emergency_lock_test, "set emergency 0 unlock/ 1 lock");
 		break;
 		default:
         break;
@@ -697,15 +757,19 @@ void foton_emergency_unlock_creatkey(int data)
 
 void foton_emergency_unlock_datesync(foton_lc_sync_msg *data)
 {
+    if(data == NULL)
+    {
+        return;
+    }
 	switch(data->cmd.msgid)
 	{
 		case 0xF1:
+        case 0xF4:
 		{
-			log_o(LOG_FOTON,"_F1_pfm_type = %d,_F1_pfm_rst = %d",data->cmd._F1_pfm_type,data->cmd._F1_pfm_rst);
 			if((data->cmd._F1_pfm_type == 2 || data->cmd._F1_pfm_type == 5) && (data->cmd._F1_pfm_rst == 0))
 			{
 				//消息ID：0x01，操作类型：锁车/就地锁车，操作状态：成功
-				log_o(LOG_FOTON,"MPU received the message of successful lock");
+				log_o(LOG_FOTON,"MPU received the message of successful lock Emergency");
 				lockcarstate = 1;
 				if(cfg_set_para(CFG_ITEM_LOCKCARSTATU, &lockcarstate, sizeof(lockcarstate)))
 				{
@@ -724,10 +788,12 @@ void foton_emergency_unlock_datesync(foton_lc_sync_msg *data)
 				
 				//已确定平台有窗口可以根据流水号算出密码
 			}
-			else if((data->cmd._F1_pfm_type == 3 || data->cmd._F1_pfm_type == 6) && (data->cmd._F1_pfm_rst == 0))
+
+			else if((data->cmd._F1_pfm_type == 3 || data->cmd._F1_pfm_type == 6)  \
+			&& (data->cmd._F1_pfm_rst == 0 ))
 			{
 				//解锁成功
-				log_o(LOG_FOTON,"MPU received the message of successful unlock");
+				log_o(LOG_FOTON,"MPU received the message of successful unlock Emergency");
 				foton_emergency_unlock_creatkey(foton_get_flowid_id());
 				foton_set_flowid();
 				lockcarstate = 0;

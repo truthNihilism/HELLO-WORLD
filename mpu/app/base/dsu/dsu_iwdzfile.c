@@ -52,13 +52,13 @@ static int iwdz_file_create(void)
                  "%s/%04u%02d%02d_%02d%02d%02d(%u_%d).iwdz", DSU_IWDZ_FILE_PATH,
                  iwdz_file.c_time.year, iwdz_file.c_time.mon, iwdz_file.c_time.mday,
                  iwdz_file.c_time.hour, iwdz_file.c_time.min, iwdz_file.c_time.sec,
-                 dev_get_reboot_cnt() % DSU_TBOX_REBOOT_CNT_MAX, rebootIndex++);
+                 dev_get_reboot_cnt() % DSU_TBOX_REBOOT_CNT_MAX, (int)rebootIndex++);
         log_i(LOG_DSU, "Create %s!", iwdz_file.name);
     }
     else
     {
         snprintf(iwdz_file.name, sizeof(iwdz_file.name), "%s/%d(%u@%d).iwdz", DSU_IWDZ_FILE_PATH,
-                 sn, dev_get_reboot_cnt() % DSU_TBOX_REBOOT_CNT_MAX, rebootIndex++);
+                 (int)sn, dev_get_reboot_cnt() % DSU_TBOX_REBOOT_CNT_MAX, (int)rebootIndex++);
         log_i(LOG_DSU, "Create %s!", iwdz_file.name);
     }
 
@@ -91,7 +91,7 @@ static int iwdz_file_create(void)
 
 static int iwdz_file_write(void)
 {
-    int ret;
+    int ret = 0;
     unsigned char idx;
     unsigned int *len;
     unsigned char *ptr;

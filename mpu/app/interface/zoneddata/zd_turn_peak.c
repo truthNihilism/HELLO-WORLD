@@ -190,7 +190,7 @@ static unsigned int stop_turn_peak(ZONEDDATA * zd, VEHIWORK_STATE state)
     
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "turn_peak not started");
+        //log_e(LOG_ZONEDDATA, "turn_peak not started");
         return 0;
     }
     if(turnFlag == 1)
@@ -270,7 +270,8 @@ static void tick_turn_peak(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int tc
         float speed = zd_get_speed(&spdtt);
         float direction = zd_get_turnDirection(&dirtt);
         int turnAngle = 0;
-        int averAngle2 = 0;
+        int averAngle2 = 0, averAngle2Valid = 0;
+        
         if(carType == 1)
         {
             turnAngle = (int)(radian * (180 / 3.1415926) + 0.5);
@@ -342,7 +343,7 @@ static void tick_turn_peak(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int tc
                 }
             }
             //log_o(LOG_ZONEDDATA, "startSpeed(%f) peakAngle(%d) t(%f) tempMileage(%f)", startSpeed, peakAngle, t, tempMileage);
-            if(turnFlag == 1 && ABS1(averAngle2) <= 10)
+            if(turnFlag == 1 && averAngle2Valid && ABS1(averAngle2) <= 10)
             {
                 unsigned int ii,jj;
                 for(ii = 0; ii < SPEED_ZONES; ii++)
@@ -437,7 +438,7 @@ static void split_turn_peak(ZONEDDATA * zd, VEHIWORK_STATE state)
     
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "turn_peak not started");
+        //log_e(LOG_ZONEDDATA, "turn_peak not started");
         return;
     }
     
@@ -615,8 +616,8 @@ ZONEDDATA * zd_get_turn_peak(void)
     obj.inited = 1;
     
     subobj8.samplePeriod = ONE_SEC / 5;
-    subobj8.leftTolerance = 10;
-    subobj8.rightTolerance = 10; /* 100 milliseconds */
+    subobj8.leftTolerance = 5;
+    subobj8.rightTolerance = 5; /* 100 milliseconds */
     memcpy(subobj8.thresholds8, thresholds8, sizeof(thresholds8));
     memcpy(subobj8.thresholds18, thresholds18, sizeof(thresholds18));
     

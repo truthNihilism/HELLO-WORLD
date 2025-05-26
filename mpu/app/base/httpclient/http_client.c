@@ -292,9 +292,20 @@ static int _field_value_malloc(char** str, unsigned short* cur_size, unsigned sh
 	else if(*cur_size + length > *size)
 	{
 		*size = *cur_size + length;
-		*str = (char*)realloc(*str, *size + 1);
+        char* ptr = *str;
+        if( *str )
+        {
+            *str = (char*)realloc(*str, *size + 1);
+            
+        }
+        else
+        {
+            *str = (char*)calloc(1, *size + 1);
+        }
+		
 		if(*str == NULL)
 		{
+            *str = ptr;
 			return -1;
 		}
 	}
@@ -433,7 +444,7 @@ static int on_download_range_cb(http_parser *parser, const char *data, size_t le
     {
         if (!http->pf && http->filename)
         {
-            http->pf = fopen(http->filename, "ab");
+            http->pf = fopen(http->filename, "ab+");
         }
 
         if (!http->pf)
@@ -481,7 +492,20 @@ static int on_body_cb(http_parser* parser, const char *at, size_t length)
 	{
 		if(http->content_length <= 0)
 		{
-			http->body = (char*)realloc(http->body, http->body_len + length + 1);
+            char* ptr = http->body;
+            if( http->body )
+            {
+                http->body = (char*)realloc(http->body, http->body_len + length + 1);
+            }
+            else
+            {
+                http->body = (char*)calloc(1, http->body_len + length + 1);
+            }
+            if( http->body == NULL )
+            {
+                http->body  = ptr;
+            }
+			
 		}
 	}
 	if(http->body == NULL)
@@ -1062,7 +1086,7 @@ static int http_internal_sync_getrange(
 		{
 			int parsed = http_parser_execute(&parser, &parser_setting, buf, nread);
 
-            printf("PARS(c=%d, l=%d)\r\n----------------\r\n", parser.status_code, parsed);
+            printf("PARS(c=%u, l=%d)\r\n----------------\r\n", parser.status_code, parsed);
 
             if(http->redirect)
 			{
@@ -1143,14 +1167,12 @@ int ft_http_sync_download_file(ft_http_client_t* http, const char* url, const ch
 	http->download = 1;
 	
 	free_member(http->filename);
-	if(filepath != NULL)
-	{
+
 		http->filename = _strdup(filepath);
 
 		if(http->filename == NULL)
 		{
 			return http->error_code = ERR_OUT_MEMORY;
-		}
 	}
 
     for (http->content_length = 0, retry = 0; !http->content_length && retry < 10; retry++)

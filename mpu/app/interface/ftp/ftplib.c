@@ -66,7 +66,6 @@
 #endif
 
 #define FTPLIB_BUFSIZ 8192
-#define RESPONSE_BUFSIZ 1024
 #define TMP_BUFSIZ 1024
 #define ACCEPT_TIMEOUT 30
 
@@ -78,24 +77,6 @@
     #define FTPLIB_DEFMODE FTPLIB_PASSIVE
 #endif
 
-struct NetBuf
-{
-    char *cput, *cget;
-    int handle;
-    int cavail, cleft;
-    char *buf;
-    int dir;
-    netbuf *ctrl;
-    netbuf *data;
-    int cmode;
-    struct timeval idletime;
-    FtpCallback idlecb;
-    void *idlearg;
-    unsigned long int xfered;
-    unsigned long int cbbytes;
-    unsigned long int xfered1;
-    char response[RESPONSE_BUFSIZ];
-};
 
 #define FTPLIB_VER "ftplib Release 4.0 07-Jun-2013, copyright 1996-2003, 2013 Thomas Pfau"
 /*
@@ -801,7 +782,7 @@ GLOBALDEF int FtpOptions(int opt, long val, netbuf *nControl)
         case FTPLIB_CONNMODE:
             v = (int) val;
 
-            if ((v == FTPLIB_PASSIVE) || (v == FTPLIB_PORT))
+            if ((v == FTPLIB_PASSIVE) || (v == FTPLIB_PORT) ||(v == FTPLIB_EPSV))
             {
                 nControl->cmode = v;
                 rv = 1;
@@ -915,7 +896,7 @@ GLOBALDEF int FtpLogin(const char *user, const char *pass, netbuf *nControl)
  *
  * return 1 if successful, 0 otherwise
  */
-static int FtpOpenPort(netbuf *nControl, netbuf **nData, int mode, int dir)
+static int FtpOpenPort(netbuf *nControl, netbuf **nData, int mode, unsigned int host, int dir)
 {
     int sData;
     union
@@ -949,7 +930,9 @@ static int FtpOpenPort(netbuf *nControl, netbuf **nData, int mode, int dir)
     }
 
     l = sizeof(sin);
-
+    if (ftplib_debug){
+        printf("ther nControl->cmode = %d",nControl->cmode);
+    }
     if (nControl->cmode == FTPLIB_PASSIVE)
     {
         memset(&sin, 0, l);
@@ -957,6 +940,9 @@ static int FtpOpenPort(netbuf *nControl, netbuf **nData, int mode, int dir)
 
         if (0 >= FtpSendCmd("PASV", '2', nControl))
         {
+            if (ftplib_debug){
+                printf("ftp PASV resp err");
+            }
             return -1;
         }
 
@@ -964,9 +950,14 @@ static int FtpOpenPort(netbuf *nControl, netbuf **nData, int mode, int dir)
 
         if (cp == NULL)
         {
+            if (ftplib_debug){
+                printf("ftp PASV resp=%s",nControl->response);
+            }
             return -1;
         }
-
+        if (ftplib_debug){
+            printf("ftp PASV resp=%s",nControl->response);
+        }
         cp++;
         sscanf(cp, "%u,%u,%u,%u,%u,%u", &v[2], &v[3], &v[4], &v[5], &v[0], &v[1]);
         sin.sa.sa_data[2] = v[2];
@@ -975,6 +966,58 @@ static int FtpOpenPort(netbuf *nControl, netbuf **nData, int mode, int dir)
         sin.sa.sa_data[5] = v[5];
         sin.sa.sa_data[0] = v[0];
         sin.sa.sa_data[1] = v[1];
+    }
+    else if (nControl->cmode == FTPLIB_EPSV)
+    {
+        int i = 0;
+        long int portnum = 0;
+        memset(&sin, 0, l);
+        sin.in.sin_family = AF_INET;
+        if (0 >= FtpSendCmd("EPSV", '2', nControl))
+        {
+            if (ftplib_debug){
+                printf("ftp epsv resp err");
+            }
+            return -1;
+        }
+        cp = strchr(nControl->response, '(');
+        if (cp == NULL)
+        {
+            if (ftplib_debug){
+                printf("ftp epsv resp=%s",nControl->response);
+            }
+            return -1;
+        }
+        for(i = 0; i < 3; i++){
+            cp = strchr(cp, '|');
+            if(cp == NULL)
+            {   //229 Entering Extended Passive Mode (lll30012|).
+                if (ftplib_debug){
+                    printf("ftp epsv i=%d resp=%s",i,nControl->response);
+                }
+                return -1;
+            }else{
+                cp++;
+            }
+        }
+        if((cp[0] != '|') && (strchr(cp, '|')))
+        {   
+            portnum = strtol(cp, NULL, 10);
+            if (ftplib_debug){
+                printf("ftp epsv host=%X port=%ld resp=%s",host,portnum,nControl->response);
+            }
+            sin.sa.sa_data[0] = (portnum>>8)&0xFF;
+            sin.sa.sa_data[1] = portnum&0xFF;
+            sin.sa.sa_data[2] = host&0xFF ;
+            sin.sa.sa_data[3] = (host>>8)&0xFF;
+            sin.sa.sa_data[4] = (host>>16)&0xFF;
+            sin.sa.sa_data[5] = (host>>24)&0xFF;
+        }else{
+            if (ftplib_debug){
+                printf("ftp epsv err i=%d resp=%s",i,nControl->response);
+            }
+            return(-1);
+        }
     }
     else
     {
@@ -1025,7 +1068,7 @@ static int FtpOpenPort(netbuf *nControl, netbuf **nData, int mode, int dir)
         return -1;
     }
 
-    if (nControl->cmode == FTPLIB_PASSIVE)
+    if((nControl->cmode == FTPLIB_PASSIVE)||(nControl->cmode == FTPLIB_EPSV))
     {
         if (connect(sData, &sin.sa, sizeof(sin.sa)) == -1)
         {
@@ -1209,18 +1252,46 @@ static int FtpAcceptConnection(netbuf *nData, netbuf *nControl)
 
     return rv;
 }
-
+GLOBALDEF int ftpstrtoipint(const char *str, unsigned int *ip_int)
+{
+    struct in_addr ip_addr;
+    struct addrinfo hints, *res;
+    int status;
+    struct sockaddr_in *ipv4;
+    if(str == NULL){
+        return 0;
+    }
+    if (inet_pton(AF_INET, str, &ip_addr) == 1) {
+        *ip_int = ip_addr.s_addr;
+        return 0;
+    } else {
+        memset(&hints, 0, sizeof(hints));
+        hints.ai_family = AF_INET;
+        hints.ai_socktype = SOCK_STREAM;
+        if ((status = getaddrinfo(str, NULL, &hints, &res)) != 0) {
+            if (ftplib_debug){
+                printf("getaddrinfo error: %s\n", gai_strerror(status));
+            }
+            return -1;
+        }
+        ipv4 = (struct sockaddr_in *)res->ai_addr;
+        *ip_int = ipv4->sin_addr.s_addr;
+        freeaddrinfo(res);
+        return 0; // ³É¹¦
+    }
+}
 /*
  * FtpAccess - return a handle for a data stream
  *
  * return 1 if successful, 0 otherwise
  */
-GLOBALDEF int FtpAccess(const char *path, int typ, int mode, netbuf *nControl,
+GLOBALDEF int FtpAccess(const char *path, const char *host, int typ, int mode, netbuf *nControl,
                         netbuf **nData)
 {
     char buf[TMP_BUFSIZ];
     int dir, ret = 0;
-
+    unsigned int inthost = 0;
+    int i = 0;
     if ((path == NULL) &&
         ((typ == FTPLIB_FILE_WRITE) || (typ == FTPLIB_FILE_READ)))
     {
@@ -1265,7 +1336,7 @@ GLOBALDEF int FtpAccess(const char *path, int typ, int mode, netbuf *nControl,
 
     if (path != NULL)
     {
-        int i = strlen(buf);
+        i = strlen(buf);
         buf[i++] = ' ';
 
         if ((strlen(path) + i + 1) >= sizeof(buf))
@@ -1275,8 +1346,16 @@ GLOBALDEF int FtpAccess(const char *path, int typ, int mode, netbuf *nControl,
 
         strcpy(&buf[i], path);
     }
-
-    if (FtpOpenPort(nControl, nData, mode, dir) == -1)
+    i = ftpstrtoipint(host,&inthost);
+    if(i != 0){
+        if (ftplib_debug){
+            printf("ftpstrtoipint fail");
+        }
+    }
+    if (ftplib_debug){
+        printf("ip host = %X",inthost);
+    }
+    if (FtpOpenPort(nControl, nData, mode, inthost, dir) == -1)
     {
         return 0;
     }
@@ -1424,13 +1503,14 @@ GLOBALDEF int FtpClose(netbuf *nData)
             net_close(nData->handle);
             ctrl = nData->ctrl;
             free(nData);
-            ctrl->data = NULL;
-
-            if (ctrl && ctrl->response[0] != '4' && ctrl->response[0] != '5')
+            if(ctrl != NULL)
             {
-                return (readresp('2', ctrl));
+                ctrl->data = NULL;
+                if (ctrl && ctrl->response[0] != '4' && ctrl->response[0] != '5')
+                {
+                    return (readresp('2', ctrl));
+                }
             }
-
             return 1;
 
         case FTPLIB_CONTROL:
@@ -1674,7 +1754,7 @@ static int FtpXfer(const char *localfile, const char *path,
         local = (typ == FTPLIB_FILE_WRITE) ? stdin : stdout;
     }
 
-    if (0 >= FtpAccess(path, typ, mode, nControl, &nData))
+    if (0 >= FtpAccess(path, NULL, typ, mode, nControl, &nData))
     {
         if (localfile)
         {

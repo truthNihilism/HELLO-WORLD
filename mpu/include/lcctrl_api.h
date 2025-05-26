@@ -1,0 +1,229 @@
+#ifndef __LCCTRL_API_H_
+#define __LCCTRL_API_H_
+
+
+#include "init.h"
+#include <stdint.h>
+
+#define FT_CTRL_FLOWID_LENGTH           6   //remote control flowid (time) length
+#define FT_CTRL_RAND_LENGRH             3   //remote control random number length
+#define FT_CTRL_VEHICLE_ID_LENGTH       6
+#define FT_CTRL_CONTACT_KEY_LENGTH      16
+#define FT_CTRL_NEWCMD_MAX              6  //控制命令模块的最大值
+
+typedef enum
+{
+    CTRL_UNLOCK_VEHI = 0,
+    CTRL_LOCK_VEHI,
+    CTRL_DANGER_OPEN,
+    CTRL_DANGER_CLOSE,
+    CTRL_SEEK_VEHI,
+
+    CTRL_ENGINE_IGON,       //IG_ON
+    CTRL_ENGINE_READY,		//发动机控制打开
+    CTRL_ENGINE_IGOFF,		//发动机控制关闭
+    CTRL_OPEN_COLD_MACHINE, //启动冷机
+    CTRL_CLOSE_COLD_MACHINE,//关闭冷机
+    CTRL_MANUAL_DEFROST,    //除霜
+    CTRL_TEMPERATURE_SET,   //调温
+    CTRL_OPEN_TIMING_HEART, //定时加热开启
+    CTRL_CLOSE_TIMING_HEART,
+    CTRL_OPEN_CHARGE_KEEPWARM,//充电保温开启
+    CTRL_CLOSE_CHARGE_KEEPWARM,
+
+    CTRL_VIN_CHANGE_VERTIFY_ID,//IN更改验证ID
+    CTRL_NULL,              //代表空操作
+    CTRL_MAX,
+} FT_CTRL_CMD_LIST;                 //command list
+
+typedef enum
+{
+    FT_CTRL_CMD_MOD_BCM     = 0,
+    FT_CTRL_CMD_MOD_DCM,
+    FT_CTRL_CMD_MOD_EPES,
+    FT_CTRL_CMD_MOD_MAX,
+}FT_CTRL_CMD_MODULE_LIST;
+
+typedef enum
+{
+    FT_CTRL_UNLOCK_DOOR                 = 0x61, //����
+    FT_CTRL_LOCK_DOOR                   = 0x62, //����
+    FT_CTRL_OPEN_ALARM                  = 0x71, //Σ����
+    FT_CTRL_CLOSE_ALARM                 = 0x72, //Σ����
+    FT_CTRL_SEEK_VEHILE                 = 0x73, //Ѱ��
+    FT_CTRL_OPEN_BATTERY_HEART          = 0xF0, //开启电池加热
+    FT_CTRL_CLOSE_BATTERY_HEART         = 0xF1, //关闭电池加热
+
+    FT_CTRL_OPEN_COLD_MACHINE           = 0x92, //启动冷机
+    FT_CTRL_CLOSE_COLD_MACHINE          = 0x93, //关闭冷机
+    FT_CTRL_MANUAL_DEFROST              = 0x94, //除霜
+    FT_CTRL_TEMPERATURE_SET             = 0x95, //调温
+
+    FT_CTRL_ENGINE_IGON                  = 0x3D,	 //IG_ON
+    FT_CTRL_ENGINE_READY                 = 0x31,	 //ready
+    FT_CTRL_ENGINE_IGOFF                 = 0x32,	 //IG_OFF
+    FT_CTRL_OPEN_TIMING_HEART            = 0xF2, //定时加热开启
+    FT_CTRL_CLOSE_TIMING_HEART           = 0xF3, //定时加热关闭
+    FT_CTRL_OPEN_CHARGE_KEEPWARM         = 0xF4, //充电保温开启
+    FT_CTRL_CLOSE_CHARGE_KEEPWARM        = 0xF5, //充电保温关闭
+    FT_CTRL_BLUETOOTH_KEY_WAKE           = 0xFD, //蓝牙钥匙唤醒
+
+#if 0
+    FT_CTRL_OPEN_AIR_CONDITIIONER       = 0x35,  //add V6.3
+    FT_CTRL_CLOSE_AIR_CONDITIONER       = 0x36,
+    FT_CTRL_OPEN_BATTERY_HEART          = 0xF0,
+    FT_CTRL_CLOSE_BATTERY_HEART         = 0xF1,
+	FT_CTRL_START_VEHICLE				= 0x35,
+	FT_CTRL_SHUT_DOWN_VEHICLE			= 0x36,	 //add V6.3
+#endif
+}FT_CTRL_CODE;                      //control code
+
+typedef struct
+{
+    uint8_t plat_auth_st;   //终端与平台认证状态/令执行错误码
+    uint8_t ctrl_cmd_result;//远程控制指令执行状态
+    uint8_t ctrl_wakedays;  //远程预加热剩余天数，天数为0表示30天周期结束 
+    uint8_t ctrl_clcye;     //周期标识
+
+}ctrl_result_t;
+
+typedef struct
+{
+    uint8_t ctrlpara;           //cmd parameter
+    uint8_t ctrlopt;            //cmd subfunction
+    uint8_t ordertime[2];       //预约时间
+    uint8_t orderRes;           //预约重复标识 
+    uint16_t holdtime;          //打冷持续时间 单位:s
+    int8_t temp;                //打冷设定温度 
+    uint8_t defrost;             //除霜开关 1：开，2：关
+}ctrl_asy_para_t;//Accessory parameter
+
+//used to TSP communication with LCCTRL
+typedef struct
+{
+    unsigned char ctrlid;       //cmd id
+    unsigned char flowid[6];    //flow id ( time )
+    union
+    {
+        ctrl_asy_para_t other_para; //other parameter ( parameters and sub-functions )
+        ctrl_result_t result;       //control result send to tsp
+    };
+}tsp_ctrl_msg;
+
+
+extern int lcctrl_init(INIT_PHASE phase);
+extern int lcctrl_run(void);
+extern int ft_lcctrl_get_pass_code ( uint8_t cmd , unsigned char* pass_code ,int pass_len);
+extern int ft_lcctrl_get_pass_code_by_serial( uint8_t serial , unsigned char* pass_code , int pass_len );
+
+extern int lcctrl_get_contact_tsp_id( unsigned char* id , unsigned int len);
+extern int lcctrl_get_contact_local_id( unsigned char* id , unsigned int len);
+extern int lcctrl_get_contact_key( unsigned char* key , unsigned int len);
+extern int lcctrl_set_contact_tsp_id( unsigned char* id , unsigned int len);
+extern int lcctrl_set_contact_local_id( unsigned char* id , unsigned int len);
+extern int lcctrl_set_contact_key( unsigned char* key , unsigned int len);
+
+extern int ft_send_lcctrl_vin_change();
+extern void lcctrl_get_remote_wake_mcu_flag(unsigned char *buf);
+
+
+
+//*********************************************************************************************
+
+#define ON_REMOTE_CHECK_TIMOUT      (2000 +100)
+#define WAIT_BCM_RANDOM_TIMOUT      (500 + 100)
+#define WAIT_BCM_HANDSHAKE_TIMOUT   (500 + 300)
+#define WAIT_BCM_ON_OFF             (2000 + 100)
+#define WAIT_BCM_WAKETIMEOUT        (600)
+#define WAIT_LOCAL_EVENT_WAIT_AFTER_ON		(4000 +100) //反馈IGON且4s后，再判断车辆状态
+#define WAIT_LOCAL_EVENT_TIME		 (500)
+#define WAIT_PEPS_RANDOM_TIMOUT      (2000 + 100) //PEPS获取随机码超时，2100毫秒
+#define WAIT_PEPS_HANDSHAKE_TIMOUT   (1000 + 300) //PEPS握手超时，1300毫秒
+#define WAIT_BCM_READY_H             (7000 + 100) //上高压超时  7100毫秒
+#define WAIT_BCM_OPEN_ORCLOSE_COLD   (7000 + 100) //开启或关闭打冷超时  7100毫秒
+#define WAIT_BCM_COLD_CTRL           (2000 + 100) //打冷控制超时 2100毫秒
+#define WAIT_BCM_ANUAL_DEFROST       (30000 + 100) //除霜 30秒
+#define WAIT_BCM_ANUAL_TEMP          (4000 + 200)  //调温 4200毫秒
+#define WAIT_LOCAL_EVENT_WAIT_AFTER_OFF  (5000 + 100) //IGOFF 5100毫秒
+
+
+
+/* Control Command Type Definition */
+
+
+typedef enum
+{
+    BCM_RSQ_NO_RSQ,
+    BCM_RSQ_OFF,
+    BCM_RSQ_ACC,
+    BCM_RSQ_ON,
+    BCM_RSQ_CRANK,
+    BCM_RSQ_RESERVED1,
+    BCM_RSQ_RESERVED2,
+    BCM_RSQ_INVALID,
+}lcctrl_bcm_pwm_typ_t;
+
+typedef enum
+{
+    CHECK_OK = 0,
+    CHECK_NG_NOT_TIMEOUT,
+    CHECK_NG_CAN_TIMEOUT,
+    CHECK_NG_TIMEOUT,
+    CHECK_FAIL,
+    CHECK_ERROR,
+    CHECK_MAX,
+}check_result_type;
+
+typedef enum
+{
+    CTRL_PROCESS_NO_USE = 0,
+    CTRL_PROCESS_USE = 1,
+}crtl_process_status;
+
+typedef enum
+{
+    CTRL_REMOTE_DIAG_STOP = 0,
+    CTRL_REMOTE_DIAG_START,
+    CTRL_REMOTE_DIAG_PERSON_EVENT,
+}crtl_remote_diag_need_status;
+
+/*Control Result Callback Function Type Definition*/
+typedef void *(* lcctrl_cb_t)(void *);
+
+/*Control Command Type Definition*/
+typedef struct
+{
+    FT_CTRL_CMD_LIST typ;
+    unsigned int token;
+    lcctrl_cb_t cb;
+    unsigned int par_len;
+    char par[256];
+} lcctrl_req_cmd_t;
+
+int lcctrl_ack_foton(tsp_ctrl_msg *cmd);
+int lc_send_foton_id_85A3(unsigned char *data,int len);
+int lcctrl_ask_tsp_result(int *type, unsigned int *result, int* current_typ);
+int lcctrl_ask_cold_tsp_result(int *type, unsigned char result, unsigned char errorcode, int* current_typ, tsp_ctrl_msg* ctrl_ptr);
+int lcctrl_run(void);
+int lcctrl_init(INIT_PHASE phase);
+int lcctrl_set_sleep_allow_outside(int allow);
+
+int ctrl_nm_mcu(int enable);
+int ctrl_bcm_on_boradcast(int enable);
+int get_id_key_contact_bcm(unsigned char *msg);
+int save_id_key_contact_bcm(unsigned char *oldmsg, unsigned char *newmsg);
+
+#ifdef FUNC_CAR_38
+int lcctrl_vehicle_check();
+#else
+#define lcctrl_vehicle_check()      0
+#endif
+
+
+/*to tsp module�� 1�� remote ctrl is in process�� 0��no remote ctrl  is in process*/
+unsigned int get_ctrl_state(void);
+
+/*CTRL_REMOTE_DIAG_STOP = 0; CTRL_REMOTE_DIAG_START = 1, CTRL_REMOTE_DIAG_PERSON_EVENT = 2*/
+int lcctrl_diag_request(unsigned char* enable);
+
+#endif //__LCCTRL_API_H__

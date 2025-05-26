@@ -13,9 +13,11 @@
 #include "cfg_api.h"
 #include "sock_api.h"
 #include "poweron_ecu_diag.h"
-
+#include "file.h"
+#include "foton_api.h"
 
 static timer_t ft_self_check_timer;
+static timer_t ft_remotediag_msg_send_timer;
 static char ft_self_check_status = SELF_CHECK_INIT;
 static SELF_CHECK_DATA_STRUCT self_check_data;
 int  ft_self_check_allow_login = 0;
@@ -27,10 +29,11 @@ extern int ft_pack_head(int type, int dir, uint8_t *buf);
 
 
 
-static int g_flowid = 0;
+//static int g_flowid = 0;
 static FT_EXT_DATA_PKG_STRUCT ft_ext_data_mem[FT_MAX_EXTEND_NODE];
 static int ft_ext_data_index_r;
 static int ft_ext_data_index_w;
+static int ft_ext_index_get_flag = 0;
 static list_t ft_ext_data_free_lst;
 static list_t ft_ext_data_realtm_lst;
 static list_t ft_ext_data_delay_lst;
@@ -43,6 +46,7 @@ static pthread_mutex_t ft_ext_datamtx;
 
 static int ft_ext_data_cache_save_info(int index_r, int index_w);
 extern int ft_checksum(uint8_t *data, int len);
+extern uint32_t ft_data_gpsconv(double dddmm);
 
 int ft_ext_data_nosending(void)
 {
@@ -91,7 +95,7 @@ int ft_ext_data_cache_read(int fd, uint8_t *buf, int len)
     while (rlen < len)
     {
         /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
-        if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+        if (DIAG_EMMC_OK != get_emmc_status())
         {
             log_e(LOG_FOTON, "emmc status error");
             return -2; //formatting
@@ -124,7 +128,7 @@ int ft_ext_data_cache_write(int fd, uint8_t *buf, int len)
     while (wlen < len)
     {
         /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
-        if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+        if (DIAG_EMMC_OK != get_emmc_status())
         {
             log_e(LOG_FOTON, "emmc status error");
             return -2; //formatting
@@ -190,23 +194,35 @@ static int ft_ext_data_cache_load_info(int *index_r, int *index_w)
     if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
     {
         log_e(LOG_FOTON, "emmc status error");
-        return -2; //formatting
+        return -1; //formatting
     }
 
     /* RF_BUG00118-yuzm end-> */
     if ((fd = open(FT_EXTEND_CACHE_PATH"ext_data_cache_info", O_RDONLY)) < 0)
     {
-        log_e(LOG_FOTON, "open ext_data_cache_info fail");
+        log_e(LOG_FOTON, "open ext_data_cache_info fail %s",strerror(errno));
+        if(errno == 2)//No file result in Fail
+        {
+            log_e(LOG_FOTON,"create new file");
+            if((fd = open( FT_EXTEND_CACHE_PATH"ext_data_cache_info" , O_CREAT)) >= 0)
+            {
+                close(fd);
+            }
+            if((fd = open( FT_EXTEND_CACHE_PATH"ext_data_cache_data" , O_CREAT)) >= 0)
+            {
+                close(fd);
+            }
+        }
         *index_r = *index_w = 0;
-        return -1;
+        return 1;
     }
 
     if (ft_ext_data_cache_read(fd, info, 9) != 9 || ft_ext_data_cache_check_sum(info, 8) != info[8])
     {
-        log_e(LOG_FOTON, "read ext_data_cache_info fail");
+        log_e(LOG_FOTON, "read ext_data_cache_info fail %s",strerror(errno));
         *index_r = *index_w = 0;
         close(fd);
-        return -1;
+        return 2;
     }
 
     memcpy(index_r, info, 4);
@@ -236,7 +252,7 @@ static int ft_ext_data_cache_save_info(int index_r, int index_w)
     int fd;
 
     /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    if (DIAG_EMMC_OK != get_emmc_status())
     {
         log_e(LOG_FOTON, "emmc status error");
         return -2; //formatting
@@ -280,18 +296,31 @@ static int ft_ext_data_cache_load_pack(int fd, int index, FT_EXT_DATA_PKG_STRUCT
 static int ft_ext_data_cache_load(void)
 {
     int cnt = 0, fd;
+    int checkLenCnt = 0;
 
+    /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
+    if (DIAG_EMMC_OK != get_emmc_status())
+    {
+        log_e(LOG_FOTON, "emmc status error");
+        return -2; //formatting
+    }
+    if(ft_ext_index_get_flag)
+    {
+        if(ft_ext_data_cache_load_info(&ft_ext_data_index_r, &ft_ext_data_index_w) != 0)
+        {
+            log_e(LOG_FOTON,"load cache_info fail");
+            return 0;
+        }
+        else
+        {
+            ft_ext_index_get_flag = 0;
+        }
+    }
+    
     if (ft_ext_data_index_r == ft_ext_data_index_w)
     {
         ft_ext_data_index_r = ft_ext_data_index_w = 0;
         return 0;
-    }
-
-    /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
-    {
-        log_e(LOG_FOTON, "emmc status error");
-        return -2; //formatting
     }
 
     /* RF_BUG00118-yuzm end-> */
@@ -327,6 +356,24 @@ static int ft_ext_data_cache_load(void)
             list_insert_before(&ft_ext_data_free_lst, node);
             //DAT_UNLOCK();
             break;
+        }
+        if((pack->len < 10) || (pack->len > sizeof(pack->data)))
+        {
+            checkLenCnt++;
+            log_e(LOG_FOTON, "get data from cache_data, pack->len=%d", pack->len);
+            if(checkLenCnt >= 3)
+            {
+                checkLenCnt = 0;
+                log_e(LOG_FOTON, "read cache_data fail, index=%d", ft_ext_data_index_r);
+                log_e(LOG_FOTON, "reset all index, cache will lost");
+                ft_ext_data_index_r = ft_ext_data_index_w = 0;
+                list_insert_before(&ft_ext_data_free_lst, node);
+                ft_ext_data_cache_save_info(ft_ext_data_index_r, ft_ext_data_index_w);
+                close(fd);
+                file_delete(FT_EXTEND_CACHE_PATH"ext_data_cache_data");
+                fd = 0;
+                break;
+            }
         }
 
         log_o(LOG_FOTON, "read data from ext_data_cache_data, index=%d", ft_ext_data_index_r);
@@ -364,7 +411,7 @@ static int ft_ext_data_cache_save(void)
     }
 
     /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    if (DIAG_EMMC_OK != get_emmc_status())
     {
         log_e(LOG_FOTON, "emmc status error");
         return -2; //formatting
@@ -448,12 +495,24 @@ int ft_ext_data_cache_save_all(void)
     }
 
     /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    if (DIAG_EMMC_OK != get_emmc_status())
     {
         log_e(LOG_FOTON, "emmc status error");
         return -2; //formatting
     }
 
+    if(ft_ext_index_get_flag)
+    {
+        if(ft_ext_data_cache_load_info(&ft_ext_data_index_r, &ft_ext_data_index_w) != 0)
+        {
+            log_e(LOG_FOTON,"load cache_info fail");
+            return 0;
+        }
+        else
+        {
+            ft_ext_index_get_flag = 0;
+        }
+    }
     /* RF_BUG00118-yuzm end-> */
     if ((fd = open(FT_EXTEND_CACHE_PATH"ext_data_cache_data", O_WRONLY | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
     {
@@ -567,13 +626,15 @@ FT_EXT_DATA_PKG_STRUCT *ft_ext_data_get_pack(void)
 
     if ((node = list_get_first(&ft_ext_data_realtm_lst)) == NULL)
     {
-        if (list_empty(&ft_ext_data_delay_lst))
+        if( can_get_active_st() )
         {
-            ft_ext_data_cache_load();
+            if (list_empty(&ft_ext_data_delay_lst))
+            {
+                ft_ext_data_cache_load();
+            }
         }
-
-     //   node = ft_emerg ? list_get_last(&ft_delay_lst) : list_get_first(&ft_delay_lst);
-         node = list_get_last(&ft_ext_data_delay_lst);
+        //   node = ft_emerg ? list_get_last(&ft_delay_lst) : list_get_first(&ft_delay_lst);
+        node = list_get_last(&ft_ext_data_delay_lst);
     }
 
     EXT_DATA_UNLOCK();
@@ -634,7 +695,7 @@ uint32_t ft_power_diag_data_do_pkg(char* buf,int length)
     FT_EXT_DATA_PKG_STRUCT *rpt;
 
     rpt = ft_ext_data_get_free_node(&ft_ext_data_realtm_lst,node_insert_before);
-    len = ft_ext_pkg_header(rpt->data,len);
+    len = ft_ext_pkg_header((char*)rpt->data,len);
     rpt->data[len++] = (TBOX2TSP_POWER_DIAG_RPT >> 8) & 0xFF;
     rpt->data[len++] = TBOX2TSP_POWER_DIAG_RPT & 0xFF;
     w_pos = len;
@@ -651,12 +712,63 @@ uint32_t ft_power_diag_data_do_pkg(char* buf,int length)
     rpt->cust_msgid = TBOX2TSP_POWER_DIAG_RPT;
     rpt->type = FT_EXTEND_UP;
     rpt->dir = 0xFE;
-
+#ifdef FUNC_CAR_38
     poweron_logout = 0;
-
+#endif
     return 0;
 }
 #endif
+uint32_t ft_lc_event_pack_report(unsigned char* buf,int length)
+{
+    uint32_t len = 0;
+    int w_pos = 0,data_len = 0;
+    FT_EXT_DATA_PKG_STRUCT *rpt;
+
+    rpt = ft_ext_data_get_free_node(&ft_ext_data_realtm_lst,node_insert_before);
+    len = ft_ext_pkg_header((char*)rpt->data,len);
+    rpt->data[len++] = (TBOX2TSP_EVENT_UP_REPORT >> 8) & 0xFF;
+    rpt->data[len++] = TBOX2TSP_EVENT_UP_REPORT & 0xFF;
+    w_pos = len;
+    len += 2;
+    memcpy((rpt->data)+len ,buf , length);
+    len+= length;
+    data_len = len -w_pos-2;
+    rpt->data[w_pos++] = data_len>>8;
+    rpt->data[w_pos++] = data_len;
+    rpt->len = len;
+    rpt->ack = 0;
+	rpt->flowid = ft_get_extend_flowid();
+    rpt->cust_msgid = TBOX2TSP_EVENT_UP_REPORT;
+    rpt->type = FT_EXTEND_UP;
+    rpt->dir = 0xFE;
+    
+    return 0;
+}
+uint32_t ft_lc_offline_pack_report(char* buf,int length)
+{
+    uint32_t len = 0;
+    int w_pos = 0,data_len = 0;
+    FT_EXT_DATA_PKG_STRUCT *rpt;
+
+    rpt = ft_ext_data_get_free_node(&ft_ext_data_realtm_lst,node_insert_before);
+    len = ft_ext_pkg_header((char*)rpt->data,len);
+    rpt->data[len++] = (TBOX2TSP_LOCK_OFFLINE_RPT >> 8) & 0xFF;
+    rpt->data[len++] = TBOX2TSP_LOCK_OFFLINE_RPT & 0xFF;
+    w_pos = len;
+    len += 2;
+    memcpy((rpt->data)+len ,buf , length);
+    len+= length;
+    data_len = len -w_pos-2;
+    rpt->data[w_pos++] = data_len>>8;
+    rpt->data[w_pos++] = data_len;
+    rpt->len = len;
+    rpt->ack = 0;
+	rpt->flowid = ft_get_extend_flowid();
+    rpt->cust_msgid = TBOX2TSP_LOCK_OFFLINE_RPT;
+    rpt->type = FT_EXTEND_UP;
+    rpt->dir = 0xFE;
+    return 0;
+}
 
 int ft_self_check_wakeup(ft_stat_t *state)
 {
@@ -699,9 +811,9 @@ int ft_self_check_wakeup(ft_stat_t *state)
     buf[mlen+1] = datalen;
     buf[plen] = (length-plen-2)>> 8;
     buf[plen+1] = (length-plen-2);
-    buf[length++] = ft_checksum(buf + 2, length - 2);
-
-    res = socks_send(state->socket, buf, length, NULL);
+    buf[length] = ft_checksum(buf + 2, length - 2);
+    length++;
+    res = sock_send(state->socket, buf, length, NULL);
     protocol_dump(LOG_FOTON, "FOTON_SELF_CHECK", buf, length, 1);
     
     if (res < 0)
@@ -725,9 +837,10 @@ return:       unsinged char
 ****************************************************************/
 unsigned char ft_self_check_warn_info()
 {
+#ifdef FUNC_CAR_38
     unsigned char ret = 0,power_system = 0;
     unsigned short power_voltage = 0;
-    int length;
+    unsigned int length;
     int gps_ant = 0,canstatus1 = 0,canstatus2 = 0,gps_status = 0;
 
     gps_ant = dev_diag_get_ant_status(ANT_GNSS);//1：正常 2：短路 3：开路
@@ -753,7 +866,7 @@ unsigned char ft_self_check_warn_info()
     length = sizeof(power_system);
 	cfg_get_para(CFG_ITEM_FT_UDS_POWER,&power_system, &length);
     length = sizeof(power_voltage);
-    st_get(ST_ITEM_POW_VOLTAGE,&power_voltage,&length);
+    st_get(ST_ITEM_POW_VOLTAGE,(unsigned char*)&power_voltage,&length);
     
     log_i(LOG_FOTON,"BAT SYSTEM: %d  POW_VOL: %d",power_system,power_voltage);
     if ( power_system == 12)//12V
@@ -784,6 +897,9 @@ unsigned char ft_self_check_warn_info()
     }
     log_i(LOG_FOTON,"self-check warning : 0x%02x",ret);
     return ret;
+#else
+    return 0;
+#endif
 }
 
 /****************************************************************
@@ -818,6 +934,7 @@ int ft_self_check_data_get(unsigned char* buf)
     {
         gps_status = 0x01;
     }
+    
     log_i(LOG_FOTON,"pack for self check");
     
     pbuf[length++] = ft_self_check_warn_info();
@@ -843,7 +960,7 @@ int ft_self_check_period(ft_stat_t *state)
 {
     
     unsigned char buf[1024];
-    int length,plen,mlen,res,datalen;
+    int length = 0xFF,plen,mlen,res,datalen;
     int flowid;
     RTCTIME pack_time;
 
@@ -880,9 +997,9 @@ int ft_self_check_period(ft_stat_t *state)
     buf[mlen+1] = datalen;
     buf[plen] = (length-plen-2)>> 8;
     buf[plen+1] = (length-plen-2);
-    buf[length++] = ft_checksum(buf + 2, length - 2);
-
-    res = socks_send(state->socket, buf, length, NULL);
+    buf[length] = ft_checksum(buf + 2, length - 2);
+    length += 1;
+    res = sock_send(state->socket, buf, length, NULL);
     protocol_dump(LOG_FOTON, "FOTON_SELF_CHECK", buf, length, 1);
     
     if (res < 0)
@@ -897,6 +1014,28 @@ int ft_self_check_period(ft_stat_t *state)
 	return 0;
 }
 
+int ft_self_check_wakesrc_report_det() //瀹氭椂鍞ら啋闄愬埗琛ュ彂
+{
+    // IG-ON not to detction
+    if( dev_get_KL15_signal())
+    {
+        return 0;
+    }
+
+    unsigned short wakesrc = 0;
+    unsigned int length = 0;
+    length = sizeof(wakesrc);
+    st_get(ST_ITEM_WAKEUP_SRC, (unsigned char*)&wakesrc, &length);
+
+    if( wakesrc == FT_RTC_WAKEUP_SELF_CHECK )// RTC wake 
+    {
+        return 1;
+    }
+    else
+    {
+        return 0;
+    }
+}
 
 void ft_do_self_check(ft_stat_t *state)
 {
@@ -985,11 +1124,22 @@ void ft_do_self_check(ft_stat_t *state)
         }
         case SELF_CHECK_IGNON:
         {
-            if ((state->online) && (dev_get_KL15_signal() == 1) && (time >= 60))
+            unsigned short power_voltage = 0;
+            unsigned int length = sizeof(power_voltage);
+            st_get(ST_ITEM_POW_VOLTAGE,(unsigned char*)&power_voltage,&length);
+            if ( ( state->online ) && ( dev_get_KL15_signal() == 1 || ft_self_check_allow_login == 1) && ( time >= 60 ) )
             {
                 ft_self_check_period(state);
                 log_i(LOG_FOTON,"report self-check data, for IGNON");
                 time = 0;//keep ft_self_check_status = SELF_CHECK_IGNON
+                if(ft_self_check_allow_login == 1)
+                {
+                    ft_self_check_allow_login = 0;
+                }
+            }
+            else if(power_voltage <= 5*1000)
+            {
+                ft_self_check_allow_login = 1;
             }
             break;
         }
@@ -1008,6 +1158,11 @@ void ft_init_self_check(void)
 
 static int ft_ext_data_pack_report(uint8_t *buf, FT_EXT_DATA_PKG_STRUCT *rpt)
 {
+    if(rpt == NULL)
+    {
+        log_e(LOG_FOTON,"input rpt is NULL");
+        return 0;
+    }
     int len;
     len = ft_pack_head(rpt->type, rpt->dir, buf);
     buf[len++] = rpt->len >> 8;
@@ -1026,10 +1181,10 @@ int ft_extend_do_send(ft_stat_t *state, FT_EXT_DATA_PKG_STRUCT *rpt)
     int timeout,timelen;
     
     timelen = sizeof(timeout);
-    cfg_get_para(CFG_ITEM_FOTON_TIMEOUT, &timeout, &timelen);
+    cfg_get_para(CFG_ITEM_FOTON_TIMEOUT, &timeout, (unsigned int*)&timelen);
     
     len = ft_ext_data_pack_report(buf, rpt);
-    out_len = socks_send(state->socket, buf, len, NULL);
+    out_len = sock_send(state->socket, buf, len, NULL);
     protocol_dump(LOG_FOTON, "FOTON_EXTEND", buf, len, 1);
     if (out_len < 0)
     {
@@ -1043,18 +1198,12 @@ int ft_extend_do_send(ft_stat_t *state, FT_EXT_DATA_PKG_STRUCT *rpt)
     }
     else if (rpt->ack)
     {
-        if (NULL  != rpt)
-        {
             rpt->time = tm_get_time() + timeout*1000*1000;
             ft_ext_data_put_send(rpt);
-        }
     }
     else 
     {
-        if (NULL != rpt)
-        {
-            ft_ext_data_put_free(rpt);
-        }
+            ft_ext_data_put_free((ft_aebs_dwarn_pack_t *)rpt);
     }
     return out_len;
 }
@@ -1089,6 +1238,10 @@ int ft_extend_do_timeout_chk(ft_stat_t *state)
 
 int ft_do_ext_data_send(ft_stat_t *state)
 {
+    if(ft_get_sms_allow_login() == 1 || ft_self_check_wakesrc_report_det() == 1)
+    {
+        return 0;
+    }
     FT_EXT_DATA_PKG_STRUCT *rpt;
     int res=0;
     if ((rpt = ft_ext_data_get_pack()) != NULL)/*send realtm period data*/
@@ -1104,7 +1257,7 @@ int ft_do_ext_data_send(ft_stat_t *state)
 int ft_extend_init(INIT_PHASE phase)
 {
 	int ret = 0,i=0;
-
+    int res = 0;
     switch (phase)
     {
 
@@ -1124,16 +1277,50 @@ int ft_extend_init(INIT_PHASE phase)
 			break;
         case INIT_PHASE_OUTSIDE:
 
-			if (ft_ext_data_cache_load_info(&ft_ext_data_index_r, &ft_ext_data_index_w) != 0)
+			if ((res = ft_ext_data_cache_load_info(&ft_ext_data_index_r, &ft_ext_data_index_w)) != 0)
 			{
 				log_e(LOG_FOTON, "load cache_info fail");
+                if(res < 0)
+                {
+                    ft_ext_index_get_flag = 1;
+                }
 			}
 			ret |= tm_create(TIMER_REL, FT_SELF_CHECK_TIMEOUT, MPU_MID_FOTON,&ft_self_check_timer);
             tm_start(ft_self_check_timer, 1000, TIMER_TIMEOUT_REL_PERIOD);
+            ret |= tm_create(TIMER_REL, FT_REMOTE_DIAG_MSG_SEND, MPU_MID_FOTON,&ft_remotediag_msg_send_timer);
+            tm_start(ft_remotediag_msg_send_timer, 300, TIMER_TIMEOUT_REL_PERIOD);
 
 			break;
     }
 	
 	return ret;
 
+}
+
+int ft_extend_ctrl_do_send(unsigned char* data , int length , unsigned short event_id ,unsigned char dir)
+{
+    int ret = 0;
+    uint32_t len = 0;
+    int w_pos = 0,data_len = 0;
+    FT_EXT_DATA_PKG_STRUCT *rpt;
+
+    rpt = ft_ext_data_get_free_node(&ft_ext_data_realtm_lst,node_insert_before);
+    len = ft_ext_pkg_header((char*)rpt->data,len);
+    rpt->data[len++] = (event_id >> 8) & 0xFF;
+    rpt->data[len++] = event_id & 0xFF;
+    w_pos = len;
+    len += 2;
+    memcpy((rpt->data)+len ,data , length);
+    len+= length;
+    data_len = len -w_pos-2;
+    rpt->data[w_pos++] = data_len>>8;
+    rpt->data[w_pos++] = data_len;
+    rpt->len = len;
+    rpt->ack = 0;
+	rpt->flowid = ft_get_extend_flowid();
+    rpt->cust_msgid = event_id;
+    rpt->type = FT_EXTEND_UP;//0x0E
+    rpt->dir = dir;
+
+    return ret;
 }

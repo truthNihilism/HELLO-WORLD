@@ -17,6 +17,7 @@ static unsigned int voltt; /* time tag of the last reception of this signal */
 static unsigned int curtt; /* time tag of the last reception of this signal */
 static unsigned int spdtt; /* time tag of the last reception of this signal */
 static unsigned int miltt;
+static double   lastMil;
 
 static unsigned int signal_on_time(ZONEDDATA * zd)
 {
@@ -95,7 +96,7 @@ static unsigned int stop_dissum_discap(ZONEDDATA * zd, VEHIWORK_STATE state)
     
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "dissum_discap not started");
+        //log_e(LOG_ZONEDDATA, "dissum_discap not started");
         return 0;
     }
     sub->endMil = zd_get_odo(&miltt) * 10;
@@ -207,12 +208,12 @@ static void split_dissum_discap(ZONEDDATA * zd, VEHIWORK_STATE state)
     if(sub->started)
     {
         sub->endMil = zd_get_odo(&miltt) * 10;
+        lastMil = sub->endMil;
         //log_o(LOG_ZONEDDATA, "sub->endMil(%lf)", sub->endMil);
-        sprintf(tempbuf, "],\"datas\":\n{\"startMil\":%u,\n\"endMil\":%u,\n\"tripTime\":%u,\n\"idleTime\":%u,\n\"dissum\":%d,\n\"discap\":%d,\n}", \
+        sprintf(tempbuf, "],\"datas\":\n{\"startMil\":%u,\n\"endMil\":%u,\n\"tripTime\":%u,\n\"idleTime\":%u,\n\"disSum\":%u,\n\"disCap\":%u,\n}", \
                           (unsigned int)sub->startMil, (unsigned int)sub->endMil, (unsigned int)sub->tripTime, (unsigned int)sub->idleTime, (unsigned int)sub->dissum, (unsigned int)sub->discap);
         zd->save((unsigned char *)tempbuf, strlen(tempbuf));
-        //sprintf(tempbuf, "],\n{\"startMil\":%u,\"endMil\":%u,\"tripTime\":%u,\"idleTime\":%u,\"dissum\":%d,\"discap\":%d}\n}", \
-                          //(unsigned int)sub->startMil, (unsigned int)sub->endMil, (unsigned int)sub->tripTime, (unsigned int)sub->idleTime, (unsigned int)sub->dissum, (unsigned int)sub->discap);
+        //sprintf(tempbuf, "],\n{\"startMil\":%u,\"endMil\":%u,\"tripTime\":%u,\"idleTime\":%u,\"dissum\":%d,\"discap\":%d}\n}", (unsigned int)sub->startMil, (unsigned int)sub->endMil, (unsigned int)sub->tripTime, (unsigned int)sub->idleTime, (unsigned int)sub->dissum, (unsigned int)sub->discap);
         //zd->save((unsigned char *)tempbuf, strlen(tempbuf));
     }
     else
@@ -225,12 +226,23 @@ static void split_dissum_discap(ZONEDDATA * zd, VEHIWORK_STATE state)
         zd_load_para(&discap,   ZD_PARA_DISCAP);
         zd_load_para(&tripTime, ZD_PARA_TRIPTIME);
         zd_load_para(&idleTime, ZD_PARA_IDLETIME);
-        #if 0
-        sprintf(tempbuf, "],\"datas\":\n{\"startMil\":%u,\"endMil\":%u,\"tripTime\":%u,\"idleTime\":%u,\"dissum\":%d,\"discap\":%d}\n}", \
-                          (unsigned int)startMil, (unsigned int)endMil, (unsigned int)tripTime, (unsigned int)idleTime, (unsigned int)dissum, (unsigned int)discap);
-        zd->append((unsigned char *)tempbuf, strlen(tempbuf));
-        #endif
-        sprintf(tempbuf, "],\"datas\":\n{\"startMil\":%u,\n\"endMil\":%u,\n\"tripTime\":%u,\n\"idleTime\":%u,\n\"dissum\":%d,\n\"discap\":%d,\n}", \
+
+        
+        if(startMil == 0)
+        {
+            if(lastMil){
+                startMil = lastMil;
+            }else{
+                startMil = zd_get_odo(&miltt) * 10;
+            }
+        }
+
+        if(endMil == 0)
+        {
+            endMil = startMil;
+        }
+        
+        sprintf(tempbuf, "],\"datas\":\n{\"startMil\":%u,\n\"endMil\":%u,\n\"tripTime\":%u,\n\"idleTime\":%u,\n\"disSum\":%d,\n\"disCap\":%d,\n}", \
                           (unsigned int)startMil, (unsigned int)endMil, (unsigned int)tripTime, (unsigned int)idleTime, (unsigned int)dissum, (unsigned int)discap);
         zd->append((unsigned char *)tempbuf, strlen(tempbuf));
     }

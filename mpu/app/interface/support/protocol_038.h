@@ -1,5 +1,6 @@
 #ifndef __PROTOCOL_H__
 #define __PROTOCOL_H__
+#include <stdint.h>
 #include "tcom_api.h"
 
 #if 0

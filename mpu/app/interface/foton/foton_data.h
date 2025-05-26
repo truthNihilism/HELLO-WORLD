@@ -14,6 +14,8 @@
 #define FT_BIGDATA_MAX_WARN_INFO 512
 #define FT_MAX_AEBS_DWARN_INFO   FT_AEINF_MAX
 #define FT_CUSTOM_MAX_WARN_INFO 64
+#define FT_MAX_CHAREPORT_INFO   32
+#define FT_MAX_COLD_INFO    16
 
 /* vehicle type */
 #define FT_VEHITYPE_ELECT   0x01	
@@ -71,8 +73,42 @@
 #define FT_VINF_MSSPEED          0x38
 #define FT_VINF_ODO_1            0x39
 #define FT_VINF_ACCPAD1          0x3A
+#define FT_VINF_SPEED_REAL_TIME_DATA        0x3B    //Use To M4 Vehicle Type Real Time Data Car Speed
+#define FT_VINF_READY_2                     0x3C
 
-#define FT_VINF_MAX         FT_VINF_ACCPAD1 + 1
+/*    long range control add    */
+
+#define FT_VINF_RIGHT_LIGHT_STATE           0x3D    //右转灯状态
+#define FT_VINF_LEFT_LIGHT_STATE            0x3E    //左转灯状态
+#define FT_VINF_CAUTION_LIGHT_STATE         0x3F    //警示灯状态
+#define FT_VINF_DRIVER_DOOR_LOCK_STATE      0x40    //司机门锁状态
+#define FT_VINF_RIGHT_REAR_DOOR_STATE       0x41    //右后面开闭状态
+#define FT_VINF_LEFT_REAR_DOOR_STATE        0x42    //左后门开闭状态
+#define FT_VINF_KEY_POSITION_STATE          0x43    //钥匙位置
+#define FT_VINF_BCM_HAND_RESP_RESULT        0x44    //握手结果
+/*    long range control end    */
+
+#define FT_VINF_HANDBRAKE                   0x45
+#define FT_VINF_DOOROPENSW                  0x46    //门碰开关
+#define FT_VINF_CAR_SPEED_BY_ABS            0x47
+
+#define FT_VINF_RIGHT_FRONT_DOOR_STATE      0x49    //右前门开闭状态
+#define FT_VINF_LEFT_FRONT_DOOR_STATE       0x50    //左前门开闭状态
+
+#define FT_VINF_SPEED_ICM                   0x51    //speed from ICM usr EVB2
+#define FT_VING_ODO_ICM                     0x52    //odo from ICM user EVB2
+
+#define FT_VINF_ACCM_CMPSROPVOL              0x53    //空调压缩机工作电压
+#define FT_VINF_ACCM_CMPSROPRNT              0x54    //空调压缩机工作电流
+#define FT_VINF_ACCM_CMPSRSTS                0x55    //空调压缩机工作状态
+#define FT_VINF_VCU_VEHWEIGHT                0x56    //VCU检测车重模式 0x212
+#define FT_VINF_ECC_COMP_REQ                0x57    //制冷请求
+#define FT_VINF_VECC_WPTC_REQ               0x58    //制热请求
+#define FT_VINF_BMS_TOTAL_CHG_PWR           0x59    //电池累积充电电量
+#define FT_VINF_BMS_TOTAL_DISCHG_PWR        0x5A    //电池累积放电电量
+#define FT_VINF_VCU_INSTANT_CONSUMED_POWER  0x5B    //瞬时电耗
+#define FT_VINF_MAX      FT_VINF_VCU_INSTANT_CONSUMED_POWER + 1   //FT_VING_ODO_ICM + 1
+
 /* motor information index */
 #define FT_MINF_STATE       0x00
 #define FT_MINF_MCUTMP      0x01		
@@ -335,9 +371,9 @@
 #define FT_BWINF_CHARGECUROVERLIMTTWO		0xb2		
 #define FT_BWINF_MCURESOVERBREADDOWNFAULT	0xb3		
 #define FT_BWINF_MCUSPEED					0x101		
+#define FT_BWINF_BREAK_SYS_FAIL             0x102
 
-
-#define FT_XINF_BIGDATAWARN_MAX         FT_BWINF_MCUSPEED +1
+#define FT_XINF_BIGDATAWARN_MAX         FT_BWINF_BREAK_SYS_FAIL +1
 #define FT_AEINF_AEBS_ST				0x00	        //AEBS状态
 #define FT_AEINF_AEBS_ENABLE_ST			0x01	        //AEBS使能开关状态	
 #define FT_AEINF_FRONT_CAR_SPEED		0x02	        //前车车速	
@@ -432,12 +468,166 @@
 #define FT_AEINF_Trail_AEBS_ENABLE_ST	0x65	        //AEBS使能开关状态	
 
 /*用于充电信息采集   */
+#define FT_DATA_BMS_SINGLE_CHE_PWD   	0x7e	    	//已充电能量(单次)
+#define FT_DATA_VBUS_VCU_CRUISESPEED	0x7f	    	//巡航目标车速
 #define FT_DATA_REMAIN_CHARGE_TIME		0x80			//剩余充电时间
 #define FT_DATA_REMAIN_RUN_MILA			0x81			//剩余可行驶里程
+#define FT_DATA_ENERGY_PER_100KM	    0x82			//百公里电耗
 
-#define FT_AEINF_MAX				(FT_DATA_REMAIN_RUN_MILA +1)	  
+#define FT_DATA_HYDROGEN_SOC            0x83            /* 氢气SOC */
+#define FT_DATA_FC_RUNNING_POWER        0x84            /* 燃料电池功率 */
+#define FT_DATA_FC_SETTING_POWER        0x85            /* 燃料电池目标功率 */
+#define FT_DATA_FC_WORKST_CODE          0x86            /* 燃料电池工作状态码 */
+#define FT_DATA_FC_FAULT_RANK           0x87            /* 燃料电池故障等级 */
+#define FT_DATA_FC_NP_INS_RESISTANCE    0x88            /* 动力电池负极对GND绝缘电阻, Negative Pole Insulation Resistance */
 
+#define FT_DATA_PWR_BAT_HEALTH_STATE    0x89            /* 动力电池健康状态 SOH */
+#define FT_DATA_ENERGY_REGEN_RANK       0x8a            /* 制动能量回收挡位 Energy Regeneration Rank */
+#define FT_DATA_EBI_SWITCH_STATE        0x8b            /* EBI开关状态 EBI Switch */
+#define FT_DATA_ENERGY_REGEN_STATE      0x8c            /* 能量回收标志位 Energy Regeneration State */
+#define FT_DATA_PB_MAX_AVAIL_ENERGY     0x8d            /* 动力电池系统最大可用能量 Power Battery Max Available Energy */
+#define FT_DATA_VBUS_VCU_ST_CRUISE      0x8e            /* 巡航状态 */
+#define FT_DATA_VBUS_VCU_ST_CHARGERLINE 0x8f            /* 充电线连接状态 */
 
+//FT_SPE_CARTYPE_IS_VALID
+//cartype[6]:皮卡:P0038:GD0xx ft_inf->aebs_dwarn[]
+#define FT_EC_BR7_St_HBBIntervention       0X90
+#define FT_EC_TPMS1_F_SensorFL             0X91
+#define FT_EC_TPMS1_F_SensorFR             0X92
+#define FT_EC_TPMS1_F_SensorRL             0X93
+#define FT_EC_TPMS1_F_SensorRR             0X94
+#define FT_EC_LA1_F_PosLampF               0X95
+#define FT_EC_LA1_F_PosLampR               0X96
+#define FT_EC_LA1_F_RFogLamp               0X97
+#define FT_EC_LA1_F_ReverseLamp            0X98
+#define FT_EC_LA1_F_DirectionLampL         0X99
+#define FT_EC_LA1_F_DirectionLampR         0X9A
+#define FT_EC_LA1_F_BrakeLamp              0X9B
+#define FT_EC_LA1_F_CHMSL                  0X9C
+#define FT_EC_LA1_F_DayRunLamp             0X9D
+#define FT_EC_LA1_F_WelcomeLamp            0X9E
+#define FT_EC_LA1_F_LisencePlateLamp       0X9F
+#define FT_EC_LA1_F_HCM_L_Fault            0XA0
+#define FT_EC_LA1_F_HCM_R_Fault            0XA1
+#define FT_EC_LA1_F_SSMLinError            0XA2
+#define FT_EC_BD1_F_DDCM                   0XA3
+#define FT_EC_BD1F_DDCMLINError            0XA4
+#define FT_EC_BD1_F_SunroofLINError        0XA5
+#define FT_EC_BCM_F_FPASLINError           0XA6
+#define FT_EC_BCM_F_RPASLINError           0XA7
+//#define FT_EC_EAS_ACCM_CmpsrSts_car6              //[G1034] 0x381 Motorola LsB 40 2 <<FOTON_P203EV_CAN_Matrix_TBOX_20241010——TBOX增加特定场景数据采集（新增部分）.xlsx>>
+#define FT_EC_DCDC_351_FaultLevel          0XA8     //[G710E] 0x351 Motorola MSB 63 3 [0|2]  <<FOTON_CEV_ECAN_T-BOX_CAN_V2.9_20240105.xlsx>>
+#define FT_EC_VCU5_F_OverTemperature       0XA9
+//#define FT_EC_VCU5_F_OverTemperature     0XAA    //GC0DB
+//#define FT_EC_AC1_St_CompresReq          0XAB
+//#define FT_EC_AC4_Front_EVAP_Temp        0XAC
+#define FT_EC_MCU_220_MOT_VCU_REQ_car6     0XAA
+#define FT_EC_MCU_225_MOT_VCU_REQ_car6     0XAB
+#define FT_EC_MCU2_226_MOT_VCU_REQ_car6    0XAC
+#define FT_EC_BMS_230_BattFAULT_VCU_REQ_car6   0XAD //0x230 Motorola MSB 50 3 [0|5] <<FOTON_CEV_ECAN_T-BOX_CAN_V2.9_20240105.xlsx>>
+#define FT_EC_BMS_230_BATTFAULT_Indicator_car6 0XAE //0x230 Motorola MSB 25 2 [0|3] <<FOTON_CEV_ECAN_T-BOX_CAN_V2.9_20240105.xlsx>>
+#define FT_EC_OBC_320_FaultLevel_car6      0XAF
+#define FT_EC_OBC_321_OBC_STA_car6         0XB0
+//#define FT_EC_DCDC_351_FaultLevel        0xB5    //G710E
+#define FT_EC_DCDC_352_FaultLevel          0xB1
+#define FT_EC_DCDC_353_FaultLevel          0xB2
+#define FT_EC_DCDC_354_FaultLevel          0xB3
+#define FT_EC_DCDC_355_FaultLevel          0xB4
+#define FT_EC_DCDC_356_FaultLevel          0xB5
+//#define FT_EC_DCDC_351_STA               0xBB    //G1007
+#define FT_EC_DCDC_352_STA                 0xB6
+#define FT_EC_DCDC_353_STA                 0xB7
+#define FT_EC_DCDC_354_STA                 0xB8
+#define FT_EC_DCDC_355_STA                 0xB9
+#define FT_EC_DCDC_356_STA                 0xBA
+#define FT_EC_VCU_213_VCU_FAULT_LEVEL_car6 0xBB
+#define FT_EC_BMS_230_HV_OFF_REQ_car6      0xDA     //0x230 Motorola MSB 61 1 [0|1] <<FOTON_M4-L_Matrix_J1939_Tbox_V1.7_混动_202401011.xlsx>>
+//cartype[0]:轻卡:P038:GD0xx ft_inf->aebs_dwarn[]
+#define FT_EC_EPB1_WarningLamp             0XBC     //0x18FFB150
+#define FT_EC_ASREngCtrlActive             0XBD     //0x18F0010B
+#define FT_EC_ASRBrakeCtrlActive           0XBE     //0x18F0010B
+#define FT_EC_AntiLockBrakingActive        FT_AEINF_AEBS_ACTIVE_ST //0x1F
+#define FT_EC_HillHolderMode               0XBF
+#define FT_EC_VDCInformationSignal         FT_AEINF_ESP1   //0X3B
+#define FT_EC_VDCFullyOperational          FT_AEINF_ESP2   //0X3C
+#define FT_EC_EBSAmberWarningSignal        0XC0 
+#define FT_EC_IMCUA_420_FAULT              0XC1
+#define FT_EC_CRBS_St_Active               0XC2
+#define FT_EC_CRBS_St_Available            0XC3
+#define FT_EC_EHB_F_FailLevel              0XC4
+#define FT_EC_EHP_FailureLevel             0XC5
+#define FT_EC_EAS_ACCM_CmpsrSts_car0       0XC6     //0x18FFBD58
+#define FT_EC_PTC_Fault                    0XC7
+#define FT_EC_VCU_213_VCU_FAULT_LEVEL_car0 0XC8
+#define FT_EC_BMS_230_BattFAULT_VCU_REQ_car0 0XC9
+#define FT_EC_MCU_220_MOT_VCU_REQ_car0     0XCA
+#define FT_EC_MCU_225_MOT_VCU_REQ_car0     0XCB
+#define FT_EC_MCU2_226_MOT_VCU_REQ_car0    0XCC
+#define FT_EC_BMS_230_BATTFAULT_Indicator_car0 0XCD
+#define FT_EC_OBC_320_FaultLevel_car0      0XCE
+#define FT_EC_OBC_321_OBC_STA_car0         0XCF
+#define FT_EC_FCU_376_FCErrGrd             0XD0
+#define FT_EC_BDM_F_RPASLINError           0XD1     //0x18FFCE21
+#define FT_EC_BDM_F_RPASPowerError         0XD2     //0x18FFCE21
+#define FT_EC_LEDleftfrontturnlightErrST   0XD3
+#define FT_EC_LEDrightfrontturnlightErrST  0XD4
+#define FT_EC_LEDleftrearturnlightErrST    0XD5
+#define FT_EC_LEDrightrearturnlightErrST   0XD6
+#define FT_EC_SecAlarm                     0XD7
+#define FT_EC_EHPS_WarningLamp             0xD8  
+#define FT_EC_HaltBrakeSwitch              0xD9  
+#define FT_EC_BMS_230_HV_OFF_REQ_car0      0xDA     //FOTON_M4-L_Matrix_J1939_Tbox_V1.7_混动_202401011.xlsx
+#define FT_EC_VBUS_VCU4_St_BrakeSta         0xDB    //FOTON_M4L_T-BOX_CAN_V3.4（电动车）_20241010.xlsx
+#define FT_EC_EHB_N_BrakePedalPosition      0xDC    //FOTON_M4L_T-BOX_CAN_V3.4（电动车）_20241010.xlsx
+#define FT_EC_EPB_BraSwitch                 0xDD    //FOTON_M4L_T-BOX_CAN_V3.4（电动车）_20241010.xlsx
+#define FT_EC_ParkBtSwitch                  0xDE    //FOTON_M4L_T-BOX_CAN_V3.4（电动车）_20241010.xlsx
+#define FT_EC_ABS_ESP_VehicleSpeedVSOSig    0xDF    //0x331 Motorola LSB 43 13 (0.05625,0)[0,260] <<V1?K1?EVC3制动相关信号20241021.xlsx>>
+#define FT_EC_BUS_VCU11_St_BrakSwitchSts    0xE0    //0X127 Motorola LSB 12 2 (1,0)[0,3] <<V1?K1?EVC3制动相关信号20241021.xlsx>>
+#define FT_EC_BrakePedalStatus              0xE1    //0X279 Motorola LSB 37 2 (1,0)[0,3] <<V1?K1?EVC3制动相关信号20241021.xlsx>>
+#define FT_EC_ParkBrake                     0xE2    //0X431 Motorola LSB 0 1 (1,0)[0,1] <<V1?K1?EVC3制动相关信号20241021.xlsx>>
+#define FT_EC_EPBSwitchState                0xE3    //0X320 Motorola LSB 4 2 (1,0)[0,3] <<V1?K1?EVC3制动相关信号20241021.xlsx>>
+#define FT_EC_AEB_ACC_StatusDecelerationRequest 0xE4    //0X286 Motorola LSB 22 2 (1,0)[0,3] <<V1?K1?EVC3制动相关信号20241021.xlsx>>
+#define FT_EC_BR1_N_VehicleSpeed            0xE5    //0X130 Motorola LSB 40 15 (0.01,0)[0|372.66] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX——已发送增加WCM&特定场景数据采集.xlsx>>
+#define FT_EC_EMS5_St_Bpedal                0xE6    //0X125 Motorola LSB 24 1 (1,0)[0,1] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX——已发送增加WCM&特定场景数据采集.xlsx>>
+#define FT_EC_EHB1_BrkPelPosAct             0xE7    //0X131 Motorola LSB 40 10 (1,0)[0,3] <<FOTON_P203EV_CAN_Matrix_TBOX_20241010——TBOX增加特定场景数据采集（新增部分）.xlsx>>
+#define FT_EC_VBUS_VCU11_St_BrakSwitchSts   0xE8    //0X127 Motorola LSB 12 2 (1,0)[0,3] <<FOTON_P203EV_CAN_Matrix_TBOX_20241010——TBOX增加特定场景数据采集（新增部分）.xlsx>>
+#define FT_EC_EPB1_St_PBrakeSwInfo          0xE9    //0X436 Motorola LSB 17 2 (1,0)[0,3] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX——已发送增加WCM&特定场景数据采集.xlsx>>
+#define FT_EC_ICM1_N_Handbrake              0xEA    //0X470 Motorola LSB 58 1 (1,0)[0,1] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX——已发送增加WCM&特定场景数据采集.xlsx>>
+#define FT_EC_FRS1_N_AEBTgtDeceleration     0xEB    //0X320 Motorola LSB 30 10 (0.05,-16)[-16|16] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX——已发送增加WCM&特定场景数据采集.xlsx>>
+#define FT_EC_FRS3_N_ACCTgtAcceleration     0xEC    //0X320 Motorola LSB 16 8 (0.05,-7)[-7,5.75] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX——已发送增加WCM&特定场景数据采集.xlsx>>
+#define FT_AEINF_MAX                        (FT_EC_FRS3_N_ACCTgtAcceleration + 1) //FT_DATA_PB_MAX_AVAIL_ENERGY
+
+//远控变化上报
+#define FT_CTRL_CHAREPORT_BATTHEART_ACTIST 0x01   //预约加热功能启动状态
+#define FT_CTRL_CHAREPORT_BATTHEART_ST     0x02   //动力电池加热状态
+#define FT_CTRL_CHAREPORT_CANACTIVE_STOPST 0x03   //请求CAN激活报文停止信号
+#define FT_CTRL_VCU_DEFROST_STA            0x04   //除霜状态
+#define FT_CTRL_VCU_OPERATE_STA            0x05   //冷机启动状态
+#define FT_CTRL_VCU_COOLANDHEAT_STA        0x06   //制冷加温运行状态
+#define FT_CTRL_VCU_STANDBY_STA            0x07   //备电状态
+#define FT_CTRL_VCU_FLT_STA                0x08   //故障状态
+#define FT_CTRL_PEPS_POWERMODE             0x09   //电源档位信号
+#define FT_CTRL_VCU_REMOTE_HV              0x0a   //远程高压状态
+#define FT_CTRL_VBUS_CHARGE_KEEPWARM_STA   0x0b   //充电保温功能开关状态 tsp发起，vbus反馈
+#define FT_CTRL_IC_TIMEHEAT_SW             0x0c   //定时加热功能设置开关 IC发起
+#define FT_CTRL_DoorSt_FL                  0x0d   //左前门状态
+#define FT_CTRL_DoorSt_FR                  0x0e   //右前门状态
+#define FT_CTRL_MechKey_St                 0x0f   //机械开闭锁信号状态
+#define FT_CTRL_PostionLight_St            0x10   //小灯状态
+#define FT_CTRL_VBUS_CHARGING_KEEPWARM_STA 0x11   //动力电池充电保温状态
+#define FT_CTRL_MAX         (FT_CTRL_VBUS_CHARGING_KEEPWARM_STA + 1)
+
+//远控打冷
+#define FT_CTRL_PEPS_HAND_RESP_RESULT      0x01   //握手状态反馈
+#define FT_CTRL_VCU_DOOR_STA               0x03   //门碰开关
+#define FT_CTRL_VCU_PARKINGBRAKE_SWITCH    0x04   //手刹开关
+#define FT_CTRL_VCU_VBUS_ST_GEARS          0x05   //档位状态
+#define FT_CTRL_VCU_ACCELPEDAL_POS         0x06   //油门开度
+#define FT_CTRL_VCU_SEC_ALARM              0x07   //设防报警状态
+#define FT_CTRL_VCU_TEMP_VAL               0x08   //设定温度值
+#define FT_CTRL_VCU_TEMP_INVAL             0x09   //库内温度(THF)值
+
+#define FT_CTRL_COLD_MAX         (FT_CTRL_VCU_TEMP_INVAL + 1)
 
 /* battery information index */
 #define FT_BINF_BATTSIGUNBALANCE     0x3fe
@@ -458,11 +648,20 @@
 #define FT_DATA_VIRTUAL     0x0B
 #define FT_BIGDATA_DATA_WARNNING     0x0C		
 
-#define FT_DATA_AEBS_DWARN  0x0D		
+#define FT_DATA_AEBS_DWARN  0x0D
 #define FT_DATA_CUSTOM_WARN 0x0E
 #define FT_DATA_ADAPTATION  0x0F
+
+#define FT_DATA_GNSS_SIGN_STR   0xED
+
 #define FT_CAN_WHITELIST_NUM 370
 
+
+#define FT_DATA_CHAREPORT   0x01 //远控变化上报信号
+#define FT_DATA_COLDEPORT   0x02 //打冷信号
+
+
+#define FT_CANDATA_REPORT_MSGID  0x8103  //CAN数据采集上报 --上行
 
 typedef enum
 {
@@ -558,8 +757,38 @@ typedef struct _ft_info_t
     int bigdata_warn[4][FT_BIGDATA_MAX_WARN_INFO];
     int aebs_dwarn[FT_MAX_AEBS_DWARN_INFO];
     int warn_custom[3 * 4][FT_CUSTOM_MAX_WARN_INFO];   /* custom warnings of rechargeable system OR electric motor OR power engine OR other subsystems */
-    struct _ft_info_t *next;
+    int trigger_info[FT_MAX_CHAREPORT_INFO]; //远控变化上报
+    int cold_info[FT_MAX_COLD_INFO];         //打冷
+   struct _ft_info_t *next;
 } ft_info_t;
+
+
+typedef struct 
+{
+	uint8_t  block_id;          //块的ID
+	uint16_t bitmap_sig_bit;    //位图信号位
+	uint8_t  bitmap_info;       //位图信息
+	uint16_t candata_info_len;  //CANDATA信息长度
+    uint8_t  battheat_actist;   //预约加热功能启动状态
+    uint8_t  battheat_st;       //动力电池加热状态
+    uint8_t  canactive_stopst;  //请求CAN激活报文停止信号
+}__attribute__ ((packed))candata_block_info_t; //一个数据块的信息
+
+typedef struct 
+{
+	uint8_t data_group_snum;    //数据组的序号
+	uint8_t data_block_num;     //数据块的数量
+	candata_block_info_t data_block_info; //数据块的信息
+}__attribute__ ((packed))candata_group_info_t; //一个数据组的信息
+
+typedef struct 
+{
+	uint16_t pkg_total_snum; //包总序号
+	uint16_t pkg_num;        //包序号
+	uint8_t data_group_total_num; //数据组的总数量
+	candata_group_info_t data_group_info; //数据组的信息
+}__attribute__ ((packed))candata_change_report_t; //一个CANDATA采集报告的信息
+
 
 //int adfsdf = 3;
 
@@ -584,5 +813,11 @@ void foton_dynainfo_dumpall(ft_info_t *ftinf);
 
 unsigned int fuelcell_carstype(void);
 
+int ft_doorlock_st_det ();
+unsigned char ft_get_doorlock_rep_st();
+
+void ft_data_ctrl_onecycle_report(void);
+
+void ft_data_ctrl_onechange_report(uint8_t timingheat_staus, uint8_t timingheat_value);
 #endif
 

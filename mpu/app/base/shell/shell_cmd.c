@@ -293,7 +293,10 @@ return:       none
 *****************************************************************/
 static int shell_cmd_setlvl(int argc, char const **argv)
 {
-    int mid, level;
+#ifdef FUNC_CAR_38
+    int mid;
+#endif
+    int level;
 
     if (argc != 2)
     {
@@ -345,7 +348,7 @@ static int shell_cmd_setlvl(int argc, char const **argv)
         return -1;
     }
 
-#if 0
+#ifdef FUNC_CAR_38
     if ((mid = log_get_id(argv[0])) < 0)
     {
         shellprintf(" error: module name \"%s\" not found\r\n", argv[0]);

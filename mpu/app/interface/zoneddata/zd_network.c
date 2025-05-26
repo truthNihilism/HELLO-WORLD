@@ -433,7 +433,8 @@ void zd_net_get_evtstr(char * pBuf, unsigned int * pLen)
     {
         return;
     }
-    
+
+    memset(pBuf, 0, len);
     if(evtfile && strlen(evtfile))
     {
         memset(fpath, 0, sizeof(fpath));

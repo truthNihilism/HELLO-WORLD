@@ -102,7 +102,7 @@ unsigned char * httpuploader_store_getUpTime(void)
 
 int httpuploader_store_checkReady(HTTPUPLOADER_USER_CB cb)
 {
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    if (DIAG_EMMC_OK != get_emmc_status())
     {
         log_e(LOG_HTTPUP, " emmc status error");
         return -2;
@@ -123,9 +123,9 @@ int httpuploader_store_checkVerTbl(HTTPUPLOADER_USER_CB cb)
     unsigned char upTimeBuf[32 + 1];
     unsigned int  upTimeLen = 32;
     unsigned char hasTbl = 0;
-    unsigned int  hasTblLen = 1, has;
+    unsigned int  hasTblLen = 1, has = 0;
 
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    if (DIAG_EMMC_OK != get_emmc_status())
     {
         log_e(LOG_HTTPUP, " emmc status error");
         return -2;
@@ -239,7 +239,7 @@ int httpuploader_store_saveVerTbl(char * verStr)
 
     while (wlen < len)
     {
-        if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+        if (DIAG_EMMC_OK != get_emmc_status())
         {
             log_e(LOG_HTTPUP, " emmc status error");
             return -2;
@@ -284,7 +284,7 @@ int httpuploader_store_pushVerTable(void)
             
             while (rlen < sizeof(g_verTbl))
             {
-                if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+                if (DIAG_EMMC_OK != get_emmc_status())
                 {
                     log_e(LOG_FOTON, "emmc status error");
                     
@@ -313,11 +313,18 @@ int httpuploader_store_pushVerTable(void)
                 rlen += ret;
             }
 
-            
-            
-            /* send big str to can service */
-            //printf("------\r\n%s\r\n------\r\n", g_verTbl);
-            pushVerTable(g_verTbl, ver_variation());
+            /* pre-check of the config file */
+            if(strstr(g_verTbl, "tunnelId") && strstr(g_verTbl, "canItems"))
+            {
+                /* send big str to can service */
+                //printf("------\r\n%s\r\n------\r\n", g_verTbl);
+                pushVerTable(g_verTbl, ver_variation());
+            }
+            else
+            {
+                log_o(LOG_HTTPUP, " cfg table has no 'can section', so can cap won't be started");
+                rlen = 0;
+            }
             
             close(fd);
             return rlen;

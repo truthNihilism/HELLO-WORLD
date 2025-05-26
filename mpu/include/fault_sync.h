@@ -68,6 +68,7 @@ typedef struct DIAG_MPU_FAULT
     unsigned char sim;
     unsigned char wifi;
     unsigned char usb;
+    unsigned char dtc[26];
 } DIAG_MPU_FAULT;
 #pragma pack(0)
 

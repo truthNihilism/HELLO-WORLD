@@ -42,7 +42,7 @@ typedef enum VEHIWORK_STATE
 
 typedef enum CHECK_RET
 {
-    RET_SUCCESS,
+    RET_SUCC,     /* SUCCESS */
     RET_FAILURE,
     RET_CONDMEET,
     RET_CONDNOTMEET,
@@ -598,6 +598,10 @@ typedef struct _CHARGE_BEHAVIOR
     unsigned int heatStopTime;
     double       heatStartTemp;
     double       heatStopTemp;
+    double       heatTemp[120];
+    unsigned int curHead;
+    unsigned int curSum;
+    unsigned int tempSampled;
     
     unsigned int chgStartTime;
     unsigned int chgStopTime;
@@ -606,6 +610,8 @@ typedef struct _CHARGE_BEHAVIOR
     double       chgMaxTemp;
 
     double       chgTime;      /* tick time elasped */
+    double       heatTime;     /* tick time elasped in heat state */
+    
 }CHARGE_BEHAVIOR;
 
 typedef struct _FILE_BLOB
@@ -708,6 +714,8 @@ int zd_get_latitude(void);
 CHECK_RET zd_save_para(void * val, ZD_PARA para);
 
 CHECK_RET zd_load_para(void * val, ZD_PARA para);
+
+void zd_sync_para(void);
 
 CHECK_RET zd_check_emmc(void);
 

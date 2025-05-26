@@ -4,6 +4,8 @@
 #include "init_038.h"
 #include "mid_def.h"
 
+#ifdef FUNC_CAR_38
+
 typedef enum 
 {
     EOL_CFG_ITEM_PART_NUM = 0,
@@ -20,14 +22,13 @@ typedef enum
     EOL_CFG_ITEM_DBC_PATH,
     EOL_CFG_ITEM_SN_NUM,
     EOL_CFG_ITEM_SUPPLIER_CODE,
+    EOL_CFG_ITEM_PLATFORM_CAHR,
 	EOL_CFG_ITEM_ID_MAX,
 }  EOL_CFG_PARA_ITEM_ID;
-
 typedef enum 
 {
     CLBT_CFG_ITEM_ID_MAX = 0,
 } CLBT_CFG_PARA_ITEM_ID;
-
 typedef enum EOL_CFG_PARA_ERROR_CODE
 {
     EOL_CFG_INVALID_PARAMETER = (MPU_MID_CFG << 16) | 0x01,
@@ -43,25 +44,24 @@ typedef enum EOL_CFG_PARA_ERROR_CODE
     EOL_CFG_INVALID_DATA,
 } EOL_CFG_PARA_ERROR_CODE;
 
-
-
-typedef int (*udef_on_changed)(EOL_CFG_PARA_ITEM_ID id, unsigned char *old_para,
-                          unsigned char *new_para, unsigned int len);
-
+typedef int (*udef_on_changed)(EOL_CFG_PARA_ITEM_ID id, unsigned char *old_para,unsigned char *new_para, unsigned int len);
 int eol_cfg_register(EOL_CFG_PARA_ITEM_ID id, udef_on_changed onchanged);
-
 int udef_cfg_init(INIT_PHASE phase);
-
-#if 0
 int cfg_set_eol_para(EOL_CFG_PARA_ITEM_ID id, void *data, unsigned int len);
-
 int cfg_set_clbt_para(CLBT_CFG_PARA_ITEM_ID id, void *data, unsigned int len);
-
 int cfg_get_eol_para(EOL_CFG_PARA_ITEM_ID id, void *data, unsigned int *len);
-
 int cfg_get_clbt_para(CLBT_CFG_PARA_ITEM_ID id, void *data, unsigned int *len);
-#endif
 
+#else
 
+typedef int (*udef_on_changed)(CFG_PARA_ITEM_ID id, unsigned char *old_para,unsigned char *new_para, unsigned int len);
+int eol_cfg_register(CFG_PARA_ITEM_ID id, udef_on_changed onchanged);
+int udef_cfg_init(INIT_PHASE phase);
+int cfg_set_eol_para(CFG_PARA_ITEM_ID id, void *data, unsigned int len);
+int cfg_set_clbt_para(CFG_PARA_ITEM_ID id, void *data, unsigned int len);
+int cfg_get_eol_para(CFG_PARA_ITEM_ID id, void *data, unsigned int *len);
+int cfg_get_clbt_para(CFG_PARA_ITEM_ID id, void *data, unsigned int *len);
 
-#endif
+#endif  //end of FUNC_CAR_38
+
+#endif  //end of file 

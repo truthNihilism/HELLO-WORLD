@@ -85,7 +85,7 @@ static unsigned int stop_ac_run(ZONEDDATA * zd, VEHIWORK_STATE state)
     unsigned int ii;
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "ac_run not started");
+        //log_e(LOG_ZONEDDATA, "ac_run not started");
         return 0;
     }
     if(runFlag == 1)
@@ -161,16 +161,16 @@ static void tick_ac_run(ZONEDDATA * zd, VEHIWORK_STATE state, unsigned int tc)
     if( ((tick += tc) % (subobj10.samplePeriod * 10) == 0) || (sub->waitmore && (++sub->waittick <= sub->rightTolerance)) )
     {
         float runSta;
-        //log_o(LOG_ZONEDDATA, "carType(%u)", carType);
+        
         if(carType)
             runSta = zd_get_coolState(&airtt);
         else
             runSta = zd_get_acRunSta(&acrtt);
+        
         if(signal_on_time(zd))
         {
             lostFlag = 0;
-            //log_o(LOG_ZONEDDATA, "carType(%u)", carType);
-            //log_o(LOG_ZONEDDATA, "runSta(%f) acrtt(%u) tick(%u)", runSta, acrtt, tick);
+            //log_o(LOG_ZONEDDATA, "carType(%u) runSta(%f) acrtt(%u) tick(%u), runFlag %u", carType, runSta, acrtt, tick, runFlag);
             if(runSta != 0 && runFlag == 0) 
             {
                 startFlag++;
@@ -294,7 +294,7 @@ static void split_ac_run(ZONEDDATA * zd, VEHIWORK_STATE state)
     unsigned int ii;
     if(!sub->started)
     {
-        log_e(LOG_ZONEDDATA, "ac_run not started");
+        //log_e(LOG_ZONEDDATA, "ac_run not started");
         return;
     }
     if((state == VEHICLE_READY) || (state == VEHICLE_CHARGING) || (state == VEHICLE_HEATING))

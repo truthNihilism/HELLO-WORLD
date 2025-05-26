@@ -10,6 +10,7 @@
 #define MAX_EVTFILE_NUM  (64)
 
 extern void zd_reset_lastfile(void);
+extern int cfg_save_para(void);
 
 static char namebuf[MAX_FILEBLOB_NUM * 32];
 static FILE_BLOB fbs[MAX_FILEBLOB_NUM];
@@ -30,6 +31,8 @@ static pthread_mutex_t zd_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 static char evtfilebuf[MAX_EVTFILE_NUM * 64];
 static char curEvtFileName[64];
+
+static char paraChanged = 0;
 
 static void add_day(unsigned int day)
 {
@@ -55,7 +58,7 @@ static void add_day(unsigned int day)
 
 static void bubble_sort_fileblobs(FILE_BLOB fblobs[], unsigned int fcnt)
 {
-    int i, j, ii;
+    int i, j;
     FILE_BLOB temp;
 
     if(fcnt > 1)
@@ -75,10 +78,12 @@ static void bubble_sort_fileblobs(FILE_BLOB fblobs[], unsigned int fcnt)
         }
     }
 
+#if 0
     for(ii = 0; ii < fcnt; ii++)
     {
-        printf(" [bubble_sort_fileblobs] %03u time:%u, cnt:%u, day:%u, name:(%s)\n", ii, fbs[ii].time, fbs[ii].cnt, fbs[ii].day, fbs[ii].filename);
+        printf(" [bubble_sort_fileblobs] %03u time:%u, cnt:%u, day:%u, name:(%s)\n", (unsigned int)ii, fbs[ii].time, fbs[ii].cnt, fbs[ii].day, fbs[ii].filename);
     }
+#endif
     
     daysCnt = 0;
     memset(&days[0], 0, sizeof(unsigned int) * MAX_DAYS_ON_STORAGE);
@@ -97,8 +102,8 @@ static void bubble_sort_fileblobs(FILE_BLOB fblobs[], unsigned int fcnt)
         curCnt = fbs[fcnt - 1].cnt;
         curCnt++; /* if there is at least one file, count should be added by 1 */
     }
-    printf(" [bubble_sort_fileblobs] daysCnt %d, curDay %d, curCnt %d\n", daysCnt, curDay, curCnt);
-    
+    printf(" [bubble_sort_fileblobs] daysCnt %u, curDay %u, curCnt %u\n", daysCnt, curDay, curCnt);
+
     return;
 }
 
@@ -115,9 +120,19 @@ static void delete_all_files(void)
     daysCnt = 0;
 }
 
+void zd_sync_para(void)
+{
+    if(paraChanged){
+        cfg_save_para();
+        paraChanged = 0;
+    }
+}
+
 CHECK_RET zd_save_para(void * val, ZD_PARA para)
 {
     unsigned int cfglen = 8;
+
+    paraChanged = 1;
     
     switch(para)
     {
@@ -229,7 +244,7 @@ CHECK_RET zd_save_para(void * val, ZD_PARA para)
         break;
     }
 
-    return RET_SUCCESS;
+    return RET_SUCC;
 }
 
 CHECK_RET zd_load_para(void * val, ZD_PARA para)
@@ -362,17 +377,17 @@ CHECK_RET zd_load_para(void * val, ZD_PARA para)
         break;
     }
 
-    return RET_SUCCESS;
+    return RET_SUCC;
 }
 
 CHECK_RET zd_check_emmc(void)
 {
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    if (DIAG_EMMC_OK != get_emmc_status())
     {
         return RET_FAILURE;
     }
 
-    return RET_SUCCESS;
+    return RET_SUCC;
 }
 
 void zd_print_all_fbs(void)
@@ -391,11 +406,11 @@ void zd_print_all_fbs(void)
         else
             printf(" 0");
     }
-    printf("\n curDay: %u\n curCnt: %u\n", curDay, curCnt);
+    log_o(LOG_ZONEDDATA, "\n curDay: %u\n curCnt: %u\n", curDay, curCnt);
 
     for(ii = 0; ii < fbsUsed; ii++)
     {
-        printf(" %03u time:%u, cnt:%u, day:%u, name:(%s)\n", ii, fbs[ii].time, fbs[ii].cnt, fbs[ii].day, fbs[ii].filename);
+        log_o(LOG_ZONEDDATA, " %03u time:%u, cnt:%u, day:%u, name:(%s)\n", ii, fbs[ii].time, fbs[ii].cnt, fbs[ii].day, fbs[ii].filename);
     }
 }
 
@@ -414,7 +429,7 @@ CHECK_RET zd_sync_reportfile(int force)
 
     if(bSynced && !force)
     {
-        return RET_SUCCESS;
+        return RET_SUCC;
     }
     
     pthread_mutex_lock(&zd_mutex);
@@ -461,11 +476,13 @@ CHECK_RET zd_sync_reportfile(int force)
             {
                 if(jj > 1)
                 {
-                    if(fbsUsed >= MAX_FILEBLOB_NUM)
+                    if(fbsUsed >= MAX_FILEBLOB_NUM || strlen(tmpname) <= 26)
                     {
-                        log_e(LOG_ZONEDDATA, "delete all files due to (%u) too many files on storage", fbsUsed);
+                        log_e(LOG_ZONEDDATA, "delete all due to too many (%u) files or short name (%s) ", fbsUsed, tmpname);
                         // delete all files to avoid an endless sending situation
                         delete_all_files();
+                        pthread_mutex_unlock(&zd_mutex);
+                        return RET_FAILURE;
                     }
                     
                     strncpy(fbs[fbsUsed].filename, tmpname, jj - 1);
@@ -506,11 +523,11 @@ CHECK_RET zd_sync_reportfile(int force)
         pthread_mutex_unlock(&zd_mutex);
 
         zd_reset_lastfile();
-        return RET_SUCCESS;
+        return RET_SUCC;
     }
 
     pthread_mutex_unlock(&zd_mutex);
-    return RET_SUCCESS;
+    return RET_SUCC;
 }
 
 unsigned int zd_get_lastfile(char * name)
@@ -772,10 +789,17 @@ char * zd_get_next_evtfname(void)
         char * pLastCg, * pPriorCg;
         
         pLastCg  = strrchr(evtfilebuf, '\n');
-        *pLastCg = 0;
+        if(pLastCg != NULL)
+        {
+            *pLastCg = 0;
+        }
         pPriorCg = strrchr(evtfilebuf, '\n');
-        *pLastCg = '\n';
-        
+
+        if(pLastCg != NULL)
+        {
+            *pLastCg = '\n';
+        }
+
         memset(tmpname, 0, sizeof(tmpname));
         if(pLastCg && pPriorCg)
         {

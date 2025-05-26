@@ -17,7 +17,7 @@ author        liuwei
 #include "can_api.h"
 #include "dev_api.h"
 #include "at_api.h"
-#include "../support/protocol.h"
+#include "../support/protocol_038.h"
 #include "dir.h"
 #include "file.h"
 #include "timer.h"

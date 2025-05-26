@@ -68,7 +68,7 @@ static struct_op_map op_map[] =
 
 
 //unsigned char testlist[]="/flash/SD/DBC/E00090264_C11CB_EP2_20170210_c.dbc    C   56382   2000-01-01 00:00:01\n/fctdata/11111111(2).txt   C   159391  2000-01-01 00:12:05\n/fctdata/11111111(3).txt   C   361119  2000-01-01 00:24:24\n/fctdata/11111111(4).txt   C   46239   2000-01-01 00:04:28";
-//unsigned char testlist[]="test.dbc    C\n/media/sdcard/test.txt   C\n/media/sdcard/test.txtt\nfctdata/11111111(2).txt C   159391  2000-01-01 00:12:05\n/fctdata/11111111(3).txt\n/fctdata/11111111(4).txt";
+//unsigned char testlist[]="test.dbc    C\n/mnt/sdcard/test.txt   C\n/mnt/sdcard/test.txtt\nfctdata/11111111(2).txt C   159391  2000-01-01 00:12:05\n/fctdata/11111111(3).txt\n/fctdata/11111111(4).txt";
 
 void makeResponseTailAndSend();
 void processClientRequest(unsigned char *data, int datalen);
@@ -507,20 +507,20 @@ int scanallfiles(unsigned char *basepath)
             sprintf((char *)filepath, "%s/%s", (char *)basepath, ptr->d_name);
             log_i(LOG_ASSIST, "file:%s\n", ptr->d_name);
             ret = stat((char *)filepath, &fstat);
-            struct tm *local;
+            struct tm local;
 
             if (ret != 0)
             {
                 log_e(LOG_ASSIST, "stat file error:%d  errcode:%d", ret, errno);
             }
 
-            local = localtime(&fstat.st_mtime);
+            localtime_r(&fstat.st_mtime,&local);
 
             sprintf((char *)pathtree, "%s%s/%s\t%c\t%u\t%04u-%02u-%02u %02u:%02u:%02u\r\n", (char *)pathtree,
                     basepath,
-                    ptr->d_name, 'C', (unsigned int)fstat.st_size, local->tm_year + 1900,
-                    local->tm_mon + 1, local->tm_mday,
-                    local->tm_hour, local->tm_min, local->tm_sec);
+                    ptr->d_name, 'C', (unsigned int)fstat.st_size, local.tm_year + 1900,
+                    local.tm_mon + 1, local.tm_mday,
+                    local.tm_hour, local.tm_min, local.tm_sec);
             pathtree_size = strlen((char *)pathtree);
             childnum ++;
         }
@@ -1157,7 +1157,7 @@ void executeRequestCommand(short requestCode, unsigned char *commandData, int da
                     if (ptr == (char *)filebuff.filename)
                     {
                         unsigned char changedir[256];
-                        memset(changedir, 0, sizeof(0));
+                        memset(changedir, 0, sizeof(changedir));
                         strcpy((char *)changedir, ptr + strlen("/sys"));
                         memset(filebuff.filename, 0, sizeof(filebuff.filename));
                         strcpy((char *)filebuff.filename, COM_APP_PKG_DIR);

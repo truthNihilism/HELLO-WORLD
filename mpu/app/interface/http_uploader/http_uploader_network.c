@@ -60,17 +60,18 @@ static char * getLocalTimeStr(void)
 {
     static char ltBuf[32] = {0};
     time_t rawtime;
-    struct tm * timeinfo;
+    struct tm timeinfo ;
 
     time (&rawtime);
-    timeinfo = localtime (&rawtime);
-    printf ("Current local time and date: %s", asctime(timeinfo));
+    //timeinfo = localtime (&rawtime);
+    localtime_r(&rawtime,&timeinfo);
+    printf (" Current local time and date: %s", asctime(&timeinfo));
 
-    if(timeinfo->tm_year > 30)
+    if(timeinfo.tm_year > 30)
     {
         snprintf(ltBuf, sizeof(ltBuf), "%02d-%02d-%02d %02d:%02d:%02d", \
-        (timeinfo->tm_year + 1900) % 100, timeinfo->tm_mon + 1, timeinfo->tm_mday, \
-         timeinfo->tm_hour,         timeinfo->tm_min,     timeinfo->tm_sec);
+        (timeinfo.tm_year + 1900) % 100, timeinfo.tm_mon + 1, timeinfo.tm_mday, \
+         timeinfo.tm_hour,         timeinfo.tm_min,     timeinfo.tm_sec);
 
         return ltBuf;
     }
@@ -93,7 +94,7 @@ static size_t http_cb(void *data, size_t size, size_t nmemb, void *userp)
     size_t this_size = size * nmemb;
     HTTPUP_RESPONSE *mem = (HTTPUP_RESPONSE *)userp;
 
-    log_o(LOG_HTTPUP, " data cnt %d", this_size);
+    log_i(LOG_HTTPUP, " data cnt %d", this_size);
     if( mem && ((mem->len + this_size) <= MAX_VER_TBL_SIZE) )
     {
         memcpy(&(mem->resp[mem->len]), data, this_size);
@@ -166,7 +167,7 @@ int httpuploader_postEmptyTable(HTTPUPLOADER_USER_CB cb)
         /* pass in a pointer to the data - libcurl will not copy */
         curl_easy_setopt(curl, CURLOPT_POSTFIELDS, data);
 
-        log_i(LOG_HTTPUP, " cfg table: %s", data);
+        log_o(LOG_HTTPUP, " cfg table: %s", data);
         
         curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, http_cb);
         
@@ -382,7 +383,7 @@ int httpuploader_postCanData(HTTPUPLOADER_USER_CB cb)
         }
         else
         {
-            log_o(LOG_HTTPUP, " http easy perform done");
+            log_o(LOG_HTTPUP, " data post end (%u), server resp:\n %.1024s", dataPostCnt, chunk.resp);
         }
 
         if(cb){
@@ -394,8 +395,6 @@ int httpuploader_postCanData(HTTPUPLOADER_USER_CB cb)
 
         /* free slist */ 
         curl_slist_free_all(list);
-
-        log_o(LOG_HTTPUP, " data post end   (%u)", dataPostCnt);
     }
     return 0;
 }
