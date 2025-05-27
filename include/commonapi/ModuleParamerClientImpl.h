@@ -29,26 +29,176 @@ typedef struct {
 #define C_LONGLONG_UINT       "%u"
 #define C_DOUBLE              "%f"
 
+//foton:3.DID - Logistics
+#define PARA_DID_ECU_IDENTIFIER                 {"customer:L5/ecu_identifier="C_STRING,                 .val_s= {"00000000"}                    }   //0xF18C 8
+#define PARA_DID_ECU_CODE                       {"sys:dev/ecu_code="C_STRING,                           .val_s= {"00000000000000"}              }   //0xF1EE 14
+#define PARA_DID_ECU_NUMBER                     {"sys:dev/ecu_number="C_STRING,                         .val_s= "7F9T4G    "                    }   //0xF1EF 10
+#define PARA_DID_SYSTEM_SUPPLIER_IDENTIFIER     {"sys:dev/system_supplier_identifier="C_STRING,         .val_s= "A6878"                         }   //0xF18A 5
+#define PARA_DID_REPAIR_SHOP_CODE               {"customer:dev/repair_shop_code="C_STRING,              .val_s= "0000000000"                    }   //0xF198 10
+#define PARA_PART_NUMBER                        {"sys:dev/vehicle_manufacturer="C_STRING,               .val_s= "L579400000001"                 }   //0xF187 13
+#define PARA_VIN                                {"sys:dev/tbox_vin="C_STRING,                            .val_s= "00000000000000000"             }   //0xF190 17
+#define PARA_DID_PROGRAMMING_DATA               {"sys:uds/programming_data="C_STRING,                   .val_s= "00000000"                      }   //0xF199 4(hex2str)
+#define PARA_DID_SYSTEM_NAME                    {"sys:dev/system_name="C_STRING,                        .val_s= "TBOX          "                }   //0xF197 14
+#define PARA_MF_ECU_HW_VER                      {"sys:uds/Manufac_ECU_HW_Ver="C_STRING,                 .val_s= "L5794A6878H001001"             }   //0xF191 17
+#define PARA_MF_ECU_SW_VER                      {"sys:uds/Manufac_ECU_SW_Ver="C_STRING,                 .val_s= "L5794A6878S001001"             }   //0xF189 17
+#define PARA_DID_FINGERPRINTDATAIDENTIFIER      {"customer:dev/fingerprintdataidentifier="C_STRING,     .val_s= "000000000000000000"            }   //0xF184 14(4hex2str+10str)
+//foton:4.DID - Configuration
+#define PARA_DID_APN1_USER                      {"tmp:net/apn1_user="C_STRING,                          .val_s= "0000000000"                    }   //0x4600 64
+#define PARA_DID_APN1_ADDRESS                   {"tmp:net/apn1_address="C_STRING,                       .val_s= "0000000000"                    }   //0x4601 32
+#define PARA_DID_APN1_PASS                      {"tmp:net/apn1_pass="C_STRING,                          .val_s= "0000000000"                    }   //0x4602 32
+#define PARA_DID_APN2_USER                      {"tmp:net/apn2_user="C_STRING,                          .val_s= "0000000000"                    }   //0x4603 64
+#define PARA_DID_APN2_ADDRESS                   {"tmp:net/apn2_address="C_STRING,                       .val_s= "0000000000"                    }   //0x4604 32
+#define PARA_DID_APN2_PASS                      {"tmp:net/apn2_pass="C_STRING,                          .val_s= "0000000000"                    }   //0x4605 32
+#define PARA_DID_TSP_IP                         {"tmp:net/tsp_ip="C_STRING,                             .val_s= "0000000000"                    }   //0x4606 32
+#define PARA_DID_HTTP                           {"tmp:net/http="C_STRING,                               .val_s= "0000000000"                    }   //0x4607 32
+#define PARA_DID_TSP_IP_PORT_NUMBER             {"tmp:net/tsp_ip_port_number="C_STRING,                 .val_s= "000000"                        }   //0x4608 6
+#define PARA_DID_AVN_SERIAL_NUMBER              {"tmp:net/avn_serial_number="C_STRING,                  .val_s= "0000000000000000"              }   //0x4609 16
+#define PARA_DID_PHONE                          {"customer:sim/msisdn="C_STRING,                        .val_s= "000000000000000"               }   //0x460A 15
+#define PARA_DID_ICCID                          {"customer:sim/sim_card_iccid="C_STRING,                .val_s= "00000000000000000000"          }   //0x460B 20
+#define PARA_DID_IMSI                           {"customer:sim/imsi="C_STRING,                          .val_s= "000000000000000"               }   //0x460C 15
+#define PARA_DID_IMEI                           {"customer:sim/imei="C_STRING,                          .val_s= "000000000000000"               }   //0x460D 15
+#define PARA_DID_VEHICLE_TYPE                   {"customer:dev/vehicle_type="C_LONGLONG_UINT,           .val_u= 0                               }   //0x460E 1
+#define PARA_DID_TERMINAL_SN                    {"customer:dev/terminal_sn="C_STRING,                   .val_s= "0000000000"                    }   //0x460F 13
+#define PARA_DID_BRAND_PROT                     {"customer:dev/brand_prot="C_LONGLONG_UINT,             .val_u= 0                               }   //0xF105 1
+#define PARA_DID_ENGINE_TYPE                    {"customer:dev/engine_type="C_LONGLONG_UINT,            .val_u= 0                               }   //0xF101 1
+#define PARA_DID_PROCESS_ANALOG_CARS            {"customer:dev/process_analog_cars="C_LONGLONG_UINT,    .val_u= 0                               }   //0XFE16 1
+#define PARA_DID_LOCKED_STATUS                  {"customer:dev/locked_status="C_LONGLONG_UINT,          .val_u= 0                               }   //0XFE17 1
+#define PARA_DID_EMERGENCY_LOCKED_RANDOM_NUM    {"customer:dev/emergency_locked_random_num="C_STRING,   .val_s= "0000000000"                    }   //0XFE14 10(hex2str)
+#define PARA_DID_EMERGENCY_LOCKED_KEY           {"customer:dev/emergency_locked_key="C_STRING,          .val_s= "0000000000"                    }   //0XFE15 6(hex2str)
+#define PARA_DID_PLATFORM_LOCKED_KEY            {"customer:dev/platform_locked_key="C_STRING,           .val_s= "0000000000"                    }   //0XFE18 8(hex2str)
+#define PARA_DID_COMMUNICATION_IP               {"customer:dev/communication_ip="C_LONGLONG_UINT,       .val_u= 0                               }   //0XF104 4(hex2str)
+#define PARA_DID_TERMINAL_INFO                  {"customer:dev/terminal_info="C_LONGLONG_UINT,          .val_u= 0                               }   //0XF102 3
+#define PARA_DID_RECORD_STATUS_CODE             {"customer:dev/record_status_code="C_LONGLONG_UINT,     .val_u= 0                               }   //0x4610 1
+#define PARA_DID_RECORD_INFO                    {"customer:dev/record_info="C_LONGLONG_UINT,            .val_u= 0                               }   //0x4611 1
+#define PARA_DID_PLATFORM_STATIC_INFO           {"customer:dev/platform_static_info="C_LONGLONG_UINT,   .val_u= 0                               }   //0x4612 1
+#define PARA_DID_PRINTER_TEST                   {"customer:dev/printer_test="C_LONGLONG_UINT,           .val_u= 0                               }   //0xF103 1
+#define PARA_DID_PLATFORM_CFG_CHAR              {"customer:dev/platform_cfg_char="C_STRING,             .val_s= "0000000000"                    }   //0xF1A1 80(hex2str)
+#define PARA_DID_SUPPLY_VOLTAGE                 {"cycle:diag/supply_voltage="C_LONGLONG_UINT,           .val_u= 0                               }   //0XA002 1
+#define PARA_DID_ODOMETER_DISTANCE              {"cycle:diag/odometer_distance="C_LONGLONG_UINT,        .val_u= 0                               }   //0XA003 3
+
+//TBD:
+#define  PARA_EOL_CFG_ITEM_FT_TID               {"tmp:/eol/FOTON_TerminalID="C_STRING,.val_s={""}}  
+#define  PARA_EOL_CFG_ITEM_FT_SIM               {"tmp:/eol/FOTON_SIM="C_STRING,.val_s={""}}
+#define  PARA_EOL_CFG_ITEM_FT_DTN               {"tmp:/eol/FOTON_DevicesTN="C_STRING,.val_s={""}}
+#define  PARA_EOL_CFG_ITEM_FT_PORT              {"tmp:/eol/FOTON_Port="C_LONGLONG_UINT, .val_u= 0}  //PARA_DID_TSP_IP_PORT_NUMBER
+#define  PARA_EOL_CFG_ITEM_FOTON_REGSTAT        {"tmp:/eol/FOTON_registation_status="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_EOL_CFG_ITEM_SN_NUM               {"tmp:/eol/Terminal Addr="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_WHITE_LIST               {"customer:xcall/Call_white_list="C_STRING,.val_s={"95190737;95190738;01080287000;"}} 
+#define  PARA_CFG_ITEM_INTEST_HW                {"sys:dev/INTEST_HW="C_STRING,.val_s={"0"}}
+#define  PARA_CFG_ITEM_FT_HBINTV                {"sys:dev/FOTON_Heart_intv="C_LONGLONG_UINT, .val_u= 15}
+#define  PARA_CFG_ITEM_FTBIGDATA_AVER_AMB_TEMPER        {"customer:bigdata/FTBIGDATA_averamb_temper="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_FTBIGDATA_AVER_AMB_TEMPER_TIME   {"customer:bigdata/FTBIGDATA_averamb_tempertime="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_FTBIGDATA_AVER_AMB_INTV          {"customer:bigdata/FTBIGDATA_averamb_temperintv="C_LONGLONG_UINT, .val_u= 3600*5}
+#define  PARA_CFG_ITEM_FTBIGDATA_TRIPINTV               {"customer:bigdata/FTBIGDATA_Trip intv="C_LONGLONG_UINT, .val_u= 1800}
+#define  PARA_CFG_ITEM_FTBIGDATA_TRIPTOURNO             {"customer:bigdata/FTBIGDATA_Trip_tourno="C_STRING,.val_s={""}}
+#define  PARA_CFG_ITEM_FTBIGDATA_TRIP_ENDTIME           {"customer:bigdata/FTBIGDATA_Trip_endtime="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_FTBIGDATA_TRIP_AVER_AMB_INTV     {"customer:bigdata/FTBIGDATA_Trip_averambtempintv="C_LONGLONG_UINT, .val_u= 3600*5}
+#define  PARA_CFG_ITEM_FTZK_HW_VERSION                  {"cycle:version/CFG_ITEM_FTZK_HW_VERSION="C_STRING,.val_s={"K2100"}}
+#define  PARA_CFG_ITEM_FTZK_SW_VERSION                  {"cycle:version/CFG_ITEM_FTZK_SW_VERSION="C_STRING,.val_s={"K0M50"}}
+#define  PARA_CFG_ITEM_FTBIGDATA_CHARGE_ENDTIME         {"customer:bigdata/FTBIGDATA_Charge_endtime="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_EVENT_REPOTR_ENABLE              {"customer:bigdata/FT_event_report_enable="C_LONGLONG_UINT, .val_u= 1}
+#define  PARA_CFG_ITEM_FTBIGDATA_NO_REPOTR_DATA_TIME    {"customer:bigdata/FTBIGDATA_no_reportdata_tm="C_LONGLONG_UINT, .val_u= 5*60}
+#define  PARA_CFG_ITEM_EVENT_LOCKKEY                    {"customer:event/customer="C_STRING,.val_s={""}}
+#define  PARA_CFG_ITEM_EVENT_LCKTIME                    {"customer:event/FT_LOCK_TIME="C_LONGLONG_UINT, .val_u= 12}
+#define  PARA_CFG_ITEM_EVENT_LOCKTYPE                   {"customer:event/FT_LOCK_TYPE="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_EVENT_VCUNUM                     {"customer:event/FT_LOCK_VCUNUM="C_STRING,.val_s={""}}
+#define  PARA_CFG_ITEM_EVENT_LOCKID                     {"customer:event/FT_LOCK_ID="C_STRING,.val_s={""}}
+#define  PARA_CFG_ITEM_EYUNLOCKGLAG                     {"customer:emergeny/FT_emergencyflag="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_RUNNINGTIME                      {"customer:emergeny/Emergeny_unlock_runningtime="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_LOCKCARSTATU                     {"customer:emergeny/Foton_lockcar_status="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_KEY                              {"customer:emergeny/Emergeny_unlock_key="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_LOCKID                           {"customer:emergeny/FT_lock_ID="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_TRANS_CANMSG_FUNCCONTROL         {"customer:switch/FT_trans_canmsg_funccontrol="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_BIGDATA_FUNCCONTROL              {"customer:switch/FT_bigdata_funccontrol="C_LONGLONG_UINT, .val_u= 1}
+#define  PARA_CFG_ITEM_FAULTCODE_COLL_FUNCCONTROL       {"customer:switch/FT_faultcode_collfunccontrol="C_LONGLONG_UINT, .val_u= 1}
+#define  PARA_CFG_ITEM_LOCK_BIND_TIMESTAMP              {"customer:emergeny/CFG_ITEM_LOCK_BIND_TIMESTAMP="C_STRING,.val_s={""}}
+#define  PARA_CFG_ITEM_LOCK_LOCK_TIMESTAMP              {"customer:emergeny/CFG_ITEM_LOCK_LOCK_TIMESTAMP="C_STRING,.val_s={""}}
+#define  PARA_CFG_ITEM_FT_HTTP_POST_VERTBL_SERVER       {"customer:httppost/HttpPostVerTblServer="C_STRING,.val_s={"http://gate.itink.com.cn:8280/v1/gate/configVersion"}}
+#define  PARA_CFG_ITEM_FT_HTTP_POST_DATA_SERVER         {"customer:httppost/HttpPostDataServer="C_STRING,.val_s={"http://gate.itink.com.cn:8280/v1/gate/canData"}}
+#define  PARA_CFG_ITEM_FT_HTTP_POST_TBLVERSION          {"customer:httppost/HttpPostTblVer="C_STRING,.val_s={""}}
+#define  PARA_CFG_ITEM_FT_HTTP_POST_UPDATETIME          {"customer:httppost/HttpPostUpdateTime="C_STRING,.val_s={""}}
+#define  PARA_CFG_ITEM_FT_HTTP_POST_HASTBL              {"customer:httppost/HttpPostHasTbl="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_RAWCAN_HTTP_PACKSEQ_NO           {"customer:httppost/rawcanhttpPackSeq="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_RAWCAN_HTTP_SENDSEQ_NO           {"customer:httppost/rawcanhttpSendSeq="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_RAWCAN_HTTP_EMMCSEQ_MIN_NO       {"customer:httppost/rawcanhttpEmmcMinSeq="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_RAWCAN_HTTP_EMMCSEQ_MAX_NO       {"customer:httppost/rawcanhttpEmmcMaxSeq="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_ZD_DISSUM                        {"customer:zd/zoneddata_discharge_powersum="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_ZD_DISCAP                        {"customer:zd/zoneddata_discharge_capsum="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_ZD_TRIPTIME                      {"customer:zd/zoneddata_ready_runningtime="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_ZD_IDLETIME                      {"customer:zd/zoneddata_ready_idletime="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_ZD_LASTDAY                       {"customer:zd/zoneddata_lastday="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_ZD_LASTCHG_ENDTIME               {"customer:zd/zoneddata_lastchg_endtime="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_ZD_LASTCHG_ENDSOC                {"customer:zd/zoneddata_lastchg_endsoc="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_ZD_LASTCHG_MILEAGE               {"customer:zd/zoneddata_lastchg_mileage="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_ZD_LASTCHG_LAT                   {"customer:zd/zoneddata_lastchg_latitude="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_ZD_LASTCHG_LON                   {"customer:zd/zoneddata_lastchg_longitude="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_ZD_HTTP_MAIN_SERVER              {"customer:zd/HttpPostTblVer="C_STRING,.val_s={"http://gate.itink.com.cn:8280/v1/gate/vehicleBehavior"}}
+#define  PARA_CFG_ITEM_ZD_HTTP_EVT_SERVER               {"customer:zd/HttpPostTblVer="C_STRING,.val_s={"http://gate.itink.com.cn:8280/v1/gate/event"}}
+#define  PARA_CFG_ITEM_ZD_REPORT_MODE                   {"customer:zd/zoneddata_report_mode="C_LONGLONG_UINT, .val_u= 1}
+#define  PARA_CFG_ITEM_ZD_REPORT_SETTIME                {"customer:zd/zoneddata_report_settime="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_ZD_REPORT_LASTTIME               {"customer:zd/zoneddata_report_lasttime="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_ZD_STARTMIL                      {"customer:zd/zoneddata_discharge_startmil="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_ZD_ENDMIL                        {"customer:zd/zoneddata_discharge_endmil="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_ZD_CRITICAL_CNT                  {"customer:zd/zoneddata_critical_cnt="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_FDA_HTTP_SERVER                  {"customer:zd/fda_http_server="C_STRING,.val_s={"http://gate.itink.com.cn:8280/v1/gate/uploadfile"}}
+#define  PARA_CFG_ITEM_ODO_DATA_SAVE                    {"customer:config/ODO_DATA_BACK_SAVE="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_FDA_FUNCCONTROL                  {"customer:config/FT_FDA_funccontrol="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_PKI_ENABLE                       {"customer:pki/FOTON_pki_enable="C_LONGLONG_UINT, .val_u= 1}
+#define  PARA_CFG_ITEM_PKI_FOTON_PORT                   {"customer:pki/FOTON_PKI_port="C_LONGLONG_UINT, .val_u= 10033}
+#define  PARA_CFG_ITEM_CERT_NET_ADDRESS                 {"customer:pki/CMS_net_IP="C_STRING,.val_s={"pkicms.foton.com.cn"}}
+#define  PARA_CFG_ITEM_CERT_NET_PORT                    {"customer:pki/CMS_net_port="C_LONGLONG_UINT, .val_u= 4443}
+#define  PARA_CFG_ITEM_CERT_USED                        {"customer:pki/cert_checkflag="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_MCU_LC_PARA_BACK                 {"customer:config/mcu_lock_parameter_back="C_STRING,.val_s={"0"}}
+#define  PARA_CFG_ITEM_BCM_CONTACT_ID_KEY               {"customer:config/BCM_contact_ID_Key="C_STRING,.val_s={""}}
+#define  PARA_CFG_ITEM_TSP_CONTACT_ID                   {"customer:config/TSP_contact_ID="C_STRING,.val_s={""}}
+#define  PARA_CFG_ITEM_ID_KEY_PLATFROM_RESPONSE         {"customer:config/TSP_Id_Key_Response="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_XML_FILE_VERSION                 {"cycle:version/TSP_XML_File_Version="C_STRING,.val_s={""}}
+#define  PARA_CFG_ITEM_SPE_EVENT_SWITCH                 {"customer:switch/FOTON_Event_switch  ="C_STRING,.val_s={""}} //hex码默认0xFF
+#define  PARA_CFG_ITEM_SPE_CFG_SWITCH                   {"customer:canbus/FOTON_Event_CFG_switch="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_CCS_FUNC_SWITCH                  {"customer:canbus/FT_CCS_func_switch="C_LONGLONG_UINT, .val_u= 1}
+#define  PARA_CFG_ITEM_FT_CANACQ_HTTP_SERVER            {"customer:canbus/FT_CANACQ_Http_report_server="C_STRING,.val_s={"http://gate.itink.com.cn:8280/v1/gate/canData"}}
+#define  PARA_CFG_ITEM_FT_CANACQ_FUNC_SWITCH            {"customer:canbus/ft_canacq_function_swtich="C_LONGLONG_UINT, .val_u= 1}
+#define  PARA_CFG_ITEM_BATTERY_HEART                    {"customer:canbus/battery_heart_info="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_SPE_CFG_DYN_SERVER               {"customer:canbus/FOTON_Dynamicserver="C_STRING,.val_s={"http://gate.itink.com.cn:8280/v1/gate/configSpecialAlarmVersion"}}
+#define  PARA_CFG_ITEM_DYN_UPDATE_VERSION       		{"cycle:version/FOTON_Dynamicserver="C_STRING,.val_s={""}}
+#define  PARA_CFG_ITEM_DYN_UPDATE_TIME          		{"customer:canbus/FOTON_Dynamic_time="C_STRING,.val_s={""}}
+#define  PARA_CFG_ITEM_REMOTE_COLD              		{"customer:canbus/FOTON_open_cold="C_STRING,.val_s={""}}
+
+#define  PARA_CFG_ITEM_fuel_cell                {"customer:gb32960/fuel_cell="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_GB32960_REGINTV          {"customer:gb32960/NEVLINK_login_interval="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_GB32960_0_URL            {"customer:gb32960/NEVLINK0_serverurl="C_STRING,.val_s={""}}
+#define  PARA_CFG_ITEM_GB32960_0_PORT           {"customer:gb32960/NEVLINK0_serverport="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_GB32960_0_INTERVAL       {"customer:gb32960/NEVLINK0_report_interval="C_LONGLONG_UINT, .val_u= 10}
+#define  PARA_CFG_ITEM_GB32960_0_REGINTV        {"customer:gb32960/NEVLINK0_login_interval="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_GB32960_0_TIMEOUT        {"customer:gb32960/NEVLINK0_network_timeout="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_GB32960_0_REGSEQ         {"customer:gb32960/NEVLINK0_login_sequence="C_LONGLONG_UINT, .val_u= 5}
+#define  PARA_CFG_ITEM_GB32960_1_URL            {"customer:gb32960/NEVLINK1_serverurl="C_STRING,.val_s={""}}
+#define  PARA_CFG_ITEM_GB32960_1_PORT           {"customer:gb32960/NEVLINK1_serverport="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_GB32960_1_INTERVAL       {"customer:gb32960/NEVLINK1_report_interval="C_LONGLONG_UINT, .val_u= 10}
+#define  PARA_CFG_ITEM_GB32960_1_REGINTV        {"customer:gb32960/NEVLINK1_login_interval="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_GB32960_1_TIMEOUT        {"customer:gb32960/NEVLINK1_network_timeout="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_GB32960_1_REGSEQ         {"customer:gb32960/NEVLINK1_login_sequence="C_LONGLONG_UINT, .val_u= 5}
+#define  PARA_CFG_ITEM_GB32960_ENABLE           {"customer:gb32960/GB32960_SWITCH="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_GB32960_0_ENABLE         {"customer:gb32960/nevlink0_SWITCH="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_GB32960_1_ENABLE         {"customer:gb32960/nevlink1_SWITCH="C_LONGLONG_UINT, .val_u= 0}
+
+
 /*/usrdata/tbox_cfg/param/sys_paramer.json*/
 /**************************************************************************************************************************************/
 #define PARA_SN                 {"sys:dev/sn="C_STRING,                                       .val_s={"0"}              }
-#define PARA_VIN                {"sys:dev/tbox_vin="C_STRING,                                 .val_s={"0"} /*0xF190 [17]**/    }
 #define PARA_APN1               {"sys:apn/tbox_apn1="C_STRING,                                .val_s={"0"} /*"APN/USR/PWR;UG;DNS:;LIST"*/            }  
 #define PARA_APN2               {"sys:apn/tbox_apn2="C_STRING,                                .val_s={"0"} /*"APN/USR/PWR;UG;DNS:;LIST"*/          }
 #define PARA_APN3               {"sys:apn/tbox_apn3="C_STRING,                                .val_s={"0"} }
 #define PARA_APN4               {"sys:apn/tbox_apn4="C_STRING,                                .val_s={"0"} }
 #define PARA_VEHICLE_VER_NUM    {"sys:dev/vehicle_version_num="C_STRING,                      .val_s={"V001.000.0000[.001]"}}//车辆版本号编号
 
-#define PARA_DIAG_ECU_SN        {"sys:dev/ecu_serial_number="C_STRING,                        .val_s={"00000001"}}
-#define PARA_PART_NUMBER        {"sys:dev/part_number="C_STRING,                              .val_s={"9900220026"}} 
+#define PARA_DIAG_ECU_SN        {"sys:dev/ecu_serial_number="C_STRING,                        .val_s={"00000001"}} 
 #define PARA_ECU_SUPPLY_ID      {"sys:dev/ecu_supply_id="C_STRING,                            .val_s={"270062"} } 
 #define PARA_MANUFAC_DATE       {"sys:dev/manufac_date="C_STRING,                             .val_s={"20230101"}} 
 #define PARA_ECU_NAME           {"sys:dev/System_Name="C_STRING,                              .val_s={"TBOX"}}
 #define PARA_DBC_PATH           {"sys:dev/dbc_path="C_STRING,                                 .val_s={"/oemapp/current/data/dbc/default.dbc"}} 
 /**************************************************************************************************************************************/
 #define PARA_PROG_CONFIG_DATE   {"sys:uds/Prog_Config_Date="C_STRING,                  .val_s={"20000101"}}
-#define PARA_MF_ECU_HW_VER      {"sys:uds/Manufac_ECU_HW_Ver="C_STRING,                .val_s={"HW001.001"}}
-#define PARA_MF_ECU_SW_VER      {"sys:uds/Manufac_ECU_SW_Ver="C_STRING,                .val_s={"SW001.001"}}
 #define PARA_DIAG_VER           {"sys:uds/Diag_Version="C_STRING,                      .val_s={"03010201"}}
 #define PARA_FUNC_CONFIG        {"sys:uds/Function_Config="C_STRING,                   .val_s={"0"} }
 #define PARA_NET_CONFIG         {"sys:uds/Network_Config="C_STRING,                    .val_s={"0"} }
@@ -88,9 +238,9 @@ typedef struct {
 #define PARA_G6_ACTIVE_PORT    {"customer:g6/g6_active_port="C_LONGLONG_UINT,                  .val_u=0            }
 #define PARA_G6_ACTIVE_INTV    {"customer:g6/g6_active_intv="C_LONGLONG_UINT,                  .val_u=0            }
 
-#define PARA_ECALL_NUMBER       {"customer:xcall/ecall_number="C_STRING,                      .val_s={"4000615566"}                                }
-#define PARA_BCALL_NUMBER       {"customer:xcall/ecall_number="C_STRING,                      .val_s={"4000615566"}                                }
-#define PARA_ICALL_NUMBER       {"customer:xcall/icall_number="C_STRING,                      .val_s={"4000615566"}   }
+#define PARA_ECALL_NUMBER       {"customer:xcall/ecall_number="C_STRING,                      .val_s={"01080287000"}}   //P01:01057071491   38:01080287000
+#define PARA_BCALL_NUMBER       {"customer:xcall/bcall_number="C_STRING,                      .val_s={"95190737"}}      //P01:4008199199    38:95190737
+#define PARA_ICALL_NUMBER       {"customer:xcall/icall_number="C_STRING,                      .val_s={"95190738"}}      //P01:4008199199    38:95190738
 
 #define PARA_GL10_URL           {"customer:gl10/url="C_STRING,                          .val_s="gcv.geelycv.com"                      }
 #define PARA_GL10_PORT          {"customer:gl10/port="C_LONGLONG_UINT,                  .val_u=19006                                  }
@@ -171,7 +321,13 @@ typedef struct {
 #define PARA_VERSION_TB_UPG     {"cycle:version/tb_upg="C_STRING,                             .val_s={"0"}}
 #define PARA_VERSION_TB_OTA_PROXY   {"cycle:version/tb_ota_proxy="C_STRING,                   .val_s={""}}
 
-#define PARA_GB32960_REGSEQ     {"cycle:gb32960/gb32960_regseq="C_LONGLONG_UINT,              .val_u=0                                  }
+#define PARA_CFG_ITEM_FOTON_URL        {"customer:config/FOTON_serverurl="C_STRING,.val_s={"gate.itink.com.cn"}}
+#define PARA_CFG_ITEM_FOTON_PORT       {"customer:config/FOTON_serverport="C_LONGLONG_UINT, .val_u= 39091}
+#define PARA_CFG_ITEM_FOTON_INTERVAL   {"customer:config/FOTON_reportinterval="C_LONGLONG_UINT, .val_u= 10}
+#define PARA_CFG_ITEM_FOTON_REGINTV    {"customer:config/FOTON_logininterval="C_LONGLONG_UINT, .val_u= 30}
+#define PARA_CFG_ITEM_FOTON_TIMEOUT    {"customer:config/FOTON_networktimeout="C_LONGLONG_UINT, .val_u= 5}
+
+#define PARA_GB32960_REGSEQ     {"cycle:gb32960/gb32960_regseq="C_LONGLONG_UINT,              .val_u=5                                  }
 #define PARA_GL10_TSP_REGSEQ    {"cycle:gl10_tsp/gl10_tsp_regseq="C_LONGLONG_UINT,           .val_u=0                                  }
 #define PARA_GL20_TSP_REGSEQ    {"cycle:gl20_tsp/tbox_tsp_regseq="C_LONGLONG_UINT,            .val_u=0                                  }
 #define PARA_G6_TSP_REGSEQ      {"cycle:g6_tsp/tbox_tsp_regseq="C_LONGLONG_UINT,              .val_u=0                                  }
@@ -262,13 +418,13 @@ typedef struct {
 #define PARA_TBOX_CAN3_BUSOFF_SLOW   {"cycle:tbox/can3_busoff_slow="C_LONGLONG_UINT,                           .val_u=0             }
 #define PARA_TBOX_ECALL_BTN_EVENT   {"tmp:tbox/ecall_btn_event="C_LONGLONG_UINT,                    .val_u=0      }
 #define PARA_TBOX_ECALL_BTN_FAULT   {"tmp:tbox/ecall_btn_fault="C_LONGLONG_UINT,                    .val_u=0      }
-#define PARA_TBOX_SPK_FAULT   {"tmp:tbox/SPK_fault="C_LONGLONG_UINT,                    .val_u=0      }
-#define PARA_TBOX_MIC_FAULT   {"tmp:tbox/MIC_fault="C_LONGLONG_UINT,                    .val_u=0      }
+#define PARA_TBOX_SPK_FAULT         {"tmp:tbox/SPK_fault="C_LONGLONG_UINT,                    .val_u=0      }
+#define PARA_TBOX_MIC_FAULT         {"tmp:tbox/MIC_fault="C_LONGLONG_UINT,                    .val_u=0      }
 #define PARA_TBOX_BLE_S1_FAULT   {"tmp:tbox/BLE_S1_fault="C_LONGLONG_UINT,                    .val_u=0      }
 #define PARA_TBOX_BLE_S2_FAULT   {"tmp:tbox/BLE_S2_fault="C_LONGLONG_UINT,                    .val_u=0      }
 #define PARA_TBOX_BLE_S3_FAULT   {"tmp:tbox/BLE_S3_fault="C_LONGLONG_UINT,                    .val_u=0      }
 #define PARA_TBOX_MCU_SE_FAULT   {"tmp:tbox/MCU_SE_fault="C_LONGLONG_UINT,                    .val_u=0      }
-#define PARA_TBOX_MCU_BATT_VOL   {"tmp:tbox/MCU_batt_volt="C_LONGLONG_UINT,                    .val_u=0      }   //新增
+#define PARA_TBOX_MCU_BATT_VOL   {"tmp:tbox/MCU_batt_volt="C_LONGLONG_UINT,                    .val_u=0      }  //新增
 #define PARA_TBOX_MCU_BATT_TEMP   {"tmp:tbox/MCU_batt_temp="C_LONGLONG_UINT,                    .val_u=0      } //新增
 #define PARA_SRS_PHY_EVENT      {"tmp:vehice/srs_phy_event="C_LONGLONG_UINT,                       .val_u=0       }
 #define PARA_TBOX_CAN1_ST   {"tmp:tbox/can1_st="C_LONGLONG_UINT,                            .val_u=0                               }

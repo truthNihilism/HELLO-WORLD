@@ -416,7 +416,7 @@ unsigned char ft_get_login_stat(void)
 
 char * ft_getvin()
 {
-    param_get_by_id_string(PARA_CFG_GL20_VIN, ft_vin, sizeof(ft_vin));
+    param_get_by_id_string(PARA_CFG_ID_VIN, ft_vin, sizeof(ft_vin));
     return ft_vin;
 }
 
@@ -4406,7 +4406,7 @@ static int ft_check_ioTsecuSrv(void)
 
 static int ft_do_checksock(ft_stat_t *state)
 {
-
+    log_i(LOG_FOTON, "start to connect cond=%d-%d-%d-%d-%d",!state->network,!ft_addr.port,!ft_addr.url[0],ft_allow_sleep,check_gmssl_sync_pare());
 //	?�can?�文???��?ft_allow_sleep?�等�?�?没有can?�文???��?，如??�起�??
 //	if (!state->network || !ft_addr.port || !ft_addr.url[0] || ((ft_allow_sleep&&ft_register)||!ft_do_register_flag))
 	if (!state->network || !ft_addr.port || !ft_addr.url[0] || ft_allow_sleep || check_gmssl_sync_pare())	
@@ -7913,7 +7913,7 @@ int ft_get_ota_status(void)
 
 
 #ifdef FOTON_AUTO_REG
-int ft_eol_vin_changed(EOL_CFG_PARA_ITEM_ID id, unsigned char *old_para,
+int ft_eol_vin_changed(uint32_t id, unsigned char *old_para,
 						unsigned char *new_para, unsigned int len)
 {
 	  TCOM_MSG_HEADER msg;
@@ -7958,7 +7958,7 @@ int ft_eol_vin_changed(EOL_CFG_PARA_ITEM_ID id, unsigned char *old_para,
 
 }
 
-int ft_eol_cartpye_changed(EOL_CFG_PARA_ITEM_ID id, unsigned char *old_para,
+int ft_eol_cartpye_changed(uint32_t id, unsigned char *old_para,
                         unsigned char *new_para, unsigned int len)
 {
     TCOM_MSG_HEADER msg;
@@ -8880,6 +8880,7 @@ int ft_init(INIT_PHASE phase)
             ret |= cfg_get_para(CFG_ITEM_FOTON_URL, ft_addr.url, &cfglen);
             cfglen = sizeof(ft_addr.port);
             ret |= cfg_get_para(CFG_ITEM_FOTON_PORT, &ft_addr.port, &cfglen);
+            log_i(LOG_FOTON, "get para port=%d",ft_addr.port);
             cfglen = sizeof(odo_back_value);
             ret |= cfg_get_para(CFG_ODO_DATA_SAVE, &odo_back_value,&cfglen);
             cfglen = sizeof(ft_vin);

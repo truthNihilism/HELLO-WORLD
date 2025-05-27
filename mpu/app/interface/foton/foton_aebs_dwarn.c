@@ -4631,7 +4631,7 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     param_count++;
     rpt->data[len++] = 0xF0;
     rpt->data[len++] = 0x0C;  
-    rpt->data[len++] = FT_PTF_CONFIG_WORD_LENGTH;     //platform length 24
+    rpt->data[len++] = FT_PTF_CONFIG_WORD_LENGTH;     //platform length 80
     cfg_get_eol_para ( EOL_CFG_ITEM_PLATFORM_CAHR , plat , &plat_len);
     memcpy((rpt->data)+len , plat , FT_PTF_CONFIG_WORD_LENGTH );
     len+=FT_PTF_CONFIG_WORD_LENGTH; 
