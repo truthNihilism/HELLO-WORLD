@@ -342,7 +342,7 @@ typedef struct
 } ft_dm1_pack_t;
 
 //used to configuration word resolution//配置字格式化读取
-#define FT_PTF_CONFIG_WORD_LENGTH       24
+#define FT_PTF_CONFIG_WORD_LENGTH       80
 
 typedef struct
 {

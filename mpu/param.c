@@ -57,135 +57,263 @@ call_back(int paramid, paramer_struct *arg1, long arg2)
 
 static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] = 
 {   /*path*/                                            /*default value*/
-    PARA_VIN,
+   	PARA_VIN,
     PARA_DBC_PATH,
     PARA_BARCODE,
     PARA_SN,
     PARA_PART_NUMBER,
-    PARA_GL20_URL,
-    PARA_GL20_PORT,
+    PARA_EOL_CFG_ITEM_FT_TID,
+    PARA_EOL_CFG_ITEM_FT_SIM,
+    PARA_EOL_CFG_ITEM_FT_DTN,
+    PARA_DID_ECU_NUMBER,
+    PARA_DID_TERMINAL_SN,
+    PARA_DID_SYSTEM_SUPPLIER_IDENTIFIER,
+    PARA_DID_PLATFORM_CFG_CHAR,
+    PARA_ECALL_NUMBER,
+    PARA_BCALL_NUMBER,
+    PARA_ICALL_NUMBER,
+    PARA_CFG_ITEM_WHITE_LIST,     
+    PARA_CFG_ITEM_FOTON_URL,
+    PARA_GB32960_URL, 
+    PARA_CFG_ITEM_GB32960_0_URL,     
+    PARA_CFG_ITEM_GB32960_1_URL,     
+    PARA_DID_REPAIR_SHOP_CODE,
+    PARA_DID_AVN_SERIAL_NUMBER,
+    PARA_CFG_ITEM_INTEST_HW,
+    PARA_CFG_ITEM_FTBIGDATA_TRIPTOURNO,        
+    PARA_CFG_ITEM_FTZK_HW_VERSION,              
+    PARA_CFG_ITEM_FTZK_SW_VERSION,              
+    PARA_CFG_ITEM_EVENT_VCUNUM,                 
+    PARA_CFG_ITEM_EVENT_LOCKID,                 
+    PARA_CFG_ITEM_LOCK_BIND_TIMESTAMP,          
+    PARA_CFG_ITEM_LOCK_LOCK_TIMESTAMP, 
+    PARA_CFG_ITEM_FT_HTTP_POST_VERTBL_SERVER,   
+    PARA_CFG_ITEM_FT_HTTP_POST_DATA_SERVER,     
+    PARA_CFG_ITEM_FT_HTTP_POST_TBLVERSION,      
+    PARA_CFG_ITEM_FT_HTTP_POST_UPDATETIME,      
+    PARA_CFG_ITEM_ZD_HTTP_MAIN_SERVER,          
+    PARA_CFG_ITEM_ZD_HTTP_EVT_SERVER,           
+    PARA_CFG_ITEM_FDA_HTTP_SERVER,              
+    PARA_CFG_ITEM_CERT_NET_ADDRESS,             
+    PARA_CFG_ITEM_MCU_LC_PARA_BACK,             
+    PARA_CFG_ITEM_BCM_CONTACT_ID_KEY,           
+    PARA_CFG_ITEM_TSP_CONTACT_ID,               
+    PARA_CFG_ITEM_XML_FILE_VERSION,             
+    PARA_CFG_ITEM_SPE_EVENT_SWITCH,             
+    PARA_CFG_ITEM_FT_CANACQ_HTTP_SERVER,        
+    PARA_CFG_ITEM_SPE_CFG_DYN_SERVER,           
+    PARA_CFG_ITEM_DYN_UPDATE_VERSION,       	
+    PARA_CFG_ITEM_DYN_UPDATE_TIME,          	
+    PARA_CFG_ITEM_REMOTE_COLD,
+ 
+    PARA_GL20_URL,				
     PARA_GL20_SINGLE_URL,
-    PARA_GL20_SINGLE_PORT,
     PARA_GL20_DOUBLE_URL,
-    PARA_GL20_DOUBLE_PORT,
-    PARA_GL20_ACTIVE_FLAG,
     PARA_GL20_USR,
     PARA_GL20_PSWD,
-    PARA_GL20_TMOUT,
-    PARA_GL20_RECHARGE_VOLVAL,
-    PARA_GL20_EXCAN_FILE_SIZE,
-    PARA_GL20_ONLINE,
     PARA_GL20_VEHI_NAME,
     PARA_FUNC_CONFIG,
     PARA_GL20_UPGRADE_URL,
-    PARA_NET_TYPE,
-    PARA_GL20_LINK_TYPE,
     PARA_GB32960_URL,
-    PARA_GB32960_PORT,
     PARA_VERSION_MCU_APP,
     PARA_APN1,
     PARA_APN2,
     PARA_APN3,
     PARA_APN4,
 	PARA_GL20_CARLOCK_SEQID,
-    PARA_GL20_CARLOCK_WAIT_RESP,
-    PARA_GL20_CARLOCK_WAIT_TIMES,
     PARA_GL20_TBOXLOG_UPLOAD_PATH,
-    PARA_GL20_RPT_INTERVAL,
-    PARA_GL20_DIGITALKEY_CONF,
     PARA_WRT_SK,
-    PARA_PKI_CERT_REQ,
-    PARA_PKI_CERT_CANNST,
-    PARA_PKI_P10_REQ,
-    PARA_GL20_SET_CERTST,
-    PARA_GL20_SELFDIAG_ST,
-    PARA_GPS_MODULE_STATE,
-    PARA_SIM_STATUS,
-    PARA_GL10_ONLINE,
-    PARA_G6_ONLINE,
-    PARA_FACTORY_MODEL,
-    PARA_NET_SMS_WAKEUP,
-    PARA_BCALL_STATE,
-    PARA_ECALL_STATE,
-    PARA_ICALL_STATE, 
-    PARA_NET_APN1_ACT,
     PARA_NET_APN1_IFACE, 
-    PARA_NET_APN2_ACT,
     PARA_NET_APN2_IFACE, 
-    PARA_TBOX_TSP_LINK01_STATUS, 
     PARA_NET_CONFIG,
-    PARA_GL20_LIFETIME_ST,
     PARA_SIM_ICCID,
-/*****************MCU INFO ,do not change index**************************/
-    PARA_TBOX_ON,
-    PARA_TBOX_ACC,
-    PARA_TBOX_OVER_VOLT,
-    PARA_TBOX_LOW_VOLT,
-    PARA_TBOX_PM_KL30,
-    PARA_TBOX_5G_ANT_SLAVE,
-    PARA_TBOX_BATT_STATE,
-    PARA_TBOX_BTE_STATE,
-    PARA_TBOX_MIMO_ANT1,
-    PARA_TBOX_MIMO_ANT2,
-    PARA_TBOX_CAN1_BUSOFF,
-    PARA_TBOX_CAN2_BUSOFF,
-    PARA_TBOX_CAN3_BUSOFF,
-    PARA_TBOX_CAN1_BUSOFF_SLOW,
-    PARA_TBOX_CAN2_BUSOFF_SLOW,
-    PARA_TBOX_CAN3_BUSOFF_SLOW,
-    PARA_TBOX_ECALL_BTN_EVENT,
-    PARA_TBOX_ECALL_BTN_FAULT,
-    PARA_TBOX_SPK_FAULT,
-    PARA_TBOX_MIC_FAULT,
-    PARA_TBOX_BLE_S1_FAULT,
-    PARA_TBOX_BLE_S2_FAULT,
-    PARA_TBOX_BLE_S3_FAULT,
-    PARA_TBOX_MCU_SE_FAULT,
-    PARA_SRS_PHY_EVENT,
-    PARA_TBOX_MCU_WAKESRC,
-    PARA_TBOX_MCU_CANNM,
-    PARA_TBOX_KL30_VOLT,
-    PARA_TBOX_MCU_BATT_VOL,
-    PARA_TBOX_MCU_BATT_TEMP,
-    PARA_TBOX_CAN1_ST,
-    PARA_TBOX_CAN2_ST,
-    PARA_TBOX_CAN3_ST,
-    PARA_TBOX_BLE_M_RSSI,
-    PARA_TBOX_BLE_S1_RSSI,
-    PARA_TBOX_BLE_S2_RSSI,  
-    PARA_GPS_ANT_STS,
-    PARA_TBOX_THEFT_ST,
-    PARA_MCU_BLECONNECT,
-	PARA_POWER_MODE,
-    PARA_OTA_MODE,  
-    PARA_DHU_ECALL_EVENT,
-    PARA_DHU_BCALL_EVENT,
-    PARA_DHU_ICALL_EVENT,
-    PARA_ACU_CRASH_EVENT,
-    PARA_PCC_LICENCE_REQ,
-    PARA_DHU_XCALL_Dial_REQ,
-    PARA_GL20_LOCATION_SERICES_ST,
-    /*****************MCU INFO end**************************/
-    PARA_EMMC_STS,
     PARA_MF_ECU_SW_VER,
     PARA_MF_ECU_HW_VER,
-    PARA_GPS_MODULE_STATE,
     PARA_SIM_MSISDN,
     PARA_NET_APN3_IFACE,
     PARA_NET_APN4_IFACE,
-    PARA_TBOX_USB,
-    PARA_TBOX_ADB,
-    PARA_WIFI_AP_CONNSTS,
-    PARA_WIFI_STA_CONNSTS,
-	PARA_NET_SINGAL_LEVEL,
-    PARA_GL20_CERT_PLAT,
-    PARA_GL20_INTECHARG_VOLVAL,
-	PARA_GL20_SOC,
-    PARA_GL20_SOH,
-    PARA_GL20_BATTERY_LEVEL,
-    PARA_GL20_DTE_BATTERY,
-    PARA_GL20_DTE_FUEL,
-    PARA_GL20_FUEL_LEVEL,
+	//------------------------------- //C_LONGLONG_UINT
+    PARA_DID_ENGINE_TYPE,
+    PARA_EOL_CFG_ITEM_FT_PORT,
+    PARA_EOL_CFG_ITEM_FOTON_REGSTAT,
+    PARA_DID_VEHICLE_TYPE,
+    PARA_EOL_CFG_ITEM_SN_NUM,
+    PARA_CFG_ITEM_FOTON_PORT,
+    PARA_CFG_ITEM_FOTON_INTERVAL,
+    PARA_CFG_ITEM_FOTON_REGINTV,
+    PARA_CFG_ITEM_FOTON_TIMEOUT,
+    PARA_GB32960_PORT,
+    PARA_GB32960_INTV,  
+    PARA_CFG_ITEM_GB32960_REGINTV,   
+    PARA_GB32960_TMOUT,   
+    PARA_GB32960_REGSEQ, 
+    PARA_CFG_ITEM_GB32960_0_PORT,    
+    PARA_CFG_ITEM_GB32960_0_INTERVAL,
+    PARA_CFG_ITEM_GB32960_0_REGINTV, 
+    PARA_CFG_ITEM_GB32960_0_TIMEOUT, 
+    PARA_CFG_ITEM_GB32960_0_REGSEQ, 
+    PARA_CFG_ITEM_GB32960_1_PORT,    
+    PARA_CFG_ITEM_GB32960_1_INTERVAL,
+    PARA_CFG_ITEM_GB32960_1_REGINTV, 
+    PARA_CFG_ITEM_GB32960_1_TIMEOUT, 
+    PARA_CFG_ITEM_GB32960_1_REGSEQ,  
+    PARA_CFG_ITEM_GB32960_ENABLE,    
+    PARA_CFG_ITEM_GB32960_0_ENABLE,  
+    PARA_CFG_ITEM_GB32960_1_ENABLE, 
+    PARA_CFG_ITEM_fuel_cell,		
+    PARA_CFG_ITEM_FT_HBINTV,		
+    PARA_CFG_ITEM_FTBIGDATA_AVER_AMB_TEMPER,		
+    PARA_CFG_ITEM_FTBIGDATA_AVER_AMB_TEMPER_TIME,	
+    PARA_CFG_ITEM_FTBIGDATA_AVER_AMB_INTV,    		 
+    PARA_CFG_ITEM_FTBIGDATA_TRIPINTV,  				 
+	PARA_CFG_ITEM_FTBIGDATA_TRIP_ENDTIME,			      
+    PARA_CFG_ITEM_FTBIGDATA_TRIP_AVER_AMB_INTV,		
+    PARA_CFG_ITEM_FTBIGDATA_CHARGE_ENDTIME,			     
+    PARA_CFG_ITEM_EVENT_REPOTR_ENABLE,				          
+    PARA_CFG_ITEM_FTBIGDATA_NO_REPOTR_DATA_TIME,	
+    PARA_CFG_ITEM_EVENT_LOCKKEY,                
+    PARA_CFG_ITEM_EVENT_LCKTIME,		                
+    PARA_CFG_ITEM_EVENT_LOCKTYPE,		
+    PARA_CFG_ITEM_EYUNLOCKGLAG,			                 
+    PARA_CFG_ITEM_RUNNINGTIME,			                  
+    PARA_CFG_ITEM_LOCKCARSTATU,			                 
+    PARA_CFG_ITEM_KEY,					                          
+    PARA_CFG_ITEM_LOCKID,				                       
+    PARA_CFG_ITEM_TRANS_CANMSG_FUNCCONTROL,	     
+    PARA_CFG_ITEM_BIGDATA_FUNCCONTROL,		          
+    PARA_CFG_ITEM_FAULTCODE_COLL_FUNCCONTROL,	
+    PARA_CFG_ITEM_FT_HTTP_POST_HASTBL,			          
+    PARA_CFG_ITEM_RAWCAN_HTTP_PACKSEQ_NO,			       
+    PARA_CFG_ITEM_RAWCAN_HTTP_SENDSEQ_NO,        
+    PARA_CFG_ITEM_RAWCAN_HTTP_EMMCSEQ_MIN_NO,    
+    PARA_CFG_ITEM_RAWCAN_HTTP_EMMCSEQ_MAX_NO,    
+    PARA_CFG_ITEM_ZD_DISSUM,                    
+    PARA_CFG_ITEM_ZD_DISCAP,                    
+    PARA_CFG_ITEM_ZD_TRIPTIME,                  
+    PARA_CFG_ITEM_ZD_IDLETIME,                  
+    PARA_CFG_ITEM_ZD_LASTDAY,                   
+    PARA_CFG_ITEM_ZD_LASTCHG_ENDTIME,           
+    PARA_CFG_ITEM_ZD_LASTCHG_ENDSOC,            
+    PARA_CFG_ITEM_ZD_LASTCHG_MILEAGE,           
+    PARA_CFG_ITEM_ZD_LASTCHG_LAT,               
+    PARA_CFG_ITEM_ZD_LASTCHG_LON,               
+    PARA_CFG_ITEM_ZD_REPORT_MODE,                
+    PARA_CFG_ITEM_ZD_REPORT_SETTIME,             
+    PARA_CFG_ITEM_ZD_REPORT_LASTTIME,           
+    PARA_CFG_ITEM_ZD_STARTMIL,                  
+    PARA_CFG_ITEM_ZD_ENDMIL,                    
+    PARA_CFG_ITEM_ZD_CRITICAL_CNT,              
+    PARA_CFG_ITEM_ODO_DATA_SAVE,                    
+    PARA_CFG_ITEM_FDA_FUNCCONTROL,              
+    PARA_CFG_ITEM_PKI_ENABLE,                      
+    PARA_CFG_ITEM_PKI_FOTON_PORT,               
+    PARA_CFG_ITEM_CERT_NET_PORT,                
+    PARA_CFG_ITEM_CERT_USED,                    
+    PARA_CFG_ITEM_ID_KEY_PLATFROM_RESPONSE,		 
+    PARA_CFG_ITEM_SPE_CFG_SWITCH,    			           
+    PARA_CFG_ITEM_CCS_FUNC_SWITCH,              
+    PARA_CFG_ITEM_FT_CANACQ_FUNC_SWITCH,        
+    PARA_CFG_ITEM_BATTERY_HEART,                
+	//TBD
+    PARA_GL20_PORT,					
+    PARA_GL20_SINGLE_PORT,			
+    PARA_GL20_DOUBLE_PORT,			
+    PARA_GL20_ACTIVE_FLAG,			
+    PARA_GL20_TMOUT,				
+    PARA_GL20_RECHARGE_VOLVAL,		
+    PARA_GL20_EXCAN_FILE_SIZE,		
+    PARA_GL20_ONLINE,				
+    PARA_NET_TYPE,					
+    PARA_GL20_LINK_TYPE,			
+    PARA_GB32960_PORT,				
+    PARA_GL20_CARLOCK_WAIT_RESP,	
+    PARA_GL20_CARLOCK_WAIT_TIMES,	
+    PARA_GL20_RPT_INTERVAL,			
+    PARA_GL20_DIGITALKEY_CONF,		
+    PARA_PKI_CERT_REQ,				
+    PARA_PKI_CERT_CANNST,			
+    PARA_PKI_P10_REQ,				
+    PARA_GL20_SET_CERTST,			
+    PARA_GL20_SELFDIAG_ST,			
+    PARA_GPS_MODULE_STATE,			
+    PARA_SIM_STATUS,				
+    PARA_GL10_ONLINE,				
+    PARA_G6_ONLINE,					
+    PARA_FACTORY_MODEL,				
+    PARA_NET_SMS_WAKEUP,			
+    PARA_BCALL_STATE,               
+    PARA_ECALL_STATE,               
+    PARA_ICALL_STATE,               
+    PARA_NET_APN1_ACT,				
+    PARA_NET_APN2_ACT,				
+    PARA_TBOX_TSP_LINK01_STATUS,	
+    PARA_GL20_LIFETIME_ST,			
+	//MCU INFO ,do not change index
+	PARA_TBOX_ON,					
+    PARA_TBOX_ACC,					
+    PARA_TBOX_OVER_VOLT,			
+    PARA_TBOX_LOW_VOLT,				
+    PARA_TBOX_PM_KL30,				
+    PARA_TBOX_5G_ANT_SLAVE,			
+    PARA_TBOX_BATT_STATE,			
+    PARA_TBOX_BTE_STATE,			
+    PARA_TBOX_MIMO_ANT1,			
+    PARA_TBOX_MIMO_ANT2,			
+    PARA_TBOX_CAN1_BUSOFF,			
+    PARA_TBOX_CAN2_BUSOFF,			
+    PARA_TBOX_CAN3_BUSOFF,			
+    PARA_TBOX_CAN1_BUSOFF_SLOW,		
+    PARA_TBOX_CAN2_BUSOFF_SLOW,		
+    PARA_TBOX_CAN3_BUSOFF_SLOW,		
+    PARA_TBOX_ECALL_BTN_EVENT,		
+    PARA_TBOX_ECALL_BTN_FAULT,		
+    PARA_TBOX_SPK_FAULT,			
+    PARA_TBOX_MIC_FAULT,			
+    PARA_TBOX_BLE_S1_FAULT,			
+    PARA_TBOX_BLE_S2_FAULT,			
+    PARA_TBOX_BLE_S3_FAULT,			
+    PARA_TBOX_MCU_SE_FAULT,			
+    PARA_SRS_PHY_EVENT,				
+    PARA_TBOX_MCU_WAKESRC,			
+    PARA_TBOX_MCU_CANNM,			
+    PARA_TBOX_KL30_VOLT,			
+    PARA_TBOX_MCU_BATT_VOL,			
+    PARA_TBOX_MCU_BATT_TEMP,		
+    PARA_TBOX_CAN1_ST,				
+    PARA_TBOX_CAN2_ST,				
+    PARA_TBOX_CAN3_ST,				
+    PARA_TBOX_BLE_M_RSSI,			
+    PARA_TBOX_BLE_S1_RSSI,			
+    PARA_TBOX_BLE_S2_RSSI,  		
+    PARA_GPS_ANT_STS,  				
+    PARA_TBOX_THEFT_ST,				
+    PARA_MCU_BLECONNECT,            
+	PARA_POWER_MODE,                
+    PARA_OTA_MODE,                  
+    PARA_DHU_ECALL_EVENT,           
+    PARA_DHU_BCALL_EVENT,           
+    PARA_DHU_ICALL_EVENT,           
+    PARA_ACU_CRASH_EVENT,           
+    PARA_PCC_LICENCE_REQ,           
+    PARA_DHU_XCALL_Dial_REQ,        
+    PARA_GL20_LOCATION_SERICES_ST,  
+	//MCU INFO end
+    PARA_EMMC_STS,					
+    PARA_GPS_MODULE_STATE,			
+    PARA_TBOX_USB,					
+    PARA_TBOX_ADB,					
+    PARA_WIFI_AP_CONNSTS,			
+    PARA_WIFI_STA_CONNSTS,			
+	PARA_NET_SINGAL_LEVEL,			
+    PARA_GL20_CERT_PLAT,			
+    PARA_GL20_INTECHARG_VOLVAL,		
+    /*******TSP SPEC  val*/
+	PARA_GL20_SOC,					
+    PARA_GL20_SOH,					
+    PARA_GL20_BATTERY_LEVEL,		
+    PARA_GL20_DTE_BATTERY,			
+    PARA_GL20_DTE_FUEL,				
+    PARA_GL20_FUEL_LEVEL,              
 };
 /*********************************************
 function:     param_set_by_id_u64
@@ -536,126 +664,89 @@ int param_register_client(void)
 
 int cfg_get_para(CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
 {
-    int ret = -1;
-    unsigned int dLen;
+    int ret = 0;
+    uint64_t value = 0;
+    if((data == NULL)||(len==NULL)||((*len)==0)){
+        return ret;
+    }
 
-    if(data && len)
+    if(id < PARAM_ITEM_ID_MAX)
     {
-        dLen = *len;
-        
-        switch(id)
+        if(id < PARA_CFG_ID_UINT_TYPE_START)
         {
-            case CFG_ITEM_FOTON_VIN:
+            ret = param_get_by_id_string(id, (char *)data, *len);
+            log_i(LOG_FOTON, "get_para id(char)=%d < %d,len=%d,data=%s",id,PARA_CFG_ID_UINT_TYPE_START,*len,(char*)data);
+        }
+        else
+        {
+            ret = param_get_by_id_u64(id, &value);
+            if(0 == ret)
             {
-                ret = param_get_by_id_string(PARA_CFG_GL20_VIN, (char *)data, dLen);
+                switch(*len)
+                {
+                    case 1:
+                        *(uint8_t*)(data) =  value;
+                        break;
+                    case 2:
+                        *(uint16_t*)(data) = value;
+                        break;
+                    case 4:
+                        *(uint32_t*)(data) =  value;
+                        break;
+                    case 8:
+                        *(uint64_t*)(data) =  value;
+                        break;
+                }
+                log_i(LOG_FOTON, "get_para id(uint)=%d >= %d,len=%d,value=%lld",id,PARA_CFG_ID_UINT_TYPE_START,*len,value);
             }
-            break;
-            
-            case EOL_CFG_ITEM_FT_TID:
-            {
-                strcat(data, "K86G006");
-                *len = 7;
-            }
-            break;
-
-            case EOL_CFG_ITEM_FT_SIM:
-            {
-                strcat(data, "1060000003156");
-                *len = 13;
-            }
-            break;
-
-            case EOL_CFG_ITEM_FT_DTN:
-            {
-                strcat(data, "A6878*L179400000038R013628");
-                *len = 26;
-            }
-            break;
-
-            case EOL_CFG_ITEM_FT_DEV_TYPE:
-            {
-                strcat(data, "A6878");
-                *len = 5;
-            }
-            break;
-
-            case EOL_CFG_ITEM_FT_DEV_SN:
-            {
-                strcat(data, "TEST_SN_RW156");
-                *len = 13;
-            }
-            break;
-
-            case EOL_CFG_ITEM_PART_NUM:
-            {
-                strcat(data, "L179400000038");
-                *len = 13;
-            }
-            break;
-
-            case EOL_CFG_ITEM_FT_TYPE:
-            {
-                *((char *)data) = 0;
-                *len = 1;
-            }
-            break;
-
-            case EOL_CFG_ITEM_FT_PORT:
-            {
-                *((char *)data) = 0;
-                *len = 1;
-            }
-            break;
-
-            case CFG_ITEM_GB32960_VIN:
-            case CFG_ITEM_GB32960_0_VIN:
-            case CFG_ITEM_GB32960_1_VIN:
-            {
-                memcpy((char *)data, "00000000000000000", 17);
-                *((char *)data + 17) = 0;
-                ret = 0;
-            }
-            break;
-
-            case CFG_ITEM_FOTON_URL:
-            {
-                memcpy((char *)data, "gate.itink.com.cn", 17);
-                *((char *)data + 17) = 0;
-                ret = 0;
-            }
-            break;
-
-            case CFG_ITEM_FOTON_PORT:
-            {
-                *(uint16_t *)data = 39091;
-                ret = 0;
-            }
-            break;
-
-            case CFG_ITEM_FTZK_HW_VERSION:
-            {
-                strcat(data, FTZK_HW_VERSION);
-                *len = 5;
-            }
-            break;
-
-            case CFG_ITEM_FTZK_SW_VERSION:
-            {
-                strcat(data, FTZK_SW_VERSION);
-                *len = 5;
-            }
-            break;
-            
-            default:
-            break;
         }
     }
-    
     return ret;
 }
 
-//TODO j_delete:
-int eol_cfg_register(CFG_PARA_ITEM_ID id, udef_on_changed onchanged)
+int cfg_set_para(CFG_PARA_ITEM_ID id, void *data, unsigned int len)
+{
+    int ret = 0;
+    uint64_t value = 0;
+    if(id < PARAM_ITEM_ID_MAX)
+    {
+        if(id < PARA_CFG_ID_UINT_TYPE_START)
+        {
+            if(param_set_by_id_string(id,data,1))
+            {
+                ret = -1;
+                ERROR("set para str error %d", id);
+            }
+        }
+        else
+        {
+            switch(len)
+            {
+                case 1: 
+                    value = *(uint8_t*)data;
+                    break;
+                case 2:
+                    value = *(uint16_t*)data;
+                    break;
+                case 4:
+                    value = *(uint32_t*)data;
+                    break;
+                case 8:
+                    value = *(uint64_t*)data;
+                    break;
+            }
+            if(param_set_by_id_u64(id,value,1))
+            {
+                ret = -1;
+                ERROR("set para uint error %d", id);
+            }
+        }
+    }
+    return ret;
+}
+
+
+int eol_cfg_register(EOL_CFG_PARA_ITEM_ID id, udef_on_changed onchanged)
 {
     return 0;
 }
@@ -663,39 +754,24 @@ int udef_cfg_init(INIT_PHASE phase)
 {
     return 0;
 }
-int cfg_set_eol_para(CFG_PARA_ITEM_ID id, void *data, unsigned int len)
+int cfg_set_eol_para(EOL_CFG_PARA_ITEM_ID id, void *data, unsigned int len)
 {
     return 0;
 }
-int cfg_set_clbt_para(CFG_PARA_ITEM_ID id, void *data, unsigned int len)
+int cfg_set_clbt_para(CLBT_CFG_PARA_ITEM_ID id, void *data, unsigned int len)
 {
     return 0;
 }
-int cfg_get_eol_para(CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
+int cfg_get_eol_para(EOL_CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
 {
     return cfg_get_para(id, data, len);
 }
-int cfg_get_clbt_para(CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
+int cfg_get_clbt_para(CLBT_CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
 {
     return 0;
 }
 
-int cfg_set_para(CFG_PARA_ITEM_ID id, void *data, unsigned int len)
-{
-    switch(id)
-    {
-        case CFG_ITEM_FOTON_VIN:
-        {
-            param_set_by_id_string(PARA_CFG_GL20_VIN, (char *)data, 1);
-        }
-        break;
 
-        default:
-        break;
-    }
-    
-    return 0;
-}
 
 static int shcmd_version(unsigned argc, const char **argv)
 {
