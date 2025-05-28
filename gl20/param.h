@@ -1,3 +1,5 @@
+
+#if 0
 #ifndef   __PARAM_H__
 #define   __PARAM_H__
 #include "commonapi/ModuleParamerClientImpl.h"
@@ -445,4 +447,7 @@ int param_get_by_id_u8(PARAM_ITEM_ID id, uint8_t *data);
 
 
 
+#endif
+#else
+#include "../mpu/param.h"
 #endif

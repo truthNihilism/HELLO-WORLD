@@ -48,7 +48,7 @@ int protocol_wait_msg(uint16_t mid, int pipe, TCOM_MSG_HEADER *msg, void *msgdat
     return res;
 }
 
-
+#if 0
 void protocol_dump(uint16_t logid, const char *title, const uint8_t *buf, int len, int dir)
 {
     #if 1
@@ -108,5 +108,6 @@ void protocol_dump(uint16_t logid, const char *title, const uint8_t *buf, int le
     
     #endif
 }
+#endif
 
 

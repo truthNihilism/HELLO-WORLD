@@ -1650,11 +1650,19 @@ int sock_open(int type, int sid, const char *url, uint16_t port)
         sock_cleanup(sock, url, port);   
         switch(sock->type)
         {
+            case SOCK_TYPE_SYNCTCP:
+            {
+                log_e(LOG_FOTON," non pki open");
+                goto non_pki_open;
+            }
+            break;
+            
             case SOCK_TYPE_TLS:
             case SOCK_TYPE_GMSSL_PEER:
             #ifdef FUNC_CAR_38
                 certStatus = ioTSecuSrv_certStatus();
             #endif
+            
                 log_e(LOG_FOTON,"Start Of Certification, certStatus:%x type:%d pki=%d",certStatus,sock->type,ft_pki_flag);
                 if(!ft_pki_flag){
                     break;
@@ -1692,7 +1700,8 @@ int sock_open(int type, int sid, const char *url, uint16_t port)
             default:
                 break;
         }
-     
+
+non_pki_open:
         pthread_attr_init(&ta);
         pthread_attr_setdetachstate(&ta, PTHREAD_CREATE_DETACHED);
 

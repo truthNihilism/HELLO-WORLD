@@ -108,7 +108,7 @@ typedef struct
 #define log_w(id, _fmt, ...) \
     do\
     {\
-        ERROR(_fmt, ##__VA_ARGS__); \
+        WARNN(_fmt, ##__VA_ARGS__); \
     } while (0)
 #else
 #define log_w(id, ...)\
@@ -134,7 +134,7 @@ typedef struct
 #define log_i(id, _fmt, ...) \
     do\
     {\
-        ERROR(_fmt, ##__VA_ARGS__); \
+        DEBUG(_fmt, ##__VA_ARGS__); \
     } while (0)
 #else
 #define log_i(id, ...)\
@@ -160,9 +160,7 @@ typedef struct
 #define log_o(id, _fmt, ...) \
     do\
     {\
-        ERROR(_fmt, ##__VA_ARGS__); \
-        printf(" %s:%04d ", __FUNCTION__, __LINE__);\
-        printf(_fmt, ##__VA_ARGS__); printf("\n");\
+        INFOR(_fmt, ##__VA_ARGS__); \
     } while (0)
 #else
 #define log_o(id, ...)\

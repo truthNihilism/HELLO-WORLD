@@ -1047,102 +1047,81 @@ static int ft_pack_regist(uint8_t *buf)
                 buf[len++] = FT_VIN;
                 memcpy(buf + len, ft_vin, 17);
                 len += 17;
+                log_o(LOG_FOTON, " vin \t= %s", ft_vin);
                 break;
             case FT_TID:
-			{
-				char data[8] = {0};				
-				unsigned int datalen = 7;	
-                
+            {
+                char data[8] = {0};
+                unsigned int datalen = 7;
+
                 cfg_get_eol_para(EOL_CFG_ITEM_FT_TID, data, &datalen);
-    		
+
                 buf[len++] = FT_TID;
                 memcpy(buf + len, data, 7);
                 len += 7;
+                log_o(LOG_FOTON, " tid \t= %s", data);
                 break;
             }
             case FT_SIM:
-			{
-				char data[32] = {0};
-				unsigned char sim[7] = {0};
-				
-				unsigned int datalen = 13;
-				cfg_get_eol_para(EOL_CFG_ITEM_FT_SIM, data, &datalen);
+            {
+                char data[32] = {0};
+                unsigned char sim[7] = {0};
 
-				sim_str_to_bcd(&sim[0],7, &data[0], strlen(data));
+                unsigned int datalen = 13;
+                cfg_get_eol_para(EOL_CFG_ITEM_FT_SIM, data, &datalen);
+
+                sim_str_to_bcd(&sim[0],7, &data[0], strlen(data));
 
                 buf[len++] = FT_SIM;
 
-				
+
                 memcpy(buf + len, sim, 7);
                 len +=  7;
+                log_o(LOG_FOTON, " sim \t= %s", data);
                 break;
             }
-			#if 0
-			{
-			    char telno[TBOX_TEL_LEN];
-				unsigned int datalen = 13;
-				unsigned char telbcd[7];
-				//at_get_telno((char *)telno);
-				cfg_get_eol_para(EOL_CFG_ITEM_FT_SIM, telno, &datalen);
-				
-				string2bcd(telno,13,telbcd,7);
-				log_e(LOG_FOTON, "telno =%s, telbcd=%s",telno,telbcd);
-				memcpy(buf + len, telbcd, 7);
-				len += 7;
-            	break;
-            }
-			
-            {
-				char data[12] = {0};
-				unsigned char sim[7] = {0};
-				
-				unsigned int datalen = 13;
-               
-                cfg_get_eol_para(EOL_CFG_ITEM_FT_SIM, data, &datalen);
-              
-				sim[0] = data[0] - 0x30;
-				str_to_bcd(&sim[1], &data[1], 12);
-
-                buf[len++] = FT_SIM;
-                memcpy(buf + len, sim, 7);
-                len += 7;
-                break;
-            }
-			#endif
             case FT_DTN:
-			{
-				char data[30] = {0};				
-				unsigned int datalen = 29;	
+            {
+                char data[30] = {0};
+                unsigned int datalen = 29;
                 
                 cfg_get_eol_para(EOL_CFG_ITEM_FT_DTN, data, &datalen);
                 
                 buf[len++] = FT_DTN;
                 memcpy(buf + len, data, 30);
                 len += 30;
+                log_o(LOG_FOTON, " dtn \t= %s", data);
                 break;
             }
             case FT_ST:
             {
-				/*Li guang change*/
-				ft_regist_parm_t status;
-				status.can1 =  (dev_diag_get_can_status(CAN_BUS1) == 1)? 1:0;
-   				status.can2 = (dev_diag_get_can_status(CAN_BUS2) == 1)? 1:0; 
-				status.location = (GPS_FIX == gps_get_fix_status())? 1:0; 
-    			status.wirecomm1 = (dev_diag_get_4G_status() == 1)? 1:0; 
-				status.conn_stat = 1;
-				status.tf_stat =0;
-				status.reserve1 =0;
-				status.reserve2 =0;
-				
+                ft_regist_parm_t status;
+
+                #if 0
+                status.can1 =  (dev_diag_get_can_status(CAN_BUS1) == 1)? 1:0;
+                status.can2 = (dev_diag_get_can_status(CAN_BUS2) == 1)? 1:0; 
+                status.location = (GPS_FIX == gps_get_fix_status())? 1:0; 
+                status.wirecomm1 = (dev_diag_get_4G_status() == 1)? 1:0; 
+                #else
+                status.can1 =  1;
+                status.can2 = 1; 
+                status.location = (GPS_FIX == gps_get_fix_status())? 1:0; 
+                status.wirecomm1 = 1; 
+                #endif
+                status.conn_stat = 1;
+                status.tf_stat =0;
+                status.reserve1 =0;
+                status.reserve2 =0;
+
                 buf[len++] = FT_ST;
-            	buf[len++] = status.parm>>8;
+                buf[len++] = status.parm>>8;
                 buf[len++] = status.parm;
-				log_i(LOG_FOTON, "status = %d",status.parm);
+                log_o(LOG_FOTON, " status \t= %d",status.parm);
                 break;
             }
             case FT_DEV_TYPE:
 			{
-				char data[11] = {0};				
+				char data[11] = {0};
 				unsigned int datalen = 10;
 
                 cfg_get_eol_para(EOL_CFG_ITEM_FT_DEV_TYPE, data, &datalen);    
@@ -1150,64 +1129,69 @@ static int ft_pack_regist(uint8_t *buf)
                 buf[len++] = FT_DEV_TYPE;
                 memcpy(buf + len, data, 6);
                 len += 6;
+                log_o(LOG_FOTON, " dev type = %s", data);
                 break;
             }
             case FT_DEV_SN:
 			{
-				char data[14] = {0};				
-				unsigned int datalen = 13;				
+				char data[14] = {0};
+				unsigned int datalen = 13;
 				cfg_get_eol_para(EOL_CFG_ITEM_FT_DEV_SN, data, &datalen);
 				
                 buf[len++] = FT_DEV_SN;
                 memcpy(buf + len, data, 13);
                 len += 13;
+                log_o(LOG_FOTON, " dev sn \t= %s", data);
                 break;
             }
             case FT_TYPE:
 			{
-				char type = 0;				
-				unsigned int datalen = sizeof(type);				
+				char type = 0;
+				unsigned int datalen = sizeof(type);
 				cfg_get_eol_para(EOL_CFG_ITEM_FT_TYPE, &type, &datalen);
 				
                 buf[len++] = FT_TYPE;
                 buf[len++] = type;
+                log_o(LOG_FOTON, " ft type \t= %d", ((int)type) & 0x0ff);
                 break;
             }
             case FT_FN:
 			{
-				char data[15] = {0};				
-				unsigned int datalen = 14;						
+				char data[15] = {0};
+				unsigned int datalen = 14;
 				cfg_get_eol_para(EOL_CFG_ITEM_PART_NUM, data, &datalen);
 
                 buf[len++] = FT_FN;
                 memcpy(buf + len, data, 13);
                 len += 13;
+                log_o(LOG_FOTON, " ft fn \t= %s", data);
                 break;
             }
             case FT_ICCID:
-            {	
-				unsigned char bcd[10] = {0};
-				#ifdef FUNC_CAR_38_AT
-				at_get_iccid(ft_iccid);
-                #endif
-				str_to_bcd(bcd, ft_iccid, 20);
-				
+            {
+                unsigned char bcd[10] = {0};
+                at_get_iccid(ft_iccid);
+                str_to_bcd(bcd, ft_iccid, 20);
+
                 buf[len++] = FT_ICCID;
                 memcpy(buf + len, bcd, 10);
                 len += 10;
+                log_o(LOG_FOTON, " iccid \t= %s", ft_iccid);
                 break;
             }
 			
             case FT_PORT:
 			{
-				char port = 0;				
-				unsigned int datalen = sizeof(port);				
+				char port = 0;
+				unsigned int datalen = sizeof(port);
 				cfg_get_eol_para(EOL_CFG_ITEM_FT_PORT, &port, &datalen);
 				
                 buf[len++] = FT_PORT;
-                buf[len++] = port;				
+                buf[len++] = port;
+                log_o(LOG_FOTON, " ft port \t= %d", ((int)port) & 0x0ff);
                 break;
             }
+            #if 0
             case GB1_TSP_STS:
             {
                 uint8_t enable = 0;
@@ -1318,7 +1302,8 @@ static int ft_pack_regist(uint8_t *buf)
                 buf[len++] = nevlink1_port;
                 break;
             }
-			
+            #endif
+
             default:break;
         }
     }
@@ -4409,7 +4394,7 @@ static int ft_do_checksock(ft_stat_t *state)
     log_i(LOG_FOTON, "start to connect cond=%d-%d-%d-%d-%d",!state->network,!ft_addr.port,!ft_addr.url[0],ft_allow_sleep,check_gmssl_sync_pare());
 //	?�can?�文???��?ft_allow_sleep?�等�?�?没有can?�文???��?，如??�起�??
 //	if (!state->network || !ft_addr.port || !ft_addr.url[0] || ((ft_allow_sleep&&ft_register)||!ft_do_register_flag))
-	if (!state->network || !ft_addr.port || !ft_addr.url[0] || ft_allow_sleep || check_gmssl_sync_pare())	
+    if (!state->network || !ft_addr.port || !ft_addr.url[0] || ft_allow_sleep || check_gmssl_sync_pare())
     {
         #ifdef FOTON_AUTO_REG
         if (0 == ft_register && sock_status(state->socket) == SOCK_STAT_OPENED)
@@ -4419,7 +4404,7 @@ static int ft_do_checksock(ft_stat_t *state)
         #endif
         return -1;
     }
-	
+
     if (sock_status(state->socket) == SOCK_STAT_CLOSED)
     {
         static uint64_t time = 0;
@@ -4643,7 +4628,7 @@ static int ft_do_regist(ft_stat_t *state)
             pthread_mutex_lock(&send_mutex);
 	        res = sock_send(state->socket, buf, len, NULL);
 	        protocol_dump(LOG_FOTON, "REGIST", buf, len, 1);
-
+            
 	        if (res < 0)
 	        {
 	            log_e(LOG_FOTON, "socket send error, reset protocol");
@@ -4687,7 +4672,7 @@ static int ft_do_reg_query(ft_stat_t *state)
         len = ft_pack_reg_query(buf);
         pthread_mutex_lock(&send_mutex);
         res = sock_send(state->socket, buf, len, NULL);
-        protocol_dump(LOG_FOTON, "FOTON", buf, len, 1);
+        protocol_dump(LOG_FOTON, "FOTON(reg query)", buf, len, 1);
         
         if (res < 0)
         {
@@ -4776,7 +4761,7 @@ static int ft_do_login(ft_stat_t *state)
         len = ft_pack_login(buf);
         pthread_mutex_lock(&send_mutex);
         res = sock_send(state->socket, buf, len, NULL);
-        protocol_dump(LOG_FOTON, "FOTON", buf, len, 1);
+        protocol_dump(LOG_FOTON, "FOTON(login)", buf, len, 1);
 
         if (res < 0)
         {
@@ -4837,7 +4822,7 @@ static int ft_sms_do_logout(ft_stat_t *state)
     len = ft_pack_logout(buf);
     pthread_mutex_lock(&send_mutex);
     res = sock_send(state->socket, buf, len, NULL);
-    protocol_dump(LOG_FOTON, "FOTON", buf, len, 1);
+    protocol_dump(LOG_FOTON, "FOTON(logout)", buf, len, 1);
 
     if (res < 0)
     {
@@ -7480,7 +7465,7 @@ static void *ft_main(void)
 
     memset(&state, 0, sizeof(ft_stat_t));
 
-    if ((state.socket = sock_create("FOTON", SOCK_TYPE_GMSSL_PEER)) < 0)//SOCK_TYPE_SYNCTCP SOCK_TYPE_GMSSL_PEER
+    if ((state.socket = sock_create("FOTON", SOCK_TYPE_SYNCTCP)) < 0)//SOCK_TYPE_SYNCTCP SOCK_TYPE_GMSSL_PEER
     {
         log_e(LOG_FOTON, "create socket failed, thread exit");
         return NULL;
@@ -8880,7 +8865,7 @@ int ft_init(INIT_PHASE phase)
             ret |= cfg_get_para(CFG_ITEM_FOTON_URL, ft_addr.url, &cfglen);
             cfglen = sizeof(ft_addr.port);
             ret |= cfg_get_para(CFG_ITEM_FOTON_PORT, &ft_addr.port, &cfglen);
-            log_i(LOG_FOTON, "get para port=%d",ft_addr.port);
+            log_i(LOG_FOTON, " get port=%d, url=%s",ft_addr.port, ft_addr.url);
             cfglen = sizeof(odo_back_value);
             ret |= cfg_get_para(CFG_ODO_DATA_SAVE, &odo_back_value,&cfglen);
             cfglen = sizeof(ft_vin);
@@ -8902,12 +8887,12 @@ int ft_init(INIT_PHASE phase)
             cfglen = sizeof(ft_timeout);
             ret |= cfg_get_para(CFG_ITEM_FOTON_TIMEOUT, &ft_timeout, &cfglen);
             cfglen = sizeof(ft_register);
-			#ifdef FOTON_AUTO_REG
-			ret |= cfg_get_eol_para(EOL_CFG_ITEM_FOTON_REGSTAT, &ft_register, &cfglen);
-			ft_register = 0;
-			#else
-			ret |= cfg_get_para(CFG_ITEM_FT_REGISTER, &ft_register, &cfglen);
-			#endif
+            #ifdef FOTON_AUTO_REG
+            ret |= cfg_get_eol_para(EOL_CFG_ITEM_FOTON_REGSTAT, &ft_register, &cfglen);
+            ft_register = 0;
+            #else
+            ret |= cfg_get_para(CFG_ITEM_FT_REGISTER, &ft_register, &cfglen);
+            #endif
 
 			#if TERMINAL_MANAGE
 			cfglen = 1;
@@ -9160,7 +9145,7 @@ int init_ft_init(void)
     nevlink1_init(INIT_PHASE_RESTORE);
     nevlink1_init(INIT_PHASE_OUTSIDE);
 
-    set_dbg_level(3);
+    set_dbg_level(2);
 
     {
         int ret;
