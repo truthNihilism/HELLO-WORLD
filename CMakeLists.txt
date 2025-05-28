@@ -75,20 +75,20 @@ include_directories(
   include/curl
   gl20/include
   gl20/ftp
-	mpu/include
+  mpu/include
   mpu/include/openssl
-	mpu/app/interface/gb32960
-	mpu/app/interface/support
+  mpu/app/interface/gb32960
+  mpu/app/interface/support
   mpu/app/interface/pki/ioTSecuSrv/include
   mpu/app/interface/foton
-	mpu/app/base/shell
-	mpu/app/base/tcom
-	mpu/mid/dev_rw
+  mpu/app/base/shell
+  mpu/app/base/tcom
+  mpu/mid/dev_rw
 )
 
 link_directories(
   ${COMMONAPI_LINK_DIR}
-#${LIB_LINK_DIR}
+  #${LIB_LINK_DIR}
 )
 
 AUX_SOURCE_DIRECTORY(core DIR_SRCS0)
@@ -155,9 +155,9 @@ target_compile_options(${PROJECT_NAME} PUBLIC
     -DFOTON_L5_MERGE
     -DFOTON_FIRMWARE_INTB
     -DFOTON_AEBS_DWARN
+    -DFOTON_AUTO_REG
 )
 
-#   -DFOTON_AUTO_REG
 #   -DFOTON_BIGDATA
 #   -DFOTON_AEBS_DWARN
 #   -DFOTON_DM1

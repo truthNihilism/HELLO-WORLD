@@ -57,7 +57,7 @@ call_back(int paramid, paramer_struct *arg1, long arg2)
 
 static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] = 
 {   /*path*/                                            /*default value*/
-   	PARA_VIN,
+    PARA_VIN,
     PARA_DBC_PATH,
     PARA_BARCODE,
     PARA_SN,
@@ -102,11 +102,11 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_CFG_ITEM_SPE_EVENT_SWITCH,             
     PARA_CFG_ITEM_FT_CANACQ_HTTP_SERVER,        
     PARA_CFG_ITEM_SPE_CFG_DYN_SERVER,           
-    PARA_CFG_ITEM_DYN_UPDATE_VERSION,       	
-    PARA_CFG_ITEM_DYN_UPDATE_TIME,          	
+    PARA_CFG_ITEM_DYN_UPDATE_VERSION,
+    PARA_CFG_ITEM_DYN_UPDATE_TIME,
     PARA_CFG_ITEM_REMOTE_COLD,
  
-    PARA_GL20_URL,				
+    PARA_GL20_URL,
     PARA_GL20_SINGLE_URL,
     PARA_GL20_DOUBLE_URL,
     PARA_GL20_USR,
@@ -120,7 +120,7 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_APN2,
     PARA_APN3,
     PARA_APN4,
-	PARA_GL20_CARLOCK_SEQID,
+    PARA_GL20_CARLOCK_SEQID,
     PARA_GL20_TBOXLOG_UPLOAD_PATH,
     PARA_WRT_SK,
     PARA_NET_APN1_IFACE, 
@@ -132,10 +132,11 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_SIM_MSISDN,
     PARA_NET_APN3_IFACE,
     PARA_NET_APN4_IFACE,
-	//------------------------------- //C_LONGLONG_UINT
+    //------------------------------- //C_LONGLONG_UINT
     PARA_DID_ENGINE_TYPE,
     PARA_EOL_CFG_ITEM_FT_PORT,
     PARA_EOL_CFG_ITEM_FOTON_REGSTAT,
+    PARA_SYNCTIME_STATUS,
     PARA_DID_VEHICLE_TYPE,
     PARA_EOL_CFG_ITEM_SN_NUM,
     PARA_CFG_ITEM_FOTON_PORT,
@@ -160,30 +161,30 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_CFG_ITEM_GB32960_ENABLE,    
     PARA_CFG_ITEM_GB32960_0_ENABLE,  
     PARA_CFG_ITEM_GB32960_1_ENABLE, 
-    PARA_CFG_ITEM_fuel_cell,		
-    PARA_CFG_ITEM_FT_HBINTV,		
-    PARA_CFG_ITEM_FTBIGDATA_AVER_AMB_TEMPER,		
-    PARA_CFG_ITEM_FTBIGDATA_AVER_AMB_TEMPER_TIME,	
-    PARA_CFG_ITEM_FTBIGDATA_AVER_AMB_INTV,    		 
-    PARA_CFG_ITEM_FTBIGDATA_TRIPINTV,  				 
-	PARA_CFG_ITEM_FTBIGDATA_TRIP_ENDTIME,			      
-    PARA_CFG_ITEM_FTBIGDATA_TRIP_AVER_AMB_INTV,		
-    PARA_CFG_ITEM_FTBIGDATA_CHARGE_ENDTIME,			     
-    PARA_CFG_ITEM_EVENT_REPOTR_ENABLE,				          
-    PARA_CFG_ITEM_FTBIGDATA_NO_REPOTR_DATA_TIME,	
+    PARA_CFG_ITEM_fuel_cell,
+    PARA_CFG_ITEM_FT_HBINTV,
+    PARA_CFG_ITEM_FTBIGDATA_AVER_AMB_TEMPER,
+    PARA_CFG_ITEM_FTBIGDATA_AVER_AMB_TEMPER_TIME,
+    PARA_CFG_ITEM_FTBIGDATA_AVER_AMB_INTV,
+    PARA_CFG_ITEM_FTBIGDATA_TRIPINTV,
+    PARA_CFG_ITEM_FTBIGDATA_TRIP_ENDTIME,
+    PARA_CFG_ITEM_FTBIGDATA_TRIP_AVER_AMB_INTV,
+    PARA_CFG_ITEM_FTBIGDATA_CHARGE_ENDTIME,
+    PARA_CFG_ITEM_EVENT_REPOTR_ENABLE,
+    PARA_CFG_ITEM_FTBIGDATA_NO_REPOTR_DATA_TIME,
     PARA_CFG_ITEM_EVENT_LOCKKEY,                
-    PARA_CFG_ITEM_EVENT_LCKTIME,		                
-    PARA_CFG_ITEM_EVENT_LOCKTYPE,		
-    PARA_CFG_ITEM_EYUNLOCKGLAG,			                 
-    PARA_CFG_ITEM_RUNNINGTIME,			                  
-    PARA_CFG_ITEM_LOCKCARSTATU,			                 
-    PARA_CFG_ITEM_KEY,					                          
-    PARA_CFG_ITEM_LOCKID,				                       
-    PARA_CFG_ITEM_TRANS_CANMSG_FUNCCONTROL,	     
-    PARA_CFG_ITEM_BIGDATA_FUNCCONTROL,		          
-    PARA_CFG_ITEM_FAULTCODE_COLL_FUNCCONTROL,	
-    PARA_CFG_ITEM_FT_HTTP_POST_HASTBL,			          
-    PARA_CFG_ITEM_RAWCAN_HTTP_PACKSEQ_NO,			       
+    PARA_CFG_ITEM_EVENT_LCKTIME,      
+    PARA_CFG_ITEM_EVENT_LOCKTYPE,
+    PARA_CFG_ITEM_EYUNLOCKGLAG,
+    PARA_CFG_ITEM_RUNNINGTIME,
+    PARA_CFG_ITEM_LOCKCARSTATU,
+    PARA_CFG_ITEM_KEY,
+    PARA_CFG_ITEM_LOCKID,
+    PARA_CFG_ITEM_TRANS_CANMSG_FUNCCONTROL,
+    PARA_CFG_ITEM_BIGDATA_FUNCCONTROL,
+    PARA_CFG_ITEM_FAULTCODE_COLL_FUNCCONTROL,
+    PARA_CFG_ITEM_FT_HTTP_POST_HASTBL,
+    PARA_CFG_ITEM_RAWCAN_HTTP_PACKSEQ_NO,
     PARA_CFG_ITEM_RAWCAN_HTTP_SENDSEQ_NO,        
     PARA_CFG_ITEM_RAWCAN_HTTP_EMMCSEQ_MIN_NO,    
     PARA_CFG_ITEM_RAWCAN_HTTP_EMMCSEQ_MAX_NO,    
@@ -213,7 +214,8 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_CFG_ITEM_SPE_CFG_SWITCH,    			           
     PARA_CFG_ITEM_CCS_FUNC_SWITCH,              
     PARA_CFG_ITEM_FT_CANACQ_FUNC_SWITCH,        
-    PARA_CFG_ITEM_BATTERY_HEART,                
+    PARA_CFG_ITEM_BATTERY_HEART,
+    
 	//TBD
     PARA_GL20_PORT,					
     PARA_GL20_SINGLE_PORT,			
@@ -675,7 +677,7 @@ int cfg_get_para(CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
         if(id < PARA_CFG_ID_UINT_TYPE_START)
         {
             ret = param_get_by_id_string(id, (char *)data, *len);
-            log_i(LOG_FOTON, "get_para id(char)=%d < %d,len=%d,data=%s",id,PARA_CFG_ID_UINT_TYPE_START,*len,(char*)data);
+            //log_i(LOG_FOTON, "get_para id(char)=%d < %d,len=%d,data=%s",id,PARA_CFG_ID_UINT_TYPE_START,*len,(char*)data);
         }
         else
         {
@@ -697,7 +699,7 @@ int cfg_get_para(CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
                         *(uint64_t*)(data) =  value;
                         break;
                 }
-                log_i(LOG_FOTON, "get_para id(uint)=%d >= %d,len=%d,value=%lld",id,PARA_CFG_ID_UINT_TYPE_START,*len,value);
+                //log_i(LOG_FOTON, "get_para id(uint)=%d >= %d,len=%d,value=%lld",id,PARA_CFG_ID_UINT_TYPE_START,*len,value);
             }
         }
     }
@@ -771,7 +773,38 @@ int cfg_get_clbt_para(CLBT_CFG_PARA_ITEM_ID id, void *data, unsigned int *len)
     return 0;
 }
 
+bool dev_is_time_syn(void)
+{
+    static uint64_t lastTime;
+    static uint8_t interval = 1;
+    paramer_struct tmp_para;
+    uint64_t syncState;
 
+    if(!lastTime || (time_ms64() > (lastTime + interval * 1000)))
+    {
+        int ret = moduleParamer_ParamerGet_call((uint8_t *)&paramer_info[PARA_CYC_ID_SYNCTIME_STATE], \
+                                                 sizeof(paramer_struct), (uint8_t *)&tmp_para);
+        if(ret)
+        {
+            ERROR(" get para(%s) fail(%d)",paramer_info[PARA_CYC_ID_SYNCTIME_STATE].path, ret);
+        }
+        else 
+        {
+            memcpy(&paramer_info[PARA_CYC_ID_SYNCTIME_STATE], &tmp_para, sizeof(paramer_struct));
+        }
+        
+        lastTime = time_ms64();
+    }
+    
+    param_get_by_id_u64(PARA_CYC_ID_SYNCTIME_STATE, (uint64_t *)&syncState);
+
+    if(syncState)
+    {
+        interval = 60;
+    }
+    
+    return (syncState ? true : false);
+}
 
 static int shcmd_version(unsigned argc, const char **argv)
 {

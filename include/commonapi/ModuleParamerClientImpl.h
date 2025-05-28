@@ -78,7 +78,7 @@ typedef struct {
 
 //TBD:
 #define  PARA_EOL_CFG_ITEM_FT_TID               {"tmp:/eol/FOTON_TerminalID="C_STRING,.val_s={""}}  
-#define  PARA_EOL_CFG_ITEM_FT_SIM               {"tmp:/eol/FOTON_SIM="C_STRING,.val_s={""}}
+#define  PARA_EOL_CFG_ITEM_FT_SIM               {"customer:sim/msisdn="C_STRING,.val_s={""}}
 #define  PARA_EOL_CFG_ITEM_FT_DTN               {"tmp:/eol/FOTON_DevicesTN="C_STRING,.val_s={""}}
 #define  PARA_EOL_CFG_ITEM_FT_PORT              {"tmp:/eol/FOTON_Port="C_LONGLONG_UINT, .val_u= 0}  //PARA_DID_TSP_IP_PORT_NUMBER
 #define  PARA_EOL_CFG_ITEM_FOTON_REGSTAT        {"tmp:/eol/FOTON_registation_status="C_LONGLONG_UINT, .val_u= 0}
@@ -181,6 +181,10 @@ typedef struct {
 #define  PARA_CFG_ITEM_GB32960_ENABLE           {"customer:gb32960/GB32960_SWITCH="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_GB32960_0_ENABLE         {"customer:gb32960/nevlink0_SWITCH="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_GB32960_1_ENABLE         {"customer:gb32960/nevlink1_SWITCH="C_LONGLONG_UINT, .val_u= 0}
+
+/* cycle */
+#define  PARA_SYNCTIME_STATUS                   {"cycle:synctiem/status="C_LONGLONG_UINT, .val_u=0}
+
 
 
 /*/usrdata/tbox_cfg/param/sys_paramer.json*/

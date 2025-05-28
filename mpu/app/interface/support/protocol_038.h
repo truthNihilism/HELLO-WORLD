@@ -34,6 +34,18 @@ typedef struct
 
 extern int protocol_wait_msg(uint16_t mid, int pipe, TCOM_MSG_HEADER *msg, void *msgdata,
                              int timeout);
+#if 0
 extern void protocol_dump(uint16_t logid, const char *title, const uint8_t *buf, int len, int dir);
+#else
+
+#define protocol_dump(logid, title, buf, len, dir) \
+do{\
+    if(dir == 1) \
+        IDUMP(title "\t  [c -> s] ", buf, len); \
+    else \
+        IDUMP(title "\t  [c <- s] ", buf, len); \
+}while(0);
+
+#endif
 
 #endif
