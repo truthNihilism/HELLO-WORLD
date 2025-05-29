@@ -4391,10 +4391,10 @@ static int ft_check_ioTsecuSrv(void)
 
 static int ft_do_checksock(ft_stat_t *state)
 {
-    log_i(LOG_FOTON, "start to connect cond=%d-%d-%d-%d-%d",!state->network,!ft_addr.port,!ft_addr.url[0],ft_allow_sleep,check_gmssl_sync_pare());
-//	?�can?�文???��?ft_allow_sleep?�等�?�?没有can?�文???��?，如??�起�??
-//	if (!state->network || !ft_addr.port || !ft_addr.url[0] || ((ft_allow_sleep&&ft_register)||!ft_do_register_flag))
-    if (!state->network || !ft_addr.port || !ft_addr.url[0] || ft_allow_sleep || check_gmssl_sync_pare())
+    int res = 0;
+    res = check_gmssl_sync_pare();
+    log_i(LOG_FOTON, "start to connect cond=%d-%d-%d-%d-%d",!state->network,!ft_addr.port,!ft_addr.url[0],ft_allow_sleep,res);
+    if (!state->network || !ft_addr.port || !ft_addr.url[0] || ft_allow_sleep || res)
     {
         #ifdef FOTON_AUTO_REG
         if (0 == ft_register && sock_status(state->socket) == SOCK_STAT_OPENED)
@@ -4402,7 +4402,9 @@ static int ft_do_checksock(ft_stat_t *state)
             goto sock_check;
         }
         #endif
+        #ifndef FOTON_EMC_CHECK
         return -1;
+        #endif
     }
 
     if (sock_status(state->socket) == SOCK_STAT_CLOSED)
