@@ -4268,7 +4268,22 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                 uint64_t cur_time;
                 uint8_t  oneSec = 0;
                 int i;
-
+            #ifdef FOTON_EMC_CHECK
+                static uint64_t s_time_back = 0;
+                static uint64_t s_time_10Hz = 0;
+                if(!L5_cancat){
+                    if(s_time_back != s_time){
+                        s_time_back = s_time;
+                        s_time_10Hz = 0;
+                    }
+                    if(++s_time_10Hz >= 10){
+                        s_time_10Hz = 0;
+						ft_is_allow_login = 1;
+						ft_allow_sleep = 0;
+						ft_data_periodic(ft_inf, ft_datintv, s_time);
+                    }
+                }
+            #endif
                 cur_time = *((uint64_t *)arg1);
                 if (0 == s_time)
                 {

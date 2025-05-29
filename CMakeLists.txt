@@ -167,6 +167,7 @@ target_compile_options(${PROJECT_NAME} PUBLIC
 #   -DFOTON_DRIVE_BEHAVIOR
 #   -DFOTON_UPG_MCUBTL
 #   -DFOTON_CCS
+#   -DFOTON_EMC_CHECK //commit [-DFOTON_AUTO_REG]
 
 if("${TARGET}" STREQUAL "AG571")
 target_link_libraries(${PROJECT_NAME} ql_sdk ql_sdk_cmpt)
