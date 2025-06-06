@@ -69,6 +69,9 @@ EX_DECLARE_SHCMD(ftstat);
 EX_DECLARE_SHCMD(versions);
 EX_DECLARE_SHCMD(ftptest);
 EX_DECLARE_SHCMD(dumpcfg);
+EX_DECLARE_SHCMD(dumppki);
+EX_DECLARE_SHCMD(socklist);
+EX_DECLARE_SHCMD(testcert);
 
 static int init_shcmd(void)
 {
@@ -86,6 +89,9 @@ static int init_shcmd(void)
     sh_regcmd((shcmd_t *)SHCMD_NODE(ftstat),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(versions),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(dumpcfg),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(dumppki),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(socklist),1);   
+    sh_regcmd((shcmd_t *)SHCMD_NODE(testcert),1);
     
     /* test */
     sh_regcmd((shcmd_t *)SHCMD_NODE(ftptest),1);
