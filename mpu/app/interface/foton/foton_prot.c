@@ -42,7 +42,6 @@
 #include "../fota/fota_prot.h"
 #endif
 #include "foton_lockcar.h"
-#include "../pki/pki.h"
 //mpu/app/base/dev/upg/fwupg.h
 #if FOTON_FIRMWARE_AMT
 #include "../../base/dev/upg/fwupg.h"
@@ -63,7 +62,6 @@
 #include "foton_ctrl.h"
 #include "lcctrl_api.h"
 #include "foton_ctrl.h"
-#include "../pki/pki.h"
 #include "foton_spe_event.h"
 #include "foton_dyn_event.h"
 #include "foton_canacq.h"
@@ -72,6 +70,7 @@
 #include "commonapi/ModuleUpgradeClientImpl.h"
 #include "xpc.h"
 #include "mcu.h"
+#include "../pki/pki.h"
 
 int sock_tmp;
 int ft_pki_flag = 0;    //0:none pki 1:use pki
@@ -4095,9 +4094,6 @@ static int check_gmssl_sync_pare(void)
         char sn[14];
     }ioTSecuSrv_para = {{0},{0}};
     static int lastIgStatus = 0;
-    char cms_url[256]={0};
-    char IMEI[16] = {0};
-    short cms_port = 0;
 
     if(!ft_pki_flag)
     {
@@ -4152,75 +4148,19 @@ static int check_gmssl_sync_pare(void)
 
     if (memcmp(ioTSecuSrv_para.vin,ft_vin,18))
     {
-        char dev_sn[14] = {0};
-        unsigned int cfglen = 13;   
-#ifdef FUNC_CAR_38
-        if (ioTSecuSrv_Is_start()) 
+        if(!ft_config_ioTSecuSrv())
         {
-            log_e(LOG_FOTON,"ioTSecuSrv_Is_start fail!!!");
-            return -1;
-        }
-#endif
-        cfg_get_eol_para(EOL_CFG_ITEM_FT_DEV_SN, dev_sn, &cfglen); 
-        if (strlen(dev_sn) != 13)
-        {
-            log_e ( LOG_FOTON, "check_gmssl c dev sn error");
-            return -2;
-        }
-
-        //PKI platform address
-        cfglen = 256;
-        if( cfg_get_para(CFG_ITEM_CERT_NET_ADDRESS, cms_url , &cfglen) )
-        {
-            log_e( LOG_FOTON , "check PKI address error" );
-            return -2;
-        }
-
-        //PKI platform port
-        cfglen = 2;
-        if( cfg_get_para(CFG_ITEM_CERT_NET_PORT, &cms_port , &cfglen) )
-        {
-            log_e( LOG_FOTON , "check PKI port error" );
-            return -2;
-        }
-
-        //IMEI
-        memset(IMEI, 0, sizeof(IMEI));
-        #ifdef FUNC_CAR_38_AT
-        at_get_imei((char *)IMEI);
-        #endif
-
-        #ifdef FUNC_CAR_38
-        if (0 == ioTSecuSrv_sync_para(dev_sn,ft_vin, DEV_UIN , IMEI , cms_url , cms_port , PRIVATE_PrePasswd))
-        {
-            if (ioTSecuSrv_certStatus())
-            {
-                if (0 == ioTSecuSrv_update_cert())
-                {
-                    log_e ( LOG_FOTON, "szitrus_did() OK");
                     memcpy(ioTSecuSrv_para.vin,ft_vin,18);
-                    return 0;
-                }
-                else
-                    return -3;
-            }
-            else
-            {
-                memcpy(ioTSecuSrv_para.vin,ft_vin,18);
-                log_e( LOG_FOTON, " return 0 ft_vin ");
-                return 0;
-            }
         }
         else
         {
-            return -3;
+            return -1;
         }
-        #endif
     }
     return 0;
 }
 
-//???????PKI???? ?????
+//配置PKI文件
 int ft_config_ioTSecuSrv(void)
 {  
     char dev_sn[14] = {0};
@@ -4229,34 +4169,32 @@ int ft_config_ioTSecuSrv(void)
     char cms_net_address[256];
     unsigned short cms_net_port = 0; 
 
-    //??uin???????,????????????????
-    //??imei??????????? 
-    //???????????????????
-    memset(dev_imei, 0, sizeof(dev_imei));
-    #ifdef FUNC_CAR_38_AT
-    at_get_imei(dev_imei);
-    #endif
+    //IMEI
+    cfglen = 13;
+    cfg_get_eol_para(EOL_CFG_ITEM_FT_SIM, dev_imei, &cfglen);
+
+    //SN
+    cfglen = 13;    
     cfg_get_eol_para(EOL_CFG_ITEM_FT_DEV_SN, dev_sn, &cfglen); 
     if (strlen(dev_sn) != 13)
     {
         return -2;
     }
-    log_e(LOG_FOTON," !!!!!!!!!!!!!!!!!!!!!get sn");
-    //????????
+    
+    //CMS URL
     cfglen = 256;
     cfg_get_para(CFG_ITEM_CERT_NET_ADDRESS, cms_net_address, &cfglen);
 //    memcpy(cms_net_address,"pkicmstest.foton.com.cn",sizeof("pkicmstest.foton.com.cn"));
 
-    //?????????
+    //CMS PORT
     cfglen = 2;
     cfg_get_para(CFG_ITEM_CERT_NET_PORT, &cms_net_port, &cfglen);
 //    cms_net_port = 4443;
 
-#ifdef FUNC_CAR_38
     if (0 == ioTSecuSrv_sync_para(dev_sn,ft_vin,DEV_UIN,dev_imei,cms_net_address,cms_net_port,PRIVATE_PrePasswd))
     {
         log_o(LOG_FOTON, "ioTSecuSrv sync para sueccss");
-        if (ioTSecuSrv_certStatus()) //??????? ???????????
+        if (ioTSecuSrv_certStatus())
         {
             if (0 == ioTSecuSrv_update_cert())
             {
@@ -4269,13 +4207,17 @@ int ft_config_ioTSecuSrv(void)
             }
             log_o(LOG_FOTON, "cert status %x",ioTSecuSrv_certStatus());
         }
+        else
+        {
+            return 0;
+        }
     }
     else
     {
-        return -1;
         log_e(LOG_FOTON, "ioTSecuSrv sync para fail");
+        return -1;    
     }
-#endif
+
     return 0;
 }
 
@@ -4285,25 +4227,30 @@ static int ft_check_ioTsecuSrv(void)
     static long long check_time = 0;
     int cur = 0;
     int ret = 0;
-#ifdef FUNC_CAR_38
     int certStatus;
     static int cert_cnt = 0;
-    cur = ioTSecuSrv_Is_start ();   //0:???????
-#endif
-    if (cur)//????????
+
+    if(!ft_pki_flag)
+    {
+        return 0;
+    }
+    cur = ioTSecuSrv_Is_start ();   
+
+    //检测PKI微服务是否正常运行
+    if (cur)
     {
         log_e(LOG_FOTON, "ioTSecuSrv Is close");
         sync_flag = 1;           
         return -1;  
     }
-    else if( sync_flag == 1 && cur == 0)  //?????????? ???????? 
+    else if( sync_flag == 1 && cur == 0) 
     {
-        sync_flag = 2;              //??????????
-        check_time = tm_get_time(); // ????? ??5s? ?????
+        sync_flag = 2;
+        check_time = tm_get_time();
         log_e(LOG_FOTON, "ioTSecuSrv Is running ...");
     }
 
-    //????:?PKI?????????????? 
+    //PKI微服务意外挂掉后 需要重新配置文件
     if( sync_flag == 2 )
     { 
         if( tm_get_time() - check_time >= 500 )
@@ -4341,7 +4288,6 @@ static int ft_check_ioTsecuSrv(void)
     }
 
     /*??PKI SDK????*/
- #ifdef FUNC_CAR_38   
     certStatus = ioTSecuSrv_certStatus();
     if (certStatus) //check cert file if ok  
     {
@@ -4375,8 +4321,8 @@ static int ft_check_ioTsecuSrv(void)
         log_e(LOG_SOCK, "wait totsecusrv updata cert , cert file error %x",certStatus);
         cert_cnt++;
         return -1;
-    }else
-#endif
+    }
+    else
     {
         unsigned char cert_flag = 1;
         cfg_set_para(CFG_ITEM_CERT_USED, &cert_flag, 1);
@@ -4393,18 +4339,19 @@ static int ft_do_checksock(ft_stat_t *state)
 {
     int res = 0;
     res = check_gmssl_sync_pare();
-    log_i(LOG_FOTON, "start to connect cond=%d-%d-%d-%d-%d",!state->network,!ft_addr.port,!ft_addr.url[0],ft_allow_sleep,res);
+    log_o(LOG_FOTON, "start to connect cond=%d-%d-%d-%d-%d",!state->network,!ft_addr.port,!ft_addr.url[0],ft_allow_sleep,res);
     if (!state->network || !ft_addr.port || !ft_addr.url[0] || ft_allow_sleep || res)
     {
         #ifdef FOTON_AUTO_REG
         if (0 == ft_register && sock_status(state->socket) == SOCK_STAT_OPENED)
         {
+            log_o(LOG_FOTON, "goto sock_check");
             goto sock_check;
         }
         #endif
-        #ifndef FOTON_EMC_CHECK
+        // #ifndef FOTON_EMC_CHECK
         return -1;
-        #endif
+        // #endif
     }
 
     if (sock_status(state->socket) == SOCK_STAT_CLOSED)
@@ -4416,7 +4363,7 @@ static int ft_do_checksock(ft_stat_t *state)
             (time == 0 || tm_get_time() - time > FT_SERVR_TIMEOUT))
         {
             time = tm_get_time();
-            log_i(LOG_FOTON, "start to connect with server");
+            log_o(LOG_FOTON, "start to connect with server");
 
             ft_ota_link_state = NM_OTA_LINK_FAULT;
             if(ft_check_ioTsecuSrv())
@@ -4437,6 +4384,11 @@ static int ft_do_checksock(ft_stat_t *state)
             }
             #endif
 
+            log_e(LOG_FOTON, "open NM_PRIVATE_NET socket ");
+            if (sock_open(NM_PRIVATE_NET, state->socket, ft_addr.url, ft_addr.port) != 0)
+            {
+                log_e(LOG_FOTON, "open NM_PUBLIC_NET socket failed, retry later");
+            }
         }
         else
         {
@@ -7454,6 +7406,7 @@ void ft_diag_on()
 static void *ft_main(void)
 {
     int tcomfd;
+    unsigned int cfglen = 0;  
 
     log_o(LOG_FOTON, "FOTON thread running");
 
@@ -7467,11 +7420,28 @@ static void *ft_main(void)
 
     memset(&state, 0, sizeof(ft_stat_t));
 
+    cfglen  = 1;
+    cfg_get_para(CFG_PKI_ENABLE,&ft_pki_flag,&cfglen);
+
+    if(ft_pki_flag)//使用PKI连平台
+    {
+        log_e(LOG_FOTON, "use pki connect !!!");
+        if ((state.socket = sock_create("FOTON", SOCK_TYPE_GMSSL_PEER)) < 0)
+        {
+            log_e(LOG_FOTON, "create socket failed, thread exit");
+            return NULL;
+        }
+    }
+    else//不使用PKI连平台
+    {
+        log_e(LOG_FOTON, "normal connect !!!");
     if ((state.socket = sock_create("FOTON", SOCK_TYPE_SYNCTCP)) < 0)//SOCK_TYPE_SYNCTCP SOCK_TYPE_GMSSL_PEER
     {
         log_e(LOG_FOTON, "create socket failed, thread exit");
         return NULL;
+        }
     }
+
     sock_tmp = state.socket;
 
 #if FOTON_FIRMWARE_AMT
@@ -8829,7 +8799,7 @@ int ft_init(INIT_PHASE phase)
             ft_timeout   = 5;
             ft_regdate   = 0;
             ft_regseq    = 0;
-            ft_allow_sleep     = 1;
+            ft_allow_sleep     = 0;
             ft_register  = 0;
             for(i=0;i<CAN_TASK_NUM;i++)
             {
@@ -9612,3 +9582,115 @@ int ft_get_logint_st()
     return state.login;
 }
 
+
+static int shcmd_dumppki(unsigned argc, const char **argv)
+{
+    uint8_t un_char = 0; 
+    unsigned short un_short = 0;
+    unsigned int cfglen = 0;  
+    char cms_net_address[256];
+    unsigned short cms_net_port = 0; 
+    int cert_use_flag = 0;
+
+    cfglen  = 1;
+    cfg_get_para(CFG_PKI_ENABLE,&un_char,&cfglen);
+
+    cfglen = 2;
+    cfg_get_para(CFG_ITEM_PKI_FOTON_PORT, &un_short, &cfglen);  
+
+    cfglen = 256;
+    cfg_get_para(CFG_ITEM_CERT_NET_ADDRESS, cms_net_address, &cfglen);
+
+    cfglen = 2;
+    cfg_get_para(CFG_ITEM_CERT_NET_PORT, &cms_net_port, &cfglen);
+
+    cfglen = 4;
+    cfg_get_para ( CFG_ITEM_CERT_USED, &cert_use_flag, &cfglen);
+
+    sh_print("pki enable    : %d\n", un_char);
+    sh_print("tsp port      : %d\n", un_short);
+    sh_print("cert ip       : %s\n", cms_net_address);
+    sh_print("cert port     : %d\n", cms_net_port);
+    sh_print("cert use flag : %d\n", cert_use_flag);
+
+	sh_leave(0);
+
+    return 0; 
+}
+DECLARE_SHCMD(dumppki, "get foton pki_info", "Usage: dumppki\n");
+
+static int shcmd_testcert(unsigned argc, const char **argv)
+{
+    uint8_t un_char = 0; 
+    unsigned short un_short = 0;
+    unsigned int cfglen = 0;  
+    char cms_net_address[256];
+    unsigned short cms_net_port = 0; 
+    int cert_use_flag = 0;
+    char c_32[32] = {0};
+
+    cfglen  = 1;
+    cfg_get_para(CFG_PKI_ENABLE,&un_char,&cfglen);
+
+    cfglen = 2;
+    cfg_get_para(CFG_ITEM_FOTON_PORT, &un_short, &cfglen);  
+
+    cfglen = 256;
+    cfg_get_para(CFG_ITEM_CERT_NET_ADDRESS, cms_net_address, &cfglen);
+
+    cfglen = 2;
+    cfg_get_para(CFG_ITEM_CERT_NET_PORT, &cms_net_port, &cfglen);
+
+    cfglen = 4;
+    cfg_get_para ( CFG_ITEM_CERT_USED, &cert_use_flag, &cfglen);
+
+    cfglen = 13;
+    cfg_get_eol_para(EOL_CFG_ITEM_FT_SIM, c_32, &cfglen);
+
+    sh_print("pki enable    : %d\n", un_char);
+    sh_print("tsp port      : %d\n", un_short);
+    sh_print("cert ip       : %s\n", cms_net_address);
+    sh_print("cert port     : %d\n", cms_net_port);
+    sh_print("cert use flag : %d\n", cert_use_flag);
+    sh_print("cert vin      : %s\n", DEV_VIN);
+    sh_print("cert sn       : %s\n", DEV_SN_TBOX_ID);
+    sh_print("cert sn       : %s\n", c_32);
+
+
+    if (ioTSecuSrv_Is_start()) 
+    {
+        sh_print("ioTSecuSrv_Is_start fail!!!");
+        return -1;
+    }
+
+    if (0 == ioTSecuSrv_sync_para(DEV_SN_TBOX_ID,DEV_VIN, DEV_UIN , DEV_IMEI , cms_net_address , cms_net_port , PRIVATE_PrePasswd))
+    {
+        if (ioTSecuSrv_certStatus())
+        {
+            sh_print(" certStatus :%X \r\n",ioTSecuSrv_certStatus());
+            if (0 == ioTSecuSrv_update_cert())
+            {
+                sh_print ("szitrus_did() OK\n"); 
+            }
+            else
+            {
+                sh_print ("szitrus_did() fail\n"); 
+            }    
+        }
+        else
+        {
+            sh_print(" cert OK \n");
+             
+        }
+    }
+    else
+    {
+         sh_print(" sync_para fail \n");
+    }
+    
+
+	sh_leave(0);
+
+    return 0; 
+}
+DECLARE_SHCMD(testcert, "get foton pki_info", "Usage: testcert\n");

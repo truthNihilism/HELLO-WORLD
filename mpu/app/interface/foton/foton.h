@@ -604,7 +604,7 @@ int ft_pack_head(int type, int dir, uint8_t *buf);
 extern int ft_self_check_wakesrc_report_det();
 extern int ft_dm1_cache_save_all(void);
 extern int ft_get_logint_st();
-
+int ft_config_ioTSecuSrv(void);
 extern gl20_prot_t *gl20_get_prot_ptr(void);
 
 #endif

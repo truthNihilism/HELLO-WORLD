@@ -3,9 +3,20 @@
 //mpu/app/interface/pki/pki.h
 //mpu/app/interface/foton/foton.h
 
-#define CERTS_PATH         "/usrdata/pki/"
+#define CERTS_PATH         "/usrdata/current/data/cert"
 /* 证书备案路径 */
-#define CERTS_BACKUPS_PATH "/usrdata/cert/"
+#define CERTS_BACKUPS_PATH "/mnt/sdcard/cert"
+
+/* 客户端的证书(需经CA签名)，微服务申请证书时设置的路径 */
+#define CLIENT_CERT_PATH		"/usrdata/current/data/cert/clientCert.crt"
+/*客户端的私钥(建议加密存储)，微服务申请证书时设置的路径*/
+#define CLIENT_CER_KEY_PATH		"/usrdata/current/data/cert/clientCert.key"
+/*CA 的证书*/
+#define CA_CERT_PATH			"/usrdata/current/data/cert/CA.crt"
+/*客户端的证书(需经CA签名)，微服务申请证书时设置的路径增加—_enc后的路径名称*/
+#define CLIENT_CER_ENC_PATH		"/usrdata/current/data/cert/clientCert_enc.crt"
+/*客户端的私钥(建议加密存储)，微服务申请证书时设置的路径—_enc后的路径名称*/
+#define CLIENT_CERKEY_ENC_PATH	"/usrdata/current/data/cert/clientCert_enc.key"
 
 #if FOTON_FIRMWARE_AMT
 #include "../foton//foton.h"
@@ -32,32 +43,25 @@
 //30 min
 #define CompareTime (30*60*1000)
 
-#elif FOTON_FIRMWARE_INTB
-
-/* 客户端的证书(需经CA签名)，微服务申请证书时设置的路径 */
-#define CLIENT_CERT_PATH		"/mnt/clientCert.crt"
-/*客户端的私钥(建议加密存储)，微服务申请证书时设置的路径*/
-#define CLIENT_CER_KEY_PATH		"/mnt/clientCert.key"
-/*CA 的证�*/
-#define CA_CERT_PATH			"/mnt/CA.crt"
-/*客户端的证书(需经CA签名)，微服务申请证书时设置的路径增加—_enc后的路径名称*/
-#define CLIENT_CER_ENC_PATH		"/mnt/clientCert_enc.crt"
-/*客户端的私钥(建议加密存储)，微服务申请证书时设置的路径—_enc后的路径名称*/
-#define CLIENT_CERKEY_ENC_PATH	"/mnt/clientCert_enc.key"
-
 #endif
+
 
 /*用于解密PKCS12 或者私钥的口令密码 */
 #define PRIVATE_PrePasswd 	"1234567890!@#"
 
 
 /* DEVICE parameter   only test */
-#define DEV_SN_TBOX_ID		"TEST_SN_RW301"
-#define DEV_VIN				"TTTT0T0T0TT030301"
+#define DEV_SN_TBOX_ID		"TEST_SN_RW157"
+#define DEV_VIN				"TTTT0T0T0TT030157"
 #define DEV_UIN				"UINVG3071HTEST000001"
-#define DEV_IMEI			"868922058134301"
+#define DEV_IMEI			"869939060068656"
+#define CLIENT_CERT_PATH_TEST		"/mnt/sdcard/clientCert.crt"
+#define CLIENT_CER_KEY_PATH_TEST	"/mnt/sdcard/clientCert.key"
+#define CA_CERT_PATH_TEST			"/mnt/sdcard/CA.crt"
+#define CLIENT_CER_ENC_PATH_TEST	"/mnt/sdcard/clientCert_enc.crt"
+#define CLIENT_CERKEY_ENC_PATH_TEST	"/mnt/sdcard/clientCert_enc.key"
 
-#define ioTSecuSrv_TYPE		"SM-EC20-INTB"
+#define ioTSecuSrv_TYPE		"L5_T106_6o2wls"
 
 /* 证书有效期检测周�?*/
 #define cert_set_check_period(cyc)	(cyc.cycleDay=7,cyc.cycleHour=9,cyc.cycleMin=0)

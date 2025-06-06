@@ -102,7 +102,7 @@ int ioTSecuSrv_sync_para(char *tbox_id, char *vin, char *uin, char *imei,
 	/* 设置设备信息 */
 	dev.sn = tbox_id;
 	dev.vin = vin;
-	dev.uin = uin;
+	//dev.uin = uin;
 	dev.imei = imei;
 	
 	/* 申请证书地址 */

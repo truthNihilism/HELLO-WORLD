@@ -84,6 +84,7 @@ include_directories(
   mpu/app/base/shell
   mpu/app/base/tcom
   mpu/mid/dev_rw
+  mpu/app/interface/pki
 )
 
 link_directories(
@@ -123,7 +124,7 @@ AUX_SOURCE_DIRECTORY(mpu/mid/dev_rw            DIR_SRCS10)
 AUX_SOURCE_DIRECTORY(mpu/mid/timer             DIR_SRCS11)
 AUX_SOURCE_DIRECTORY(mpu/mid/file              DIR_SRCS12)
 #AUX_SOURCE_DIRECTORY(mpu/mid/ringbuffer        DIR_SRCS13)
-#AUX_SOURCE_DIRECTORY(mpu/app/interface/pki     DIR_SRCS14)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/pki     DIR_SRCS14)
 
 
 SET(SRC
@@ -179,7 +180,7 @@ else()
 endif()
 target_link_libraries(${PROJECT_NAME} CommonAPI)
 target_link_libraries(${PROJECT_NAME} inlog inshell)
-target_link_libraries(${PROJECT_NAME} crypto ssl curl inst_mqtt resolv)
+target_link_libraries(${PROJECT_NAME} curl inst_mqtt resolv)
 target_link_libraries(${PROJECT_NAME} ModuleCanTpClientIf)
 target_link_libraries(${PROJECT_NAME} ModuleParamerClientIf)
 target_link_libraries(${PROJECT_NAME} ModuleModemNetDialClientIf)
@@ -191,6 +192,7 @@ target_link_libraries(${PROJECT_NAME} ModulePMClientIf)
 target_link_libraries(${PROJECT_NAME} ModuleIDPSServiceIf)
 
 #target_link_libraries(${PROJECT_NAME} gmssl gmcrypto ioTSecuSrv nts_se_sdk espi)
+target_link_libraries(${PROJECT_NAME} gmssl gmcrypto ioTSecuSrv)
 target_link_libraries(${PROJECT_NAME} pthread rt z dl m)
 
 # dump include dirs

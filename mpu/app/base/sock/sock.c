@@ -128,7 +128,7 @@ int sock_status(int sid)
 }
 
 /**
-    Liu Binkui Ìí¼Ó£¬ÓÃÀ´»ñÈ¡socketÁ¬½ÓÊ§°Ü´ÎÊý
+    Liu Binkui ï¿½ï¿½ï¿½Ó£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¡socketï¿½ï¿½ï¿½ï¿½Ê§ï¿½Ü´ï¿½ï¿½ï¿½
 */
 int sock_reconnect_times(int sid)
 {
@@ -143,7 +143,7 @@ int sock_reconnect_times(int sid)
 }
 
 /**
-    Liu Binkui Ìí¼Ó£¬ÓÃÀ´Çå³ýsocketÁ¬½ÓÊ§°Ü´ÎÊý
+    Liu Binkui ï¿½ï¿½ï¿½Ó£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½socketï¿½ï¿½ï¿½ï¿½Ê§ï¿½Ü´ï¿½ï¿½ï¿½
 */
 int sock_reconnect_times_clear(int sid)
 {
@@ -549,7 +549,7 @@ int dns_resolve(const char *url, uint32_t *addr, NET_TYPE type)
 static int pass_cb(char* buf,int size,int rwflag,void* u)
 {
     size_t len = 0;
-#ifdef FUNC_CAR_38
+
 	if(!u || strlen((char*)u) <=0)
 		return 0;
 
@@ -569,7 +569,7 @@ static int pass_cb(char* buf,int size,int rwflag,void* u)
 	len = plen;
 	 memcpy(buf, pass, len);
 	 ioTSecuSrv_free(pass);
-#endif
+
 	 return len;
 }
 
@@ -615,7 +615,6 @@ err:
 
 int tls_ctx_init(tls_t *tls)
 {
- #ifdef FUNC_CAR_38
 	SSL_CTX*        ctx;
 	EVP_PKEY*       key;
 	EC_KEY*         e_eckey;
@@ -625,45 +624,42 @@ int tls_ctx_init(tls_t *tls)
 	const SSL_METHOD    *meth;
 	int ret;
 
-	/*åˆå?‹å??/*/
+	/*åˆå§‹åŒ–*/
     #if 1
     OpenSSL_add_all_algorithms();
     ERR_load_ERR_strings();
     ERR_load_crypto_strings();
-    
-	/*Prepare for printing debugging information*/
+	/*ä¸ºæ‰“å°è°ƒè¯•ä¿¡æ¯ä½œå‡†å¤‡*/
 	//SSL_load_error_strings();   
     #else
-      /*åˆå?‹å??/*/
+      /*åˆï¿½?ï¿½ï¿½??/*/
     OpenSSL_add_ssl_algorithms(); 
     /*Prepare for printing debugging information*/
     SSL_load_error_strings();  
     #endif
 
-	/*What protocol to use (SSLv2/SSLv3/TLSv1) is specified here*/
-
+	/*é‡‡ç”¨ä»€ä¹ˆåè®®(SSLv2/SSLv3/TLSv1)åœ¨æ­¤æŒ‡å®š*/
 	meth = GMTLS_client_method();
     
-	/*Apply for SSL session environment*/
 	ctx = SSL_CTX_new (meth);                       
 	if (ctx == NULL)
     {
         log_e(LOG_SOCK, "ssl ctx is null");
         return -1;
     }
-        
-	/*éªŒè¯ä¸Žå¦,æ˜?å¦è?éªŒè¯å?¹æ??/*/
+	/*éªŒè¯ä¸Žå¦,ï¿½?å¦ï¿½?ï¿½éªŒè¯ï¿½?ï¿½ï¿½??/*/
 	SSL_CTX_set_verify(ctx,SSL_VERIFY_PEER,NULL);   
-	/*è‹¥éªŒè¯å?¹æ??åˆ™æ”¾ç½®CAè¯ä¹¦*/
+	/*è‹¥éªŒè¯å¯¹æ–¹,åˆ™æ”¾ç½®CAè¯ä¹¦*/
 	SSL_CTX_load_verify_locations(ctx,tls->rca,NULL); 
 
-	/*Load your own certificate file*/
+	/*åŠ è½½è‡ªå·±çš„è¯ä¹¦*/  
 	if (SSL_CTX_use_certificate_file(ctx, tls->crt, SSL_FILETYPE_PEM) <= 0) 
 	{
 		SSL_CTX_free(ctx);
 		ERR_print_errors_fp(stderr);
 		return(-2);
 	}
+    //ç§é’¥åŠ å¯†å­˜å‚¨
 	ret = readSM2PrivateKey(&eckey,tls->key,PRIVATE_PrePasswd);
 	if(ret){
         printf("readSM2PrivateKey--fail\n");
@@ -773,7 +769,6 @@ int tls_ctx_init(tls_t *tls)
 	EVP_PKEY_free(key);
 
 	tls->ctx = ctx;
-#endif    
   	return 0;
 }
 
@@ -794,7 +789,6 @@ int sock_tls_open(sock_t *sock)
 int tls_show_peer_info(SSL *ssl)
 {
     int ret = 0;
-#ifdef FUNC_CAR_38
     X509 *server_cert;
     char *str;
 
@@ -838,7 +832,7 @@ int tls_show_peer_info(SSL *ssl)
 
 done:
     X509_free(server_cert);
-#endif
+
     return ret;
 }
 
@@ -890,6 +884,7 @@ int sock_tls_conn(tls_t *tls, int fd)
         }
         else
         {
+            log_e(LOG_SOCK, "connect SSL success.");
             break;
         }
     }
@@ -1045,7 +1040,7 @@ int sock_tls_set_path(sock_t *sock, const char *ca_file,
     if (!file_exists(ca_file) || !file_exists(cert_file) 
         || !file_exists(key_file))
     {
-        log_e(LOG_SOCK, "tls cert file missing");
+        log_e(LOG_SOCK, "tls cert file missing ");
         return -1;
     }
 
@@ -1096,7 +1091,7 @@ static void *sock_open_proc(sock_t *sock)
     struct addrinfo *aires = NULL, *airp = NULL;
     char portname[6];
 
-    log_i(LOG_SOCK, "socket(%s) is starting to resolve url: \"%s\"", sock->name, sock->url);
+    log_o(LOG_SOCK, "socket(%s) is starting to resolve url: \"%s\"", sock->name, sock->url);
 
     memset(&hints, 0, sizeof(struct addrinfo));
     hints.ai_family = AF_INET;
@@ -1114,7 +1109,7 @@ static void *sock_open_proc(sock_t *sock)
 
     airp = aires;
     addr.s_addr = ((struct sockaddr_in *)(airp->ai_addr))->sin_addr.s_addr;
-    log_i(LOG_SOCK, "socket(%s) url resolved: %s", sock->name, inet_ntoa(addr));
+    log_o(LOG_SOCK, "socket(%s) url resolved: %s", sock->name, inet_ntoa(addr));
     log_o(LOG_SOCK, "socket(%s) is starting to connect with: \"%s\":%u", sock->name, sock->url,sock->port);
 
 
@@ -1123,14 +1118,14 @@ static void *sock_open_proc(sock_t *sock)
         log_e(LOG_SOCK, "socket(%s) create socket fail: %s", sock->name, strerror(errno));
         return sock_finish(sock, -1, SOCK_STAT_CLOSED,aires);
     }
-    if(ft_pki_flag){
-        res = nm_set_net(sockfd, sock->apn_type);
-        if( res != 0 )
-        {
-            log_e(LOG_SOCK, "res = %d,nm_set_net failed!!!", res);
-            return sock_finish(sock, sockfd, SOCK_STAT_CLOSED,aires);
-        }
-    }
+    // if(ft_pki_flag){
+    //     res = nm_set_net(sockfd, sock->apn_type);
+    //     if( res != 0 )
+    //     {
+    //         log_e(LOG_SOCK, "res = %d,nm_set_net failed!!!", res);
+    //         return sock_finish(sock, sockfd, SOCK_STAT_CLOSED,aires);
+    //     }
+    // }
 
 #ifndef SOCK_BLOCKING
     fcntl(sockfd, F_SETFL, fcntl(sockfd, F_GETFL, 0) | O_NONBLOCK);
@@ -1659,9 +1654,7 @@ int sock_open(int type, int sid, const char *url, uint16_t port)
             
             case SOCK_TYPE_TLS:
             case SOCK_TYPE_GMSSL_PEER:
-            #ifdef FUNC_CAR_38
                 certStatus = ioTSecuSrv_certStatus();
-            #endif
             
                 log_e(LOG_FOTON,"Start Of Certification, certStatus:%x type:%d pki=%d",certStatus,sock->type,ft_pki_flag);
                 if(!ft_pki_flag){
@@ -1674,7 +1667,7 @@ int sock_open(int type, int sid, const char *url, uint16_t port)
                 }
                 if (0 == sock_tls_set_path(sock, CA_CERT_PATH, CLIENT_CERT_PATH, CLIENT_CER_KEY_PATH,CLIENT_CER_ENC_PATH,CLIENT_CERKEY_ENC_PATH, 0, 0, 0))
                 {
-                    log_i(LOG_SOCK, "set tsl path ok");
+                    log_o(LOG_SOCK, "set tsl path ok");
                     if (sock_tls_open(sock) < 0)
                     {
                         log_e(LOG_SOCK, "socket(%s) ssl open fail", sock->name);
@@ -2003,3 +1996,61 @@ int can_sock_check(int sid)
 
     return error;
 }
+
+
+static int shcmd_socklist(unsigned argc, const char **argv)
+{
+    int i;
+    sock_t *sock;
+    static const char *strtype[] =
+    {
+        "invalid",
+        "tcp",
+        "udp",
+        "sync-tcp",
+        "gmssl_peer",
+        "gmssl_one",
+        "tls"
+        "none"
+    };
+
+    sh_print(" socket list\r\n");
+
+    for (i = 0, sock = sock_tbl; i < SOCK_MAX_SOCKET; i++, sock++)
+    {
+        sock_lock(sock);
+        sh_print("  %02d, %s", i, sock_strstat(sock->stat));
+
+        if (sock->stat != SOCK_STAT_UNUSED)
+        {
+            uint32_t percent;
+            uint64_t time = tm_get_time();
+
+            sh_print(", %s, %s", sock->name, strtype[sock->type]);
+
+            if (sock->stat != SOCK_STAT_CLOSED)
+            {
+                sh_print(", %s : %u", sock->url, sock->port);
+            }
+
+            if (sock->server != sock)
+            {
+                if (sock->stat == SOCK_STAT_OPENED)
+                {
+                    sock->linktime += time - sock->chcktime;
+                    sock->chcktime  = time;
+                }
+
+                percent = (sock->linktime * 10000 + time / 2) / time;
+                sh_print(", %llu/%llu, %u.%u%%", sock->linktime, time, percent / 100, percent % 100);
+            }
+        }
+
+        sock_unlock(sock);
+        sh_print("\r\n");
+    }
+	sh_leave(0);
+
+    return 0; 
+}
+DECLARE_SHCMD(socklist, "get sock info", "Usage: socklist\n");
