@@ -1,8 +1,9 @@
 #ifndef __UDS_CLIENT_H__
 #define __UDS_CLIENT_H__
-#ifdef FUNC_CAR_38
+
+#ifdef FUNC_CAR_38_POWERON
 #include "uds_define.h"
-#endif
+
 /**********************Data Type Declaration Start*******************************/
 typedef void (*UDS_CLIENT_APPCALLBACKHANDLE)(uint8_t a_u8ErrorCode, uint16_t a_u16DataLen, uint8_t * a_pu8Data);
 /**********************Data Type Declaration End********************************/
@@ -29,5 +30,8 @@ void UDS_Client_GetResponse(UDS_T * a_ptUDSClientInfo,
 void UDS_Client_SendTesterPresent(void);
 uint32_t uds_data_request(UDS_T *uds, UDS_TL_ID msg_id, uint32_t can_id, uint8_t *pdu_data,
                           uint16_t pdu_dlc);
-#endif
+#endif //endof of FUNC_CAR_38_POWERON
+
+
+#endif //end of file
 

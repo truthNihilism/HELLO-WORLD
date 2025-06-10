@@ -71,6 +71,8 @@
 #include "xpc.h"
 #include "mcu.h"
 #include "../pki/pki.h"
+#include "commonapi/ModuleUDSClientClientImpl.h"
+#include "diag_comm.h"
 
 int sock_tmp;
 int ft_pki_flag = 0;    //0:none pki 1:use pki
@@ -4339,9 +4341,9 @@ static int ft_do_checksock(ft_stat_t *state)
 {
     int res = 0;
     res = check_gmssl_sync_pare();
-    log_o(LOG_FOTON, "start to connect cond=%d-%d-%d-%d-%d",!state->network,!ft_addr.port,!ft_addr.url[0],ft_allow_sleep,res);
     if (!state->network || !ft_addr.port || !ft_addr.url[0] || ft_allow_sleep || res)
     {
+        log_i(LOG_FOTON, "start to connect cond=%d-%d-%d-%d-%d",!state->network,!ft_addr.port,!ft_addr.url[0],ft_allow_sleep,res);
         #ifdef FOTON_AUTO_REG
         if (0 == ft_register && sock_status(state->socket) == SOCK_STAT_OPENED)
         {
@@ -4349,9 +4351,9 @@ static int ft_do_checksock(ft_stat_t *state)
             goto sock_check;
         }
         #endif
-        // #ifndef FOTON_EMC_CHECK
+        #ifndef FOTON_EMC_CHECK
         return -1;
-        // #endif
+        #endif
     }
 
     if (sock_status(state->socket) == SOCK_STAT_CLOSED)
@@ -8291,21 +8293,6 @@ int  ft_shell_22_2ecu(int argc, const char **argv)
 	
 	return 0;
 }
-unsigned remote_sev_22_time = 0;
-int  ft_22_set_time(int argc, const char **argv)
-{ 
-	 // unsigned char status;
-	   
-	   if (argc != 1)
-	   {
-		   shellprintf(" usage: ftsetreg <xxx>\r\n");
-		   return -1;
-	   }
-	
-	  remote_sev_22_time  = atoi(argv[0]);
-	  printf("remote_sev_22_time = %u\r\n",remote_sev_22_time);
-   return 0;
-}
 
 extern void test_remotediag_22_test_0109(unsigned char type,unsigned char ecu_id,unsigned char did_number,unsigned char diag_time);
 extern void test_remotediag_22_test_0109_2(unsigned char ecu_number,unsigned char did_number);
@@ -9088,7 +9075,15 @@ int init_ft_init(void)
     ret |= modulePM_register_client("ModulePM_register_L5");
 
     ret |= modulePM_Pm_state_subscribe(modulePM_Pm_state_subscribe_cb_func);
-    
+
+#ifdef FOTON_POWERON_DIAG
+    ret |= ModuleUDSClient_register_client("ModuleUDSClient_REMOTE_DAIG");
+    ret |= moduleUDSClient_Response_subscribe(moduleUDSClient_Response);
+    poweron_diag_init(INIT_PHASE_INSIDE);
+    poweron_diag_init(INIT_PHASE_RESTORE);
+    poweron_diag_init(INIT_PHASE_OUTSIDE);
+#endif
+
     tcom_init(INIT_PHASE_INSIDE);
     tcom_init(INIT_PHASE_RESTORE);
     tcom_init(INIT_PHASE_OUTSIDE);
@@ -9138,6 +9133,10 @@ int init_ft_init(void)
     
     tcom_run();
     ft_run();
+#ifdef FOTON_POWERON_DIAG 
+    poweron_diag_run();
+#endif
+
 #if 0
     gb_run();
     nevlink0_run();

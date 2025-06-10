@@ -3,6 +3,8 @@
 #include "poweron_diag.h"
 #include "log.h"
 #include "uds.h"
+#include "ModuleUDSClientClientImpl.h"
+#include "diag_comm.h"
 
 extern int remoteDiag_uds_request(int bc, int sid,int sub, uint8_t *data, int len, int timeout);
 extern int remoteDiag_uds_open(unsigned char port, unsigned int rid, unsigned int pid ,unsigned char FillValue);
@@ -11,7 +13,7 @@ extern void remoteDiag_uds_close(void);
 extern int remoteDiag_uds_result(uint8_t *buf, int siz);
 
 bluetooth_st bluetooth_table[BT_KEY_DIAG_NUM];
-unsigned char bt_diag_st = 0;
+unsigned char bt_diag_st = PON_BT_DIAG_ST_DEFAULT;
 
 unsigned char get_bt_diag_st()
 {
@@ -46,39 +48,31 @@ int tsp_bluetooth_init()
 //用于获取蓝牙诊断信息的函数,该函数根据给定的诊断标识符（DID）从蓝牙诊断表中提取相应的诊断数据，并将结果存储在提供的缓冲区中
 int tsp_get_data_bluetooth(unsigned char*buff,unsigned int did)
 {
-#if 1
-    unsigned char length = 1;   //len size 1
-    buff[0] = 0;                //len : default value
-    //TODO
-    return length;
-#else
+    int i = did - BT_KEY_HWDEVICESN;
+    unsigned char length = 0;
     if(buff == NULL)
     {
         log_e(LOG_POWERON_DIAG,"Input Buff Error");
         return -1;
     }
-
     if(did < BT_KEY_HWDEVICESN || did >= BT_KEY_DID_MAX)
     {
         log_e(LOG_POWERON_DIAG,"invalid did 0x%04x",did);
         return -1;
     }
-
-    int i = did - 0x4001;
-    unsigned char length = 0;
-    const unsigned char len_table[BT_KEY_DIAG_NUM] ={0, 0, 0, 0, 0, 0}; //constant length
-
-    length = bluetooth_table[i].diag_length?(bluetooth_table[i].diag_length):len_table[i];
+    length = bluetooth_table[i].diag_length;
     buff[0] = length;
     if(buff[0])
     {
+    #ifdef FOTON_POWERON_DIAG
+        memcpy(buff+1 , &bluetooth_table[i].diag_data[3] , length); //3:[62 40 01]
+    #else
     	memcpy(buff+1 , bluetooth_table[i].diag_data , length);
+    #endif
     }
-    length+=1;
-
-    log_i(LOG_POWERON_DIAG , "did 0x%04x length %d" ,did,length);
+    log_o(LOG_POWERON_DIAG , "doip bt did:0x%04x length:%d" ,did,length);
+    length += 1;
     return length;
-#endif
 }
 
 //诊断蓝牙密钥信息的函数,函数通过发送诊断请求并处理响应来获取特定的蓝牙信息
@@ -169,7 +163,8 @@ int diagnose_bluetooth_did(unsigned char *buff,unsigned char type,int size ,int 
 //检查蓝牙诊断结果，并根据诊断结果进行相应的处理
 int tsp_check_bluetooth_data()
 {
-    unsigned short did = 0x4000,i = 0;
+#ifdef FUNC_CAR_38_POWERON
+    unsigned short did = BT_KEY_HWDEVICESN,i = 0;
     int length = 0;
 
     for( i = 0; i < BT_KEY_DIAG_NUM ; i++)
@@ -199,7 +194,6 @@ int tsp_check_bluetooth_data()
     else
     {
         log_i(LOG_POWERON_DIAG,"Diag BT 0x%x seq %u",did,i);
-        
         //1请求 UDS 资源
         if (uds_cli_rsrc_req(UDS_CLI_REQ_RMTDIAG))//req uds limit
         {
@@ -243,6 +237,59 @@ int tsp_check_bluetooth_data()
 
         log_i(LOG_POWERON_DIAG,"diagnose bluetooth data length %d",bluetooth_table[i].diag_length);
     }
+#else
+    int ret = 0;
+    ret = diag_doip_request_open_client("net3","VDCU");
+    if(ret == 0)
+    {
+        unsigned char cnt = 0;                      //try again
+        unsigned char index = 0;                    //BT_KEY_HWDEVICESN
+        unsigned char data[3]={0x22,0x40,0x01};
+        unsigned char * rxbuf = NULL;
+        uint32_t rxlen = DIAG_BT_DATA_LEN;
+        for(index = 0; index < BT_KEY_DIAG_NUM; index++)
+        {
+            for(cnt = 0; cnt < DIAG_BT_COUNTE_MAX; cnt ++)
+            {
+                if(bluetooth_table[index].diag_result == 0)
+                {
+                    if(index == (BT_KEY_SDK - BT_KEY_HWDEVICESN))
+                    {
+                        bluetooth_table[index].diag_result = 1;
+                        continue;
+                    }
+                    data[2] = 1 + index;                //BT_KEY_HWDEVICESN
+                    rxbuf = bluetooth_table[index].diag_data;
+                    rxbuf[0] = 0;                       //clear at first
+                    bluetooth_table[index].diag_length = 0;
+                    ret = diag_doip_send_recv(UDS_DIAG_MODE_PHY, "net3","VDCU", 0x0027, data, sizeof(data),rxbuf, &rxlen,1000);
+                    if((ret == 0) && (rxbuf[0] == 0x62) && (((rxbuf[1]<<8)|rxbuf[2])==(BT_KEY_HWDEVICESN + index)))
+                    {   //ack ok
+                        bluetooth_table[index].diag_result = 1;
+                        bluetooth_table[index].diag_length = rxlen - 3; //3:[62 40 01]
+                        log_o(LOG_POWERON_DIAG,"doip bt ok ret:%d len=%d Data=%02X %02X %02X %02X\n",ret,rxlen,rxbuf[0],rxbuf[1],rxbuf[2],rxbuf[3]);
+                    }
+                    else
+                    {   //ack error
+                        bluetooth_table[index].used++;
+                        if(bluetooth_table[index].used >= DIAG_BT_COUNTE_MAX)
+                        {
+                            bluetooth_table[index].diag_result = 1;
+                            log_o(LOG_POWERON_DIAG,"doip bt err ret:%d len=%d Data=%02X %02X %02X",ret,rxlen,rxbuf[0],rxbuf[1],rxbuf[2]);
+                        }
+                    }
+                }
+            }
+        }
+        diag_doip_request_close_client("net3","VDCU");
+        set_bt_diag_st(PON_BT_DIAG_ST_FINISH);
+    }
+    else
+    {
+        log_o(LOG_POWERON_DIAG,"diagnose bt open err=%d",ret);
+    }
+    
+#endif
     return 0;
 }
 

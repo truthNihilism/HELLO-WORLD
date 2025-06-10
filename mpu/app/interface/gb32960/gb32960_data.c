@@ -2254,7 +2254,7 @@ static void gb_zk_data_periodic(gb_info_t *gbinf, int intv,uint8_t* buf,uint32_t
 
     if(foton_dynainfo_determined() <= 0)
     {
-        log_e(LOG_GB32960, " skip (due to foton_dynainfo not determined)");
+        log_i(LOG_GB32960, " skip (due to foton_dynainfo not determined)");
         return;
     }
     
@@ -2342,7 +2342,7 @@ __attribute__((unused)) static void gb_data_periodic(gb_info_t *gbinf, int intv,
 
     if(foton_dynainfo_determined() <= 0)
     {
-        log_e(LOG_GB32960, " skip (due to foton_dynainfo not determined)");
+        log_i(LOG_GB32960, " skip (due to foton_dynainfo not determined)");
         return;
     }
     

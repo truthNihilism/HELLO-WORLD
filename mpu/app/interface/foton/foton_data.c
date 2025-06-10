@@ -4361,7 +4361,7 @@ static void ft_data_periodic(ft_info_t *ftinf, int intv, uint32_t uptime)
 #ifdef FUNC_CAR_38
     if(foton_dynainfo_determined() <= 0)
     {
-        log_e(LOG_FOTON, " skip (due to foton_dynainfo not determined)");
+        log_i(LOG_FOTON, " skip (due to foton_dynainfo not determined)");
         return;
     }
 #endif 

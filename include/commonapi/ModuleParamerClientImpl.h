@@ -181,6 +181,8 @@ typedef struct {
 #define  PARA_CFG_ITEM_GB32960_ENABLE           {"customer:gb32960/GB32960_SWITCH="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_GB32960_0_ENABLE         {"customer:gb32960/nevlink0_SWITCH="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_GB32960_1_ENABLE         {"customer:gb32960/nevlink1_SWITCH="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_DiagActivePort                    {"tmp:tbox/DiagActivePort="C_LONGLONG_UINT, .val_u=0}
+#define  PARA_Veh_PowerMode                     {"tmp:tbox/Veh_PowerMode="C_LONGLONG_UINT,  .val_u=0} 
 
 /* cycle */
 #define  PARA_SYNCTIME_STATUS                   {"cycle:synctiem/status="C_LONGLONG_UINT, .val_u=0}

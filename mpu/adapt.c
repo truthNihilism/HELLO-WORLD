@@ -218,42 +218,14 @@ void pwdg_feed(unsigned short mid)
 #endif
 }
 
-int tsp_get_data_bluetooth(unsigned char*buff,unsigned int did)
-{
-#if 1
-    unsigned char buf_len = 0;   //len size
-    buff[0] = buf_len;
-    //TODO
-    return(1+buf_len);
+#ifdef FOTON_POWERON_DIAG
+void uds_hold_client(int en){}
+int uds_clr_client(void){return 0;}
+void dev_diag_dtc_current_status(unsigned char* buf){}
 #else
-    if(buff == NULL)
-    {
-        log_e(LOG_POWERON_DIAG,"Input Buff Error");
-        return -1;
-    }
-
-    if(did < BT_KEY_HWDEVICESN || did >= BT_KEY_DID_MAX)
-    {
-        log_e(LOG_POWERON_DIAG,"invalid did 0x%04x",did);
-        return -1;
-    }
-
-    int i = did - 0x4001;
-    unsigned char length = 0;
-    const unsigned char len_table[BT_KEY_DIAG_NUM] ={0, 0, 0, 0, 0, 0}; //constant length
-
-    length = bluetooth_table[i].diag_length?(bluetooth_table[i].diag_length):len_table[i];
-    buff[0] = length;
-    if(buff[0])
-    {
-    	memcpy(buff+1 , bluetooth_table[i].diag_data , length);
-    }
-    length+=1;
-
-    log_i(LOG_POWERON_DIAG , "did 0x%04x length %d" ,did,length);
-    return length;
+int tsp_get_data_bluetooth(unsigned char*buff,unsigned int did){return 1;}
 #endif
-}
+
 //-----------------------------------------------can
 static int64_t rtc_get_second(void)
 {

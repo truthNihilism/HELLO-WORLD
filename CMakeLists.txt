@@ -81,6 +81,7 @@ include_directories(
   mpu/app/interface/support
   mpu/app/interface/pki/ioTSecuSrv/include
   mpu/app/interface/foton
+  mpu/app/interface/rmtdiag
   mpu/app/base/shell
   mpu/app/base/tcom
   mpu/mid/dev_rw
@@ -92,39 +93,24 @@ link_directories(
   #${LIB_LINK_DIR}
 )
 
-AUX_SOURCE_DIRECTORY(core DIR_SRCS0)
-AUX_SOURCE_DIRECTORY(core/memcheck DIR_SRCS19)
-
-
-AUX_SOURCE_DIRECTORY(mpu/ DIR_SRCS1)
-AUX_SOURCE_DIRECTORY(mpu/app/interface/foton DIR_SRCS2)
-#list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_aebs_dwarn.c)
-#list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_bigdata.c)
-#list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_can_sample.c)
-#list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_dm1.c)
-#list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_emergencyunlock.c)
-#list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_extend.c)
-#list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_lockcar.c)
-#list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_queue.c)
-#list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_remotediag.c)
-#list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_signals.c)
-#list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_sms.c)
-#list(REMOVE_ITEM DIR_SRCS2 mpu/app/interface/foton/foton_ctrl.c)
-
-
-AUX_SOURCE_DIRECTORY(mpu/app/interface/gb32960 DIR_SRCS3)
-AUX_SOURCE_DIRECTORY(mpu/app/interface/support DIR_SRCS4)
-AUX_SOURCE_DIRECTORY(mpu/app/base/shell        DIR_SRCS5)
-AUX_SOURCE_DIRECTORY(mpu/app/base/tcom         DIR_SRCS6)
-AUX_SOURCE_DIRECTORY(mpu/app/base/sock         DIR_SRCS7)
-
-AUX_SOURCE_DIRECTORY(mpu/mid/timer             DIR_SRCS8)
-AUX_SOURCE_DIRECTORY(mpu/mid/rds               DIR_SRCS9)
-AUX_SOURCE_DIRECTORY(mpu/mid/dev_rw            DIR_SRCS10)
-AUX_SOURCE_DIRECTORY(mpu/mid/timer             DIR_SRCS11)
-AUX_SOURCE_DIRECTORY(mpu/mid/file              DIR_SRCS12)
-#AUX_SOURCE_DIRECTORY(mpu/mid/ringbuffer        DIR_SRCS13)
-AUX_SOURCE_DIRECTORY(mpu/app/interface/pki     DIR_SRCS14)
+AUX_SOURCE_DIRECTORY(core                             DIR_SRCS0)
+AUX_SOURCE_DIRECTORY(core/memcheck                    DIR_SRCS1)
+AUX_SOURCE_DIRECTORY(mpu/                             DIR_SRCS2)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/foton          DIR_SRCS3)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/gb32960        DIR_SRCS4)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/support        DIR_SRCS5)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/rmtdiag        DIR_SRCS6)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/poweron_diag   DIR_SRCS7)
+AUX_SOURCE_DIRECTORY(mpu/app/base/shell               DIR_SRCS8)
+AUX_SOURCE_DIRECTORY(mpu/app/base/tcom                DIR_SRCS9)
+AUX_SOURCE_DIRECTORY(mpu/app/base/sock                DIR_SRCS10)
+AUX_SOURCE_DIRECTORY(mpu/mid/timer                    DIR_SRCS11)
+AUX_SOURCE_DIRECTORY(mpu/mid/rds                      DIR_SRCS12)
+AUX_SOURCE_DIRECTORY(mpu/mid/dev_rw                   DIR_SRCS13)
+AUX_SOURCE_DIRECTORY(mpu/mid/timer                    DIR_SRCS14)
+AUX_SOURCE_DIRECTORY(mpu/mid/file                     DIR_SRCS15)
+#AUX_SOURCE_DIRECTORY(mpu/mid/ringbuffer              DIR_SRCS16)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/pki            DIR_SRCS17)
 
 
 SET(SRC
@@ -146,8 +132,6 @@ ${DIR_SRCS14}
 ${DIR_SRCS15}
 ${DIR_SRCS16}
 ${DIR_SRCS17}
-${DIR_SRCS18}
-${DIR_SRCS19}
 )
 
 ADD_EXECUTABLE(${PROJECT_NAME}  ${SRC})
@@ -157,6 +141,7 @@ target_compile_options(${PROJECT_NAME} PUBLIC
     -DFOTON_FIRMWARE_INTB
     -DFOTON_AEBS_DWARN
     -DFOTON_AUTO_REG
+    -DFOTON_POWERON_DIAG
 )
 
 #   -DFOTON_BIGDATA

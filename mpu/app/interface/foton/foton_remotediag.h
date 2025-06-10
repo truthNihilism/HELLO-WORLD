@@ -200,13 +200,11 @@ typedef struct
 	SEV22_RSP_DATA sev22_data[REMOTEDIAG_22SERV_DID_MAX];
 }__attribute__((packed)) FOTON_ECU_SEV22_RSP;
 
-#if 1
 typedef struct
 {
    FOTON_ECU_SEV22_RSP foton_ecu_sev22_rsp_2[MAX_ECU_NUMBER];
 }__attribute__((packed)) FOTON_ECU_SEV22_RSP_22;
-FOTON_ECU_SEV22_RSP_22 foton_sev22_ds[REMOTEDIAG_DURATION_MAX_CNT];
-#endif
+
 
 #define REMOTEDIAG_PACK_PATH "mnt/sdcard/foton/remotediag_file"
 
@@ -259,10 +257,10 @@ typedef struct
 } foton_remotediag_rpt_t;
 #endif
 
-#ifdef FUNC_CAR_38 
+#ifdef FUNC_CAR_38_POWERON 
+uint32_t uds_data_request(UDS_T *uds, UDS_TL_ID id, uint32_t u32_ai, uint8_t *pu8_data,uint16_t pdu_dlc);
+#else
 int ft_remotediag_uds_hanle(void);
-uint32_t uds_data_request(UDS_T *uds, UDS_TL_ID id, uint32_t u32_ai, uint8_t *pu8_data,
-                          uint16_t pdu_dlc);
 void ft_remotediag_handle_main();
 int ft_hand_remotediag_request(uint8_t *data,int len);
 int ft_remotediag_tsp_msg_do_send(unsigned char* data , unsigned int length);
