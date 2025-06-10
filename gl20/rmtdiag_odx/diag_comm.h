@@ -19,5 +19,5 @@ int remote_diag_odx_request_set_client(char *ecu_name);
 int remote_diag_odx_request_closing(char *ecu_name);
 int remote_diag_odx_client_req(int netid,char *name,char *net_name,unsigned char *data,unsigned int size ,
                                     unsigned char *res_buf,unsigned int *rsize);
-
+void rmtdiag_save_diag_param(void);
 #endif

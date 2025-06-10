@@ -1,5 +1,4 @@
 #include "ModuleUDSClientClientImpl.h"
-#include "UDSClient_Diag.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -13,6 +12,8 @@
 static pthread_mutex_t  gl20_diag  = PTHREAD_MUTEX_INITIALIZER;
 #define GL20_DIAG_LOCK()          pthread_mutex_lock(&gl20_diag)
 #define GL20_DIAG_UNLOCK()        pthread_mutex_unlock(&gl20_diag)
+
+#define DIAG_CLIENT_RES_TIMEOUT    150
 
 UDSClient_request_t Response;
 static sem_t gl20_sem_diag;
@@ -30,7 +31,9 @@ void moduleUDSClient_Response(const uint8_t *res, uint32_t *res_len)
     }
 
     if(Response.hdr.data_size){
+        #if !REQ_DATA_SIZE
         Response.data =calloc(1,Response.hdr.data_size);
+        #endif
         memcpy(Response.data,res+sizeof(UDSClient_request_hdr_t),Response.hdr.data_size);
         WDUMP("Respone_data",Response.data,Response.hdr.data_size);
         
@@ -157,7 +160,18 @@ int diag_comm(UDSClient_request_hdr_t req_header,
         if((req_header.type == UDSCLIENT_REQ_DATA) && (strncmp(req_header.ecu_name,UDS_NODE_NAME_TBOX,strlen(UDS_NODE_NAME_TBOX)) != 0))
         {
             clock_gettime(CLOCK_REALTIME, &time);
-            while((Response.hdr.res == -5) || (Response.hdr.res == 1))/*0x78或者初始值*/
+            if(Response.hdr.res == 1)
+            {
+                time.tv_sec  += DIAG_CLIENT_RES_TIMEOUT/1000;
+                time.tv_nsec += (DIAG_CLIENT_RES_TIMEOUT % 1000) * 1000000;
+                ret = sem_timedwait(&gl20_sem_diag, &time);
+                if (ret != 0) 
+                {
+                    ERROR("client time out %u ms",DIAG_CLIENT_RES_TIMEOUT);
+                    return -1;
+                }
+            } 
+            while((Response.hdr.res == -5))/*0x78或者初始值*/
             {
                 time.tv_sec += 5;
                 ret = sem_timedwait(&gl20_sem_diag, &time);

@@ -60,3 +60,23 @@ uint8_t get_diag_condition_judge()
         return 0;
     }
 }
+
+void rmtdiag_save_diag_param(void)
+{   
+    static uint64_t CGW_DiagActivePort = 0;
+    param_get_by_id_u64( PARA_CFG_DiagActivePort,&CGW_DiagActivePort);
+    if(CGW_DiagActivePort != get_diag_online_state())
+    {
+        CGW_DiagActivePort = get_diag_online_state();
+        param_set_by_id_u64(PARA_CFG_DiagActivePort, CGW_DiagActivePort, 1);
+    }
+    
+    static uint64_t Veh_PowerMode = 0;
+    param_get_by_id_u64(PARA_CFG_Veh_PowerMode, &Veh_PowerMode);
+    if (Veh_PowerMode != gl20_data_get_powermode())
+    {
+        Veh_PowerMode = gl20_data_get_powermode();
+        param_set_by_id_u64(PARA_CFG_Veh_PowerMode, Veh_PowerMode, 1);
+    }
+
+}

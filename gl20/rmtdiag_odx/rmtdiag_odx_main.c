@@ -29,7 +29,6 @@
 //#include "global.h"
 #include "pb_decode.h"
 #include "diag_comm.h"
-#include "UDSClient_Diag.h"
 #include <string.h>
 #include "pthread.h"
 #include "diag_priority.h"
@@ -375,7 +374,7 @@ static void task_REM_DIAG_ODX(void)
         remote_diag_get_ecu_info(gl20);
         /* check PM event */
         gl20 = gl20_get_gl20();
-
+        rmtdiag_save_diag_param();
         switch (gl20->remdiag_msg.DiagOdx_state) {
             /* 远程诊断状态为空闲， delay 500ms */
             case DiagOdx_idle:
@@ -508,7 +507,7 @@ shcmd_odxtest(unsigned argc, const char **argv)
             IDUMP("REP data",updu_res_data,updu_res_size);
         }
         remote_diag_odx_request_closing(ecu_info[i].diag_netname);
-        usleep(100);
+        usleep(10000);
 
     }
 

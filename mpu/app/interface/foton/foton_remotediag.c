@@ -14,20 +14,9 @@
 #include "poweron_ecu_diag.h"
 #include "foton_api.h"
 #include "dev.h"
+#include "log_038.h"
 
-#ifdef FUNC_CAR_38
 
-
-#define UDS_REMOATEDIAG_RESPONSE_22     0x62
-
-/*****************uds*************/
-static pthread_mutex_t uds_mutex = PTHREAD_MUTEX_INITIALIZER; 
-static pthread_cond_t  uds_cond1 = PTHREAD_COND_INITIALIZER; 
-static pthread_cond_t  uds_cond2 = PTHREAD_COND_INITIALIZER;  
-static int     uds_size, uds_code;
-static int uds_state;
-#define FOTA_UDS_TIMEOUT    3
-static const unsigned char nrc_table[11]={0x00,0x01,0x02,0x03,0x04,0x12,0x13,0x22,0x31,0x33,0x7F}; // 否定响应码
 enum
 {
     UDS_STATE_IDLE,    
@@ -36,14 +25,28 @@ enum
     UDS_STATE_WAIT_SERV,
 };
 
-static UDS_T *uds_client;
+#define UDS_REMOATEDIAG_RESPONSE_22     0x62
+#define FOTA_UDS_TIMEOUT    3
+
+
+#ifdef FUNC_CAR_38_POWERON
+static pthread_mutex_t uds_mutex = PTHREAD_MUTEX_INITIALIZER; 
+static pthread_cond_t  uds_cond1 = PTHREAD_COND_INITIALIZER; 
+static pthread_cond_t  uds_cond2 = PTHREAD_COND_INITIALIZER;  
 static int uds_srv_id;
 static int uds_sub_fun;
 static int uds_req_id;
 static UDS_T *uds_client;
+#endif
 
+static const unsigned char nrc_table[11]={0x00,0x01,0x02,0x03,0x04,0x12,0x13,0x22,0x31,0x33,0x7F}; // 否定响应码
+static int uds_size, uds_code;
+static int uds_state;
 static int uds_state;
 static uint8_t uds_data[512];
+
+FOTON_ECU_SEV22_RSP_22 foton_sev22_ds[REMOTEDIAG_DURATION_MAX_CNT];
+
 
 static const remotediag_block_info_t remotediag_block_info_old[OLD_BLOCK_MAX] = 
 {
@@ -1093,9 +1096,9 @@ int foton_msg_remotediag_data_2(ft_stat_t *state,unsigned char *data,unsigned ch
 				   //  sdata[slen++] = foton_ecu_sev19h4_rsp[index].sev19h4_data[m].freeeze_data[4];
 					 
 					// memcpy(dtcdid_data,foton_ecu_sev19h4_rsp[index].sev19h4_data[m].freeeze_data+5,freeeze_data_len-5);
-					 memcpy(dtcdid_data,foton_ecu_sev19h4_rsp[index].sev19h4_data[m].freeeze_data+5,foton_ecu_sev19h4_rsp[index].sev19h4_data[m].freeeze_data_len-5);
-					 log_i(LOG_FOTON,"dtcdid_data[0] = %x dtcdid_data[1] = %x    dtcdid_data_len(0x%x) \r\n",dtcdid_data[0],dtcdid_data[1],strlen((char *)dtcdid_data));
-                    log_hex_dump( LOG_FOTON , dtcdid_data ,foton_ecu_sev19h4_rsp[index].sev19h4_data[m].freeeze_data_len-5);
+					memcpy(dtcdid_data,foton_ecu_sev19h4_rsp[index].sev19h4_data[m].freeeze_data+5,foton_ecu_sev19h4_rsp[index].sev19h4_data[m].freeeze_data_len-5);
+					log_i(LOG_FOTON,"dtcdid_data[0] = %x dtcdid_data[1] = %x    dtcdid_data_len(0x%x) \r\n",dtcdid_data[0],dtcdid_data[1],strlen((char *)dtcdid_data));
+                    //log_hex_dump( LOG_FOTON , dtcdid_data ,foton_ecu_sev19h4_rsp[index].sev19h4_data[m].freeeze_data_len-5);
 					 for(k = 0;k < foton_ecu_sev19h4_rsp[index].sev19h4_data[m].freeeze_data[4];k++ )
 					 {
 					    sdata[slen++] = dtcdid_data[total_did_len];
@@ -1249,8 +1252,8 @@ int foton_msg_remotediag_data_2(ft_stat_t *state,unsigned char *data,unsigned ch
 	REMOTEDIAG_UNLOCK();
 	return 0;
 }
+
 static unsigned int read_cnt_22 = 0;
-#if 1
 int foton_msg_remotediag_data_3(ft_stat_t *state,unsigned char *data,unsigned char index)//data stream
 {
   uint8_t sdata[1024];
@@ -1451,459 +1454,6 @@ int foton_msg_remotediag_data_3(ft_stat_t *state,unsigned char *data,unsigned ch
  return 0;
 }
 
-#else
-int foton_msg_remotediag_data_3(ft_stat_t *state,unsigned char *data,unsigned char index)//data stream
-{
-	uint8_t sdata[1024];
-   // unsigned char dtcdid_data[1024];
-	//unsigned char output_data[512];
-	int slen, res,did22_plen;
-    int plen,mlen;
-	//int dtc_plen;
-	//unsigned short data_len,data_len2;
-    int flow_id = 0;
-	int i = 0;
-	RTCTIME time;
-    //unsigned int freeeze_data_len = 0;
-	//unsigned int dtc_data_len = 0;
-	unsigned int did_data_len = 0;
-	//unsigned char did_len = 0;
-	//unsigned char total_did_len = 0;
-	//unsigned char nrc_match_success = 0;
-    unsigned short index1 = 0,index2 = 0;
-	unsigned int ds_22_len = 0;
-  unsigned int ecuindex = 0;    //需要确定当前包对应的ecu
-  unsigned int indexbak = 0;
-
-  for(i = 0; i < 10; i++)
-   {
-     if(index +1 <= (indexbak + foton_ecu_sev22[i].did_total_number))
-      {
-       ecuindex = i;
-       log_i(LOG_FOTON,"ecuindex=%d",ecuindex);
-       break;
-      }
-     else
-      {
-       indexbak += foton_ecu_sev22[i].did_total_number;
-      }
-   }
-
-  i = 0;
-	memset(sdata, 0, sizeof(sdata));
-
-    slen = ft_pack_head(0x0E, 0xFE, sdata);  
-	
-	plen = slen;
-    slen = slen + 2;
-	#if 1
-    tm_get_abstime(&time);
-	sdata[slen++] = time.year - 2000;
-    sdata[slen++] = time.mon;
-    sdata[slen++] = time.mday;
-    sdata[slen++] = time.hour;
-    sdata[slen++] = time.min;
-    sdata[slen++] = time.sec;
-  #endif
-   
-	
-    flow_id = ft_remotediag_get_event_id();
-	sdata[slen++] = flow_id >> 16;//flowid
-    sdata[slen++] = flow_id >> 8;
-	sdata[slen++] = flow_id;
-	
-	sdata[slen++] = PROTOTCL_MAIN_VERSION;
-	sdata[slen++] = PROTOTCL_MOJR_VERSION;
-
-	
-	sdata[slen++] = 0x81;
-	sdata[slen++] = 0x01;
-
-    mlen = slen;
-    slen = slen + 2;
-    #if 0
-	tm_get_abstime(&time);
-	
-	sdata[slen++] = time.year - 2000;
-    sdata[slen++] = time.mon;
-    sdata[slen++] = time.mday;
-    sdata[slen++] = time.hour;
-    sdata[slen++] = time.min;
-    sdata[slen++] = time.sec;
-    #endif
-	sdata[slen++] = remote_diag_rq_time[0];
-    sdata[slen++] = remote_diag_rq_time[1];
-    sdata[slen++] = remote_diag_rq_time[2];
-    sdata[slen++] = remote_diag_rq_time[3];
-    sdata[slen++] = remote_diag_rq_time[4];
-    sdata[slen++] = remote_diag_rq_time[5];
-	
-	sdata[slen++] = remotediag_report_type;
-	
-    foton_diag_rsp_data.packet_seq_number = index+1;
-    if(remotediag_report_type == 0)//diag messege report
-    {  
-       // sdata[slen++] = foton_diag_rsp_data.packet_total_number >> 8;
-		//sdata[slen++] = foton_diag_rsp_data.packet_total_number; //packet_total_number
-		sdata[slen++] = foton_diag_rsp_data.total_packet >> 8;
-	    sdata[slen++] = foton_diag_rsp_data.total_packet;
-	  //  sdata[slen++] = foton_diag_rsp_data.packet_seq_number >> 8;
-	   // sdata[slen++] = foton_diag_rsp_data.packet_seq_number;//packet_seq_number
-	     sdata[slen++] = (index + 1)>>8;
-	     sdata[slen++] = (index + 1);
-	   // sdata[slen++] = foton_diag_rsp_data.ecu_total_number; 	
-        sdata[slen++] = 0x01;
-		if((index+1) <= foton_ecu_sev22[0].did_total_number)
-		{
-			sdata[slen++] = foton_diag_rsp_data.diag_ecu_info[0].ecu_seq_number;  
-		    sdata[slen++] = foton_diag_rsp_data.diag_ecu_info[0].ecu_id;  
-			sdata[slen++] = foton_diag_rsp_data.diag_ecu_info[0].ecu_attribute; 
-			if(foton_diag_rsp_data.diag_ecu_info[0].ecu_id == 0)
-		    {
-			sdata[slen++] = 0x00;  
-			sdata[slen++] = 0x00;	
-		    sdata[slen++] = 0x07;
-			sdata[slen++] = 0xEA;
-		    }
-	 		else if(foton_diag_rsp_data.diag_ecu_info[0].ecu_id == 1)
-	 		{
-	 			sdata[slen++] = 0x00;  
-	 			sdata[slen++] = 0x00;	
-	 		    sdata[slen++] = 0x07;
-	 			sdata[slen++] = 0xE9;
-	 		}
-	 		else if(foton_diag_rsp_data.diag_ecu_info[0].ecu_id == 2)
-	 		{
-	 			sdata[slen++] = 0x00;  
-	 			sdata[slen++] = 0x00;	
-	 		    sdata[slen++] = 0x07;
-	 			sdata[slen++] = 0xA4;
-	 		}
-		   did_data_len = foton_ecu_sev22_rsp[0].sev22_data[index].did_data_len;
-
-  	     // sdata[slen++] = (did_data_len + 7) >> 8;
-  	     // sdata[slen++] = (did_data_len + 7);
-  	       did22_plen = slen;
-	       slen = slen+2;
-		   
-          printf("did_data_len(%d)\r\n",did_data_len);
- 	      sdata[slen++] = 0x22;
- 	      sdata[slen++] = 0x01;// did_number;
- 	    
- 		  sdata[slen++] = foton_ecu_sev22[0].did_22_rq[index].DID[0];// did_par
- 		  sdata[slen++] = foton_ecu_sev22[0].did_22_rq[index].DID[1];// did_par
- 
- 		
- 		//  sdata[slen++] = 0x01;// did_par_number
- 		    sdata[slen++] = read_cnt_22;
-		
-           for(i = 0 ;i<read_cnt_22;i++)
-           {
-               ds_22_len = foton_sev22_ds[i].foton_ecu_sev22_rsp_2[0].sev22_data[index].did_data_len_ds;
-               memcpy(sdata+slen,foton_sev22_ds[i].foton_ecu_sev22_rsp_2[0].sev22_data[index].did_data,ds_22_len);
-			   slen = slen + ds_22_len;
-		   }
-		  #if 0
- 		  if(foton_ecu_sev22_rsp[0].sev22_data[index].ok_or_not == SUCCESS)
- 		  {
- 		    //  sdata[slen++] = 0x62;// data_type
- 		    
- 			//  sdata[slen++] = did_data_len;// data_len		
- 			//  memcpy(sdata+slen,foton_ecu_sev22_rsp[0].sev22_data[index].did_data,did_data_len);
- 			 // slen = slen + did_data_len;
-            
-
-			
- 		  }
- 		  else if(foton_ecu_sev22_rsp[0].sev22_data[index].ok_or_not == FAIL)
- 		  {
- 		  
-              sdata[slen++] = 0x0;// data_type
-              sdata[slen++] = 0x01;// data_len	
-              //sdata[slen++] = remotediag_nrc_code[index];// data_len
-              nrc_match_success = 0;
-			 for(w = 0;w<11;w++)
-			 {
-               if(foton_ecu_sev22_rsp[0].sev22_data[index].nrc_code  == nrc_table[w])
-               {
-                   nrc_match_success = 1;
-				}
-			 }
-			 if(1 == nrc_match_success)
-			 {
-			     sdata[slen++] = foton_ecu_sev22_rsp[0].sev22_data[index].nrc_code;  
-			 }
-			 else  if(0 == nrc_match_success)
-			 {
-				   sdata[slen++] = 0x10;	
-			 }
- 		  }
-		  #endif
-		   sdata[did22_plen] = (slen - did22_plen - 2)>>8;
-		   sdata[did22_plen+1] = slen - did22_plen - 2;
-		  
-		}
-		else if((index+1) <= (foton_ecu_sev22[0].did_total_number + foton_ecu_sev22[1].did_total_number))
-		{
-            index1 = (index) - foton_ecu_sev22[0].did_total_number;
-		    sdata[slen++] = foton_diag_rsp_data.diag_ecu_info[1].ecu_seq_number;	
-			sdata[slen++] = foton_diag_rsp_data.diag_ecu_info[1].ecu_id;	
-			sdata[slen++] = foton_diag_rsp_data.diag_ecu_info[1].ecu_attribute;  
-			if(foton_diag_rsp_data.diag_ecu_info[1].ecu_id == 0)
-		    {
-			sdata[slen++] = 0x00;  
-			sdata[slen++] = 0x00;	
-		    sdata[slen++] = 0x07;
-			sdata[slen++] = 0xEA;
-		    }
-	 		else if(foton_diag_rsp_data.diag_ecu_info[1].ecu_id == 1)
-	 		{
-	 			sdata[slen++] = 0x00;  
-	 			sdata[slen++] = 0x00;	
-	 		    sdata[slen++] = 0x07;
-	 			sdata[slen++] = 0xE9;
-	 		}
-	 		else if(foton_diag_rsp_data.diag_ecu_info[1].ecu_id == 2)
-	 		{
-	 			sdata[slen++] = 0x00;  
-	 			sdata[slen++] = 0x00;	
-	 		    sdata[slen++] = 0x07;
-	 			sdata[slen++] = 0xA4;
-	 		}
-           did_data_len = foton_ecu_sev22_rsp[1].sev22_data[index1].did_data_len;
-
-  	     // sdata[slen++] = (did_data_len + 7) >> 8;
-  	     // sdata[slen++] = (did_data_len + 7);
-  	       did22_plen = slen;
-	       slen = slen+2;
-		   
-          printf("22 did_data_len(%d)\r\n",did_data_len);
- 	      sdata[slen++] = 0x22;
- 	      sdata[slen++] = 0x01;// did_number;
- 	    
- 		  sdata[slen++] = foton_ecu_sev22[1].did_22_rq[index1].DID[0];// did_par
- 		  sdata[slen++] = foton_ecu_sev22[1].did_22_rq[index1].DID[1];// did_par
- 
- 		
- 		  sdata[slen++] = read_cnt_22;// did_par_number
-
-		   for(i = 0 ;i<read_cnt_22;i++)
-           {
-               ds_22_len = foton_sev22_ds[i].foton_ecu_sev22_rsp_2[1].sev22_data[index1].did_data_len_ds;
-               memcpy(sdata+slen,foton_sev22_ds[i].foton_ecu_sev22_rsp_2[1].sev22_data[index1].did_data,ds_22_len);
-			   slen = slen + ds_22_len;
-		   }
-		  #if 0
- 		 // if(foton_diag_rsp_data.diag_ecu_info[0].ok_or_not == SUCCESS)
- 		  if(foton_ecu_sev22_rsp[1].sev22_data[index1].ok_or_not == SUCCESS)
- 		  {
- 		      sdata[slen++] = 0x62;// data_type
- 		    
- 			  sdata[slen++] = did_data_len;// data_len		
- 			  memcpy(sdata+slen,foton_ecu_sev22_rsp[1].sev22_data[index1].did_data,did_data_len);
- 			  slen = slen + did_data_len;
- 		  }
- 		  else if(foton_ecu_sev22_rsp[1].sev22_data[index1].ok_or_not == FAIL)
- 		  {
- 		  
-              sdata[slen++] = 0x0;// data_type
-              sdata[slen++] = 0x01;// data_len	
-              //sdata[slen++] = remotediag_nrc_code[index];// data_len
-              nrc_match_success = 0;
-			 for(w = 0;w<11;w++)
-			 {
-               if(foton_ecu_sev22_rsp[1].sev22_data[index1].nrc_code  == nrc_table[w])
-               {
-                   nrc_match_success = 1;
-				}
-			 }
-			 if(1 == nrc_match_success)
-			 {
-			     sdata[slen++] = foton_ecu_sev22_rsp[1].sev22_data[index1].nrc_code;  
-			 }
-			 else  if(0 == nrc_match_success)
-			 {
-				   sdata[slen++] = 0x10;	
-			 }
- 		  }
-		  #endif
-		   sdata[did22_plen] = (slen - did22_plen - 2)>>8;
-		   sdata[did22_plen+1] = slen - did22_plen - 2;
-			
-		}
-		else
-		{
-#if 1
-      index2 = index - indexbak;
-      sdata[slen++] = foton_diag_rsp_data.diag_ecu_info[ecuindex].ecu_seq_number;
-      sdata[slen++] = foton_diag_rsp_data.diag_ecu_info[ecuindex].ecu_id;
-      sdata[slen++] = foton_diag_rsp_data.diag_ecu_info[ecuindex].ecu_attribute;
-      if (foton_diag_rsp_data.diag_ecu_info[ecuindex].ecu_id == 0)
-      {
-        sdata[slen++] = 0x00;
-        sdata[slen++] = 0x00;
-        sdata[slen++] = 0x07;
-        sdata[slen++] = 0xEA;
-      }
-      else if (foton_diag_rsp_data.diag_ecu_info[ecuindex].ecu_id == 1)
-      {
-        sdata[slen++] = 0x00;
-        sdata[slen++] = 0x00;
-        sdata[slen++] = 0x07;
-        sdata[slen++] = 0xE9;
-      }
-      else if (foton_diag_rsp_data.diag_ecu_info[ecuindex].ecu_id == 2)
-      {
-        sdata[slen++] = 0x00;
-        sdata[slen++] = 0x00;
-        sdata[slen++] = 0x07;
-        sdata[slen++] = 0xA4;
-      }
-      did_data_len = foton_ecu_sev22_rsp[ecuindex].sev22_data[index2].did_data_len;
-      did22_plen = slen;
-      slen = slen + 2;
-      printf("33 did_data_len(%d)\r\n", did_data_len);
-      sdata[slen++] = 0x22;
-      sdata[slen++] = 0x01;// did_number;
-      sdata[slen++] = foton_ecu_sev22[index].did_22_rq[index2].DID[0];// did_par
-      sdata[slen++] = foton_ecu_sev22[index].did_22_rq[index2].DID[1];// did_par
-      sdata[slen++] = read_cnt_22;// did_par_number
-      for (i = 0 ; i < read_cnt_22; i++)
-      {
-        ds_22_len = foton_sev22_ds[i].foton_ecu_sev22_rsp_2[ecuindex].sev22_data[index2].did_data_len_ds;
-        memcpy(sdata + slen, foton_sev22_ds[i].foton_ecu_sev22_rsp_2[ecuindex].sev22_data[index2].did_data, ds_22_len);
-        slen = slen + ds_22_len;
-      }
-      sdata[did22_plen] = (slen - did22_plen - 2) >> 8;
-      sdata[did22_plen + 1] = slen - did22_plen - 2;
-      indexbak += foton_ecu_sev22[index].did_total_number;
-    }
-#else
-		    index2 = (index) - (foton_ecu_sev22[0].did_total_number + foton_ecu_sev22[1].did_total_number);
-			sdata[slen++] = foton_diag_rsp_data.diag_ecu_info[2].ecu_seq_number;  
-			sdata[slen++] = foton_diag_rsp_data.diag_ecu_info[2].ecu_id;	  
-			sdata[slen++] = foton_diag_rsp_data.diag_ecu_info[2].ecu_attribute;  
-			if(foton_diag_rsp_data.diag_ecu_info[2].ecu_id == 0)
-		    {
-			    sdata[slen++] = 0x00;  
-			    sdata[slen++] = 0x00;	
-		        sdata[slen++] = 0x07;
-			    sdata[slen++] = 0xEA;
-		    }
-	 		else if(foton_diag_rsp_data.diag_ecu_info[2].ecu_id == 1)
-	 		{
-	 			sdata[slen++] = 0x00;  
-	 			sdata[slen++] = 0x00;	
-	 		    sdata[slen++] = 0x07;
-	 			sdata[slen++] = 0xE9;
-	 		}
-	 		else if(foton_diag_rsp_data.diag_ecu_info[2].ecu_id == 2)
-	 		{
-	 			sdata[slen++] = 0x00;  
-	 			sdata[slen++] = 0x00;	
-	 		    sdata[slen++] = 0x07;
-	 			sdata[slen++] = 0xA4;
-	 		}
-		  did_data_len = foton_ecu_sev22_rsp[2].sev22_data[index2].did_data_len;
-
-  	     // sdata[slen++] = (did_data_len + 7) >> 8;
-  	     // sdata[slen++] = (did_data_len + 7);
-  	       did22_plen = slen;
-	       slen = slen+2;
-		   
-          printf("33 did_data_len(%d)\r\n",did_data_len);
- 	      sdata[slen++] = 0x22;
- 	      sdata[slen++] = 0x01;// did_number;
- 	    
- 		  sdata[slen++] = foton_ecu_sev22[2].did_22_rq[index2].DID[0];// did_par
- 		  sdata[slen++] = foton_ecu_sev22[2].did_22_rq[index2].DID[1];// did_par
- 
- 		
- 		  sdata[slen++] = read_cnt_22;// did_par_number
-
-		   for(i = 0 ;i<read_cnt_22;i++)
-           {
-               ds_22_len = foton_sev22_ds[i].foton_ecu_sev22_rsp_2[2].sev22_data[index2].did_data_len_ds;
-               memcpy(sdata+slen,foton_sev22_ds[i].foton_ecu_sev22_rsp_2[2].sev22_data[index2].did_data,ds_22_len);
-			   slen = slen + ds_22_len;
-		   }
-		  #if 0
- 		 // if(foton_diag_rsp_data.diag_ecu_info[0].ok_or_not == SUCCESS)
- 		  if(foton_ecu_sev22_rsp[2].sev22_data[index2].ok_or_not  == SUCCESS)
- 		  {
- 		      sdata[slen++] = 0x62;// data_type
- 		    
- 			  sdata[slen++] = did_data_len;// data_len		
- 			  memcpy(sdata+slen,foton_ecu_sev22_rsp[2].sev22_data[index2].did_data,did_data_len);
- 			  slen = slen + did_data_len;
- 		  }
- 		  else if(foton_ecu_sev22_rsp[2].sev22_data[index2].ok_or_not  == FAIL)
- 		  {
- 		  
-              sdata[slen++] = 0x0;// data_type
-              sdata[slen++] = 0x01;// data_len	
-              //sdata[slen++] = remotediag_nrc_code[index];// data_len
-              nrc_match_success = 0;
-			 for(w = 0;w<11;w++)
-			 {
-               if(foton_ecu_sev22_rsp[2].sev22_data[index2].nrc_code  == nrc_table[w])
-               {
-                   nrc_match_success = 1;
-				}
-			 }
-			 if(1 == nrc_match_success)
-			 {
-			     sdata[slen++] = foton_ecu_sev22_rsp[2].sev22_data[index2].nrc_code;  
-			 }
-			 else  if(0 == nrc_match_success)
-			 {
-				   sdata[slen++] = 0x10;	
-			 }
- 		  }
-		  #endif
-		   sdata[did22_plen] = (slen - did22_plen - 2)>>8;
-		   sdata[did22_plen+1] = slen - did22_plen - 2;
-		}
-#endif
-    }
-	else if(remotediag_report_type == 1)//NRC 后续单独起个函数，此处不应重复上报
-	{
-        sdata[slen++] = 0x7F;
-	    sdata[slen++] = preremotediag_nrc_code;
-	}
-	sdata[plen++] = (slen - 24)>>8;
-	sdata[plen++] = (slen - 24);
-
-	sdata[mlen++] = (slen-24-15)>>8;
-	sdata[mlen++] = (slen-24-15);
-	
-	sdata[slen] = ft_checksum(sdata + 2, slen - 2);
-		
-	slen++;
-	
-	REMOTEDIAG_LOCK();
-		
-	res = sock_send(state->socket, sdata, slen, NULL);
-
-	protocol_dump(LOG_FOTON, "FOTON", sdata, slen, 1);
-	
-	if (res < 0)
-	{
-		log_e(LOG_FOTON, "socket send error, reset protocol");
-	
-		ft_reset(state);
-		REMOTEDIAG_UNLOCK();
-		return -1;
-	}
-	if (res == 0)
-	{
-		log_e(LOG_FOTON, "unack list is full, send is canceled");
-	}
-	
-	REMOTEDIAG_UNLOCK();
-	return 0;
-}
-#endif
 void ft_remotediag_report(ft_stat_t *state)
 {
    if(ft_get_sms_allow_login() == 1  || ft_self_check_wakesrc_report_det() == 1 )
@@ -2008,6 +1558,7 @@ void ft_remotediag_report(ft_stat_t *state)
 /******************uds start**********************/
 int remoteDiag_uds_request(int bc, int sid,int sub, uint8_t *data, int len, int timeout)
 {
+#ifdef FUNC_CAR_38_POWERON
     struct timespec time;
     int res;
     static uint8_t tmp[1024];
@@ -2046,7 +1597,7 @@ int remoteDiag_uds_request(int bc, int sid,int sub, uint8_t *data, int len, int 
     uds_srv_id  = sid;
     uds_sub_fun = sub;
     uds_req_id  = bc ? uds_client->can_id_fun : uds_client->can_id_phy;
-
+#ifdef FUNC_CAR_38_POWERON
     if (uds_data_request(uds_client, MSG_ID_UDS_REQ, uds_req_id, tmp, len) != 0)
     {        
         log_i(LOG_FOTON, "UDS request(%s, sid=%02X, sub=%04X) fail", 
@@ -2054,11 +1605,11 @@ int remoteDiag_uds_request(int bc, int sid,int sub, uint8_t *data, int len, int 
         pthread_mutex_unlock(&uds_mutex);
         return -1;
     }
-
+#endif
     protocol_dump(LOG_FOTON, "UDS REQUEST", tmp, len, 1);
     
 retry:
-    //printf("request, %llu\n", tm_get_time());
+	log_i(LOG_FOTON,"request time %llu",tm_get_time());
     uds_state = UDS_STATE_WAIT_SERV;
     res = pthread_cond_timedwait(&uds_cond1, &uds_mutex, &time);
     pthread_cond_signal(&uds_cond2);
@@ -2073,7 +1624,6 @@ retry:
         }
         else
         {
-            //printf("error, %llu\n", tm_get_time());
             log_e(LOG_FOTON, "wait for UDS request(%s, sid=%02X, sub=%04X) error: %s", 
                 bc ? "function" : "physical", sid, sub, strerror(res));
             pthread_mutex_unlock(&uds_mutex);
@@ -2087,7 +1637,6 @@ retry:
         memset(&time, 0, sizeof(time));
         clock_gettime(CLOCK_REALTIME, &time);
         time.tv_sec += 6;
-        //printf("retry, %llu\n", tm_get_time());
         goto retry;
     }
     
@@ -2101,6 +1650,7 @@ retry:
     }
     
     pthread_mutex_unlock(&uds_mutex);
+#endif
     return 0;
 }
 int remoteDiag_uds_result(uint8_t *buf, int siz)
@@ -2112,18 +1662,17 @@ int remoteDiag_uds_result(uint8_t *buf, int siz)
     
         return -1;
     }
-   // printf("uds_size = %d  uds_data[0] = %x,uds_data[1] = %x \r\n",uds_size,uds_data[0],uds_data[1]);
     memcpy(buf, uds_data, uds_size);
     return uds_size;
 }
+
+#ifdef FUNC_CAR_38_POWERON
 static void remoteDiag_uds_callback(UDS_T *uds, int msg_id, int can_id, uint8_t *data, int len)
 {
     int next = uds_state, sid;
 
     pthread_mutex_lock(&uds_mutex);
 
-    //printf("uds state: %d\n", uds_state);
-    
     switch (msg_id)
     {
         case -1:
@@ -2199,18 +1748,20 @@ static void remoteDiag_uds_callback(UDS_T *uds, int msg_id, int can_id, uint8_t 
         }
         
         uds_state = next;
-        //printf("wakeup, %llu\n", tm_get_time());
         pthread_cond_signal(&uds_cond1);
         pthread_cond_wait(&uds_cond2, &uds_mutex);        
     }
 
     pthread_mutex_unlock(&uds_mutex);
 }
+#endif
+
 extern int uds_set_client_ex(int port, int pid,int fid, int rid, uint8_t FillValue, void *cb);
 extern int uds_clr_client(void);
 
 int remoteDiag_uds_open(unsigned char port, unsigned int rid, unsigned int pid ,unsigned char FillValue)
 {
+#ifdef FUNC_CAR_38_POWERON
     struct timespec time;
     int res;
     
@@ -2252,6 +1803,7 @@ int remoteDiag_uds_open(unsigned char port, unsigned int rid, unsigned int pid ,
 
     log_i(LOG_FOTON, "UDS open ok");
     pthread_mutex_unlock(&uds_mutex);
+#endif
     return 0;
 }
 
@@ -2346,7 +1898,6 @@ int remoteDiag_clc_dtcvalue(unsigned char *subfun,unsigned char *buff, int size,
 
 static int remoteDiag_uds_serv_14h(int port,int ecu_pid,int ecu_rid,unsigned char *subfun,char *response_data,int *response_len,unsigned char FillValue)
 {
-    //  printf("111111\r\r\n");
     if (remoteDiag_uds_open(port,ecu_rid, ecu_pid , FillValue) != 0)
 	{
 		log_i(LOG_FOTON,"open UDS for ECU(0x%x) fail", ecu_pid);
@@ -2354,14 +1905,12 @@ static int remoteDiag_uds_serv_14h(int port,int ecu_pid,int ecu_rid,unsigned cha
 		return -1;
 			
     }
-	// printf("22222\r\n");
     if (remoteDiag_clc_dtcvalue(subfun,(unsigned char*)response_data, 1024,(unsigned int *)response_len) < 0)
     {
         log_i(LOG_FOTON,"remote remoteDiag clc dtcvalue error");
 	 	remoteDiag_uds_close();
 		return -1;
     }
-	// printf("33333\r\n");
     remoteDiag_uds_close();
     return 0;
 }
@@ -2441,9 +1990,8 @@ void test_remotediag_14(void)
    port = 0;
    ecu_pid = 0x7E2;
    ecu_rid = 0x7EA;
-   printf("0000000\r\n");
    remoteDiag_uds_serv_14h(port,ecu_pid,ecu_rid,subfun,respone_data,&rep_len,0x00);
-   printf("44444  %x   %x     %x",respone_data[0],respone_data[1],rep_len);
+   log_i(LOG_FOTON,"remotediag_14 len=%d",rep_len);
 }
 
 void test_remotediag_19(void)
@@ -2455,9 +2003,8 @@ void test_remotediag_19(void)
    port = 0;
    ecu_pid = 0x7E2;
    ecu_rid = 0x7EA;
-   printf("1111111\r\n");
    remoteDiag_uds_serv_19h2(port,ecu_pid,ecu_rid,subfun,respone_data,&rep_len,0x00);
-   printf("55555  %x   %x     %x",respone_data[0],respone_data[1],rep_len);//59 02 ff respone[0]
+   log_i(LOG_FOTON,"remotediag_19 len=%d",rep_len);
 }
 
 void test_remotediag_14_2ecu(void)
@@ -2630,8 +2177,6 @@ void test_remotediag_192_3ecu(void)
 
 void test_remotediag_194_ecu(int a)
 {
-	printf("aaaaaa=%d",a);
-	
 	memset(&foton_diag_rq_data,0,sizeof(FOTON_REMOTEDIAG_REQUEST));
 	memset(&foton_ecu_sev14,0,10*sizeof(FOTON_ECU_SEV14));
 	memset(&foton_ecu_sev19h2,0,10*sizeof(FOTON_ECU_SEV19H2));
@@ -2777,7 +2322,18 @@ int DID_num = 0;
 int ECU_num = 0;
 int SEV_typ = 0;
 unsigned short DID_22[20];
-extern unsigned remote_sev_22_time;
+unsigned remote_sev_22_time = 0;
+int  ft_22_set_time(int argc, const char **argv)
+{ 
+	if (argc != 1)
+	{
+		shellprintf(" usage: ftsetreg <xxx>\r\n");
+		return -1;
+	}
+	remote_sev_22_time  = atoi(argv[0]);
+	log_i(LOG_FOTON,"ft_22 time=%d",remote_sev_22_time);
+	return 0;
+}
 
 void test_remotediag_22_test(void)
 {
@@ -3465,16 +3021,10 @@ int ft_remotediag_uds_hanle(void)
 	unsigned char requeset_subfun[64] = {0};
     int result = 0;
 	ecu_total_number = foton_diag_rq_data.ecu_total_number;
-	//printf("ecu_total_number = %d\r\n",ecu_total_number);
+	log_i(LOG_FOTON,"ft_uds total=%d",ecu_total_number);
     for(i = 0;i < ecu_total_number;i++)
     {
         diag_sev = foton_diag_rq_data.foton_diag_ecu_seq[i].diag_sev;
-		//printf("diag_sev = %d\r\n",diag_sev);
-		// request_channel = foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_canid >> 31;
-		//printf("request_channel = %d\r\n",request_channel);
-		//printf("ecu_id = %d\r\n",foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id);
-        // if(foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id)
-        // {
         if(foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id == VCU_BLOCK || \
             foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id == BMS_BLOCK || \
             foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id == MCU_BLOCK || \
@@ -3546,7 +3096,7 @@ int ft_remotediag_uds_hanle(void)
                     result =  RemoteDiag_Uds_Serv_List[REMOTEDIAG_UDS_14SERV].ServFun(request_channel,\
                     pid,rid,requeset_subfun,response_data,&response_data_len,old_ver);
 
-					 //printf("22222   remotediag_uds_code = %d\r\n",remotediag_uds_code);
+
 				     if(0xFFFFFFFF != remotediag_uds_code)
 				     {
                           if(0 == result)
@@ -3604,8 +3154,10 @@ int ft_remotediag_uds_hanle(void)
 				    {
                         if(5 == foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id)
                         {
+							#ifdef FUNC_CAR_38_POWERON
                             response_data_len = (int)Uds_Get_Dtc_data((unsigned char*)response_data);
-                            //log_o(LOG_FOTON,"read tbox dtc %d ",response_data_len);
+							#endif
+                            log_o(LOG_FOTON,"read tbox dtc %d ",response_data_len);
                             //log_hex_dump(LOG_FOTON, response_data, response_data_len);
                             memcpy(foton_ecu_sev19h2_rsp[i].dtc_data,response_data+2,response_data_len-2);
                             foton_ecu_sev19h2_rsp[i].dtc_data_len = response_data_len-2;
@@ -3632,7 +3184,6 @@ int ft_remotediag_uds_hanle(void)
 						     }
 							 memcpy(foton_ecu_sev19h2_rsp[i].dtc_data,response_data,response_data_len);
 							 foton_ecu_sev19h2_rsp[i].dtc_data_len = response_data_len;
-							 //printf("11  response_data_len(0x%x)  response_data[0] = 0x%x\r\n",response_data_len,response_data[0]);
                              break; 
 					    }
 						else
@@ -3704,7 +3255,7 @@ int ft_remotediag_uds_hanle(void)
 						         }
 							     foton_ecu_sev19h4_rsp[i].sev19h4_data[m].freeeze_data_len = response_data_len; 
 							     memcpy(foton_ecu_sev19h4_rsp[i].sev19h4_data[m].freeeze_data,response_data,response_data_len);
-                                 log_hex_dump(LOG_FOTON, foton_ecu_sev19h4_rsp[i].sev19h4_data[m].freeeze_data, foton_ecu_sev19h4_rsp[i].sev19h4_data[m].freeeze_data_len);
+                                 //log_hex_dump(LOG_FOTON, foton_ecu_sev19h4_rsp[i].sev19h4_data[m].freeeze_data, foton_ecu_sev19h4_rsp[i].sev19h4_data[m].freeeze_data_len);
 	                             break;
 					         }
 						     else
@@ -4322,6 +3873,7 @@ int ft_hand_remotediag_request_ack(ft_stat_t *state,uint8_t *data,int len,int fl
 
 int ft_hand_remotediag_request(uint8_t *data,int len) 
 {
+#ifdef FUNC_CAR_38_POWERON
 	unsigned char ecu_total_number = 0 ;
 	
   unsigned char ecu_seq_number = 0 ;
@@ -4387,83 +3939,68 @@ int ft_hand_remotediag_request(uint8_t *data,int len)
     switch(diag_sev)
     {
     case DIAG_SRV_14:
-    diag_14sev_sub[0] = data[offset++];
-    diag_14sev_sub[1] = data[offset++];
-    diag_14sev_sub[2] = data[offset++];
-    foton_ecu_sev14[i].diag_14sev_sub[0] = diag_14sev_sub[0];
-    foton_ecu_sev14[i].diag_14sev_sub[1] = diag_14sev_sub[1];
-    foton_ecu_sev14[i].diag_14sev_sub[2] = diag_14sev_sub[2];
-
-    break;
+		diag_14sev_sub[0] = data[offset++];
+		diag_14sev_sub[1] = data[offset++];
+		diag_14sev_sub[2] = data[offset++];
+		foton_ecu_sev14[i].diag_14sev_sub[0] = diag_14sev_sub[0];
+		foton_ecu_sev14[i].diag_14sev_sub[1] = diag_14sev_sub[1];
+		foton_ecu_sev14[i].diag_14sev_sub[2] = diag_14sev_sub[2];
+    	break;
     case DIAG_SRV_19:
-    diag_19sev_sub = data[offset++];   
-    if(0x02 == diag_19sev_sub)
-    {
-    dtc_1902type = data[offset++];
-    foton_ecu_sev19h2[i].sev_sub = diag_19sev_sub;
-    foton_ecu_sev19h2[i].dtc_ypte = dtc_1902type;
-    }
-    else if(0x04 == diag_19sev_sub)
-    {
-    dtc_1904number = data[offset++];
-	dtc_1904number = ((dtc_1904number <= 10) ? dtc_1904number : 10);
-    for(j = 0;j < dtc_1904number;j++)
-    {
-       dtc_1904_rq[j].dtc[0] = data[offset++];
-    dtc_1904_rq[j].dtc[1] = data[offset++];
-    dtc_1904_rq[j].dtc[2] = data[offset++];
+		diag_19sev_sub = data[offset++];   
+		if(0x02 == diag_19sev_sub)
+		{
+		dtc_1902type = data[offset++];
+		foton_ecu_sev19h2[i].sev_sub = diag_19sev_sub;
+		foton_ecu_sev19h2[i].dtc_ypte = dtc_1902type;
+		}
+		else if(0x04 == diag_19sev_sub)
+		{
+		dtc_1904number = data[offset++];
+		dtc_1904number = ((dtc_1904number <= 10) ? dtc_1904number : 10);
+		for(j = 0;j < dtc_1904number;j++)
+		{
+		dtc_1904_rq[j].dtc[0] = data[offset++];
+		dtc_1904_rq[j].dtc[1] = data[offset++];
+		dtc_1904_rq[j].dtc[2] = data[offset++];
 
-    foton_ecu_sev19h4[i].dtc_1904_rq[j].dtc[0] = dtc_1904_rq[j].dtc[0];
-    foton_ecu_sev19h4[i].dtc_1904_rq[j].dtc[1] = dtc_1904_rq[j].dtc[1];
-    foton_ecu_sev19h4[i].dtc_1904_rq[j].dtc[2] = dtc_1904_rq[j].dtc[2];
-    }
-    freeze_record_code =  data[offset++];
+		foton_ecu_sev19h4[i].dtc_1904_rq[j].dtc[0] = dtc_1904_rq[j].dtc[0];
+		foton_ecu_sev19h4[i].dtc_1904_rq[j].dtc[1] = dtc_1904_rq[j].dtc[1];
+		foton_ecu_sev19h4[i].dtc_1904_rq[j].dtc[2] = dtc_1904_rq[j].dtc[2];
+		}
+		freeze_record_code =  data[offset++];
 
-    foton_ecu_sev19h4[i].sev_sub = diag_19sev_sub;
-    foton_ecu_sev19h4[i].dtc_number = dtc_1904number;
-    foton_ecu_sev19h4[i].freeze_record_code = freeze_record_code; 
-    }   
+		foton_ecu_sev19h4[i].sev_sub = diag_19sev_sub;
+		foton_ecu_sev19h4[i].dtc_number = dtc_1904number;
+		foton_ecu_sev19h4[i].freeze_record_code = freeze_record_code; 
+		}   
+    	break;
 
-    break;
     case DIAG_SRV_22:
-//    printf("diag_22sev_type(%d)\r\n",diag_22sev_type);
-//    printf("diag_22sev_time(%d)\r\n",diag_22sev_time);
-    diag_22sev_type =  data[offset++];
-    diag_22sev_time =  data[offset++];
-//    printf("len = %d\r\n",ecu_data_len);
-	did_22number = (ecu_data_len - 3)/2 ;
-	did_22number = ((did_22number <= REMOTEDIAG_22SERV_DID_MAX) ? did_22number : REMOTEDIAG_22SERV_DID_MAX);
-    for(j = 0;j < did_22number;j++)
-    {
-    // did_22_rq[j].DID[0] =  data[offset++];
-    // did_22_rq[j].DID[1] =  data[offset++];
-
-    foton_ecu_sev22[i].did_22_rq[j].DID[0] = data[offset++];
-    foton_ecu_sev22[i].did_22_rq[j].DID[1] = data[offset++];
-    log_i(LOG_FOTON,"diag DID = 0x%02x 0x%02x",foton_ecu_sev22[i].did_22_rq[j].DID[0],foton_ecu_sev22[i].did_22_rq[j].DID[1]);
-    }
-    foton_ecu_sev22[i].diag_sev_type = diag_22sev_type;
-    foton_ecu_sev22[i].diag_sev_time = diag_22sev_time;
-    foton_ecu_sev22[i].did_total_number = did_22number;
-    log_i(LOG_FOTON,"tsp diag index = %d diag_22sev_type = 0x%02x time = 0x%02x did_total_number = 0x%02x",i,diag_22sev_type,diag_22sev_time,foton_ecu_sev22[i].did_total_number);
-    break;
+		diag_22sev_type =  data[offset++];
+		diag_22sev_time =  data[offset++];
+		did_22number = (ecu_data_len - 3)/2 ;
+		did_22number = ((did_22number <= REMOTEDIAG_22SERV_DID_MAX) ? did_22number : REMOTEDIAG_22SERV_DID_MAX);
+		for(j = 0;j < did_22number;j++)
+		{
+			foton_ecu_sev22[i].did_22_rq[j].DID[0] = data[offset++];
+			foton_ecu_sev22[i].did_22_rq[j].DID[1] = data[offset++];
+			log_i(LOG_FOTON,"diag DID = 0x%02x 0x%02x",foton_ecu_sev22[i].did_22_rq[j].DID[0],foton_ecu_sev22[i].did_22_rq[j].DID[1]);
+		}
+		foton_ecu_sev22[i].diag_sev_type = diag_22sev_type;
+		foton_ecu_sev22[i].diag_sev_time = diag_22sev_time;
+		foton_ecu_sev22[i].did_total_number = did_22number;
+		log_i(LOG_FOTON,"tsp diag index = %d diag_22sev_type = 0x%02x time = 0x%02x did_total_number = 0x%02x",i,diag_22sev_type,diag_22sev_time,foton_ecu_sev22[i].did_total_number);
+    	break;
     default:
-    break;
+    	break;
     } 
     }
 
     remotediag_status = REMOTEDIAG_START;
     log_i(LOG_POWERON_DIAG,"REMOTEDIAG START!");
- 
+ #endif
     return 0;
-    // if(0 == ft_hand_remotediag_request_ack(state,data,len,flow_id))
-    // {
-    //     return 0;
-    // }
-    // else
-    // {
-    //     return -1;
-    // }
 }
 
 int ft_handle_remotediag(ft_stat_t *state, uint8_t *data, int len)
@@ -4498,11 +4035,6 @@ int ft_handle_remotediag(ft_stat_t *state, uint8_t *data, int len)
                         log_o(LOG_FOTON,"platform request diag ack success.");
                     }
                 }
-                // if(0 == ft_hand_remotediag_request(state,data,len,flow_id))
-                // {
-                //     log_i(LOG_FOTON,"platform request diag ack succes,rmotediag start");
-                //     remotediag_status = REMOTEDIAG_START;
-                // }
             }
             else
             {
@@ -4570,5 +4102,3 @@ int ft_remotediag_tsp_msg_do_send(unsigned char* data , unsigned int length)
 
     return 0;
 }
-
-#endif //end of FUNC_CAR_38

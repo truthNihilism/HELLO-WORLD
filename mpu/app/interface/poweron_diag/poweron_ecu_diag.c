@@ -19,10 +19,9 @@
 #include "pm_api.h"
 #include "timer.h"
 #include "can_api.h"
-#include "uds.h"
+#include "../../../include/uds.h"
 #include "../foton/foton.h"
 #include "poweron_diag.h"
-#include "uds_proxy.h"
 #include <diag.h>
 #include "../foton/foton_remotediag.h"
 #include "dev.h"
@@ -71,6 +70,18 @@ unsigned char poweron_rsp_sid;
 //static timer_t Dtc_upload_timer;
 static unsigned char dtc_data[DTC_DATA_LENGTH];
 
+#ifndef FUNC_CAR_38_POWERON
+unsigned char uds_l_result(void)
+{
+    return 4;
+}
+
+int uds_cli_rsrc_rls(uds_cli_req_type req)
+{
+    return 0;
+}
+#endif
+
 int Dtc_upload_do_send(unsigned char* data , unsigned int length)
 {
     TCOM_MSG_HEADER msg;
@@ -99,7 +110,9 @@ void Dtc_upload_do_pkg()
     unsigned char dtc[1000];
     unsigned int length = 0,dtc_len = 0;
     unsigned int can_id = TBOX_RX_CANID;
+#ifdef FUNC_CAR_38_POWERON
     dtc_len = Uds_Get_Dtc_data(dtc);
+#endif
 
 	data[length++] = 0x01;      //开机上报
     data[length++] = 0x00;      //上报标志:诊断信息上报
@@ -176,24 +189,34 @@ void Dtc_fault_do_check()
 /*    DTC fault upload end    */
 
 
+void poweron_set_diag_state(char state)
+{
+    if(state != poweron_diag_state)
+    {
+        log_o(LOG_POWERON_DIAG, "poweron diag st from %d to %d",poweron_diag_state,state);
+        poweron_diag_state = state;
+    }
+}
 
 char poweron_get_diag_state()
 {
     return poweron_diag_state;
 }
+
 void poweron_diag_check_ign(void)
 {
     static uint8_t ign_stat = 0;
-    static unsigned long long bt_stat_time = 0;//bluetooth diagnose time 记录蓝牙诊断开始的时间
+    static unsigned long long bt_stat_time = 0; //bluetooth diagnose time 记录蓝牙诊断开始的时间
+    //log_i(LOG_POWERON_DIAG, "on diag st=%d-%d ign=%d-%d tim=%llu-%llu",poweron_diag_state,get_bt_diag_st(),ign_stat,dev_get_KL15_signal(),tm_get_time(),bt_stat_time);
     if ((!ign_stat) && dev_get_KL15_signal())
     {
-        log_o(LOG_POWERON_DIAG, "The poweron diag start");
-        poweron_diag_state = POWERON_DIAG_NONE;
+        log_o(LOG_POWERON_DIAG, "The poweron diag start = %d",bt_stat_time);
+        poweron_set_diag_state(POWERON_DIAG_NONE);
         memset(&poweron_diag_pack_iteam, 0, sizeof(POWERON_DIAG_PACK_INFO));
+    #ifdef FUNC_CAR_38_POWERON
         tm_start(poweron_diag_timer, 500, TIMER_TIMEOUT_REL_PERIOD);
-
-        //DTC故障上报
-        Dtc_upload_do_pkg();
+        Dtc_upload_do_pkg();    //DTC故障上报
+    #endif
         bt_stat_time = tm_get_time();//start time record
     }
     else if( ign_stat && (!dev_get_KL15_signal()))      //KL15 ON  ---->  OFF
@@ -202,11 +225,12 @@ void poweron_diag_check_ign(void)
         tsp_bluetooth_init();
     }
 
-    if( ( poweron_get_diag_state() == POWERON_DIAG_PACK ) &&\
-        ( get_bt_diag_st() == PON_BT_DIAG_ST_DEFAULT ) &&\
-        ( ( tm_get_time() - bt_stat_time ) <= 60*1000 ) )
+    if( ( get_bt_diag_st() == PON_BT_DIAG_ST_DEFAULT ) &&  ( ( tm_get_time() - bt_stat_time ) <= 60*1000 ) /*&& ( poweron_get_diag_state() == POWERON_DIAG_PACK )*/ ) //20250610
     {
+        log_o(LOG_POWERON_DIAG, "The poweron bt st = %d",get_bt_diag_st());
         tsp_check_bluetooth_data();//检查蓝牙数据，上电60s内
+    }else{
+        //log_o(LOG_POWERON_DIAG, "on diag out");
     }
     ign_stat = dev_get_KL15_signal();
 }
@@ -225,12 +249,14 @@ int poweron_diag_execute_1902(DIAG_ECU *ecu_info, char *response_data, int *resp
 	poweron_rsp_sid = 0x00;
 
     //请求uds资源
+#ifdef FUNC_CAR_38_POWERON
 	if((*uds_use_result = uds_cli_rsrc_req(UDS_CLI_REQ_POWERON_DIAG)) != 0)//返回非0，资源正在被占用
 	{
         *uds_use_result = 1;
         log_e(LOG_POWERON_DIAG,"poweron diagnose use UDS resource fail %d",*uds_use_result);
         return ret;
     }  
+#endif
 	for(i = 0 ; i < DIAG_RETRY_MAX; i++ )
 	{
 		ret = poweron_uds_serv_19h2(ecu_info->ecu_para.ecu_canport,ecu_info->ecu_para.uds_tx_canid,ecu_info->ecu_para.uds_rx_canid,subfun,(char*)pbuf,&len);
@@ -560,8 +586,7 @@ int poweron_diag_process(void)
             {
                 break;
             }
-
-			poweron_diag_state = POWERON_DIAG_MCU_OVER;
+			poweron_set_diag_state(POWERON_DIAG_MCU_OVER);
             break;
         }
 		
@@ -575,8 +600,7 @@ int poweron_diag_process(void)
             {
                 break;
             }
-            
-            poweron_diag_state = POWERON_DIAG_BMS_ING;
+            poweron_set_diag_state(POWERON_DIAG_BMS_ING);
             break;
         }
 		
@@ -587,8 +611,7 @@ int poweron_diag_process(void)
            	{
                 break;
             }
-            
-            poweron_diag_state = POWERON_DIAG_PACK;
+            poweron_set_diag_state(POWERON_DIAG_PACK);
             poweron_logout = 1;
             break;
         }
@@ -597,14 +620,14 @@ int poweron_diag_process(void)
             log_o(LOG_POWERON_DIAG , "diagnose stage end " );
         	poweron_diag_do_onepack_pkg(&poweron_diag_pack_iteam, diag_ecu_contain);
             //poweron_diag_do_pkg(&poweron_diag_pack_iteam, diag_ecu_contain);
-            poweron_diag_state = POWERON_DIAG_UPLOAD;
+            poweron_set_diag_state(POWERON_DIAG_UPLOAD);
             break;
         }
         case POWERON_DIAG_UPLOAD:
         {
             log_o(LOG_POWERON_DIAG, "send pack to ft pthread");
             poweron_diag_do_send(poweron_diag_pack_iteam);
-            poweron_diag_state = POWERON_DIAG_OVER;
+            poweron_set_diag_state(POWERON_DIAG_OVER);
             break;
         }
         case POWERON_DIAG_OVER:
@@ -635,16 +658,16 @@ void poweron_diag_timechk_handle(void)
     if ((time_tick < 12) && (ft_poweron_diag_ready_check() == 1 ))
     {
        log_e(LOG_POWERON_DIAG, "detected ready, pass MCU diag");
-       poweron_diag_state = POWERON_DIAG_MCU_OVER;
+       poweron_set_diag_state(POWERON_DIAG_MCU_OVER);
 	   diag_ecu_contain[ECU_MCU].ecu_state = ECU_DIAG_STATE_SKIP;
     }    
     else if ((time_tick == 12) && (poweron_diag_state != POWERON_DIAG_MCU_OVER))
     {
-        poweron_diag_state = POWERON_DIAG_MCU_ING;
+        poweron_set_diag_state(POWERON_DIAG_MCU_ING);
     }
     else if (time_tick >= 22 && (poweron_diag_state == POWERON_DIAG_MCU_OVER))
     {
-        poweron_diag_state = POWERON_DIAG_VCU_ING;
+        poweron_set_diag_state(POWERON_DIAG_VCU_ING);
     }
 
    poweron_diag_process();
@@ -743,7 +766,9 @@ static void *poweron_diag_main(void)
                 break;*/
             case FT_REMOTE_DIAG_MSG_RECV:
             {
+                #ifdef FUNC_CAR_38_POWERON
                 ft_hand_remotediag_request((void *)&msgdata, msg.msglen);
+                #endif
                 break;
             }
         }

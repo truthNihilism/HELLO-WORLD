@@ -24,11 +24,11 @@
 #include "sock_api.h"
 #include "dev.h"
 
-static int determined;
-static int failed;
-static unsigned int switchON;
-static unsigned long long elasped;
-static unsigned long long lastUpTime;
+static int determined = 0;
+static int failed = 0;
+static unsigned int switchON = 0;
+static unsigned long long elasped = 0;
+static unsigned long long lastUpTime = 0;
 
 static int motorCnt;
 static int runMode;
@@ -62,9 +62,9 @@ static double sig_value(ft_info_t *ftinf, int mcuIdx, int id)
 /* vehicle enters or re-enters ON state*/
 void foton_dynainfo_reset(void)
 {
-    if(switchON)
+    if(switchON){
         log_o(LOG_FOTON, " [dyna] reset done");
-    
+    }
     motorCnt = 0;
     cellVoltAccuracy = 0;
     runMode = 0;
@@ -74,6 +74,7 @@ void foton_dynainfo_reset(void)
     elasped = 0;
     switchON = 0;
     failed = 0;
+    log_o(LOG_FOTON, "switchON close by reset");
 }
 
 int foton_dynainfo_determined(void)
@@ -93,8 +94,8 @@ void foton_dynainfo_switchON(void)
         log_o(LOG_FOTON, " foton_dynainfo_reset (due to unsuccessful determine on accuracy)");
         foton_dynainfo_reset();
     }
-    
     switchON = 1;
+    log_o(LOG_FOTON, "switchON open");
 }
 
 void foton_dynainfo_switchOFF(void)

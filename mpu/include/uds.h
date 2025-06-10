@@ -63,8 +63,9 @@ int uds_set_client_ex(int port, int pid, int fid, int rid, uint8_t FillValue, vo
 int uds_set_client_clc(int port,void *cb);
 int uds_clr_client(void);
 int uds_client_request(int msg_id, int can_id, char *data, int len);
-uint32_t uds_data_request(UDS_T *uds, UDS_TL_ID msg_id, uint32_t can_id, uint8_t *pdu_data,
-                          uint16_t pdu_dlc);
 unsigned int Uds_Get_Dtc_data(unsigned char* data);
+#ifdef FUNC_CAR_38
+uint32_t uds_data_request(UDS_T *uds, UDS_TL_ID msg_id, uint32_t can_id, uint8_t *pdu_data,uint16_t pdu_dlc);
+#endif
 
 #endif

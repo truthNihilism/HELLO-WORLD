@@ -315,7 +315,9 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_GL20_BATTERY_LEVEL,		
     PARA_GL20_DTE_BATTERY,			
     PARA_GL20_DTE_FUEL,				
-    PARA_GL20_FUEL_LEVEL,              
+    PARA_GL20_FUEL_LEVEL,  
+	PARA_DiagActivePort,
+    PARA_Veh_PowerMode,         
 };
 /*********************************************
 function:     param_set_by_id_u64

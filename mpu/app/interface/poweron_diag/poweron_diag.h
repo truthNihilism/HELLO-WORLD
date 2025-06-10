@@ -107,7 +107,7 @@ typedef enum
     BT_KEY_DIAG_ST_FAULT,
 }BT_KEY_DIAG_ST;
 #define DIAG_BT_COUNTE_MAX      3
-#define DIAG_BT_DATA_LEN        132         //130+2
+#define DIAG_BT_DATA_LEN        136         //min:130+3
 #define DIAG_BT_TIME_CHECK      5000        //5s
 #define BT_KEY_DIAG_NUM     (BT_KEY_DID_MAX-BT_KEY_HWDEVICESN)
 typedef struct

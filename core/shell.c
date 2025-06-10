@@ -95,7 +95,10 @@ static int init_shcmd(void)
     
     /* test */
     sh_regcmd((shcmd_t *)SHCMD_NODE(ftptest),1);
-    
+#ifdef FOTON_POWERON_DIAG    
+    sh_regcmd((shcmd_t *)SHCMD_NODE(rmtdiag),1);
+#endif
+
 #if 0
     sh_regcmd((shcmd_t *)SHCMD_NODE(otacansnd),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(FWversion),1);

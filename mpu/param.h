@@ -265,7 +265,9 @@ typedef enum
     PARA_CFG_GL20_BATTERY_LEVEL,                
     PARA_CFG_GL20_DTE_BATTERY,                  
     PARA_CFG_GL20_DTE_FUEL,                     
-    PARA_CFG_GL20_FUEL_LEVEL,                   
+    PARA_CFG_GL20_FUEL_LEVEL,
+    PARA_CFG_DiagActivePort,
+    PARA_CFG_Veh_PowerMode,                  
     PARAM_ITEM_ID_MAX ,
 }PARAM_ITEM_ID;
 #define PARA_CFG_ID_UINT_TYPE_START       PARA_CFG_ID_FT_TYPE

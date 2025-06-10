@@ -6,7 +6,6 @@
 #include "error.h"
 #include "gl20_pki.h"
 #include "commonapi/ModuleUDSClientClientImpl.h"
-#include "commonapi/UDSClient_Diag.h"
 #include "log.h"
 
 #define PKI_FILENUM_MAX  3
