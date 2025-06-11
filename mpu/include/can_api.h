@@ -241,7 +241,7 @@ extern int dbc_request_flag(void);
 #define dbc_get_signal_last_uptime(id)                  (dbc_getsig(id)->message->time64)
 #define dbc_get_signal_curr_value(id)                   (dbc_getsig(id)->curr_val)
 #define dbc_get_signal_can_uptime(id)                   (dbc_getsig(id)->message->cycle_time)
-#define dbc_get_signal_rawval(id)                       (dbc_getsig(id)->spec_val)
+#define dbc_get_signal_rawval(id)                       (dbc_getsig(id)->ltsp_val)
 
 
 extern void dbc_set_signal_flag(int id, int flags);

@@ -72,7 +72,7 @@ EX_DECLARE_SHCMD(dumpcfg);
 EX_DECLARE_SHCMD(dumppki);
 EX_DECLARE_SHCMD(socklist);
 EX_DECLARE_SHCMD(testcert);
-
+EX_DECLARE_SHCMD(dumpg5cfg);
 static int init_shcmd(void)
 {
     /* sys */
@@ -98,7 +98,9 @@ static int init_shcmd(void)
 #ifdef FOTON_POWERON_DIAG    
     sh_regcmd((shcmd_t *)SHCMD_NODE(rmtdiag),1);
 #endif
-
+#ifdef FOTON_G5_CHECK
+    sh_regcmd((shcmd_t *)SHCMD_NODE(dumpg5cfg),1);
+#endif
 #if 0
     sh_regcmd((shcmd_t *)SHCMD_NODE(otacansnd),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(FWversion),1);

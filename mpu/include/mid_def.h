@@ -47,8 +47,8 @@ author        liuzhongwen
 #define MPU_MID_FCT           0x1000   /* FCT */
 #define MPU_MID_FOTON         0x1100   /* for Foton OTA */
 #define MPU_MID_FOTA          0x1200
-//#define MPU_MID_GEELYHU       0x1300
-#define MPU_MID_AUTO          0x1300   /* for autopilot tsp */
+#define MPU_MID_G5            0x1300   /* GB32960 check */
+//#define MPU_MID_AUTO        0x1300   /* for autopilot tsp */
 #define MPU_MID_NEVLINK0      0x1400   /* GB32960 protocol module as per foton requirement */
 #define MPU_MID_NEVLINK1      0x1500   /* GB32960 protocol module as per foton requirement */
 #define MPU_MID_HTTP_UPLODER  0x1600   /* for HTTP_UPLODER of CAN data */

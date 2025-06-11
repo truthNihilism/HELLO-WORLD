@@ -9100,9 +9100,15 @@ int init_ft_init(void)
     ft_init(INIT_PHASE_RESTORE);
     ft_init(INIT_PHASE_OUTSIDE);
 
+#ifdef FOTON_G5_CHECK
+    g5_init(INIT_PHASE_INSIDE);
+    g5_init(INIT_PHASE_RESTORE);
+    g5_init(INIT_PHASE_OUTSIDE);
+#else
     gb_init(INIT_PHASE_INSIDE);
     gb_init(INIT_PHASE_RESTORE);
     gb_init(INIT_PHASE_OUTSIDE);
+#endif
 
     nevlink0_init(INIT_PHASE_INSIDE);
     nevlink0_init(INIT_PHASE_RESTORE);
@@ -9137,11 +9143,14 @@ int init_ft_init(void)
     poweron_diag_run();
 #endif
 
-#if 0
+#ifdef FOTON_G5_CHECK
+    g5_run();
+#else
     gb_run();
+#endif
+
     nevlink0_run();
     nevlink1_run();
-#endif
     return 0;
 }
 DECLARE_INIT(ft_init);

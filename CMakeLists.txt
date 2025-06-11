@@ -86,6 +86,7 @@ include_directories(
   mpu/app/base/tcom
   mpu/mid/dev_rw
   mpu/app/interface/pki
+  mpu/app/interface/g5
 )
 
 link_directories(
@@ -109,9 +110,8 @@ AUX_SOURCE_DIRECTORY(mpu/mid/rds                      DIR_SRCS12)
 AUX_SOURCE_DIRECTORY(mpu/mid/dev_rw                   DIR_SRCS13)
 AUX_SOURCE_DIRECTORY(mpu/mid/timer                    DIR_SRCS14)
 AUX_SOURCE_DIRECTORY(mpu/mid/file                     DIR_SRCS15)
-#AUX_SOURCE_DIRECTORY(mpu/mid/ringbuffer              DIR_SRCS16)
-AUX_SOURCE_DIRECTORY(mpu/app/interface/pki            DIR_SRCS17)
-
+AUX_SOURCE_DIRECTORY(mpu/app/interface/pki            DIR_SRCS16)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/g5             DIR_SRCS17)
 
 SET(SRC
 ${DIR_SRCS0}
@@ -154,6 +154,7 @@ target_compile_options(${PROJECT_NAME} PUBLIC
 #   -DFOTON_UPG_MCUBTL
 #   -DFOTON_CCS
 #   -DFOTON_EMC_CHECK //commit [-DFOTON_AUTO_REG]
+#   -DFOTON_G5_CHECK  //commit [-DFOTON_AUTO_REG]
 
 if("${TARGET}" STREQUAL "AG571")
 target_link_libraries(${PROJECT_NAME} ql_sdk ql_sdk_cmpt)

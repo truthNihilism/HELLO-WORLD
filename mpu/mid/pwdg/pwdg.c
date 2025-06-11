@@ -22,7 +22,7 @@ static unsigned short mid_filter_table[] = \
     MPU_MID_FCT,   \
     MPU_MID_FOTA,  \
     MPU_MID_POWERON_DIAG,\
-	MPU_MID_AUTO,  \
+//	MPU_MID_AUTO,  \
 	MPU_MID_HTTP_UPLODER,  \
 };
 
