@@ -2554,7 +2554,7 @@ static int ft_handle_query(ft_stat_t *state, uint8_t *data, int len)
     slen++;
     pthread_mutex_lock(&send_mutex);
     res = sock_send(state->socket, sdata, slen, NULL);
-    protocol_dump(LOG_FOTON, "FOTON", sdata, slen, 1);
+    protocol_dump(LOG_FOTON, "FOTON.query", sdata, slen, 1);
 
     if (res < 0)
     {
@@ -3410,7 +3410,7 @@ static int ft_handle_setup(ft_stat_t *state, uint8_t *data, int len)
     slen++;
     pthread_mutex_lock(&send_mutex);
     res = sock_send(state->socket, sdata, slen, NULL);
-    protocol_dump(LOG_FOTON, "FOTON", sdata, slen, 1);
+    protocol_dump(LOG_FOTON, "FOTON.setup", sdata, slen, 1);
 
     if (res < 0)
     {
@@ -3641,7 +3641,7 @@ static int ft_handle_control(ft_stat_t *state, uint8_t *data, int len)
     slen++;
     pthread_mutex_lock(&send_mutex);
     res = sock_send(state->socket, sdata, slen, NULL);
-    protocol_dump(LOG_FOTON, "FOTON", sdata, slen, 1);
+    protocol_dump(LOG_FOTON, "FOTON.upg", sdata, slen, 1);
 
     if (res < 0)
     {
@@ -3686,7 +3686,7 @@ int ft_data_sendReply(ft_stat_t *state, int result, char * timedata, unsigned in
     slen++;
     pthread_mutex_lock(&send_mutex);
     res = sock_send(state->socket, sdata, slen, NULL);
-    protocol_dump(LOG_FOTON, "FOTON(FDA)", sdata, slen, 1);
+    protocol_dump(LOG_FOTON, "FOTON.fda", sdata, slen, 1);
     if (res < 0)
     {
         log_e(LOG_FOTON, "socket send error, reset protocol");
@@ -3774,7 +3774,7 @@ int ft_data_sendReport(ft_stat_t *state, char * rpttime, unsigned int flowid, ch
     
     pthread_mutex_lock(&send_mutex);
     res = sock_send(state->socket, sdata, slen, NULL);
-    protocol_dump(LOG_FOTON, "FOTON(FDA)", sdata, slen, 1);
+    protocol_dump(LOG_FOTON, "FOTON.fda", sdata, slen, 1);
     if (res < 0)
     {
         log_e(LOG_FOTON, "socket send error, reset protocol");
@@ -4457,7 +4457,7 @@ static int ft_do_wait(ft_stat_t *state)
             len = ft_pack_logout(buf);
             pthread_mutex_lock(&send_mutex);
             res = sock_send(state->socket, buf, len, NULL);
-            protocol_dump(LOG_FOTON, "FOTON", buf, len, 1);
+            protocol_dump(LOG_FOTON, "FOTON.logout.repeat", buf, len, 1);
 
             if (res < 0)
             {
@@ -4498,7 +4498,7 @@ static int ft_do_caltime(ft_stat_t *state)
         len = ft_pack_caltime(buf);
         pthread_mutex_lock(&send_mutex);
         res = sock_send(state->socket, buf, len, NULL);
-        protocol_dump(LOG_FOTON, "FOTON", buf, len, 1);
+        protocol_dump(LOG_FOTON, "FOTON.calib.time", buf, len, 1);
         
         if (res < 0)
         {
@@ -4628,7 +4628,7 @@ static int ft_do_reg_query(ft_stat_t *state)
         len = ft_pack_reg_query(buf);
         pthread_mutex_lock(&send_mutex);
         res = sock_send(state->socket, buf, len, NULL);
-        protocol_dump(LOG_FOTON, "FOTON(reg query)", buf, len, 1);
+        protocol_dump(LOG_FOTON, "FOTON.reg.query", buf, len, 1);
         
         if (res < 0)
         {
@@ -4717,7 +4717,7 @@ static int ft_do_login(ft_stat_t *state)
         len = ft_pack_login(buf);
         pthread_mutex_lock(&send_mutex);
         res = sock_send(state->socket, buf, len, NULL);
-        protocol_dump(LOG_FOTON, "FOTON(login)", buf, len, 1);
+        protocol_dump(LOG_FOTON, "FOTON.login", buf, len, 1);
 
         if (res < 0)
         {
@@ -4778,7 +4778,7 @@ static int ft_sms_do_logout(ft_stat_t *state)
     len = ft_pack_logout(buf);
     pthread_mutex_lock(&send_mutex);
     res = sock_send(state->socket, buf, len, NULL);
-    protocol_dump(LOG_FOTON, "FOTON(logout)", buf, len, 1);
+    protocol_dump(LOG_FOTON, "FOTON.logout.sms", buf, len, 1);
 
     if (res < 0)
     {
@@ -4869,7 +4869,7 @@ static int ft_do_logout(ft_stat_t *state)
             len = ft_pack_logout(buf);
             pthread_mutex_lock(&send_mutex);
             res = sock_send(state->socket, buf, len, NULL);
-            protocol_dump(LOG_FOTON, "FOTON", buf, len, 1);
+            protocol_dump(LOG_FOTON, "FOTON.logout", buf, len, 1);
 
             if (res < 0)
             {
@@ -7286,7 +7286,7 @@ static int ft_do_heart(ft_stat_t *state)
 
         len = ft_pack_heart(buf);
         res = sock_send(state->socket, buf, len, NULL);
-        protocol_dump(LOG_FOTON, "HEART", buf, len, 1);
+        protocol_dump(LOG_FOTON, "FOTON.heart", buf, len, 1);
         
         if (res < 0)
         {
