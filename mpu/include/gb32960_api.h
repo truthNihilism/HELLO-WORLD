@@ -56,4 +56,13 @@ extern int nevlink1_get_enable_st();
 extern int gb_do_config_regintv(uint16_t regintv);
 extern int gb_do_config_regintv0(uint16_t regintv);
 extern int gb_do_config_regintv1(uint16_t regintv);
+
+extern int g5_set_addr(const char *url, uint16_t port);
+extern int g5_set_vin(const char *vin);
+extern int g5_set_datintv(uint16_t period);
+extern int g5_set_regintv(uint16_t period);
+extern int g5_set_timeout(uint16_t timeout);
+extern int g5_init(INIT_PHASE phase);
+extern int g5_run(void);
+
 #endif
