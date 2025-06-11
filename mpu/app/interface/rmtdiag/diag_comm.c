@@ -43,7 +43,7 @@ static int ota_doip_put_che_dat(const doip_usr_dat_t *rsp_data)
     pthread_mutex_lock(&_chemtx);
     if (doip_cache_is_full())
     {
-        printf("Doip chnnel 0 (ip: %s) cache overflow!\n", doip_sys.ip);
+        log_e(LOG_FOTON, "Doip chnnel 0 (ip: %s) cache overflow!\n", doip_sys.ip);
         ret = -1;
     }
     else
@@ -72,13 +72,13 @@ void moduleUDSClient_Response(const uint8_t *res, uint32_t *res_len)
 #ifdef DOIP_SYN_REQ
     if(!res || !(*res_len))
     {
-        printf("ota uds some para is error. res=%p, reslen=%d\n", res, *res_len);
+        log_e(LOG_FOTON, "ota uds some para is error. res=%p, reslen=%d\n", res, *res_len);
         goto __Exit;
     }
 
     if ((doip_sys.wait_pid == 0) && (doip_sys.sem == NULL))
     {
-        printf("no semaphore to post(%p) or invalid wait wait_pid(%#X), recv exit!!!\n", doip_sys.sem, doip_sys.wait_pid);
+        log_i(LOG_FOTON, "no semaphore to post(%p) or invalid wait wait_pid(%#X), recv exit!!!\n", doip_sys.sem, doip_sys.wait_pid);
         goto __Exit;
     }
 
@@ -86,8 +86,8 @@ void moduleUDSClient_Response(const uint8_t *res, uint32_t *res_len)
 
     if(!buf->data || !buf->hdr.data_size)
     {
-        printf("ota uds some para is error. buf.data=%p, data_size=%d\n", buf->data, buf->hdr.data_size);
-        printf("buf ecu_name:%s physid:%#x physid:%#x\n", buf->hdr.ecu_name, buf->hdr.physid, buf->hdr.respid);
+        log_e(LOG_FOTON, "ota uds some para is error. buf.data=%p, data_size=%d\n", buf->data, buf->hdr.data_size);
+        log_e(LOG_FOTON, "buf ecu_name:%s physid:%#x physid:%#x\n", buf->hdr.ecu_name, buf->hdr.physid, buf->hdr.respid);
         goto __Exit;
     }
 
@@ -102,12 +102,12 @@ void moduleUDSClient_Response(const uint8_t *res, uint32_t *res_len)
 
     if((doip_sys.wait_pid != usrdat.pid) && (usrdat.pid))   //TODO check usrdat.pid
     {
-        printf("ota doip req'ta[%#x] and rsp'sa[%#x] is not match when phy req\n", doip_sys.wait_pid, usrdat.pid);
+        log_e(LOG_FOTON, "diag doip req'ta[%#x] and rsp'sa[%#x] is not match when phy req\n", doip_sys.wait_pid, usrdat.pid);
         goto __Exit;
     }
     else if ((buf->data[0] == 0x7F) && (buf->data[2] == 0x78))
     {
-        printf("ota doip rsp is pending\n");
+        log_e(LOG_FOTON, "diag doip rsp is pending\n");
         pthread_mutex_lock(&_cfgmtx);
         doip_sys.pending = DOIP_REQ_PENDING;
         pthread_mutex_unlock(&_cfgmtx);
@@ -117,7 +117,7 @@ void moduleUDSClient_Response(const uint8_t *res, uint32_t *res_len)
     {
         if (udslen > OTA_DOIP_MAX_USRDAT_SZIE)
         {
-            printf("recv uds data length too long. udslen=%d, max=%d\n", udslen, OTA_DOIP_MAX_USRDAT_SZIE);
+            log_e(LOG_FOTON, "recv uds data length too long. udslen=%d, max=%d\n", udslen, OTA_DOIP_MAX_USRDAT_SZIE);
             goto __PostExit;
         }
         memcpy((void *)usrdat.dat, (const void *)buf->data, (usrdat.dlc = udslen));
@@ -140,7 +140,7 @@ __Exit:
     #if !REQ_DATA_SIZE
     Response.data = NULL;
     #endif
-    printf("diag_Response");
+    log_i(LOG_FOTON, "diag_Response");
     DEBUG("pid_name:%s",Response.hdr.pid_name);
     DEBUG("ecu_name:%s",Response.hdr.ecu_name);
 
@@ -649,7 +649,7 @@ static int shcmd_rmtdiag(unsigned argc, const char **argv)
             int ret = 0;
             char net_name[32]="net3";
             char ecu_name[32]="VDCU";
-            static unsigned char data[3]={0x22,0x40,0x02};
+            unsigned char data[3]={0x22,0x40,0x02};
             ret = diag_doip_client_req(UDS_DIAG_MODE_PHY, net_name, ecu_name, data, sizeof(data));
             sh_print("doip req ret:%d\n",ret);
         }
@@ -657,9 +657,9 @@ static int shcmd_rmtdiag(unsigned argc, const char **argv)
             int ret = 0;
             char net_name[32]="net3";
             char ecu_name[32]="VDCU";
-            static unsigned char data[3]={0x22,0x40,0x02};
-            static unsigned char rxbuf[64]={0};
-            static uint32_t rxlen = sizeof(rxbuf);
+            unsigned char data[3]={0x22,0x40,0x06};
+            unsigned char rxbuf[136]={0};
+            uint32_t rxlen = sizeof(rxbuf);
             ret = diag_doip_send_recv(UDS_DIAG_MODE_PHY, net_name, ecu_name, 0x0001, data, sizeof(data),rxbuf,&rxlen,5000);
             sh_print("doip req recv ret:%d len=%d Data=%02X %02X %02X %02X\n",ret,rxlen,rxbuf[0],rxbuf[1],rxbuf[2],rxbuf[3]);
         }
@@ -1035,7 +1035,7 @@ __ReWait:
             {
                 if (rsp.dlc < 1)
                 {
-                    log_e(LOG_FOTON, "ota doip diag rsp error len = %d\n", rsp.dlc);
+                    log_e(LOG_FOTON, "diag doip rsp error len = %d\n", rsp.dlc);
                     ret = DOIP_RESPONSE_ERROR;
                     goto __Exit;
                 }
@@ -1043,7 +1043,7 @@ __ReWait:
                 if (rsp.dat[0] == 0x7F)
                 {
                     //WDUMP("nrc dat", rsp.dat, rsp.dlc <= 20 ? rsp.dlc : 20);
-                    log_e(LOG_FOTON, "ota doip diag negative response code:%02X\n", rsp.dat[2]);
+                    log_e(LOG_FOTON, "diag doip negative response code:%02X\n", rsp.dat[2]);
                     ret = DOIP_NEGATIVE_RESPONSE;
                     goto __Exit;
                 }
@@ -1070,11 +1070,11 @@ __ReWait:
         {
             /* 接收到78后的等待时间为P6*Client,规范中为7000ms, 考虑到通信延迟，暂时设置为8000ms */
             tmo = (tmo < 8000) ? 8000: tmo; 
-            log_e(LOG_FOTON, "ota doip response 78 , re-wait it...tmo=%u\n", tmo);
+            log_e(LOG_FOTON, "diag doip response 78 , re-wait it...tmo=%u\n", tmo);
             goto __ReWait;
         }
 
-        log_e(LOG_FOTON, "ota doip diag timeout\n");
+        log_e(LOG_FOTON, "diag doip timeout\n");
         ret = DOIP_TIMEOUT;
         goto __Exit;
     }
@@ -1178,24 +1178,24 @@ __ReWait:
         {
             /* 接收到78后的等待时间为P6*Client,规范中为7000ms, 考虑到通信延迟，暂时设置为8000ms */
             tmo = (tmo < 8000) ? 8000: tmo; 
-            log_e(LOG_FOTON, "ota doip response 78 , re-wait it...tmo=%u\n", tmo);
+            log_e(LOG_FOTON, "diag doip response 78 , re-wait it...tmo=%u\n", tmo);
             goto __ReWait;
         }
-        log_e(LOG_FOTON, "ota doip diag timeout\n");
+        log_e(LOG_FOTON, "diag doip timeout\n");
         ret = DOIP_TIMEOUT;
         goto __Exit;
     }
 
     if (ota_doip_get_che_dat(&rsp))
     {
-        log_e(LOG_FOTON, "ota doip diag rsp error\n");
+        log_e(LOG_FOTON, "diag doip rsp error\n");
         ret = DOIP_RESPONSE_ERROR;
         goto __Exit;
     }
 
     if (rsp.dlc < 1)
     {
-        log_e(LOG_FOTON, "ota doip diag rsp error len = %d\n", rsp.dlc);
+        log_e(LOG_FOTON, "diag doip rsp error len = %d\n", rsp.dlc);
         ret = DOIP_RESPONSE_ERROR;
         goto __Exit;
     }
@@ -1204,7 +1204,7 @@ __ReWait:
     {
         //WDUMP("ota_doip_tda", txbuf, txlen);
         //WDUMP("ota_doip_rda", rsp.dat, rsp.dlc <= 20 ? rsp.dlc : 20);
-        log_e(LOG_FOTON, "ota doip diag req&rsp not match,[%02X:%02X]\n", txbuf[0], rsp.dat[0]);
+        log_e(LOG_FOTON, "diag doip req&rsp not match,[%02X:%02X]\n", txbuf[0], rsp.dat[0]);
         ret = DOIP_RESPONSE_ERROR;
         goto __Exit;
     }
@@ -1212,7 +1212,7 @@ __ReWait:
     if (rsp.dat[0] == 0x7F)
     {
         //WDUMP("nrc dat", rsp.dat, rsp.dlc <= 20 ? rsp.dlc : 20);
-        printf("ota doip diag negative response code:%02X\n", rsp.dat[2]);
+        log_o(LOG_FOTON, "diag doip negative response code:%02X\n", rsp.dat[2]);
         ret = DOIP_NEGATIVE_RESPONSE;
         goto __SaveExit;
     }

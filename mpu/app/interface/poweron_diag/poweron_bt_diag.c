@@ -261,6 +261,7 @@ int tsp_check_bluetooth_data()
                     data[2] = 1 + index;                //BT_KEY_HWDEVICESN
                     rxbuf = bluetooth_table[index].diag_data;
                     rxbuf[0] = 0;                       //clear at first
+                    rxlen = DIAG_BT_DATA_LEN;
                     bluetooth_table[index].diag_length = 0;
                     ret = diag_doip_send_recv(UDS_DIAG_MODE_PHY, "net3","VDCU", 0x0027, data, sizeof(data),rxbuf, &rxlen,1000);
                     if((ret == 0) && (rxbuf[0] == 0x62) && (((rxbuf[1]<<8)|rxbuf[2])==(BT_KEY_HWDEVICESN + index)))
