@@ -38,7 +38,7 @@
 #include "foton_ctrl.h"
 #include "dev.h"
 #include "foton_disp.h"
-
+#include "internal_signals.h"
 
 /* vehicle type */
 /* vehicle information index */
@@ -3460,9 +3460,14 @@ static int ft_data_parse_surfix(ft_info_t *ftinf, int sigid, const char *sfx)
 
     if (2 != sscanf(sfx, "G%1x%3x", &gbtype, &gbindex))
     {
+        if (2 == sscanf(sfx, "C%1x%3x", &gbtype, &gbindex))
+        {
+            return ft_data_parse_internal(ftinf, sigid, sfx);
+        }
+        
         return 0;
     }
-
+    
     switch (gbtype)
     {
         case FT_DATA_VEHIINFO:
@@ -4290,7 +4295,9 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                     s_time = cur_time;
                     INFOR("s_time is 0,get uptime:%" PRIu64, s_time);
                 }
-                // INFOR("canact:%u,g6_inf:%p,current_time:%llu,s_time:%llu!",canact,g6_inf,current_time,s_time);
+
+                //printf(" canact:%u, s_time:%llu!", L5_cancat, s_time);
+                
                 if (L5_cancat && ft_inf && ((cur_time - s_time) >= 1000)) //1S
                 {
                     s_time = cur_time;

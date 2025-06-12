@@ -4341,6 +4341,7 @@ static int ft_do_checksock(ft_stat_t *state)
 {
     int res = 0;
     res = check_gmssl_sync_pare();
+    
     if (!state->network || !ft_addr.port || !ft_addr.url[0] || ft_allow_sleep || res)
     {
         log_i(LOG_FOTON, "start to connect cond=%d-%d-%d-%d-%d",!state->network,!ft_addr.port,!ft_addr.url[0],ft_allow_sleep,res);
@@ -4829,7 +4830,8 @@ static int ft_do_logout(ft_stat_t *state)
     {
         return 0;
     }
-    #ifdef FOTON_BIGDATA
+
+#ifdef FOTON_BIGDATA
     if (!onvalue && (!ft_bigdata_igoff_datafinish||!ft_bigdata_readyoff_datafinish))
     {
         return 0;
@@ -4841,19 +4843,22 @@ static int ft_do_logout(ft_stat_t *state)
         else      
             ft_bigdata_charge_evt_flag = 0;
     }
-    #endif
+#endif
+
 #ifdef FOTON_AEBS_DWARN
     if (!onvalue && !ft_aebs_dwarn_datafinish)
     {
         return 0;
     }
 #endif
+
+    //printf(" logout: %u,%u,%u,%u,%u,%u,%u,%u,%u\n", can_sample_st(), !ft_is_allow_login, ft_data_nosending(), state->login, !ft_message_allow_login, (tm_get_time() - state->caltime) > 5000, ft_ext_data_nosending(), !ft_self_check_allow_login, ft_aebs_dwarn_nosending());
  	#ifdef FOTON_BIGDATA
 	if ((can_sample_st() == 0)&&!ft_is_allow_login && ft_data_nosending() && ft_bigdata_nosending()&& state->login
         &&!ft_message_allow_login&& (tm_get_time() - state->caltime) > 5000 && ft_ext_data_nosending()&& !ft_self_check_allow_login) 
     #else
-	if ((can_sample_st() == 0) && !ft_is_allow_login && ft_data_nosending() && state->login
-        &&!ft_message_allow_login&& (tm_get_time() - state->caltime) > 5000 && ft_ext_data_nosending()&& !ft_self_check_allow_login) 
+	if (/*(can_sample_st() == 0) &&*/ !ft_is_allow_login && ft_data_nosending() && state->login
+        &&!ft_message_allow_login&& (tm_get_time() - state->caltime) > 5000 && /*ft_ext_data_nosending()&&*/ !ft_self_check_allow_login) 
     #endif   
     {
     #ifdef FOTON_AEBS_DWARN
@@ -4862,7 +4867,6 @@ static int ft_do_logout(ft_stat_t *state)
         {
             uint8_t buf[256];
             int len, res;
-            log_i(LOG_FOTON, "start to log out from server  %d",ft_message_allow_login);
 
             log_i(LOG_FOTON, "start to log out from server");
 

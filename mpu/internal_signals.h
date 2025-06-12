@@ -1,0 +1,24 @@
+
+#ifndef   __INTERNAL_SIGNALS_H__
+#define   __INTERNAL_SIGNALS_H__
+
+#include "log_038.h"
+#include "foton_data.h"
+
+#define FT_MAX_INTERNAL_SIG (48)
+
+typedef struct
+{
+    int sigMap[FT_MAX_INTERNAL_SIG];
+} ft_internal_t;
+
+int ft_data_parse_internal(ft_info_t *ftinf, int sigid, const char *sfx);
+
+int internal_sig_get_on(void);
+
+int internal_sig_get_acc(void);
+
+
+
+#endif
+

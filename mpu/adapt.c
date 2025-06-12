@@ -14,6 +14,7 @@
 #include "emmc.h"
 #include "foton.h"
 #include "dev.h"
+#include "internal_signals.h"
 
 //-----------------------------------------------//dev
 int st_get(ST_DEF_ITEM_ID id, unsigned char *data, unsigned int *len)
@@ -22,21 +23,10 @@ int st_get(ST_DEF_ITEM_ID id, unsigned char *data, unsigned int *len)
     {
         case ST_ITEM_KL15_SIG:
         {
-            #if 0
-            //gl20_data_get_power_st
-            unsigned tmp = POWER_OFF;    
-            if (trip_inf && trip_inf->info[TRIP_POWERMODE])
-            {
-                tmp =  dbc_getsig(trip_inf->info[TRIP_POWERMODE])->curr_val;
-            }
-            
-            return tmp;
-            #else
             if(data)
             {
-                *data = 1;
+                *data = internal_sig_get_on();
             }
-            #endif
         }
         break;
 
@@ -61,14 +51,12 @@ uint16_t dev_get_power_voltage(void)
 
 uint8_t  dev_get_KL15_signal(void)
 {
-	//TODO
-    return 1;
+    return internal_sig_get_on();
 }
 
 uint8_t  dev_get_KL75_signal(void)
 {
-	//TODO
-    return 0;
+    return internal_sig_get_acc();
 }
 
 uint8_t dev_get_slow_chg_signal(void)

@@ -75,6 +75,7 @@ include_directories(
   include/curl
   gl20/include
   gl20/ftp
+  mpu
   mpu/include
   mpu/include/openssl
   mpu/app/interface/gb32960

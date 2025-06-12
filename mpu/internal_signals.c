@@ -1,0 +1,93 @@
+#include <stdint.h>
+#include <string.h>
+#include <stdlib.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdbool.h>
+#include <sys/types.h>
+#include "timer.h"
+#include "internal_signals.h"
+#include "dbc.h"
+
+extern ft_info_t * ft_inf;
+
+ft_internal_t  internal;
+
+#define INTERN_SIG_ON           (1)
+#define INTERN_SIG_ACC          (2)
+#define INTERN_SIG_KL30         (5)
+
+int ft_data_parse_internal(ft_info_t *ftinf, int sigid, const char *sfx)
+{
+    uint32_t gbtype, gbindex;
+
+    if (2 != sscanf(sfx, "C%1x%3x", &gbtype, &gbindex))
+    {
+        return 0;
+    }
+    
+    switch (gbtype)
+    {
+        case FT_DATA_VEHIINFO:
+            if (gbindex < FT_MAX_INTERNAL_SIG)
+            {
+                internal.sigMap[gbindex] = sigid;
+                //printf(" internal : %u, %u\n\n", gbindex, sigid);
+            }
+            break;
+
+        default:
+            log_e(LOG_FOTON, "unknown type %s", sfx);
+            break;
+    }
+
+    return 5;
+}
+
+int internal_sig_get_on(void)
+{
+    if(ft_inf)
+    {
+        int id_on = internal.sigMap[INTERN_SIG_ON];
+        int id_kl30 = internal.sigMap[INTERN_SIG_KL30];
+        if( id_kl30 && id_on )
+        {
+            const dbcsig_t * sig_on = dbc_getsig(id_on);
+            const dbcsig_t * sig_kl30 = dbc_getsig(id_kl30);
+            if(sig_kl30 && sig_on)
+            {
+                if(sig_kl30->curr_val && sig_on->curr_val)
+                {
+                    return 1;
+                }
+            }
+        }
+    }
+
+    return 0;
+}
+
+int internal_sig_get_acc(void)
+{
+    if(ft_inf)
+    {
+        int id_acc = internal.sigMap[INTERN_SIG_ACC];
+        int id_kl30 = internal.sigMap[INTERN_SIG_KL30];
+        if( id_kl30 && id_acc )
+        {
+            const dbcsig_t * sig_acc = dbc_getsig(id_acc);
+            const dbcsig_t * sig_kl30 = dbc_getsig(id_kl30);
+            if(sig_kl30 && sig_acc)
+            {
+                if(sig_kl30->curr_val && sig_acc->curr_val)
+                {
+                    return 1;
+                }
+            }
+        }
+    }
+
+    return 0;
+}
+
+
