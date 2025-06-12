@@ -1798,7 +1798,11 @@ DECLARE_CANCB(g5_data_can_cb);
 
 #include "gb32960_disp.h"
 
+#ifdef FUNC_CAR_38
 static int gb_shell_dumpgb(int argc, const char **argv)
+#else
+static int shcmd_dumpgb(unsigned argc, const char **argv)
+#endif
 {
     dbc_lock();
 
@@ -1849,9 +1853,13 @@ static int gb_shell_dumpgb(int argc, const char **argv)
     dbc_unlock();
     return 0;
 }
+DECLARE_SHCMD(dumpgb, "dump GB", "Usage: dumpgb\n");
 
-
+#ifdef FUNC_CAR_38
 static int gb_shell_setintv(int argc, const const char **argv)
+#else
+static int shcmd_gbsetintv(unsigned argc, const char **argv)
+#endif
 {
     uint16_t intv;
 
@@ -1875,9 +1883,14 @@ static int gb_shell_setintv(int argc, const const char **argv)
 
     return 0;
 }
+DECLARE_SHCMD(gbsetintv, "gb set intv", "Usage: gbsetintv\n");
 
 
+#ifdef FUNC_CAR_38
 static int gb_shell_testwarning(int argc, const const char **argv)
+#else
+static int shcmd_gbtestwarn(unsigned argc, const char **argv)
+#endif
 {
     int on;
 
@@ -1902,6 +1915,7 @@ static int gb_shell_testwarning(int argc, const const char **argv)
     dbc_unlock();
     return 0;
 }
+DECLARE_SHCMD(gbtestwarn, "gb test warn", "Usage: gbtestwarn\n");
 
 int g5_data_init(INIT_PHASE phase)
 {
@@ -1928,13 +1942,13 @@ int g5_data_init(INIT_PHASE phase)
             #ifdef FUNC_CAR_38
                 ret |= dbc_register_callback(g5_data_dbc_cb);
                 ret |= can_register_callback(g5_data_can_cb);
-            #endif
                 ret |= shell_cmd_register_ex("gbdump", "dumpgb", gb_shell_dumpgb,
                                              "show GB32960 signals information");
                 ret |= shell_cmd_register_ex("gbsetintv", "setintvd", gb_shell_setintv,
                                              "set GB32960 report period");
                 ret |= shell_cmd_register_ex("gbtestwarn", "errtrig", gb_shell_testwarning,
                                              "test GB32960 warnning");
+            #endif 
                 ret |= pthread_mutex_init(&gb_errmtx, NULL);
                 ret |= pthread_mutex_init(&gb_datmtx, NULL);
 

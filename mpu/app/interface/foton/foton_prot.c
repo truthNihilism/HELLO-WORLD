@@ -9148,9 +9148,10 @@ int init_ft_init(void)
 #else
     gb_run();
 #endif
-
+#if 0
     nevlink0_run();
     nevlink1_run();
+#endif
     return 0;
 }
 DECLARE_INIT(ft_init);
