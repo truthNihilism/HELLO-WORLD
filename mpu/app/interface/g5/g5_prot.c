@@ -631,7 +631,7 @@ static int gb_do_wait(gb_stat_t *state)
 
             len = gb_pack_logout(buf);
             res = sock_send(state->socket, buf, len, NULL);
-            protocol_dump(LOG_GB32960, "GB32960", buf, len, 1);
+            protocol_dump(LOG_GB32960, "GB_LOGOUT", buf, len, 1);
 
             if (res < 0)
             {
@@ -669,7 +669,7 @@ static int gb_do_login(gb_stat_t *state)
 
         len = gb_pack_login(buf);
         res = sock_send(state->socket, buf, len, NULL);
-        protocol_dump(LOG_GB32960, "GB32960", buf, len, 1);
+        protocol_dump(LOG_GB32960, "GB_LOGIN", buf, len, 1);
 
         if (res < 0)
         {
@@ -713,7 +713,7 @@ static int gb_do_logout(gb_stat_t *state)
 
         len = gb_pack_logout(buf);
         res = sock_send(state->socket, buf, len, NULL);
-        protocol_dump(LOG_GB32960, "GB32960", buf, len, 1);
+        protocol_dump(LOG_GB32960, "GB_LOGOUT", buf, len, 1);
 
         if (res < 0)
         {
@@ -751,7 +751,7 @@ static int gb_do_report(gb_stat_t *state)
 
         len = gb_pack_report(buf, rpt);
         res = sock_send(state->socket, buf, len, g5_data_ack_pack);
-        protocol_dump(LOG_GB32960, "GB32960", buf, len, 1);
+        protocol_dump(LOG_GB32960, "GB_SEND", buf, len, 1);
 
         if (res < 0)
         {
@@ -858,7 +858,7 @@ static int gb_do_receive(gb_stat_t *state)
 
         rlen  -= uselen;
         input += uselen;
-        protocol_dump(LOG_GB32960, "GB32960", state->rcvbuf, state->rcvlen, 0);
+        protocol_dump(LOG_GB32960, "GB_RECV", state->rcvbuf, state->rcvlen, 0);
 
         if (state->rcvbuf[state->rcvlen - 1] !=
             gb_checksum(state->rcvbuf + 2, state->rcvlen - 3))

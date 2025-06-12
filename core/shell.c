@@ -73,6 +73,9 @@ EX_DECLARE_SHCMD(dumppki);
 EX_DECLARE_SHCMD(socklist);
 EX_DECLARE_SHCMD(testcert);
 EX_DECLARE_SHCMD(dumpg5cfg);
+EX_DECLARE_SHCMD(gbtestwarn);
+EX_DECLARE_SHCMD(dumpgb);
+EX_DECLARE_SHCMD(gbsetintv);
 static int init_shcmd(void)
 {
     /* sys */
@@ -100,6 +103,9 @@ static int init_shcmd(void)
 #endif
 #ifdef FOTON_G5_CHECK
     sh_regcmd((shcmd_t *)SHCMD_NODE(dumpg5cfg),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gbtestwarn),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(dumpgb),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gbsetintv),1);
 #endif
 #if 0
     sh_regcmd((shcmd_t *)SHCMD_NODE(otacansnd),1);
