@@ -8,7 +8,7 @@
 #define PARA_APP_VERSION        {"cycle:version/tb_gl20="C_STRING,  .val_s={"APP_GL20 00.00.00"}} 
 #define SOFT_VERSION            "APP_GL20 02.01.14" "\\" __DATE__ "\\" __TIME__
 
-#if 1 //renew
+#if 0 //renew
 typedef enum
 {
 	PARA_CFG_ID_VIN = 0,        //#define PARA_VIN  {"sys:dev/tbox_vin

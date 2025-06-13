@@ -205,7 +205,9 @@ static int funconfig_set_rechrvol_and_intechargvol(uint32_t *rechrvol, uint32_t 
     if(!*rechrvol)   //检查是否重新配置低电压报警阈值
     { 
         *rechrvol = recharge_vol;
+        #ifdef GL_PARAM
 		param_set_by_id_u64(PARA_CFG_GL20_RECHARGE_VOLVAL, recharge_vol, 1);
+        #endif
         Synchronize_messages_rechargevol(); 
     	INFOR("recharge_vol set value is :%d\n",recharge_vol);
     }
@@ -213,7 +215,9 @@ static int funconfig_set_rechrvol_and_intechargvol(uint32_t *rechrvol, uint32_t 
     if(!*intechargvol)   //检查是否重新配置智能补电阈值
     { 
         *intechargvol = intecharg_vol;
+        #ifdef GL_PARAM
 		param_set_by_id_u64(PARA_CFG_GL20_INTECHARG_VOLVAL, intecharg_vol, 1);
+        #endif
         Synchronize_messages_intechargvol(); 
     	INFOR("intecharg_vol set value is :%d\n",intecharg_vol);
     }

@@ -248,49 +248,50 @@ typedef struct {
 #define PARA_BCALL_NUMBER       {"customer:xcall/bcall_number="C_STRING,                      .val_s={"95190737"}}      //P01:4008199199    38:95190737
 #define PARA_ICALL_NUMBER       {"customer:xcall/icall_number="C_STRING,                      .val_s={"95190738"}}      //P01:4008199199    38:95190738
 
-#define PARA_GL10_URL           {"customer:gl10/url="C_STRING,                          .val_s="gcv.geelycv.com"                      }
-#define PARA_GL10_PORT          {"customer:gl10/port="C_LONGLONG_UINT,                  .val_u=19006                                  }
-#define PARA_GL10_INTV          {"customer:gl10/intv="C_LONGLONG_UINT,                  .val_u=10                                     }
-#define PARA_GL10_TIMEOUT       {"customer:gl10/timeout="C_LONGLONG_UINT,               .val_u=10                                     }
-//#define PARA_GL10_BARCODE       {"customer:gl10/barcode="C_STRING,                      .val_s="00000000000000000000000"              }
-#define PARA_GL10_SELF_SN1      {"customer:gl10/self_def_sn1="C_STRING,                 .val_s="00000000000000000000000"              }
-#define PARA_GL10_SELF_SN2      {"customer:gl10/self_def_sn2="C_LONGLONG_UINT,          .val_u= 0              }
-#define PARA_GL10_COMVERSION    {"customer:gl10/comversion="C_STRING,                 .val_s= "0100001001"              }
-#define PARA_GL10_VEHI_FAC      {"customer:gl10/vehi_fac="C_LONGLONG_UINT,              .val_u= 0              }
-#define PARA_GL10_VEHI_TYPE     {"customer:gl10/vehi_type="C_LONGLONG_UINT,              .val_u= 1              }
-#define PARA_GL10_OEMSN         {"customer:gl10/oemsn="C_STRING,                        .val_s= "0000"              }
-#define PARA_GL10_SERVER_CHK    {"customer:gl10/server_chk="C_LONGLONG_UINT,                       .val_u=0}
-#define PARA_GL10_ACTIVE        {"customer:gl10/active="C_LONGLONG_UINT,                       .val_u=0}
+// #define PARA_GL10_URL           {"customer:gl10/url="C_STRING,                          .val_s="gcv.geelycv.com"                      }
+// #define PARA_GL10_PORT          {"customer:gl10/port="C_LONGLONG_UINT,                  .val_u=19006                                  }
+// #define PARA_GL10_INTV          {"customer:gl10/intv="C_LONGLONG_UINT,                  .val_u=10                                     }
+// #define PARA_GL10_TIMEOUT       {"customer:gl10/timeout="C_LONGLONG_UINT,               .val_u=10                                     }
+// //#define PARA_GL10_BARCODE       {"customer:gl10/barcode="C_STRING,                      .val_s="00000000000000000000000"              }
+// #define PARA_GL10_SELF_SN1      {"customer:gl10/self_def_sn1="C_STRING,                 .val_s="00000000000000000000000"              }
+// #define PARA_GL10_SELF_SN2      {"customer:gl10/self_def_sn2="C_LONGLONG_UINT,          .val_u= 0              }
+// #define PARA_GL10_COMVERSION    {"customer:gl10/comversion="C_STRING,                 .val_s= "0100001001"              }
+// #define PARA_GL10_VEHI_FAC      {"customer:gl10/vehi_fac="C_LONGLONG_UINT,              .val_u= 0              }
+// #define PARA_GL10_VEHI_TYPE     {"customer:gl10/vehi_type="C_LONGLONG_UINT,              .val_u= 1              }
+// #define PARA_GL10_OEMSN         {"customer:gl10/oemsn="C_STRING,                        .val_s= "0000"              }
+// #define PARA_GL10_SERVER_CHK    {"customer:gl10/server_chk="C_LONGLONG_UINT,                       .val_u=0}
+// #define PARA_GL10_ACTIVE        {"customer:gl10/active="C_LONGLONG_UINT,                       .val_u=0}
+
 #define PARA_PCC_DEV_ID         {"customer:pcc/dev_id="C_STRING,                                 .val_s={"0"}} /**/   
 #define PARA_PCC_LICENCE_REQ    {"customer:pcc/DHU_PCCLicence_Req="C_LONGLONG_UINT,              .val_u=0}
 
-#define PARA_GL20_URL              {"customer:gl20_tsp/url="C_STRING,                           .val_s={"gcvtsp-mqtt-nopki.geely.com"}}
-#define PARA_GL20_PORT             {"customer:gl20_tsp/port="C_LONGLONG_UINT,                   .val_u=40003}
-#define PARA_GL20_SINGLE_URL       {"customer:gl20_tsp/single_url="C_STRING,                    .val_s={"gcvtsp-mqtt-single.geely.com"}}   
-#define PARA_GL20_SINGLE_PORT      {"customer:gl20_tsp/single_port="C_LONGLONG_UINT,            .val_u=40001}
-#define PARA_GL20_DOUBLE_URL       {"customer:gl20_tsp/double_url="C_STRING,                    .val_s={"gcvtsp-mqtt-dual.geely.com"}}  
-#define PARA_GL20_DOUBLE_PORT      {"customer:gl20_tsp/double_port="C_LONGLONG_UINT,            .val_u=40000}
-#define PARA_GL20_ACTIVE_FLAG      {"customer:gl20_tsp/active_flag="C_LONGLONG_UINT,            .val_u=0}
-#define PARA_GL20_USR              {"customer:gl20_tsp/usr="C_STRING,                           .val_s={"geely"}}
-#define PARA_GL20_PSWD             {"customer:gl20_tsp/pswd="C_STRING,                          .val_s={"Geely@$2019"}} 
-#define PARA_GL20_TMOUT            {"customer:gl20_tsp/timeout="C_LONGLONG_UINT,                .val_u=5000}
-#define PARA_GL20_RECHARGE_VOLVAL  {"customer:gl20_tsp/recharge_volval="C_LONGLONG_UINT,        .val_u=230} // µÍµçÑ¹±¨¾¯ãÐÖµ
-#define PARA_GL20_EXCAN_FILE_SIZE  {"customer:gl20_tsp/excan_file_size="C_LONGLONG_UINT,        .val_u=65536}
-#define PARA_GL20_VEHI_NAME        {"customer:gl20_tsp/vehicle_name="C_STRING,                  .val_s={"00"}}
-#define PARA_GL20_UPGRADE_URL      {"customer:gl20_tsp/upgrade_url="C_STRING,                   .val_s={"00"}}
-#define PARA_GL20_LINK_TYPE        {"customer:gl20_tsp/link_type="C_LONGLONG_UINT,              .val_u=0}
-#define PARA_GL20_CARLOCK_SEQID    {"customer:gl20_tsp/carlock_seqid="C_STRING,                 .val_s={"0000000000000000000"}}
-#define PARA_GL20_CARLOCK_WAIT_RESP    {"customer:gl20_tsp/carlock_wait_resp="C_LONGLONG_UINT,  .val_u= 0}
-#define PARA_GL20_CARLOCK_WAIT_TIMES   {"customer:gl20_tsp/carlock_wait_times="C_LONGLONG_UINT, .val_u= 0}
-#define PARA_GL20_TBOXLOG_UPLOAD_PATH  {"customer:gl20_tsp/tboxlog_upload_path="C_STRING,     .val_s= "0"}
-#define PARA_GL20_RPT_INTERVAL     {"customer:gl20_tsp/rpt_interval="C_LONGLONG_UINT,         .val_u=10}
-#define PARA_GL20_DIGITALKEY_CONF  {"customer:gl20_tsp/digitalkey_lockunlock_conf="C_LONGLONG_UINT, .val_u=0}
-#define PARA_GL20_SET_CERTST       {"customer:gl20_tsp/set_certst="C_LONGLONG_UINT, .val_u=0}
-#define PARA_GL20_SELFDIAG_ST      {"customer:gl20_tsp/selfdiag_st="C_LONGLONG_UINT,            .val_u=0}
-#define PARA_GL20_LIFETIME_ST      {"customer:gl20_tsp/lifetime_st="C_LONGLONG_UINT,            .val_u=0}
-#define PARA_GL20_LOCATION_SERICES_ST  {"customer:gl20_tsp/location_services_st="C_LONGLONG_UINT,            .val_u=0}
-#define PARA_GL20_CERT_PLAT     {"customer:gl20_tsp/cert_plat="C_LONGLONG_UINT,            .val_u=0}
-#define PARA_GL20_INTECHARG_VOLVAL {"customer:gl20_tsp/intecharg_volval="C_LONGLONG_UINT,       .val_u=247} // ÖÇÄÜ²¹µçãÐÖµ
+// #define PARA_GL20_URL              {"customer:gl20_tsp/url="C_STRING,                           .val_s={"gcvtsp-mqtt-nopki.geely.com"}}
+// #define PARA_GL20_PORT             {"customer:gl20_tsp/port="C_LONGLONG_UINT,                   .val_u=40003}
+// #define PARA_GL20_SINGLE_URL       {"customer:gl20_tsp/single_url="C_STRING,                    .val_s={"gcvtsp-mqtt-single.geely.com"}}   
+// #define PARA_GL20_SINGLE_PORT      {"customer:gl20_tsp/single_port="C_LONGLONG_UINT,            .val_u=40001}
+// #define PARA_GL20_DOUBLE_URL       {"customer:gl20_tsp/double_url="C_STRING,                    .val_s={"gcvtsp-mqtt-dual.geely.com"}}  
+// #define PARA_GL20_DOUBLE_PORT      {"customer:gl20_tsp/double_port="C_LONGLONG_UINT,            .val_u=40000}
+// #define PARA_GL20_ACTIVE_FLAG      {"customer:gl20_tsp/active_flag="C_LONGLONG_UINT,            .val_u=0}
+// #define PARA_GL20_USR              {"customer:gl20_tsp/usr="C_STRING,                           .val_s={"geely"}}
+// #define PARA_GL20_PSWD             {"customer:gl20_tsp/pswd="C_STRING,                          .val_s={"Geely@$2019"}} 
+// #define PARA_GL20_TMOUT            {"customer:gl20_tsp/timeout="C_LONGLONG_UINT,                .val_u=5000}
+// #define PARA_GL20_RECHARGE_VOLVAL  {"customer:gl20_tsp/recharge_volval="C_LONGLONG_UINT,        .val_u=230} // µÍµçÑ¹±¨¾¯ãÐÖµ
+// #define PARA_GL20_EXCAN_FILE_SIZE  {"customer:gl20_tsp/excan_file_size="C_LONGLONG_UINT,        .val_u=65536}
+// #define PARA_GL20_VEHI_NAME        {"customer:gl20_tsp/vehicle_name="C_STRING,                  .val_s={"00"}}
+// #define PARA_GL20_UPGRADE_URL      {"customer:gl20_tsp/upgrade_url="C_STRING,                   .val_s={"00"}}
+// #define PARA_GL20_LINK_TYPE        {"customer:gl20_tsp/link_type="C_LONGLONG_UINT,              .val_u=0}
+// #define PARA_GL20_CARLOCK_SEQID    {"customer:gl20_tsp/carlock_seqid="C_STRING,                 .val_s={"0000000000000000000"}}
+// #define PARA_GL20_CARLOCK_WAIT_RESP    {"customer:gl20_tsp/carlock_wait_resp="C_LONGLONG_UINT,  .val_u= 0}
+// #define PARA_GL20_CARLOCK_WAIT_TIMES   {"customer:gl20_tsp/carlock_wait_times="C_LONGLONG_UINT, .val_u= 0}
+// #define PARA_GL20_TBOXLOG_UPLOAD_PATH  {"customer:gl20_tsp/tboxlog_upload_path="C_STRING,     .val_s= "0"}
+// #define PARA_GL20_RPT_INTERVAL     {"customer:gl20_tsp/rpt_interval="C_LONGLONG_UINT,         .val_u=10}
+// #define PARA_GL20_DIGITALKEY_CONF  {"customer:gl20_tsp/digitalkey_lockunlock_conf="C_LONGLONG_UINT, .val_u=0}
+// #define PARA_GL20_SET_CERTST       {"customer:gl20_tsp/set_certst="C_LONGLONG_UINT, .val_u=0}
+// #define PARA_GL20_SELFDIAG_ST      {"customer:gl20_tsp/selfdiag_st="C_LONGLONG_UINT,            .val_u=0}
+// #define PARA_GL20_LIFETIME_ST      {"customer:gl20_tsp/lifetime_st="C_LONGLONG_UINT,            .val_u=0}
+// #define PARA_GL20_LOCATION_SERICES_ST  {"customer:gl20_tsp/location_services_st="C_LONGLONG_UINT,            .val_u=0}
+// #define PARA_GL20_CERT_PLAT     {"customer:gl20_tsp/cert_plat="C_LONGLONG_UINT,            .val_u=0}
+// #define PARA_GL20_INTECHARG_VOLVAL {"customer:gl20_tsp/intecharg_volval="C_LONGLONG_UINT,       .val_u=247} // ÖÇÄÜ²¹µçãÐÖµ
 
 
 #define PARA_VEHICLE_NAME       {"customer:uds/Vehicle_Name="C_STRING,                        .val_s={"N72"}} //0xF112 [8]
@@ -334,12 +335,16 @@ typedef struct {
 #define PARA_CFG_ITEM_FOTON_TIMEOUT    {"customer:config/FOTON_networktimeout="C_LONGLONG_UINT, .val_u= 5}
 
 #define PARA_GB32960_REGSEQ     {"cycle:gb32960/gb32960_regseq="C_LONGLONG_UINT,              .val_u=5                                  }
-#define PARA_GL10_TSP_REGSEQ    {"cycle:gl10_tsp/gl10_tsp_regseq="C_LONGLONG_UINT,           .val_u=0                                  }
-#define PARA_GL20_TSP_REGSEQ    {"cycle:gl20_tsp/tbox_tsp_regseq="C_LONGLONG_UINT,            .val_u=0                                  }
 #define PARA_G6_TSP_REGSEQ      {"cycle:g6_tsp/tbox_tsp_regseq="C_LONGLONG_UINT,              .val_u=0                                  }
-#define PARA_GL20_ONLINE        {"customer:gl20_tsp/online="C_LONGLONG_UINT,        .val_u=0}
-#define PARA_GL10_ONLINE        {"customer:gl10_tsp/online="C_LONGLONG_UINT,        .val_u=0}
-#define PARA_G6_ONLINE          {"customer:g6_tsp/online="C_LONGLONG_UINT,          .val_u=0}
+#define PARA_G6_ONLINE          {"customer:g6_tsp/online="C_LONGLONG_UINT,                    .val_u=0                                  }
+#define PARA_FOTON_ONLINE       {"customer:ft_tsp/online="C_LONGLONG_UINT,                    .val_u=0                                  }
+
+
+// #define PARA_GL10_TSP_REGSEQ    {"cycle:gl10_tsp/gl10_tsp_regseq="C_LONGLONG_UINT,           .val_u=0                                }
+// #define PARA_GL20_TSP_REGSEQ    {"cycle:gl20_tsp/tbox_tsp_regseq="C_LONGLONG_UINT,           .val_u=0                                }
+// #define PARA_GL20_ONLINE        {"customer:gl20_tsp/online="C_LONGLONG_UINT,                 .val_u=0                                }
+// #define PARA_GL10_ONLINE        {"customer:gl10_tsp/online="C_LONGLONG_UINT,                 .val_u=0                                }
+// #define PARA_PKI_CERT_CANNST    {"customer:gl20_tsp/PKI_CERT_CANNST="C_LONGLONG_UINT,        .val_u=0                                }
 
 #define PARA_UPG_STATU          {"cycle:upg/upgrade_status="C_STRING,                         .val_s={"00"} /*[01] 0x0100  [hex:0] */   }
 #define PARA_OTA_UPG            {"cycle:upg/ota_upgrade="C_STRING,                            .val_s={"00"} /*[01] 0x0108  [hex:0] */   }
@@ -380,12 +385,11 @@ typedef struct {
 //#define PARA_MOBILE_NET_STATUS  {"cycle:diag/5G_Status="C_LONGLONG_UINT,                    .val_u=0}
 
 #define PARA_PKI_CERT_REQ       {"cycle:diag/PKI_CERT_REQ="C_LONGLONG_UINT,                .val_u=0}
-#define PARA_PKI_CERT_CANNST    {"customer:gl20_tsp/PKI_CERT_CANNST="C_LONGLONG_UINT,             .val_u=0}
-#define PARA_PKI_P10_REQ        {"cycle:diag/PKI_P10_REQ="C_LONGLONG_UINT,                 .val_u=0}
+// #define PARA_PKI_P10_REQ        {"cycle:diag/PKI_P10_REQ="C_LONGLONG_UINT,                 .val_u=0}
+// #define PARA_GL10_REGSEQ        {"cycle:gl10/gl10_regseq="C_LONGLONG_UINT,           .val_u=0                                  }
+// #define PARA_GL10_UPG_CN        {"cycle:gl10/upg_couter="C_LONGLONG_UINT,           .val_u=0                                  }
+// #define PARA_GL10_ODO           {"cycle:gl10/odo="C_LONGLONG_UINT,           .val_u=0                                  }
 
-#define PARA_GL10_REGSEQ        {"cycle:gl10/gl10_regseq="C_LONGLONG_UINT,           .val_u=0                                  }
-#define PARA_GL10_UPG_CN        {"cycle:gl10/upg_couter="C_LONGLONG_UINT,           .val_u=0                                  }
-#define PARA_GL10_ODO           {"cycle:gl10/odo="C_LONGLONG_UINT,           .val_u=0                                  }
 #define PARA_G6_ODO             {"cycle:g6/odo="C_LONGLONG_UINT,           .val_u=0                                  }
 
 #define PARA_GB32960_FUEL       {"cycle:gb32960/fuelcell_new="C_LONGLONG_UINT,           .val_u=0                                 }
