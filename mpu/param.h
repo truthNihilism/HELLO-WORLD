@@ -5,7 +5,6 @@
 
 #define PARA_APP_VERSION        {"cycle:version/tb_gl20="C_STRING,  .val_s={"APP_GL20 00.00.00"}} 
 #define SOFT_VERSION            "APP_GL20 02.01.14" "\\" __DATE__ "\\" __TIME__
-
 typedef enum
 {
 	PARA_CFG_ID_VIN = 0,        //#define PARA_VIN  {"sys:dev/tbox_vin
@@ -56,23 +55,13 @@ typedef enum
     PARA_CFG_ID_DYN_UPDATE_VERSION,       	
     PARA_CFG_ID_DYN_UPDATE_TIME,          	
     PARA_CFG_ID_REMOTE_COLD,
-    
-    PARA_CFG_GL20_URL,
-    PARA_CFG_GL20_SINGLE_URL,			
-    PARA_CFG_GL20_DOUBLE_URL,
-    PARA_CFG_GL20_USR,
-    PARA_CFG_GL20_PSWD,
-    PARA_CFG_GL20_VEHI_NAME,
     PARA_CFG_GL20_CONFIG_BYTE,
-    PARA_CFG_GL20_UPGRADE_URL,
     PARA_CFG_GB32960_URL,
     PARA_CFG_VERSION_MCU_APP,
     PARA_CFG_APN1,
     PARA_CFG_APN2,
     PARA_CFG_APN3,
     PARA_CFG_APN4,
-    PARA_CFG_GL20_CARLOCK_SEQID,
-    PARA_CFG_GL20_TBOXLOG_UPLOAD_PATH,
     PARA_CFG_GL20_WRT_SK,
     PARA_CFG_NET_APN1_IFACE,                                
     PARA_CFG_NET_APN2_IFACE,                                
@@ -83,8 +72,7 @@ typedef enum
     PARA_CFG_SIM_MSISDN,
     PARA_CFG_NET_APN3_IFACE,
     PARA_CFG_NET_APN4_IFACE,
-    //------------------------------- //C_LONGLONG_UINT
-    PARA_CFG_ID_FT_TYPE,
+    PARA_CFG_ID_FT_TYPE,        //------------------------------- C_LONGLONG_UINT
     PARA_CFG_ID_FT_PORT,
     PARA_CFG_ID_FOTON_REGSTAT,
     PARA_CYC_ID_SYNCTIME_STATE,
@@ -165,31 +153,12 @@ typedef enum
     PARA_CFG_ID_SPE_CFG_SWITCH, 					              
     PARA_CFG_ID_CCS_FUNC_SWITCH,					
     PARA_CFG_ID_FT_CANACQ_FUNC_SWITCH,				        
-    PARA_CFG_ID_BATTERY_HEART,
-    //TBD
-    PARA_CFG_GL20_PORT,							
-    PARA_CFG_GL20_SINGLE_PORT,					
-	PARA_CFG_GL20_DOUBLE_PORT,				
-    PARA_CFG_GL20_ACTIVE_FLAG,					
-    PARA_CFG_GL20_MQTT_TMOUT,					
-    PARA_CFG_GL20_RECHARGE_VOLVAL,				
-    PARA_CFG_GL20_EXCAN_FILE_SIZE,				
-    PARA_CFG_GL20_ONLINE,						
-    PARA_CFG_GL20_NETTYPE,						
-    PARA_CFG_GL20_LINKTYPE,						
-    PARA_CFG_GB32960_PORT,						
-    PARA_CFG_GL20_CARLOCK_WAIT_RESP,			
-    PARA_CFG_GL20_CARLOCK_WAIT_TIMES,			
-    PARA_CFG_GL20_RPT_INTERVAL,					
-    PARA_CFG_GL20_DIGITALKEY_CONF,				
-    PARA_CFG_PKI_CERT_REQ,						
-    PARA_CFG_PKI_CERT_CANNST,                   
-    PARA_CFG_PKI_P10_REQ,                       
-    PARA_CFG_GL20_SET_CERTST,                   
-    PARA_CFG_GL20_SELFDIAG_ST,                  
+    PARA_CFG_ID_BATTERY_HEART,				
+    PARA_CFG_GL20_NETTYPE,                 //------------- TBD											
+    PARA_CFG_GB32960_PORT,									
+    PARA_CFG_PKI_CERT_REQ,						                                                        
     PARA_CFG_GPS_MODLE_ST,                      
-    PARA_CFG_SIM_ST,                            
-    PARA_CFG_GL10_ONLINE_ST,                    
+    PARA_CFG_SIM_ST,                                               
     PARA_CFG_G6_ONLINE_ST,                      
     PARA_CFG_FACTORY_MODEL,                     
     PARAM_ID_NET_SMS_WAKEUP,                    
@@ -198,10 +167,8 @@ typedef enum
     PARA_CFG_ICALL_STATE,                       
     PARA_CFG_NET_APN1_ACT,                      
     PARA_CFG_NET_APN2_ACT,                      
-    PARA_CFG_TSP_LINK01_STATUS_NET_DIAG,        
-    PARA_CFG_LIFETIME_ST,                       
-	//MCU INFO ,do not change index
-    PARAM_CFG_ON ,								
+    PARA_CFG_TSP_LINK01_STATUS_NET_DIAG,                               
+    PARAM_CFG_ON ,                   //----------- MCU INFO ,do not change index								
     PARAM_CFG_ACC ,                             
     PARAM_CFG_OVER_VOLT ,                       
     PARAM_CFG_LOW_VOLT ,                        
@@ -247,27 +214,17 @@ typedef enum
     PARAM_CFG_DHU_ICALL_EVENT,                  
     PARAM_CFG_ACU_CRASH_EVENT,                  
     PARAM_CFG_PCC_LICENCE_REQ,                  
-    PARAM_CFG_XCALL_Dial_REQ,                   
-	PARA_CFG_LOCATION_SERICES_ST,               
-	//MCU INFO end
-    PARA_CFG_EMMC_ST,							
+    PARAM_CFG_XCALL_Dial_REQ,                                
+    PARA_CFG_EMMC_ST,           //---------------- MCU INFO end							
     PARA_CFG_GPS_MODULE_STATE,					
     PARA_CFG_USB,								
     PARA_CFG_ADB,                               
     PARA_CFG_AP_CONNSTS,                        
     PARA_CFG_STA_CONNSTS,                       
-	PARA_CFG_NET_SINGAL_LEVEL,                  
-    PARA_CFG_GL20_CERT_PLAT,                    
-    PARA_CFG_GL20_INTECHARG_VOLVAL,             
-	/*******TSP SPEC  val*/                     
-    PARA_CFG_GL20_SOC,                          
-    PARA_CFG_GL20_SOH,                          
-    PARA_CFG_GL20_BATTERY_LEVEL,                
-    PARA_CFG_GL20_DTE_BATTERY,                  
-    PARA_CFG_GL20_DTE_FUEL,                     
-    PARA_CFG_GL20_FUEL_LEVEL,
+	PARA_CFG_NET_SINGAL_LEVEL,                                                  
     PARA_CFG_DiagActivePort,
-    PARA_CFG_Veh_PowerMode,                  
+    PARA_CFG_Veh_PowerMode, 
+    PARA_CFG_ID_FOTON_ONLINE,                 
     PARAM_ITEM_ID_MAX ,
 }PARAM_ITEM_ID;
 #define PARA_CFG_ID_UINT_TYPE_START       PARA_CFG_ID_FT_TYPE

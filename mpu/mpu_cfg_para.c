@@ -403,6 +403,7 @@ static int get_config_ns_serveraddr(unsigned char *val, unsigned int *len)
 
 static int get_config_tsp_nopki_serveraddr(unsigned char *val, unsigned int *len)
 {
+#ifdef GL_PARAM
     char    url[128] = {0};
     uint16_t port;
     char tmpbuf[256] = {0}; 
@@ -422,12 +423,13 @@ static int get_config_tsp_nopki_serveraddr(unsigned char *val, unsigned int *len
     sprintf(tmpbuf, "%s:%d", url, port);
     *len = strlen(tmpbuf);
     memcpy(val, (unsigned char *)tmpbuf, *len);
-    
+#endif
     return 0;
 }
 
 static int set_config_tsp_nopki_serveraddr(int32_t intval, char *stringval, int boolval)
 {
+#ifdef GL_PARAM
     char  url[128] = {0};
     uint16_t port;
     
@@ -456,11 +458,13 @@ static int set_config_tsp_nopki_serveraddr(int32_t intval, char *stringval, int 
         ERROR("Fail to save gl20 port to configfile\n");
         return -1;
     }
+#endif
     return 0;
 }
 
 static int get_config_tsp_single_serveraddr(unsigned char *val, unsigned int *len)
 {
+#ifdef GL_PARAM
     char    url[128] = {0};
     uint16_t port;
     char tmpbuf[256] = {0}; 
@@ -480,7 +484,7 @@ static int get_config_tsp_single_serveraddr(unsigned char *val, unsigned int *le
     sprintf(tmpbuf, "%s:%d", url, port);
     *len = strlen(tmpbuf);
     memcpy(val, (unsigned char *)tmpbuf, *len);
-    
+#endif
     return 0;
 }
 
@@ -488,6 +492,7 @@ static int get_config_tsp_single_serveraddr(unsigned char *val, unsigned int *le
 
 static int set_config_tsp_single_serveraddr(int32_t intval, char *stringval, int boolval)
 {
+#ifdef GL_PARAM
     char  url[128] = {0};
     uint16_t port;
 
@@ -517,12 +522,14 @@ static int set_config_tsp_single_serveraddr(int32_t intval, char *stringval, int
         ERROR("Fail to save single gl20 port to configfile\n");
         return -1;
     }
+#endif
     return 0;
 }
 
 
 static int get_config_tsp_double_serveraddr(unsigned char *val, unsigned int *len)
 {
+#ifdef GL_PARAM
     char    url[128] = {0};
     uint16_t port;
     char tmpbuf[256] = {0}; 
@@ -542,13 +549,14 @@ static int get_config_tsp_double_serveraddr(unsigned char *val, unsigned int *le
     sprintf(tmpbuf, "%s:%d", url, port);
     *len = strlen(tmpbuf);
     memcpy(val, (unsigned char *)tmpbuf, *len);
-    
+#endif
     return 0;
 }
 
 
 static int set_config_tsp_double_serveraddr(int32_t intval, char *stringval, int boolval)
 {
+#ifdef GL_PARAM
     char    url[128] = {0};
     uint16_t port;
    
@@ -577,13 +585,14 @@ static int set_config_tsp_double_serveraddr(int32_t intval, char *stringval, int
         ERROR("Fail to set double port from configfile "); 
         return -1;
     }        
-    
+#endif
     return 0;
 }
 
 
 static int set_config_tsp_user(int32_t intval, char *stringval, int boolval)
 {
+#ifdef GL_PARAM
     if (strlen(stringval) > 64)
     {
         ERROR(" error: user length can't over 63 charactores\r\n");
@@ -595,7 +604,7 @@ static int set_config_tsp_user(int32_t intval, char *stringval, int boolval)
         ERROR("Fail to save user to configfile\n");
         return -2;
     }
- 
+ #endif
     return 0;
 }
 
@@ -603,6 +612,7 @@ static int set_config_tsp_user(int32_t intval, char *stringval, int boolval)
 
 static int get_config_tsp_user(unsigned char *val, unsigned int *len)
 {
+#ifdef GL_PARAM
     char  usr[64] = {0};
     size_t usrlen = sizeof(usr);
     if(param_get_by_id_string(PARA_CFG_GL20_USR, usr, sizeof(usr) - 1))
@@ -613,12 +623,14 @@ static int get_config_tsp_user(unsigned char *val, unsigned int *len)
 
     strncpy((char *)val, usr,usrlen);
     *len = strlen(usr);
+#endif
     return 0;
 }
 
 
 static int set_config_tsp_pswd(int32_t intval, char *stringval, int boolval)
 {
+#ifdef GL_PARAM
     if (strlen(stringval) > 63)
     {
         ERROR(" error: pswd length can't over 63 charactores\r\n");
@@ -630,13 +642,14 @@ static int set_config_tsp_pswd(int32_t intval, char *stringval, int boolval)
         ERROR( "Fail to save pswd to configfile\n");
         return -2;
     }
-   
+#endif
     return 0;
 }
 
 
 static int get_config_tsp_pswd(unsigned char *val, unsigned int *len)
 {
+#ifdef GL_PARAM
     char  pswd[64] = {0};
     size_t pswdlen = sizeof(pswd);
     if(param_get_by_id_string(PARA_CFG_GL20_PSWD, pswd, sizeof(pswd) - 1))
@@ -647,9 +660,9 @@ static int get_config_tsp_pswd(unsigned char *val, unsigned int *len)
 
     strncpy((char *)val,pswd,pswdlen);
     *len = strlen(pswd);
+#endif
     return 0;
 }
-
 
 static int get_config_dbc_version(unsigned char *val, unsigned int *len)
 {
@@ -873,17 +886,18 @@ void icurl_get_interface(char *device, size_t len, NET_APN_TYPE apnNum) {
 
 static int set_config_upgrade_tbox_url(int32_t intval, char *stringval, int boolval)
 {
+
     int res = -1;
     if (!stringval || (strlen(stringval) >= 256)) {
         ERROR("Invaild param");
         return res;
     }
-	
+#ifdef GL_PARAM
 	if(param_set_by_id_string(PARA_CFG_GL20_UPGRADE_URL,stringval,1))
 	{
 	    ERROR("param Fail to set upgrade_url from configfile");
 	}
-	
+#endif
     INFOR("url: %s", stringval);
 #ifdef _UPG_USED_CRUL
     icurl_req_t info_tmpe;
@@ -913,6 +927,7 @@ static int set_config_upgrade_tbox_url(int32_t intval, char *stringval, int bool
 
 static int get_config_upgrade_tbox_url(unsigned char *val, unsigned int *len)
 {
+#ifdef GL_PARAM
     char  url[256] = {0};
 
     if(param_get_by_id_string(PARA_CFG_GL20_UPGRADE_URL,url,sizeof(url) - 1))
@@ -923,6 +938,7 @@ static int get_config_upgrade_tbox_url(unsigned char *val, unsigned int *len)
     
     *len = strlen(url);
     memcpy(val, (unsigned char *)url, *len);
+#endif
     return 0;
 }
 
@@ -978,12 +994,12 @@ static int config_log_upload_path(int32_t intval, char *stringval, int boolval)
     INFOR("log_type: %d\r\n", log_type);
 
     //gl20_log_url_setting(upload_path);
-
+#ifdef GL_PARAM
     if(param_set_by_id_string(PARA_CFG_GL20_TBOXLOG_UPLOAD_PATH,upload_path,0))
     {
          ERROR("Fail to set upgrade_url from configfile");
     }
-
+#endif
     //gl20_compress_log_file_handler((char)log_type);
 
     return 0;
@@ -994,6 +1010,7 @@ static int config_log_upload_path(int32_t intval, char *stringval, int boolval)
 
 static int get_config_log_upload_path(unsigned char *val, unsigned int *len)
 {
+#ifdef GL_PARAM
     char  log_upload_path[256];
     memset(log_upload_path, 0x0, sizeof(log_upload_path));
     if(param_get_by_id_string(PARA_CFG_GL20_TBOXLOG_UPLOAD_PATH,log_upload_path,sizeof(log_upload_path) - 1))
@@ -1004,18 +1021,21 @@ static int get_config_log_upload_path(unsigned char *val, unsigned int *len)
  
     *len = strlen(log_upload_path);
     memcpy(val,log_upload_path,*len);
+#endif
     return 0;
 }
 
 
 static int config_recharge_volval(int32_t intval, char *stringval, int boolval)
 {
+#ifdef GL_PARAM
     DEBUG("intval = %d",intval);
     if(param_set_by_id_u64(PARA_CFG_GL20_RECHARGE_VOLVAL,intval,1))
     {
          ERROR("Fail to set recharge_volval");
          return -1;
     }
+#endif
     return 0;
 }
 
@@ -1023,6 +1043,7 @@ static int config_recharge_volval(int32_t intval, char *stringval, int boolval)
 
 static int get_recharge_volval(unsigned char *val, unsigned int *len)
 {
+#ifdef GL_PARAM
     uint32_t recharge_volval = 0;
 
     if(param_get_by_id_u32(PARA_CFG_GL20_RECHARGE_VOLVAL,&recharge_volval))
@@ -1033,12 +1054,14 @@ static int get_recharge_volval(unsigned char *val, unsigned int *len)
  
     *len = sizeof(recharge_volval);
     memcpy(val,(void*)&recharge_volval,*len);
+#endif
     return 0;
 }
 
 
 static int config_rpt_interval(int32_t intval, char *stringval, int boolval)
 {
+#ifdef GL_PARAM
     DEBUG("intval = %d",intval);
 
     if(intval > 600 || intval < 1)
@@ -1052,12 +1075,14 @@ static int config_rpt_interval(int32_t intval, char *stringval, int boolval)
          return -1;
     }
     //gl20_set_datintv(intval);
+#endif
     return 0;
 }
 
 
 static int get_rpt_interval(unsigned char *val, unsigned int *len)
 {
+#ifdef GL_PARAM
     uint32_t rpt_intv = 0;
 
     if(param_get_by_id_u32(PARA_CFG_GL20_RPT_INTERVAL,&rpt_intv))
@@ -1070,6 +1095,7 @@ static int get_rpt_interval(unsigned char *val, unsigned int *len)
 
     *len = sizeof(rpt_intv);
     memcpy(val,(void*)&rpt_intv,*len);
+#endif
     return 0;
 }
 
@@ -1113,6 +1139,7 @@ static int gl20_set_pki_req(int32_t intval, char *stringval, int boolval)
 
 static int gl20_get_pki_cannst(unsigned char *val, unsigned int *len)
 {
+#ifdef GL_PARAM
      /* 0：已罐装、 1：未灌装、2：无效 */
 
      uint32_t cannst = CERT_CANNFAIL; 
@@ -1129,6 +1156,7 @@ static int gl20_get_pki_cannst(unsigned char *val, unsigned int *len)
      }
      *len = sizeof(cannst);
      memcpy(val,(void*)&cannst,*len);
+#endif
      return 0;
 }
 
@@ -1148,17 +1176,20 @@ static int set_batt_undercharge(int val, char *stringval, int len)
 
 static int config_intecharg_volval(int32_t intval, char *stringval, int boolval)
 {
+#ifdef GL_PARAM
     DEBUG("intecharg_vol = %d",intval);
     if(param_set_by_id_u64(PARA_CFG_GL20_INTECHARG_VOLVAL,intval,1))
     {
          ERROR("Fail to set intecharg_volval");
          return -1;
     }
+#endif
     return 0;
 }
 
 static int get_intecharg_volval(unsigned char *val, unsigned int *len)
 {
+#ifdef GL_PARAM
     uint32_t intecharg_volval = 0;
 
     if(param_get_by_id_u32(PARA_CFG_GL20_INTECHARG_VOLVAL,&intecharg_volval))
@@ -1169,6 +1200,7 @@ static int get_intecharg_volval(unsigned char *val, unsigned int *len)
  
     *len = sizeof(intecharg_volval);
     memcpy(val,(void*)&intecharg_volval,*len);
+#endif
     return 0;
 }
 
@@ -1766,11 +1798,10 @@ DECLARE_SHCMD(setbarcode,
 static int
 shcmd_gl20gettsp(unsigned argc, const char **argv)
 {
+#ifdef GL_PARAM
     sh_print("get gl20gettsp\n");
-
     char    url[256] = {0};
     uint64_t port;
-
     if(param_get_by_id_string(PARA_CFG_GL20_URL, url, sizeof(url) - 1))
     {
         sh_print("Fail to get  url from configfile "); 
@@ -1782,8 +1813,8 @@ shcmd_gl20gettsp(unsigned argc, const char **argv)
         sh_print("Fail to get  port from configfile "); 
         sh_leave(0);
     }     
-
     sh_print("url :%s, port:%lld\n",url,port);
+#endif
     sh_leave(0);
 
 }

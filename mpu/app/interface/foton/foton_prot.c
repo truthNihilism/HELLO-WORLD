@@ -249,7 +249,8 @@ static char       ft_iccid_at[21];
 static char       ft_battcode[64];
 static int        ft_ota_link_state = NM_OTA_LINK_FAULT;
 //static int 		  send_terinfo_cnt = 0;
-static char ft_login_stat = 0;  //0:un login 1:login
+static unsigned char ft_login_stat_back = 0XFF;  //0:un login 1:login
+static unsigned char ft_login_stat = 0;  //0:un login 1:login
 static ft_stat_t state;
 
 timer_t      ft_messagewake_timer;
@@ -7353,17 +7354,14 @@ void ft_peripheral_state_chk(void)
     if(!ret)
     {
         gl_data_update_gnss(&gnss_info);
-        
         #if 0
         g6_updata_gps_info(&gnss_info);  
         gb_data_update_gnss(&gnss_info);
-        #else
-        
         #endif
     }
-    else
-    {
-        
+    if(ft_login_stat_back != ft_login_stat){
+        ft_login_stat_back  = ft_login_stat;
+        cfg_set_para(PARA_CFG_ID_FOTON_ONLINE, &ft_login_stat_back, sizeof(ft_login_stat_back));
     }
 }
 
