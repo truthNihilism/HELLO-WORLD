@@ -532,9 +532,9 @@ int eol_cfg_set_default_para(CFG_SET_TYPE type)
     memcpy(supplier_code, SUPPLIER_CODE, 5);
     eol_cfg_set_by_id(EOL_CFG_ITEM_SUPPLIER_CODE, &supplier_code, 5, type);
 
-    char ft_plat_code[24];
-    memset( ft_plat_code , 0 , 24);
-    eol_cfg_set_by_id(EOL_CFG_ITEM_PLATFORM_CAHR, &ft_plat_code, 24, type);
+    char ft_plat_code[FT_PTF_CONFIG_WORD_LENGTH];
+    memset( ft_plat_code , 0 , FT_PTF_CONFIG_WORD_LENGTH);
+    eol_cfg_set_by_id(EOL_CFG_ITEM_PLATFORM_CAHR, &ft_plat_code, FT_PTF_CONFIG_WORD_LENGTH, type);
 
     return 0;
 }

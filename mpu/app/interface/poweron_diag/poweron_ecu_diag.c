@@ -203,6 +203,7 @@ char poweron_get_diag_state()
     return poweron_diag_state;
 }
 
+extern char ft_platform_get_bluetooth_key();
 void poweron_diag_check_ign(void)
 {
     static uint8_t ign_stat = 0;
@@ -227,8 +228,11 @@ void poweron_diag_check_ign(void)
 
     if( ( get_bt_diag_st() == PON_BT_DIAG_ST_DEFAULT ) &&  ( ( tm_get_time() - bt_stat_time ) <= 60*1000 ) /*&& ( poweron_get_diag_state() == POWERON_DIAG_PACK )*/ ) //20250610
     {
-        log_o(LOG_POWERON_DIAG, "The poweron bt st = %d",get_bt_diag_st());
-        tsp_check_bluetooth_data();//检查蓝牙数据，上电60s内
+        if(ft_platform_get_bluetooth_key())
+        {
+            log_o(LOG_POWERON_DIAG, "The poweron bt st = %d",get_bt_diag_st());
+            tsp_check_bluetooth_data();//检查蓝牙数据，上电60s内
+        }
     }else{
         //log_o(LOG_POWERON_DIAG, "on diag out");
     }

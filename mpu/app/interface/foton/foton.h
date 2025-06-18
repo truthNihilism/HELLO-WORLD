@@ -344,6 +344,7 @@ typedef struct
 //used to configuration word resolution//≈‰÷√◊÷∏Ò ΩªØ∂¡»°
 #define FT_PTF_CONFIG_WORD_LENGTH       80
 
+#ifdef FUNC_CAR_38
 typedef struct
 {
     union
@@ -488,6 +489,11 @@ typedef struct
         }pt_M4L;
     };
 }__attribute__ ((packed))platfrom_st;
+#else //L5
+#define FT_PTF_CONFIG_WORD_BT_BYTE_OFFSET   9
+#define FT_PTF_CONFIG_WORD_BT_BITMASK       0X40    //bit6  ¿∂—¿‘ø≥◊ [ 0x0£∫not configured 0x1£∫configured]
+#endif
+
 extern int ft_platform_init();
 
 extern list_t     ft_aebs_dwarn_free_lst;

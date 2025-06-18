@@ -221,40 +221,57 @@ extern int ft_lcctrl_do_send ( unsigned char type , unsigned char* data , int le
 
 int Inst_lcctrl_check_data_freq();
 
+#ifdef FUNC_CAR_38
 /* add platform start */
 platfrom_st ft_platform;
+#else //L5
+unsigned char ft_platform[FT_PTF_CONFIG_WORD_LENGTH] = {0};
+#endif
 
 char ft_platform_get_battery_preheat()
 {
     char ret = 0;
+#ifdef FUNC_CAR_38
     ret = ft_platform.pt_M4L.battery_preheat;
+#endif
     return ret;
 }
 char ft_platform_get_remote_cool()
 {
     char ret = 0;
+#ifdef FUNC_CAR_38
     ret = ft_platform.pt_M4L.remote_cool;
+#endif
     return ret;
 }
 char ft_platform_get_timing_preheat()
 {
     char ret = 0;
+#ifdef FUNC_CAR_38
     ret = ft_platform.pt_M4L.timing_preheat;
+#endif
     return ret;
 }
 char ft_platform_get_charge_keepwarm()
 {
     char ret = 0;
+#ifdef FUNC_CAR_38
     ret = ft_platform.pt_M4L.charge_keepwarm;
+#endif
     return ret;
 }
 
 char ft_platform_get_bluetooth_key()
 {
     char ret = 0;
+#ifdef FUNC_CAR_38
     ret = ft_platform.pt_M4L.bluetooth_key;
+#else
+    ret = ft_platform[FT_PTF_CONFIG_WORD_BT_BYTE_OFFSET] & FT_PTF_CONFIG_WORD_BT_BITMASK ? 1 : 0;
+#endif
     return ret;
 }
+
 int ft_platform_init()
 {
 #ifdef FUNC_CAR_38
@@ -262,6 +279,15 @@ int ft_platform_init()
     memset(&ft_platform, 0 ,sizeof(platfrom_st));
     cfg_get_eol_para(EOL_CFG_ITEM_PLATFORM_CAHR,&ft_platform,&len);
     log_o ( LOG_FOTON , "get battery type %d",ft_platform_get_battery_preheat());
+#else //L5
+    char bufstr[FT_PTF_CONFIG_WORD_LENGTH*2];
+    unsigned char bufhex[FT_PTF_CONFIG_WORD_LENGTH];
+    unsigned int len = FT_PTF_CONFIG_WORD_LENGTH;
+    memset(ft_platform,0,sizeof(ft_platform));
+    cfg_get_eol_para(EOL_CFG_ITEM_PLATFORM_CAHR,bufstr,&len);
+    str2hex(bufstr,sizeof(bufstr),bufhex,sizeof(bufhex));
+    memcpy(ft_platform,bufhex,FT_PTF_CONFIG_WORD_BT_BYTE_OFFSET);
+    log_o ( LOG_FOTON , "get bt func:%d byte=%X",ft_platform_get_bluetooth_key(),ft_platform[FT_PTF_CONFIG_WORD_BT_BYTE_OFFSET]);
 #endif
     return 0;
 }
