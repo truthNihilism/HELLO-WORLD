@@ -76,6 +76,7 @@ EX_DECLARE_SHCMD(dumpg5cfg);
 EX_DECLARE_SHCMD(gbtestwarn);
 EX_DECLARE_SHCMD(dumpgb);
 EX_DECLARE_SHCMD(gbsetintv);
+EX_DECLARE_SHCMD(showtime);
 static int init_shcmd(void)
 {
     /* sys */
@@ -95,6 +96,7 @@ static int init_shcmd(void)
     sh_regcmd((shcmd_t *)SHCMD_NODE(dumppki),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(socklist),1);   
     sh_regcmd((shcmd_t *)SHCMD_NODE(testcert),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(showtime),1);
     
     /* test */
     sh_regcmd((shcmd_t *)SHCMD_NODE(ftptest),1);

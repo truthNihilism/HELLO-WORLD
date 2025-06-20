@@ -104,6 +104,7 @@ static int ft_index_get_flag = 0;
 static uint8_t stableChgState;
 
 static uint64_t cantag_times;
+volatile uint64_t ft_can_tag;
 
 #ifdef FOTON_ZONED_DATA
 extern void zd_init(void);
@@ -4322,6 +4323,8 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                     INFOR("s_time is 0,get uptime:%" PRIu64, s_time);
                 }
 
+                ft_can_tag = cur_time;
+                
                 //printf(" canact:%u, s_time:%llu!", L5_cancat, s_time);
                 
                 if (L5_cancat && ft_inf && ((cur_time - s_time) >= 1000)) //1S

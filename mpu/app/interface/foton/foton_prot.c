@@ -73,6 +73,7 @@
 #include "../pki/pki.h"
 #include "commonapi/ModuleUDSClientClientImpl.h"
 #include "diag_comm.h"
+#include "pm_policy.h"
 
 int sock_tmp;
 int ft_pki_flag = 0;    //0:none pki 1:use pki
@@ -252,6 +253,7 @@ static int        ft_ota_link_state = NM_OTA_LINK_FAULT;
 static unsigned char ft_login_stat_back = 0XFF;  //0:un login 1:login
 static unsigned char ft_login_stat = 0;  //0:un login 1:login
 static ft_stat_t state;
+uint8_t pm_pmst = 1;
 
 timer_t      ft_messagewake_timer;
 int ft_message_allow_login = 0;
@@ -263,6 +265,7 @@ static int ft_allow_logout = 0;  //1禁止登出，0可以登出
 static int ft_allow_rptdata = 0;  //上报数据标识
 static unsigned long long login_time = 0;
 static unsigned long long logout_time = 0;
+extern uint64_t ft_can_tag;
 
 svr_addr_t ft_addr;
 int        ft_reCalib; /* set to 1 to force a time recalibration */
@@ -7246,7 +7249,9 @@ static void ft_show_status(ft_stat_t *state)
     memset(version, 0, sizeof(version));
     ft_get_tbox_ver(version, sizeof(version));
     shellprintf("  tbox version: %s\r\n", version);
-	shellprintf(" caltime state :%s\r\n", state->caltime ? "yes":"no" );
+	shellprintf("  caltime state :%s\r\n", state->caltime ? "yes":"no" );
+
+    shellprintf("  pm_pmst :%d, %s\r\n", pm_pmst, pm_get_state_str(pm_pmst));
 }
 
 static int ft_pack_heart(uint8_t *buf)
@@ -7379,10 +7384,12 @@ void ft_data_do_save()
 {
     ft_data_save_doing = 1;
     ft_cache_save_all();
+#if 0
     ft_bigdata_cache_save_all();
     ft_aebs_dwarn_cache_save_all();
     ft_ext_data_cache_save_all();
     ft_dm1_cache_save_all();
+#endif
     ft_data_save_doing = 0;
 }
 
@@ -7457,9 +7464,11 @@ static void *ft_main(void)
         TCOM_MSG_HEADER msg;
         ft_msg_t msgdata;
         int res;
+
+        pm_keep_alive();
+        
         memset(&msgdata , 0 ,sizeof(msgdata));
         res = protocol_wait_msg(MPU_MID_FOTON, tcomfd, &msg, &msgdata, 200);
-
         if (res < 0)
         {
             log_e(LOG_FOTON, "thread exit unexpectedly, error:%s", strerror(errno));
@@ -7860,7 +7869,7 @@ int get_tsp_connect_status(void)
     return tsp_connect_flag;
 }
 
-static int ft_allow_sleep_handler(PM_EVT_ID id)
+int ft_allow_sleep_handler(PM_EVT_ID id)
 {
     //return ft_allow_sleep;
     return (ft_allow_sleep && ft_data_save_doing == 0 );// allow sleep && end of cache data save down
@@ -8688,7 +8697,6 @@ static int ft_vin_sync()
     return 0;
 }
 
-static uint8_t pm_pmst = 1;
 int thr_get_pm_st(void)
 {
 #if 0
@@ -8788,7 +8796,7 @@ int ft_init(INIT_PHASE phase)
             ft_timeout   = 5;
             ft_regdate   = 0;
             ft_regseq    = 0;
-            ft_allow_sleep     = 0;
+            ft_allow_sleep     = 1;
             ft_register  = 0;
             for(i=0;i<CAN_TASK_NUM;i++)
             {
@@ -9705,3 +9713,40 @@ static int shcmd_testcert(unsigned argc, const char **argv)
     return 0; 
 }
 DECLARE_SHCMD(testcert, "get foton pki_info", "Usage: testcert\n");
+
+static void ft_data_time_show(void)
+{
+    unsigned time_s, time_ms;
+    unsigned timestamp;
+    int64_t timestamp_s;
+    int64_t timestamp_ms;
+	int64_t linux_ms;
+
+	/*取相对时间戳 单位:S*/
+	timestamp =  can_time(ft_can_tag);
+	sh_print(" can_timestamp: %d, time: %s\r\n",timestamp,RTC_STR(timestamp));
+	
+	/*取相对时间戳 s、ms*/
+	rtc_gettime(&time_s, &time_ms);
+	sh_print(" rtc_gettime_s: %d, time: %s, time_ms: %d, time2sec %u, sec2time(time2sec) %u\r\n",time_s,RTC_STR(time_s),time_ms, rtc_time2sec(time_s), rtc_sec2time(rtc_time2sec(time_s)));
+
+	/*取得绝对时间戳 单位:S*/
+	timestamp_s = rtc_time2sec(time_s) + UnixSec_20000101;
+	sh_print(" abtimestamp_s: %"PRId64" S\r\n",timestamp_s);
+	
+	/*取得绝对时间戳 单位:MS*/
+ 	timestamp_ms = (1000 * timestamp_s) + (time_ms % 1000);
+	sh_print("abtimestamp_ms: %"PRId64" MS\r\n",timestamp_ms);
+
+	linux_ms= get_timestamp_ms();
+	sh_print("      linux_ms: %"PRId64" MS\r\n",linux_ms );
+}
+
+static int shcmd_showtime(unsigned argc, const char **argv)
+{
+    sh_print("ft_show_time\n");
+    ft_data_time_show();
+    sh_leave(0);
+}
+DECLARE_SHCMD(showtime, "ft show time", "Usage: showtime \n");
+
