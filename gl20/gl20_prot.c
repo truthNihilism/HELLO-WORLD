@@ -2302,7 +2302,7 @@ paramcb_gl20par(unsigned int paramid, paramer_struct *arg1, unsigned int arg2)
 			}
 	    }
 		break;
-        case PARA_CFG_MF_ECU_SW_VER:
+        case PARA_CFG_DID_ECU_SW_VER:
 	    {
             INFOR("gl20 sw_version:%d, new val_s:%d",gl20.state.sw_version,gl20_param->val_s);
             if(sizeof(gl20.state.sw_version) > strlen((char*)gl20_param->val_s))
@@ -2312,7 +2312,7 @@ paramcb_gl20par(unsigned int paramid, paramer_struct *arg1, unsigned int arg2)
             }
 	    }
 		break;
-        case PARA_CFG_MF_ECU_HW_VER:
+        case PARA_CFG_DID_ECU_HW_VER:
 	    {
             INFOR("gl20 hw_version:%d, new val_s:%d",gl20.state.hw_version,gl20_param->val_s);
             if(sizeof(gl20.state.hw_version) > strlen((char*)gl20_param->val_s))
@@ -2683,7 +2683,7 @@ static int init_gl20_para(void)
 	gl20.state.emmc_status = emmc_st();
     INIT_INFO("get emmc_status:%u",gl20.state.emmc_status);
 
-    if(param_get_by_id_string(PARA_CFG_MF_ECU_HW_VER,gl20.state.hw_version,sizeof(gl20.state.hw_version)))
+    if(param_get_by_id_string(PARA_CFG_DID_ECU_HW_VER,gl20.state.hw_version,sizeof(gl20.state.hw_version)))
     {
         INIT_WARN("Fail to get ECU_HW_VER");
         ret = -1;
@@ -2691,7 +2691,7 @@ static int init_gl20_para(void)
 
     INFOR("gl20 hw_version:%s",gl20.state.sw_version);
 
-    if(param_get_by_id_string(PARA_CFG_MF_ECU_SW_VER,gl20.state.sw_version,sizeof(gl20.state.sw_version)))
+    if(param_get_by_id_string(PARA_CFG_DID_ECU_SW_VER,gl20.state.sw_version,sizeof(gl20.state.sw_version)))
     {
         INIT_WARN("Fail to get ECU_SW_VER");
         ret = -1;

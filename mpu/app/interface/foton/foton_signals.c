@@ -274,7 +274,7 @@ int ft_total_elec_offset_std( ft_info_t *ftinf , unsigned int elec)
         2 speed check CANID 0xCFE6CEE , this canid is only available in M4
         3 no more calibration after calibration
     */
-    if( (dev_get_part_no() != L179400000092 && dev_get_part_no() != L179400000038)|| \
+    if( (dev_get_part_no() != L179400000092 && dev_get_part_no() != L179400000038 && dev_get_part_no() != L579400000001 )|| \
         (ft_get_cartype() != FT_M4_EV_VEHICLE && ft_get_cartype() != FT_M4_FUEL_VEHICLE))
     {
         return -1;

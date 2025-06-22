@@ -72,30 +72,30 @@ typedef struct DIAG_MPU_FAULT
 } DIAG_MPU_FAULT;
 #pragma pack(0)
 
-#pragma pack(1)
-typedef struct DIAG_MCU_FAULT
-{
-    unsigned char gps_ant;
-    unsigned char can_node[CAN_CHANNEL_NUM];
-    unsigned char can_busoff[CAN_CHANNEL_NUM];
-    unsigned char voltage;      /*power high or low*/
-    unsigned char battery;      /*battery age*/
-    unsigned char mic;          /*mic voltage*/
-    unsigned char micstatus;    /*20180416 added by Cindy*/
-    unsigned char sosbtn;       /*sos or ecall*/
-    unsigned char spkstatus;    /*spk open/short*/
-    unsigned char gsensestatus; /*gsense communication*/
-    unsigned char batteryvol;   /*batteryvol low/high*/
-} DIAG_MCU_FAULT;
-#pragma pack(0)
+// #pragma pack(1)
+// typedef struct DIAG_MCU_FAULT
+// {
+//     unsigned char gps_ant;
+//     unsigned char can_node[CAN_CHANNEL_NUM];
+//     unsigned char can_busoff[CAN_CHANNEL_NUM];
+//     unsigned char voltage;      /*power high or low*/
+//     unsigned char battery;      /*battery age*/
+//     unsigned char mic;          /*mic voltage*/
+//     unsigned char micstatus;    /*20180416 added by Cindy*/
+//     unsigned char sosbtn;       /*sos or ecall*/
+//     unsigned char spkstatus;    /*spk open/short*/
+//     unsigned char gsensestatus; /*gsense communication*/
+//     unsigned char batteryvol;   /*batteryvol low/high*/
+// } DIAG_MCU_FAULT;
+// #pragma pack(0)
 
 
 int  flt_sync_init(void);
 
 int flt_get_by_id(DEV_FLT id);
 
-void flt_get_mcu(DIAG_MCU_FAULT *fault);
-void flt_get_mpu(DIAG_MPU_FAULT *fault);
+//void flt_get_mcu(DIAG_MCU_FAULT *fault);
+//void flt_get_mpu(DIAG_MPU_FAULT *fault);
 
 void flt_sync_to_mcu(DIAG_MPU_FAULT *fault);
 void flt_sync_from_mcu(unsigned char *data, unsigned int len);

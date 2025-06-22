@@ -32,15 +32,15 @@ typedef struct {
 //foton:3.DID - Logistics
 #define PARA_DID_ECU_IDENTIFIER                 {"customer:L5/ecu_identifier="C_STRING,                 .val_s= {"00000000"}                    }   //0xF18C 8
 #define PARA_DID_ECU_CODE                       {"sys:dev/ecu_code="C_STRING,                           .val_s= {"00000000000000"}              }   //0xF1EE 14
-#define PARA_DID_ECU_NUMBER                     {"sys:dev/ecu_number="C_STRING,                         .val_s= "7F9T4G    "                    }   //0xF1EF 10
+#define PARA_DID_ECU_NUMBER                     {"sys:dev/ecu_number="C_STRING,                         .val_s= "7F9T4G"                        }   //0xF1EF 10
 #define PARA_DID_SYSTEM_SUPPLIER_IDENTIFIER     {"sys:dev/system_supplier_identifier="C_STRING,         .val_s= "A6878"                         }   //0xF18A 5
 #define PARA_DID_REPAIR_SHOP_CODE               {"customer:dev/repair_shop_code="C_STRING,              .val_s= "0000000000"                    }   //0xF198 10
 #define PARA_PART_NUMBER                        {"sys:dev/vehicle_manufacturer="C_STRING,               .val_s= "L579400000001"                 }   //0xF187 13
-#define PARA_VIN                                {"sys:dev/tbox_vin="C_STRING,                            .val_s= "00000000000000000"             }   //0xF190 17
+#define PARA_VIN                                {"sys:dev/tbox_vin="C_STRING,                            .val_s= "00000000000000000"            }   //0xF190 17
 #define PARA_DID_PROGRAMMING_DATA               {"sys:uds/programming_data="C_STRING,                   .val_s= "00000000"                      }   //0xF199 4(hex2str)
-#define PARA_DID_SYSTEM_NAME                    {"sys:dev/system_name="C_STRING,                        .val_s= "TBOX          "                }   //0xF197 14
-#define PARA_MF_ECU_HW_VER                      {"sys:uds/Manufac_ECU_HW_Ver="C_STRING,                 .val_s= "L5794A6878H001001"             }   //0xF191 17
-#define PARA_MF_ECU_SW_VER                      {"sys:uds/Manufac_ECU_SW_Ver="C_STRING,                 .val_s= "L5794A6878S001001"             }   //0xF189 17
+#define PARA_DID_SYSTEM_NAME                    {"sys:dev/system_name="C_STRING,                        .val_s= "TBOX"                          }   //0xF197 14
+#define PARA_DID_HW_VER                         {"sys:uds/Manufac_ECU_HW_Ver="C_STRING,                 .val_s= "L5794A6878H001001"             }   //0xF191 17
+#define PARA_DID_SW_VER                         {"sys:uds/Manufac_ECU_SW_Ver="C_STRING,                 .val_s= "L5794A6878S001001"             }   //0xF189 17
 #define PARA_DID_FINGERPRINTDATAIDENTIFIER      {"customer:dev/fingerprintdataidentifier="C_STRING,     .val_s= "000000000000000000"            }   //0xF184 14(4hex2str+10str)
 //foton:4.DID - Configuration
 #define PARA_DID_APN1_USER                      {"tmp:net/apn1_user="C_STRING,                          .val_s= "0000000000"                    }   //0x4600 64
@@ -93,8 +93,8 @@ typedef struct {
 #define  PARA_CFG_ITEM_FTBIGDATA_TRIPTOURNO             {"customer:bigdata/FTBIGDATA_Trip_tourno="C_STRING,.val_s={""}}
 #define  PARA_CFG_ITEM_FTBIGDATA_TRIP_ENDTIME           {"customer:bigdata/FTBIGDATA_Trip_endtime="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_FTBIGDATA_TRIP_AVER_AMB_INTV     {"customer:bigdata/FTBIGDATA_Trip_averambtempintv="C_LONGLONG_UINT, .val_u= 3600*5}
-#define  PARA_CFG_ITEM_FTZK_HW_VERSION                  {"cycle:version/CFG_ITEM_FTZK_HW_VERSION="C_STRING,.val_s={"K2100"}}
-#define  PARA_CFG_ITEM_FTZK_SW_VERSION                  {"cycle:version/CFG_ITEM_FTZK_SW_VERSION="C_STRING,.val_s={"K0M50"}}
+#define  PARA_CFG_ITEM_FTZK_HW_VERSION                  {"cycle:version/CFG_ITEM_FTZK_HW_VERSION="C_STRING,.val_s={"K2201"}}
+#define  PARA_CFG_ITEM_FTZK_SW_VERSION                  {"cycle:version/CFG_ITEM_FTZK_SW_VERSION="C_STRING,.val_s={"K1L01"}}
 #define  PARA_CFG_ITEM_FTBIGDATA_CHARGE_ENDTIME         {"customer:bigdata/FTBIGDATA_Charge_endtime="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_EVENT_REPOTR_ENABLE              {"customer:bigdata/FT_event_report_enable="C_LONGLONG_UINT, .val_u= 1}
 #define  PARA_CFG_ITEM_FTBIGDATA_NO_REPOTR_DATA_TIME    {"customer:bigdata/FTBIGDATA_no_reportdata_tm="C_LONGLONG_UINT, .val_u= 5*60}
@@ -192,14 +192,13 @@ typedef struct {
 /*/usrdata/tbox_cfg/param/sys_paramer.json*/
 /**************************************************************************************************************************************/
 #define PARA_SN                 {"sys:dev/sn="C_STRING,                                       .val_s={"0"}              }
-#define PARA_APN1               {"sys:apn/tbox_apn1="C_STRING,                                .val_s={"0"} /*"APN/USR/PWR;UG;DNS:;LIST"*/            }  
-#define PARA_APN2               {"sys:apn/tbox_apn2="C_STRING,                                .val_s={"0"} /*"APN/USR/PWR;UG;DNS:;LIST"*/          }
+#define PARA_APN1               {"sys:apn/tbox_apn1="C_STRING,                                .val_s={"CHMTMGXBWFT.GX"}     }  
+#define PARA_APN2               {"sys:apn/tbox_apn2="C_STRING,                                .val_s={"0CMIOT;UG"}          }
 #define PARA_APN3               {"sys:apn/tbox_apn3="C_STRING,                                .val_s={"0"} }
 #define PARA_APN4               {"sys:apn/tbox_apn4="C_STRING,                                .val_s={"0"} }
 #define PARA_VEHICLE_VER_NUM    {"sys:dev/vehicle_version_num="C_STRING,                      .val_s={"V001.000.0000[.001]"}}//车辆版本号编号
 
 #define PARA_DIAG_ECU_SN        {"sys:dev/ecu_serial_number="C_STRING,                        .val_s={"00000001"}} 
-#define PARA_ECU_SUPPLY_ID      {"sys:dev/ecu_supply_id="C_STRING,                            .val_s={"270062"} } 
 #define PARA_MANUFAC_DATE       {"sys:dev/manufac_date="C_STRING,                             .val_s={"20230101"}} 
 #define PARA_ECU_NAME           {"sys:dev/System_Name="C_STRING,                              .val_s={"TBOX"}}
 #define PARA_DBC_PATH           {"sys:dev/dbc_path="C_STRING,                                 .val_s={"/oemapp/current/data/dbc/default.dbc"}} 
@@ -248,6 +247,7 @@ typedef struct {
 #define PARA_BCALL_NUMBER       {"customer:xcall/bcall_number="C_STRING,                      .val_s={"95190737"}}      //P01:4008199199    38:95190737
 #define PARA_ICALL_NUMBER       {"customer:xcall/icall_number="C_STRING,                      .val_s={"95190738"}}      //P01:4008199199    38:95190738
 
+//#define PARA_ECU_SUPPLY_ID      {"sys:dev/ecu_supply_id="C_STRING,                            .val_s={"270062"} } 
 // #define PARA_GL10_URL           {"customer:gl10/url="C_STRING,                          .val_s="gcv.geelycv.com"                      }
 // #define PARA_GL10_PORT          {"customer:gl10/port="C_LONGLONG_UINT,                  .val_u=19006                                  }
 // #define PARA_GL10_INTV          {"customer:gl10/intv="C_LONGLONG_UINT,                  .val_u=10                                     }
@@ -317,9 +317,7 @@ typedef struct {
 
 /*/usrdata/tbox_cfg/param/cycle_paramer.json*/
 /**************************************************************************************************************************************/
-#define PARA_ECU_HW_VERSION     {"cycle:version/ecu_hw_ver="C_STRING,                           .val_s={"HW001.001"}} 
-#define PARA_ECU_SW_VERSION     {"cycle:version/ecu_sw_ver="C_STRING,                           .val_s={"SW001.001"}} 
-#define PARA_BOOT_SW_VERSION    {"cycle:version/boot_sw_ver="C_STRING,                          .val_s={"BV001.001"}} 
+#define PARA_BOOT_SW_VERSION    {"cycle:version/boot_sw_ver="C_STRING,                          .val_s={"7.6"}} 
 #define PARA_SUPP_CALI_SW_VER   {"cycle:version/Supp_Cali_sw_ver="C_STRING,                     .val_s={"CV001.001"}} 
 #define PARA_VERSION_MCU_APP    {"cycle:version/mcu_app="C_STRING,                              .val_s={"SW000.0001"}}
 #define PARA_VERSION_MCU_CORE   {"cycle:version/mcu_core="C_STRING,                             .val_s={"SW000.0001"}}
@@ -329,7 +327,7 @@ typedef struct {
 #define PARA_VERSION_TB_OTA_PROXY   {"cycle:version/tb_ota_proxy="C_STRING,                   .val_s={""}}
 
 #define PARA_CFG_ITEM_FOTON_URL        {"customer:config/FOTON_serverurl="C_STRING,.val_s={"gate.itink.com.cn"}}
-#define PARA_CFG_ITEM_FOTON_PORT       {"customer:config/FOTON_serverport="C_LONGLONG_UINT, .val_u= 39091}
+#define PARA_CFG_ITEM_FOTON_PORT       {"customer:config/FOTON_serverport="C_LONGLONG_UINT, .val_u= 10033}
 #define PARA_CFG_ITEM_FOTON_INTERVAL   {"customer:config/FOTON_reportinterval="C_LONGLONG_UINT, .val_u= 10}
 #define PARA_CFG_ITEM_FOTON_REGINTV    {"customer:config/FOTON_logininterval="C_LONGLONG_UINT, .val_u= 30}
 #define PARA_CFG_ITEM_FOTON_TIMEOUT    {"customer:config/FOTON_networktimeout="C_LONGLONG_UINT, .val_u= 5}

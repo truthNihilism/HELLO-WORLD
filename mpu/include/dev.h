@@ -14,6 +14,7 @@ author        wangqinglong
 
 typedef enum
 {
+    L579400000001,
     L179400000038,
     L179400000092
 } DEV_PART_NO;

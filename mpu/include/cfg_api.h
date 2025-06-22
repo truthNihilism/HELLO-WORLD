@@ -290,7 +290,7 @@ typedef enum CFG_PARA_ITEM_ID
 #define    CFG_ITEM_FT_UDS_POWER                       
 #define    CFG_ITEM_FUELCELL                            PARA_CFG_ID_fuel_cell
 #define    CFG_ITEM_PART_NUM                            PARA_CFG_PART_NUMBER
-#define    CFG_ITEM_FT_UDS_HW                           PARA_CFG_MF_ECU_HW_VER
+#define    CFG_ITEM_FT_UDS_HW                           PARA_CFG_DID_ECU_HW_VER
 #define    CFG_ITEM_INTEST_HW                           PARA_CFG_ID_INTEST_HW
 #define    CFG_ITEM_FT_HBINTV                           PARA_CFG_ID_FT_HBINTV
 #define    CFG_ITEM_FT_REGISTER                         PARA_CFG_ID_FOTON_REGSTAT
@@ -332,8 +332,8 @@ typedef enum CFG_PARA_ITEM_ID
 #define    CFG_ITEM_TRANS_CANMSG_FUNCCONTROL            PARA_CFG_ID_TRANS_CANMSG_FUNCCONTROL
 #define    CFG_ITEM_BIGDATA_FUNCCONTROL                 PARA_CFG_ID_BIGDATA_FUNCCONTROL
 #define    CFG_ITEM_FAULTCODE_COLL_FUNCCONTROL          PARA_CFG_ID_FAULTCODE_COLL_FUNCCONTROL
-#define    CFG_ITEM_FTEOL_HW_VERSION                    PARA_CFG_MF_ECU_HW_VER
-#define    CFG_ITEM_FTEOL_SW_VERSION                    PARA_CFG_MF_ECU_SW_VER
+#define    CFG_ITEM_FTEOL_HW_VERSION                    PARA_CFG_DID_ECU_HW_VER
+#define    CFG_ITEM_FTEOL_SW_VERSION                    PARA_CFG_DID_ECU_SW_VER
 #define    CFG_ITEM_LOCK_BIND_TIMESTAMP                 PARA_CFG_ID_LOCK_BIND_TIMESTAMP
 #define    CFG_ITEM_LOCK_LOCK_TIMESTAMP                 PARA_CFG_ID_LOCK_LOCK_TIMESTAMP
             /* NEVLINK0(GB32960) Configuration */

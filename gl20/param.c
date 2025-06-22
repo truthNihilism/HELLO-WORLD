@@ -162,8 +162,8 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_GL20_LOCATION_SERICES_ST,
     /*****************MCU INFO end**************************/
     PARA_EMMC_STS,
-    PARA_MF_ECU_SW_VER,
-    PARA_MF_ECU_HW_VER,
+    PARA_DID_SW_VER,
+    PARA_DID_HW_VER,
     PARA_GPS_MODULE_STATE,
     PARA_SIM_MSISDN,
     PARA_NET_APN3_IFACE,
