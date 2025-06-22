@@ -65,13 +65,7 @@ author        liuzhongwen
 #endif
 #define COM_APP_SYS_VER            (COM_APP_MAIN_VER "\\" __DATE__ "\\" __TIME__)
 
-#ifdef FOTON_AUTO_REG
-#define FTZK_HW_VERSION            "K2201"
-#define FTZK_SW_VERSION            "K1L01"
-#else
-#define FTZK_HW_VERSION            "K2201"
-#define FTZK_SW_VERSION            "K0L01"
-#endif
+
 
 #define COM_APP_MAX_PATH_LEN       (256)
 

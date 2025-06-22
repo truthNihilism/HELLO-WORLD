@@ -4527,6 +4527,8 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     unsigned char i_bcd[FT_PTF_CONFIG_WORD_LENGTH] = {0};
     unsigned int  i_bcd_len;
 
+    uint32_t cfglen = 1;
+    uint8_t  ccs_switch = 0;
     char plat[FT_PTF_CONFIG_WORD_LENGTH];
     memset(plat , 0 ,FT_PTF_CONFIG_WORD_LENGTH );
     unsigned int plat_len = FT_PTF_CONFIG_WORD_LENGTH;
@@ -4547,52 +4549,69 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     param_count++;
     rpt->data[len++] = 0xF0;
     rpt->data[len++] = 0x02;  
+#if 1
+    memset(tmpbuffer,0,sizeof(tmpbuffer));
+    i = sizeof(tmpbuffer); 
+    cfg_get_para(PARA_CFG_ID_FTZK_SW_VERSION, &tmpbuffer, &i);
+    i = strlen(tmpbuffer);
+    rpt->data[len++] = i;
+    strcpy((char *)(rpt->data+len), tmpbuffer);
+    len += i;
+    data_len += ( 3 + i);
+    log_i(LOG_FOTON,"F002 i=%d data=%s",i,tmpbuffer);
+#else
     rpt->data[len++] = strlen(FTZK_SW_VERSION); //å›ºä»¶
-#if FOTON_FIRMWARE_INTB && defined(FUNC_CAR_38)
+    #if FOTON_FIRMWARE_INTB && defined(FUNC_CAR_38)
     if(dev_get_part_no() == L179400000092)
     {
         strcpy((char *)(rpt->data+len), FTZK_SW_VERSION_92);
     }else
-#endif
+    #endif
     {
         strcpy((char *)(rpt->data+len), FTZK_SW_VERSION);
     }
     len+=strlen(FTZK_SW_VERSION);
     data_len+=(3+strlen(FTZK_SW_VERSION));
-    
+#endif
+
     //0xF003
     param_count++;
     rpt->data[len++] = 0xF0;
     rpt->data[len++] = 0x03;  
+#if 1
+    memset(tmpbuffer,0,sizeof(tmpbuffer));
+    i = sizeof(tmpbuffer); 
+    cfg_get_para(PARA_CFG_ID_FTZK_HW_VERSION, &tmpbuffer, &i);
+    i = strlen(tmpbuffer);
+    rpt->data[len++] = i;
+    strcpy((char *)(rpt->data+len), tmpbuffer);
+    len += i;
+    data_len += ( 3 + i);
+    log_i(LOG_FOTON,"F003 i=%d data=%s",i,tmpbuffer);
+#else
     rpt->data[len++] = strlen(FTZK_HW_VERSION);     //ç¡?ä»?
-#ifdef FUNC_CAR_38
+    #ifdef FUNC_CAR_38
     if(dev_get_part_no() == L179400000092)
     {
         strcpy((char *)(rpt->data+len), FTZK_HW_VERSION_92);
     }else
-#endif
+    #endif
     {
         strcpy((char *)(rpt->data+len), FTZK_HW_VERSION);
     }
     len+=strlen(FTZK_HW_VERSION); 
     data_len+=(3+strlen(FTZK_HW_VERSION));
+#endif
 
-    {
-        uint32_t cfglen = 1;
-        uint8_t  ccs_switch = 0;
-        
-        cfg_get_para(CFG_ITEM_CCS_FUNC_SWITCH, &ccs_switch, &cfglen);
-        //0xF00A
-        param_count++;
-        rpt->data[len++] = 0xF0;
-        rpt->data[len++] = 0x0A;
-        rpt->data[len++] = 1;
-        rpt->data[len++] = ccs_switch & 0x01;
-        
-        data_len += 4;
-
-        log_o(LOG_FOTON," 8401 reporting ccs_switch %u", ccs_switch);
-    }
+    cfg_get_para(CFG_ITEM_CCS_FUNC_SWITCH, &ccs_switch, &cfglen);
+    //0xF00A
+    param_count++;
+    rpt->data[len++] = 0xF0;
+    rpt->data[len++] = 0x0A;
+    rpt->data[len++] = 1;
+    rpt->data[len++] = ccs_switch & 0x01;
+    data_len += 4;
+    log_o(LOG_FOTON," 8401 reporting ccs_switch %u", ccs_switch);
 	
     //0xF00B
     param_count++;

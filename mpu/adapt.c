@@ -188,7 +188,12 @@ int dev_diag_get_emmc_status(void)
 
 DEV_PART_NO dev_get_part_no(void)
 {
-    return 0;
+    char ft_part_no[14];
+    param_get_by_id_string(PARA_CFG_PART_NUMBER, ft_part_no, sizeof(ft_part_no));
+    if(0 == strncmp(ft_part_no,"L579400000001",strlen("L579400000001"))){
+        return L579400000001;
+    }
+    return L579400000001;
 }
 
 void pwdg_feed(unsigned short mid)

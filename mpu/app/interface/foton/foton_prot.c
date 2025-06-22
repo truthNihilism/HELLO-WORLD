@@ -8489,48 +8489,49 @@ int ft_shell_settermpara(int argc, const char **argv)
     return 0;
 
 }
-int ft_shell_setversion(int argc, const char **argv)
-{
-    char ftzk_hw_ver[15];
-    char ftzk_sw_ver[15];
 
-    memset(ftzk_hw_ver, 0, sizeof(ftzk_hw_ver));
-    memset(ftzk_sw_ver, 0, sizeof(ftzk_sw_ver));
-    #ifdef FUNC_CAR_38
-    if(dev_get_part_no() == L179400000092)
-    {
-        strcpy(ftzk_hw_ver, FTZK_HW_VERSION_92);
-    }else
-    #endif
-    {
-        strcpy(ftzk_hw_ver, FTZK_HW_VERSION);
-    }
+// int ft_shell_setversion(int argc, const char **argv)
+// {
+//     char ftzk_hw_ver[15];
+//     char ftzk_sw_ver[15];
+
+//     memset(ftzk_hw_ver, 0, sizeof(ftzk_hw_ver));
+//     memset(ftzk_sw_ver, 0, sizeof(ftzk_sw_ver));
+//     #ifdef FUNC_CAR_38
+//     if(dev_get_part_no() == L179400000092)
+//     {
+//         strcpy(ftzk_hw_ver, FTZK_HW_VERSION_92);
+//     }else
+//     #endif
+//     {
+//         strcpy(ftzk_hw_ver, FTZK_HW_VERSION);
+//     }
     
-    if(cfg_set_para(CFG_ITEM_FTZK_HW_VERSION, ftzk_hw_ver, sizeof(ftzk_hw_ver)-1))
-    {
-        shellprintf(" save ftzk_hw_ver failed\r\n");
-        return -2;
-    }
-#if FOTON_FIRMWARE_INTB && defined(FUNC_CAR_38)
-    if(dev_get_part_no() == L179400000092)
-    {
-        strcpy(ftzk_sw_ver, FTZK_SW_VERSION_92);
-    }else
-#endif
-    {
-        strcpy(ftzk_sw_ver, FTZK_SW_VERSION);
-    }
+//     if(cfg_set_para(CFG_ITEM_FTZK_HW_VERSION, ftzk_hw_ver, sizeof(ftzk_hw_ver)-1))
+//     {
+//         shellprintf(" save ftzk_hw_ver failed\r\n");
+//         return -2;
+//     }
+// #if FOTON_FIRMWARE_INTB && defined(FUNC_CAR_38)
+//     if(dev_get_part_no() == L179400000092)
+//     {
+//         strcpy(ftzk_sw_ver, FTZK_SW_VERSION_92);
+//     }else
+// #endif
+//     {
+//         strcpy(ftzk_sw_ver, FTZK_SW_VERSION);
+//     }
 
-    if(cfg_set_para(CFG_ITEM_FTZK_SW_VERSION, ftzk_sw_ver, sizeof(ftzk_sw_ver)-1))
-    {
-        shellprintf(" save ftzk_sw_ver failed\r\n");
-        return -2;
-    }
+//     if(cfg_set_para(CFG_ITEM_FTZK_SW_VERSION, ftzk_sw_ver, sizeof(ftzk_sw_ver)-1))
+//     {
+//         shellprintf(" save ftzk_sw_ver failed\r\n");
+//         return -2;
+//     }
 
-    shellprintf(" save ok\r\n");
+//     shellprintf(" save ok\r\n");
 
-    return 0;
-}
+//     return 0;
+// }
 
 
 static void Str2Hex(unsigned char *pbDest, unsigned char *pbSrc, int nLen)

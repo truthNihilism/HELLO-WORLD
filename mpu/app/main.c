@@ -30,6 +30,8 @@
 #endif
 #include "poweron_ecu_diag.h"
 
+#if 0   //FUNC_CAR_38
+
 int main(int argc , char **argv)
 {
     int ret;
@@ -134,3 +136,5 @@ int main(int argc , char **argv)
 
     return 0;
 }
+
+#endif //endof if 0

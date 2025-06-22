@@ -81,8 +81,8 @@ typedef enum
     PARA_CFG_NET_APN2_IFACE,                                
     PARA_CFG_NET_CONFIG,                                    
     PARA_CFG_SIM_ICCID,
-    PARA_CFG_MF_ECU_SW_VER,
-    PARA_CFG_MF_ECU_HW_VER,
+    PARA_CFG_DID_ECU_SW_VER,
+    PARA_CFG_DID_ECU_HW_VER,
     PARA_CFG_SIM_MSISDN,
     PARA_CFG_NET_APN3_IFACE,
     PARA_CFG_NET_APN4_IFACE,
@@ -386,8 +386,8 @@ typedef enum
 	PARA_CFG_LOCATION_SERICES_ST,
 /*****************MCU INFO end**************************/
     PARA_CFG_EMMC_ST,
-    PARA_CFG_MF_ECU_SW_VER,
-    PARA_CFG_MF_ECU_HW_VER,
+    PARA_CFG_DID_ECU_SW_VER,
+    PARA_CFG_DID_ECU_HW_VER,
     PARA_CFG_GPS_MODULE_STATE,
     PARA_CFG_SIM_MSISDN,
     
