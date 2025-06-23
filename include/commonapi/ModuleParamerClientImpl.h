@@ -442,7 +442,9 @@ typedef struct {
 #define PARA_TBOX_BLE_S1_RSSI   {"tmp:tbox/ble_s1_st="C_LONGLONG_UINT,                           .val_u=0             }
 #define PARA_TBOX_BLE_S2_RSSI   {"tmp:tbox/ble_s2_st="C_LONGLONG_UINT,                           .val_u=0             }
 #define PARA_POWER_MODE         {"tmp:tbox/power_mode="C_LONGLONG_UINT,                           .val_u=0 }
-#define PARA_OTA_MODE           {"tmp:tbox/ota_mode="C_LONGLONG_UINT,                             .val_u=0}
+#define PARA_OTA_MODE           {"tmp:tbox/ota_mode="C_LONGLONG_UINT,                             .val_u=0} //OTA模式 0:空闲 1:刷写 2:读版本 3:远控 4:远程诊断
+#define PARA_OTA_WAKE_TIMEOUT   {"tmp:tbox/ota_wake_timeout="C_LONGLONG_UINT,                             .val_u=0}
+#define PARA_OTA_START_TIME     {"tmp:tbox/ota_start_time="C_LONGLONG_UINT,                             .val_u=0}
 #define PARA_TBOX_THEFT_ST   {"tmp:tbox/theft_st="C_LONGLONG_UINT,                           .val_u=0             }
 
 #define PARA_TBOX_MCU_WAKESRC   {"tmp:tbox/mcu_wakesrc="C_LONGLONG_UINT,                           .val_u=0             }

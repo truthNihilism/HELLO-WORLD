@@ -274,7 +274,11 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
 	PARA_NET_SINGAL_LEVEL,				
 	PARA_DiagActivePort,
     PARA_Veh_PowerMode,     
-    PARA_FOTON_ONLINE    
+    PARA_FOTON_ONLINE,
+	//FOTA FMS need  
+    PARA_DID_SYSTEM_NAME, 
+    PARA_OTA_WAKE_TIMEOUT,  
+    PARA_OTA_START_TIME,       
 };
 /*********************************************
 function:     param_set_by_id_u64

@@ -44,8 +44,8 @@ extern ft_info_t *ft_inf;
 #define FT_AEBS_DWARN_TMOUT             800  /*0.8s*/
 #define FT_AEBS_DWARN_PACK_TMOUT        1500  /*1.5s*/
 
-#define FT_AEBS_DWARN_VERSION           CUSTOM_EXTENSION_MAJOR_VER     //Ğ­ÒéÖ÷°æ±¾ºÅ
-#define FT_AEBS_DWARN_MAJOR_REVERSION   CUSTOM_EXTENSION_MINOR_VER     //Ğ­ÒéĞŞ¶©°æ±¾ºÅ
+#define FT_AEBS_DWARN_VERSION           CUSTOM_EXTENSION_MAJOR_VER     //Ğ­ï¿½ï¿½ï¿½ï¿½ï¿½æ±¾ï¿½ï¿½
+#define FT_AEBS_DWARN_MAJOR_REVERSION   CUSTOM_EXTENSION_MINOR_VER     //Ğ­ï¿½ï¿½ï¿½Ş¶ï¿½ï¿½æ±¾ï¿½ï¿½
 
 #define XML_CFG_BUS_FILE                "/usrapp/current/data/image/cfg_bus_info.xml"
 #define FT_AEBS_DWARN_CACHE_PATH        COM_SDCARD_DIR"/foton/"
@@ -74,7 +74,7 @@ static ft_aebs_dwarn_pack_t  ft_aebs_dwarnmem[FT_MAX_AEBS_DWARN_NODE];
 list_t     ft_aebs_dwarn_free_lst;
 list_t     ft_aebs_dwarn_realtm_lst;	
 list_t     ft_aebs_dwarn_delay_lst;	
-list_t     ft_aebs_dwarn_trans_lst;	//µÈ´ıÆ½Ì¨Ó¦´ğµÄ±¨ÎÄ	
+list_t     ft_aebs_dwarn_trans_lst;	//ï¿½È´ï¿½Æ½Ì¨Ó¦ï¿½ï¿½Ä±ï¿½ï¿½ï¿½	
 
 
 #define SET_TERMPARA			0x0401
@@ -144,7 +144,7 @@ static pthread_mutex_t ft_aebs_dwarnmtx;
 #define AEBS_DWARN_LOCK()          pthread_mutex_lock(&ft_aebs_dwarnmtx)
 #define AEBS_DWARN_UNLOCK()        pthread_mutex_unlock(&ft_aebs_dwarnmtx)
 	
-int evt_report_enable = 0;      //ÊÂ¼şÉÏ±¨¿ª¹Ø
+int evt_report_enable = 0;      //ï¿½Â¼ï¿½ï¿½Ï±ï¿½ï¿½ï¿½ï¿½ï¿½
 
 char srv_evt_enable = 0;   
 typedef enum
@@ -838,7 +838,7 @@ static int ft_aebs_dwarn_get_dbc_data_tm_diff(int id,uint32_t time)
 		    }
 		    else 
 		    {
-		        return 0;	//ÓĞ±¨ÎÄ
+		        return 0;	//ï¿½Ğ±ï¿½ï¿½ï¿½
 		    }
 		}
 	}
@@ -857,13 +857,13 @@ void aebs_dwarn_get_time(AEBS_DWARN_TIME* time,RTCTIME rtctime)
 	time->sec = rtctime.sec;
 }
 
-//´óÊı¾İÄ£ĞÍµÄÊı¾İ¸ñÊ½°üÍ·
+//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä£ï¿½Íµï¿½ï¿½ï¿½ï¿½İ¸ï¿½Ê½ï¿½ï¿½Í·
 static int  ft_aebs_dwarn_pack_head_abstime(uint8_t *buf,int flowid)
 {
 	RTCTIME time;
 	uint32_t len = 0;
 
-	//Êı¾İÉÏ±¨Ê±¼ä
+	//ï¿½ï¿½ï¿½ï¿½ï¿½Ï±ï¿½Ê±ï¿½ï¿½
 //    can_get_time(uptime, &time);
 	tm_get_abstime(&time);
 
@@ -878,7 +878,7 @@ static int  ft_aebs_dwarn_pack_head_abstime(uint8_t *buf,int flowid)
     buf[len++] = flowid >>8;
     buf[len++] = flowid;
     
-	buf[len++] = FT_AEBS_DWARN_VERSION;	//Ğ­ÒéÖ÷°æ±¾ºÅ
+	buf[len++] = FT_AEBS_DWARN_VERSION;	//Ğ­ï¿½ï¿½ï¿½ï¿½ï¿½æ±¾ï¿½ï¿½
     buf[len++] = FT_AEBS_DWARN_MAJOR_REVERSION; 
 
 	return len;
@@ -1371,13 +1371,13 @@ static uint32_t ft_aebs_dwarn_8301(ft_aebs_dwarn_data_t *ft_aebs_dwarn_data, uin
 	len = ft_aebs_dwarn_pack_head_abstime(rpt->data,flowid);
 	
 	rpt->data[len++] = 0x83;
-    rpt->data[len++] = 0x01;                //×Ô¶¨ÒåÏûÏ¢ID
+    rpt->data[len++] = 0x01;                //ï¿½Ô¶ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢ID
     
-	rpt->data[len++] = (14 + sizeof(ft_aebs_dwarn_data_t)) >> 8;	//×Ô¶¨ÒåÏûÏ¢Ìå³¤¶È
+	rpt->data[len++] = (14 + sizeof(ft_aebs_dwarn_data_t)) >> 8;	//ï¿½Ô¶ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢ï¿½å³¤ï¿½ï¿½
 	rpt->data[len++] = (14 + sizeof(ft_aebs_dwarn_data_t))&0xFF;
 
 
-	//ÊÂ¼ş±¨¸æÏûÏ¢ÌåÊı¾İ¸ñÊ½
+	//ï¿½Â¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢ï¿½ï¿½ï¿½ï¿½ï¿½İ¸ï¿½Ê½
 
 	tm_get_abstime(&time);
     rpt->data[len++] = decimal_to_bcd(time.year - 2000);
@@ -1387,22 +1387,22 @@ static uint32_t ft_aebs_dwarn_8301(ft_aebs_dwarn_data_t *ft_aebs_dwarn_data, uin
     rpt->data[len++] = decimal_to_bcd(time.min);
     rpt->data[len++] = decimal_to_bcd(time.sec);
 
-    rpt->data[len++] = 0x0;             //ÊÂ¼şID
+    rpt->data[len++] = 0x0;             //ï¿½Â¼ï¿½ID
     rpt->data[len++] = 0x1; 
 
 
     
-	rpt->data[len++] = num;				//±¾´ÎÊÂ¼şÏûÏ¢×Ü°üÊı
-	rpt->data[len++] = 1;				//±¾°üÏûÏ¢Êı¾İ¿é¸öÊı
+	rpt->data[len++] = num;				//ï¿½ï¿½ï¿½ï¿½ï¿½Â¼ï¿½ï¿½ï¿½Ï¢ï¿½Ü°ï¿½ï¿½ï¿½
+	rpt->data[len++] = 1;				//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢ï¿½ï¿½ï¿½İ¿ï¿½ï¿½ï¿½ï¿½
 
-    rpt->data[len++] = (2+ sizeof(ft_aebs_dwarn_data_t)) >>8;//Êı¾İ¿é³¤¶È
+    rpt->data[len++] = (2+ sizeof(ft_aebs_dwarn_data_t)) >>8;//ï¿½ï¿½ï¿½İ¿é³¤ï¿½ï¿½
     rpt->data[len++] = (2+ sizeof(ft_aebs_dwarn_data_t))&0xFF;
 
-    rpt->data[len++] = seq >>8;//Êı¾İ¿éĞòºÅ
+    rpt->data[len++] = seq >>8;//ï¿½ï¿½ï¿½İ¿ï¿½ï¿½ï¿½ï¿½
     rpt->data[len++] = seq;
 
 #if 0
-    //Êı¾İ¿éÄÚÈİ
+    //ï¿½ï¿½ï¿½İ¿ï¿½ï¿½ï¿½ï¿½ï¿½
 	
 
 
@@ -1501,10 +1501,10 @@ int ft_handle_custcom_cmd(ft_stat_t *state, uint8_t *data, int len)
               rpt->data[len++] = flow_id >>16;
               rpt->data[len++] = flow_id >>8;
               rpt->data[len++] = flow_id;
-              rpt->data[len++] = FT_AEBS_DWARN_VERSION;	//Ğ­ÒéÖ÷°æ±¾ºÅ
+              rpt->data[len++] = FT_AEBS_DWARN_VERSION;	//Ğ­ï¿½ï¿½ï¿½ï¿½ï¿½æ±¾ï¿½ï¿½
               rpt->data[len++] = FT_AEBS_DWARN_MAJOR_REVERSION; 
          	  rpt->data[len++] = 0x03;
-              rpt->data[len++] = 0x02;                //×Ô¶¨ÒåÏûÏ¢ID
+              rpt->data[len++] = 0x02;                //ï¿½Ô¶ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢ID
              
          	  rpt->data[len++] = 0x0;   
               rpt->data[len++] = 0x0;
@@ -2089,7 +2089,7 @@ int ft_aebs_dwarn_confirm_wait(int cust_msgid, int flowid)
             rpt = ft_aebs_dwarn_get_first_pack(&ft_aebs_dwarn_trans_lst);
         }
         while (first_node_addr != rpt);
-        /*ÕÒÍêÒ»ÂÖ£¬ĞèÒªÍË³ö,²¢²å»Ø½Úµã*/
+        /*ï¿½ï¿½ï¿½ï¿½Ò»ï¿½Ö£ï¿½ï¿½ï¿½Òªï¿½Ë³ï¿½,ï¿½ï¿½ï¿½ï¿½Ø½Úµï¿½*/
         ft_aebs_dwarn_wait_back(rpt);
     }
     return 1;
@@ -2240,12 +2240,12 @@ static int ft_aebs_dwarn_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 #if 1
                 if (canmsg->type == 'T' )	
                 {                    
-                    //´ò°üÉÏ±¨
+                    //ï¿½ï¿½ï¿½ï¿½Ï±ï¿½
                     {
                         
                         static int evt_end_time = 0;
  
-                        /*aebsÊı¾İÉÏ±¨*/                      
+                        /*aebsï¿½ï¿½ï¿½ï¿½ï¿½Ï±ï¿½*/                      
                       
                         if (!evt_end_time)
                         {
@@ -2275,7 +2275,7 @@ static int ft_aebs_dwarn_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
                             if ((evt_end_time%100 == 0))
                                 log_i(LOG_FOTON,"1111 triger_time =%d,evt_end_time = %d,queue_len = %d!!!",triger_time,evt_end_time,foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue));                                      
                  
-                            if (evt_end_time  == 5*101)  /*aebs¿ªÊ¼Êı¾İÉÏ±¨*/ 
+                            if (evt_end_time  == 5*101)  /*aebsï¿½ï¿½Ê¼ï¿½ï¿½ï¿½ï¿½ï¿½Ï±ï¿½*/ 
                             {
                                 ft_aebs_dwarn_data_t ft_aebs_dwarn_data_tmp;
                                 ft_aebs_dwarn_data_t  ft_aebs_dwarn_data_array[4];
@@ -2350,7 +2350,7 @@ static int ft_aebs_dwarn_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
                     counter++;
                     
                     
-                    if (counter%4 == 0) //40ms²É¼¯
+                    if (counter%4 == 0) //40msï¿½É¼ï¿½
                     {
                         if (triger_time)
                         {
@@ -2675,7 +2675,7 @@ static int ft_aebs_dwarn_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
                         
                     }
 
-                    if (counter%10  == 0) //100ms²É¼¯
+                    if (counter%10  == 0) //100msï¿½É¼ï¿½
                     {
                    //     log_i(LOG_FOTON,"counter/10 =%d,%lld",counter/10,tm_get_time()); 
 
@@ -2884,7 +2884,7 @@ static int ft_aebs_dwarn_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
                         }
                     }
 
-                    if (counter%20 == 0) //200ms²É¼¯
+                    if (counter%20 == 0) //200msï¿½É¼ï¿½
                     {            
                         if (triger_time)
                         {
@@ -3667,7 +3667,7 @@ static int ft_aebs_dwarn_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 
                     }
 
-                    if (counter == 100)       //1s´ò°üÉÏ±¨Ò»´Î
+                    if (counter == 100)       //1sï¿½ï¿½ï¿½ï¿½Ï±ï¿½Ò»ï¿½ï¿½
                     {
                         if (triger_time)
                         {
@@ -4027,7 +4027,7 @@ static int ft_infocollect_get_dbc_data_tm_diff(int id,uint32_t time)
 		    }
 		    else 
 		    {
-		        return 0;		    //æœ‰æŠ¥æ–?
+		        return 0;		    //æœ‰æŠ¥ï¿½?
 		    }
 		}
 	}
@@ -4089,7 +4089,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
 	sdata[slen++] = 0x03;
 
 	w_pos = slen;
-	slen += 2;   //é¢„ç•™è‡?å®šä¹‰æ¶ˆæ¯ä½“é•¿åº?
+	slen += 2;   //é¢„ç•™ï¿½?å®šä¹‰æ¶ˆæ¯ä½“é•¿ï¿½?
 
 	if(!ft_inf)
 	{
@@ -4514,7 +4514,6 @@ int ft_charge_info_collect_report(ft_stat_t *state)
 
 static uint32_t ft_aebs_dwarn_8401(int flowid)
 {
-#ifdef FOTON_AEBS_DWARN
     uint32_t len = 0;
     uint32_t param_count = 0;
     uint32_t param_cnt_offset = 0;
@@ -4537,7 +4536,7 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     len = ft_aebs_dwarn_pack_head_abstime(rpt->data,flowid);
 
     rpt->data[len++] = 0x84;
-    rpt->data[len++] = 0x01;                //è‡?å®šä¹‰æ¶ˆæ¯ID
+    rpt->data[len++] = 0x01;                //ï¿½?å®šä¹‰æ¶ˆæ¯ID
 
     w_pos = len;
     len += 2;
@@ -4589,7 +4588,7 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     data_len += ( 3 + i);
     log_i(LOG_FOTON,"F003 i=%d data=%s",i,tmpbuffer);
 #else
-    rpt->data[len++] = strlen(FTZK_HW_VERSION);     //ç¡?ä»?
+    rpt->data[len++] = strlen(FTZK_HW_VERSION);     //ï¿½?ï¿½?
     #ifdef FUNC_CAR_38
     if(dev_get_part_no() == L179400000092)
     {
@@ -4759,7 +4758,7 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
 	rpt->dir = 0xFE;
 
     AEBS_DWARN_UNLOCK();
-#endif //end of FOTON_AEBS_DWARN
+
 	return 0;
 }
 
@@ -4946,7 +4945,7 @@ int foton_get_security_certificate_information(unsigned char * buf, unsigned int
   unsigned int pos = 0 ,string_len = 0 , tmp = 0;
   RTCTIME effective_date, expiry_date ;
 
-  buf[pos++] = 0x01 ; // ç»ˆç??å®‰å…¨ SDK ä¸?æ•? æš‚æ—¶å?æœ‰å¤©å¨SDK
+  buf[pos++] = 0x01 ; // ç»ˆï¿½??å®‰å…¨ SDK ï¿½?ï¿½? æš‚æ—¶ï¿½?æœ‰å¤©å¨SDK
   buf[pos++] = 0x00 ; // å¤©å¨SDK 
 
   tmp = pos;
@@ -4959,15 +4958,15 @@ int foton_get_security_certificate_information(unsigned char * buf, unsigned int
   }
   pos += string_len;
 #ifdef FUNC_CAR_38
-  buf[pos++] = (szitrus_check_self_result()==0)?1:0 ; //SDK çŠ¶æ€?  1:æ­£å¸¸ 0:ä¸æ?£å¸¸
+  buf[pos++] = (szitrus_check_self_result()==0)?1:0 ; //SDK çŠ¶ï¿½?  1:æ­£å¸¸ 0:ä¸ï¿½?ï¿½å¸¸
 #else
     buf[pos++] = 0;
 #endif
-  buf[pos++] = (get_pki_enable()&0x01) ; //SDK å?ç”¨çŠ¶æ€? å¹³å°å?è®¾ç½®
-  buf[pos++] = 0x01 ; //è¯ä¹¦å¼ æ•°  æš‚æ—¶å?æœ‰ä¸€å¼?
+  buf[pos++] = (get_pki_enable()&0x01) ; //SDK ï¿½?ç”¨çŠ¶ï¿½? å¹³å°ï¿½?è®¾ç½®
+  buf[pos++] = 0x01 ; //è¯ä¹¦å¼ æ•°  æš‚æ—¶ï¿½?æœ‰ä¸€ï¿½?
 
   // è¯ä¹¦ä¿¡æ¯ 
-  buf[pos++] = 0x01 ; //è¯ä¹¦æ‰€æœ‰è€? 0x01 : TBOX
+  buf[pos++] = 0x01 ; //è¯ä¹¦æ‰€æœ‰ï¿½? 0x01 : TBOX
 
   buf[pos++] = 0x00; //è¯ä¹¦åºå·
   buf[pos++] = 0x01;
@@ -4994,8 +4993,8 @@ int foton_get_security_certificate_information(unsigned char * buf, unsigned int
   pos += string_len;
 
   buf[pos++] = 0x01 ; //è¯ä¹¦ç‰ˆæœ¬ 0x01: v3
-  buf[pos++] = 0x01 ; //æ”?æŒç®—æ³? 0xFFï¼šæ— æ•ˆå€¼ï¼›0x01ï¼šSM2ï¼?0x02ï¼šRSA2048
-  buf[pos++] = get_certstatus() ; //è¯ä¹¦è‡?æ£€çŠ¶æ€? 0x00:æ­£å¸¸
+  buf[pos++] = 0x01 ; //ï¿½?æŒç®—ï¿½? 0xFFï¼šæ— æ•ˆå€¼ï¼›0x01ï¼šSM2ï¿½?0x02ï¼šRSA2048
+  buf[pos++] = get_certstatus() ; //è¯ä¹¦ï¿½?æ£€çŠ¶ï¿½? 0x00:æ­£å¸¸
   
   if(ft_get_certtime(&effective_date,&expiry_date) == 0)
   {
@@ -5302,7 +5301,7 @@ static int ft_handle_query_termpara(ft_stat_t *state, uint8_t *data,uint8_t *tim
 	sdata[slen++] = 0x02;
 	
 	tlen = sdata + slen;
-	slen += 2;   //é¢„ç•™è‡?å®šä¹‰æ¶ˆæ¯ä½“é•¿åº?
+	slen += 2;   //é¢„ç•™ï¿½?å®šä¹‰æ¶ˆæ¯ä½“é•¿ï¿½?
 	
 	sdata[slen++] = 0x5;
 
@@ -5411,7 +5410,7 @@ static int ft_handle_query_special_termpara(ft_stat_t *state, uint8_t *data,uint
 	sdata[slen++] = 0x03;
 	
 	tlen = sdata + slen;
-	slen += 2;   //é¢„ç•™è‡?å®šä¹‰æ¶ˆæ¯ä½“é•¿åº?
+	slen += 2;   //é¢„ç•™ï¿½?å®šä¹‰æ¶ˆæ¯ä½“é•¿ï¿½?
 
 	paranum = *data++;                    
 	sdata[slen++] = paranum;

@@ -18,6 +18,7 @@
 #include "file_proc.h"
 #include "cfg_api.h"
 #include "dev_api.h"
+#include "log_038.h"
 
 #define FTP_MAX_REQ     4
 #define STR_OK_FAIL(a)  ((a) ? "success" : "fail")
@@ -59,7 +60,7 @@ static int ftp_paseurl(const char *url, char *usr, char *psw, char *host, uint16
         sscanf(url, "ftp://%31[^:@/]:%31[^:@/]@%63[^:@/]/%127s", usr, psw, host, path + 1) == 4 ||
         sscanf(url, "ftp://%31[^:@/]:%31[^:@/]@%63[^:@/]:%hu/%127s", usr, psw, host, port, path + 1) == 5)
     {
-        log_i(LOG_FTP, "host=%s, port=%hu, user=%s, pswd=%s, path=%s",
+        log_o(LOG_FTP, "host=%s, port=%hu, user=%s, pswd=%s, path=%s",
               host, *port, usr, psw, path);
         return 0;
     }
@@ -77,7 +78,7 @@ static void *ftp_get(ftpreq_t *req)
 
     sprintf(host,"%s:%d",req->host,req->port);
     res = FtpConnect(host, &ftp_conn);
-    log_i(LOG_FTP, "<%d>:connecting server(%s:%hu)......%s",id, req->host, req->port, STR_OK_FAIL(res));
+    log_o(LOG_FTP, "<%d>:connecting server(%s:%hu)......%s",id, req->host, req->port, STR_OK_FAIL(res));
 
     if (!res)
     {
@@ -86,7 +87,7 @@ static void *ftp_get(ftpreq_t *req)
     }
     ftp_conn->cmode = req->cmode;
     res = FtpLogin(req->user, req->pswd, ftp_conn);
-    log_i(LOG_FTP, "<%d>: cmode:%d logining to server(user:%s%s%s)......%s",id, ftp_conn->cmode,req->user, req->pswd[0] ? ", pswd:" : "", req->pswd, STR_OK_FAIL(res > 0));
+    log_o(LOG_FTP, "<%d>: cmode:%d logining to server(user:%s%s%s)......%s",id, ftp_conn->cmode,req->user, req->pswd[0] ? ", pswd:" : "", req->pswd, STR_OK_FAIL(res > 0));
 
     if (!res)
     {
@@ -101,7 +102,7 @@ static void *ftp_get(ftpreq_t *req)
 
     res = FtpSize(req->path, &f_size, FTPLIB_IMAGE, ftp_conn);
     sprintf(tmpbuf, "%u", f_size);
-    log_i(LOG_FTP, "<%d>:getting remote file size......%s",id, res > 0 ? tmpbuf : "fail");
+    log_o(LOG_FTP, "<%d>:getting remote file size......%s",id, res > 0 ? tmpbuf : "fail");
 
     if (!res)
     {
@@ -114,7 +115,7 @@ static void *ftp_get(ftpreq_t *req)
         goto get_exit4;
     }
     res = FtpAccess(req->path, req->host, FTPLIB_FILE_READ, FTPLIB_IMAGE, ftp_conn, &ftp_file);
-    log_i(LOG_FTP, "<%d>:openning remote file(%s)......%s",id, req->path, STR_OK_FAIL(res>0));
+    log_o(LOG_FTP, "<%d>:openning remote file(%s)......%s",id, req->path, STR_OK_FAIL(res>0));
 
     if (!res)
     {
@@ -137,7 +138,7 @@ static void *ftp_get(ftpreq_t *req)
         f_save = fopen(req->fpath, "wb");
     }
 
-    log_i(LOG_FTP, "<%d>:creating local file(%s)......%s",id, req->fpath, STR_OK_FAIL(f_save));
+    log_o(LOG_FTP, "<%d>:creating local file(%s)......%s",id, req->fpath, STR_OK_FAIL(f_save));
 
     if (!f_save)
     {
@@ -154,14 +155,14 @@ static void *ftp_get(ftpreq_t *req)
 
         if (g_size < 0)
         {
-            log_i(LOG_FTP, "<%d>:getting file......fail", id);
+            log_o(LOG_FTP, "<%d>:getting file......fail", id);
             err = FTP_ERR_TRANS;
             goto get_exit3;
         }
 
         if (fwrite(req->buff, 1, g_size, f_save) < g_size)
         {
-            log_i(LOG_FTP, "<%d>:getting file......fail", id);
+            log_o(LOG_FTP, "<%d>:getting file......fail", id);
             err = FTP_ERR_LOCFILE;
             goto get_exit3;
         }
@@ -175,7 +176,7 @@ static void *ftp_get(ftpreq_t *req)
 
             s_size = r_size;
             time = tm_get_systick();
-            log_i(LOG_FTP, "<%d>:getting file......%.1lfkB/s, %.1lf%%", id, spd, pct);
+            log_o(LOG_FTP, "<%d>:getting file......%.1lfkB/s, %.1lf%%", id, spd, pct);
 
             if (req->callback)
             {
@@ -185,7 +186,7 @@ static void *ftp_get(ftpreq_t *req)
 
     }
 
-    log_i(LOG_FTP, "<%d>:getting file......finished", id);
+    log_o(LOG_FTP, "<%d>:getting file......finished", id);
     err = 0;
 
 get_exit3:
@@ -218,7 +219,7 @@ void *ftp_put(ftpreq_t *req)
     unsigned int time;
 
     f_read = fopen(req->fpath, "rb");
-    log_i(LOG_FTP, "<%d>:openning local file(%s)......%s",
+    log_o(LOG_FTP, "<%d>:openning local file(%s)......%s",
           id, req->fpath, STR_OK_FAIL(f_read));
 
     if (!f_read)
@@ -229,7 +230,7 @@ void *ftp_put(ftpreq_t *req)
 
     res = fseek(f_read, 0, SEEK_END) || (f_size = ftell(f_read)) < 0 || fseek(f_read, 0, SEEK_SET);
     sprintf(tmpbuf, "%d", f_size);
-    log_i(LOG_FTP, "<%d>:getting local file size......%s",
+    log_o(LOG_FTP, "<%d>:getting local file size......%s",
           id, res ? "fail" : tmpbuf);
 
     if (res)
@@ -239,7 +240,7 @@ void *ftp_put(ftpreq_t *req)
     }
 
     res = FtpConnect(req->host, &ftp_conn);
-    log_i(LOG_FTP, "<%d>:connecting server(%s:%hu)......%s",
+    log_o(LOG_FTP, "<%d>:connecting server(%s:%hu)......%s",
           id, req->host, req->port, STR_OK_FAIL(res>0));
 
     if (!res)
@@ -249,7 +250,7 @@ void *ftp_put(ftpreq_t *req)
     }
     ftp_conn->cmode = req->cmode;
     res = FtpLogin(req->user, req->pswd, ftp_conn);
-    log_i(LOG_FTP, "<%d>: cmode:%d logining to server(user:%s%s%s)......%s",
+    log_o(LOG_FTP, "<%d>: cmode:%d logining to server(user:%s%s%s)......%s",
           id, ftp_conn->cmode, req->user, req->pswd[0] ? ", pswd:" : "", req->pswd, STR_OK_FAIL(res > 0));
 
     if (!res)
@@ -263,7 +264,7 @@ void *ftp_put(ftpreq_t *req)
         goto put_exit4;
     }
     res = FtpMkdir(req->path, ftp_conn);
-    log_i(LOG_FTP, "<%d>:make remote directory(%s)......%s",
+    log_o(LOG_FTP, "<%d>:make remote directory(%s)......%s",
           id, req->path, STR_OK_FAIL(res > 0));
     if (!res)
     {
@@ -277,7 +278,7 @@ void *ftp_put(ftpreq_t *req)
     }
     
     res = FtpChdir(req->path, ftp_conn);
-    log_i(LOG_FTP, "<%d>:entering remote directory(%s)......%s",
+    log_o(LOG_FTP, "<%d>:entering remote directory(%s)......%s",
           id, req->path, STR_OK_FAIL(res > 0 ));
 
     if (!res)
@@ -294,7 +295,7 @@ void *ftp_put(ftpreq_t *req)
     f_name = f_name ? f_name + 1 : req->fpath;
 
     res = FtpAccess(f_name, req->host, FTPLIB_FILE_WRITE, FTPLIB_IMAGE, ftp_conn, &ftp_file);
-    log_i(LOG_FTP, "<%d>:creating remote file(%s)......%s",
+    log_o(LOG_FTP, "<%d>:creating remote file(%s)......%s",
           id, f_name, STR_OK_FAIL(res > 0));
 
     if (!res)
@@ -346,7 +347,7 @@ void *ftp_put(ftpreq_t *req)
         }
     }
 
-    log_i(LOG_FTP, "<%d>:putting file......finished", id);
+    log_o(LOG_FTP, "<%d>:putting file......finished", id);
     err = 0;
 
 put_exit3:
@@ -511,20 +512,21 @@ static int ftp_test(int argc, const char **argv)
     shellprintf(" start to test FTP, req=%s, url=%s, local file=%s\r\n",
                 req ? "SEND" : "GET", argv[1], argv[2]);
     return ftp_request(req, FTPLIB_PASSIVE, argv[1], argv[2], ftp_result);
+    //return ftp_request(req, argv[1], argv[2], ftp_result);
 }
 
-/* ÉÏ´«ÎÄ¼þµ½FTPµÄ½á¹û´¦Àí */
+/* ï¿½Ï´ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½FTPï¿½Ä½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ */
 void ftp_upload_logfile_result(int evt,int par)
 {
     switch (evt)
     {
         case FTP_ERROR:
-            check_delet_file();  //ÉÏ´«Ê§°Üºó É¾³ýÑ¹Ëõ°ü
+            check_delet_file();  //ï¿½Ï´ï¿½Ê§ï¿½Üºï¿½ É¾ï¿½ï¿½Ñ¹ï¿½ï¿½ï¿½ï¿½
             shellprintf(" FTP: error code %d, %s\r\n", par, ftp_errstr(par));
             break;
 
         case FTP_FINISH:
-            check_delet_file();  //ÉÏ´«³É¹¦ºó É¾³ýÑ¹Ëõ°ü
+            check_delet_file();  //ï¿½Ï´ï¿½ï¿½É¹ï¿½ï¿½ï¿½ É¾ï¿½ï¿½Ñ¹ï¿½ï¿½ï¿½ï¿½
             shellprintf(" FTP: finished\r\n");
             break;
 
@@ -538,23 +540,23 @@ void ftp_upload_logfile_result(int evt,int par)
     }
 }
 
-/* Éú³ÉÑ¹ËõÎÄ¼þºó ÉÏ´«µ½FTP·þÎñÆ÷ */
+/* ï¿½ï¿½ï¿½ï¿½Ñ¹ï¿½ï¿½ï¿½Ä¼ï¿½ï¿½ï¿½ ï¿½Ï´ï¿½ï¿½ï¿½FTPï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ */
 int ftp_upload_logfile(FILE_PROC_TYPE fileType,char *filePath)
 {
     int req;
-    int en = 1;
-    req = FTP_REQ_PUT; //ÅäÖÃÎªsendÄ£Ê½
+    // int en = 1;
+    req = FTP_REQ_PUT; //ï¿½ï¿½ï¿½ï¿½ÎªsendÄ£Ê½
 
-    /*¿ªÆôlog´òÓ¡*/
-    if (cfg_set_para(CFG_ITEM_LOG_ENABLE, &en, 1) != 0)
-    {
-        shellprintf(" save configuration failed!\r\n");
-        return -1;
-    }
+    /*ï¿½ï¿½ï¿½ï¿½logï¿½ï¿½Ó¡*/
+    // if (cfg_set_para(CFG_ITEM_LOG_ENABLE, &en, 1) != 0)
+    // {
+    //     shellprintf(" save configuration failed!\r\n");
+    //     return -1;
+    // }
 
-    log_save_ctrl(en ? dev_get_reboot_cnt() : 0, COM_LOG_DIR);//ÅÐ¶ÏÊÇ·ñÐèÒª¹Ø±ÕlogÎÄ¼þÃèÊö·û
+    // log_save_ctrl(en ? dev_get_reboot_cnt() : 0, COM_LOG_DIR);//ï¿½Ð¶ï¿½ï¿½Ç·ï¿½ï¿½ï¿½Òªï¿½Ø±ï¿½logï¿½Ä¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 
-    dev_print_softver_delay(); //ÑÓÊ±´òÓ¡°æ±¾ºÅ
+    // dev_print_softver_delay(); //ï¿½ï¿½Ê±ï¿½ï¿½Ó¡ï¿½æ±¾ï¿½ï¿½
 
     shellprintf(" open log enanle!\r\n");
     
@@ -566,6 +568,7 @@ int ftp_upload_logfile(FILE_PROC_TYPE fileType,char *filePath)
     
     log_o(LOG_FTP, "filePath =%s",filePath);
     ftp_request(req,FTPLIB_PASSIVE,ftp_server_url, filePath, ftp_upload_logfile_result);
+    //ftp_request(req,ftp_server_url, filePath, ftp_upload_logfile_result);
 
     return 0;
 }
@@ -578,14 +581,14 @@ static int ftp_get_log(int argc, const char **argv)
         return -1;
     }
     
-    /*¹Ø±Õlog´òÓ¡*/
-    int en = 0;
-    if (cfg_set_para(CFG_ITEM_LOG_ENABLE, &en, 1) != 0)
-    {
-        shellprintf(" save configuration failed!\r\n");
-        return -1;
-    }
-    shellprintf(" close log enanle!\r\n");
+    /*ï¿½Ø±ï¿½logï¿½ï¿½Ó¡*/
+    // int en = 0;
+    // if (cfg_set_para(CFG_ITEM_LOG_ENABLE, &en, 1) != 0)
+    // {
+    //     shellprintf(" save configuration failed!\r\n");
+    //     return -1;
+    // }
+    // shellprintf(" close log enanle!\r\n");
     
     strcpy(ftp_server_url,argv[0]);
     shellprintf(" start to transfer log , url=%s\r\n", ftp_server_url);
@@ -607,8 +610,8 @@ int ftp_init(int phase)
             break;
 
         case INIT_PHASE_OUTSIDE:
-            ret |= shell_cmd_register("ftptst", ftp_test, "test FTP functions");
-            ret |= shell_cmd_register("ftpgetlog", ftp_get_log, "Transfer logs to the specified FTP server address");
+            // ret |= shell_cmd_register("ftptst", ftp_test, "test FTP functions");
+            // ret |= shell_cmd_register("ftpgetlog", ftp_get_log, "Transfer logs to the specified FTP server address");
             FtpInit();
 
         default:

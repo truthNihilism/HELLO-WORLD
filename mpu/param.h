@@ -224,7 +224,11 @@ typedef enum
 	PARA_CFG_NET_SINGAL_LEVEL,                                                  
     PARA_CFG_DiagActivePort,
     PARA_CFG_Veh_PowerMode, 
-    PARA_CFG_ID_FOTON_ONLINE,                 
+    PARA_CFG_ID_FOTON_ONLINE,
+	//FOTA FMS need  
+    PARA_CFG_SYSTEM_NAME,   
+    PARA_CFG_OTA_WAKE_TIMEOUT,   
+    PARA_CFG_OTA_START_TIME,                 
     PARAM_ITEM_ID_MAX ,
 }PARAM_ITEM_ID;
 #define PARA_CFG_ID_UINT_TYPE_START       PARA_CFG_ID_FT_TYPE

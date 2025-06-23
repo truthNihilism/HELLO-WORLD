@@ -6366,3 +6366,33 @@ uint8_t lcctrl_check_coldstatus_after_cmd(int* typ, unsigned int* target_result,
 	
 	return FT_CTRL_ERROR_NONE;
 }
+
+double get_vehi_speed(void)//车速
+{
+    if (!ft_inf->vehi.info[0])
+    {
+        return 0xffffffff;
+    }
+    
+    return dbc_get_signal_curr_value(ft_inf->vehi.info[0]);
+}
+
+double get_vehi_GEAR(void)//档位
+{
+    if (!ft_inf->vehi.info[FT_VINF_SHIFT])
+    {
+        return 0xffffffff;
+    }
+    
+    return dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_SHIFT]);
+}
+
+double get_vehi_charge(void)//充电状态
+{
+    if (!ft_inf->vehi.info[FT_VINF_CHARGE])
+    {
+        return 0xffffffff;
+    }
+
+    return dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE]);
+}

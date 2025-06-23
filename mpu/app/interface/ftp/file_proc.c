@@ -13,7 +13,7 @@
 #include "microtar.h"
 #include "dir.h"
 #include "log_file_mgr.h"
-#include "../../../base/minizip/zip.h"
+#include "../../base/minizip/zip.h"
 
 static FILE_PROC_REQ_PAR_TYPE req;
 
@@ -93,7 +93,7 @@ static int tar_log_file_proc(char *tarpath)
                 continue;
             }
 
-            /* 普通文�?*/        
+            /* 普通文�?*/        
 			if (DT_REG == file->d_type)
             {
                 /* 判断为log文件 */          
@@ -147,11 +147,11 @@ static int tar_log_file_proc(char *tarpath)
                 }
             }
         }
-    exit2: //关闭tar�?      
+    exit2: //关闭tar�?      
 	    mtar_finalize(&tar);
         mtar_close(&tar);       
     exit3: 
-		//关闭log文件所在路�?       
+		//关闭log文件所在路�?       
 		closedir(dir);
     }
 
@@ -204,7 +204,7 @@ static int gz_log_file(char *path)
 }
 
 /*
-    检查删除无用文�?*/
+    检查删除无用文�?*/
 void check_delet_file(void)
 {
     if(DIAG_EMMC_OK != get_emmc_status())
@@ -243,7 +243,7 @@ static int comperss_log_file_proc(FILE_PROC_REQ_PAR_TYPE *par, char *file_path)
     memset(pathlocal,0,sizeof(pathlocal));
 
     /*打包tar*/
-    /*打包操作：也就是备份操作，可以将一个文件、多个文件或一个目录打包成一个文件，tar本身只是打包，而不是压�?/*/
+    /*打包操作：也就是备份操作，可以将一个文件、多个文件或一个目录打包成一个文件，tar本身只是打包，而不是压�?/*/
     log_o(LOG_FTP,"start comperss log");
     if(tar_log_file_proc(pathlocal))
     {
@@ -323,8 +323,8 @@ void *file_proc_thread_run(void *par)
 }
 
 /*文件处理请求
-*参数�?[IN] req: 请求信息
-*返回�?*       0：成�?   其他，失�?*/
+*参数�?[IN] req: 请求信息
+*返回�?*       0：成�?   其他，失�?*/
 int file_proc_req(FILE_PROC_REQ_PAR_TYPE *preq)
 {
     pthread_attr_t ta;
@@ -349,7 +349,7 @@ int file_proc_req(FILE_PROC_REQ_PAR_TYPE *preq)
 }
 
 extern int ftp_upload_logfile(FILE_PROC_TYPE fileType,char *filePath);
-/*处理压缩日志文件的回调函�?/*/
+/*处理压缩日志文件的回调函�?/*/
 static void file_proc_cb(FILE_PROC_RST_TYPE result,FILE_PROC_TYPE type,char *par,int len)
 {
     switch(result)

@@ -80,6 +80,7 @@ DECLARE_INIT(candbccb);
 
 EX_DECLARE_CANCB(CANDBC);
 EX_DECLARE_CANCB(ft_data_can_cb);
+EX_DECLARE_CANCB(fota_getcan);
 #ifdef FOTON_G5_CHECK
 EX_DECLARE_CANCB(g5_data_can_cb);
 #endif
@@ -115,7 +116,8 @@ static int init_cancb(void)
     ret |= cancb_resigster((cancb_t *)CANCB_NODE(gl20_carlockcan),1);
     ret |= cancb_resigster((cancb_t *)CANCB_NODE(gl20_rmtctl_can),1);
 #endif
-    
+    ret |= cancb_resigster((cancb_t *)CANCB_NODE(fota_getcan),1);
+
     printf(" [L5_STARTUP] init_cancb out\n");
     return ret;
 }

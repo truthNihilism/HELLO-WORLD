@@ -15,85 +15,85 @@ typedef enum
 
 typedef enum
 {
-    FT_CTRL_AUTH_KEY_COORRECT           = 0x00, //ÃØÔ¿ÕýÈ·£¬ÈÏÖ¤Í¨¹ý
-    FT_CTRL_AUTH_KEY_INCOORRECTNESS,            //ÃØÔ¿²»ÕýÈ·
-    FT_CTRL_AUTH_KEY_NO_RECV,                   //ÖÕ¶ËÎ´ÊÕµ½ÃØÔ¿
-    FT_CTRL_AUTH_TIME_ERROR,                    //Ê±Ðò´íÎó
+    FT_CTRL_AUTH_KEY_COORRECT           = 0x00, //ï¿½ï¿½Ô¿ï¿½ï¿½È·ï¿½ï¿½ï¿½ï¿½Ö¤Í¨ï¿½ï¿½
+    FT_CTRL_AUTH_KEY_INCOORRECTNESS,            //ï¿½ï¿½Ô¿ï¿½ï¿½ï¿½ï¿½È·
+    FT_CTRL_AUTH_KEY_NO_RECV,                   //ï¿½Õ¶ï¿½Î´ï¿½Õµï¿½ï¿½ï¿½Ô¿
+    FT_CTRL_AUTH_TIME_ERROR,                    //Ê±ï¿½ï¿½ï¿½ï¿½ï¿½
 }FT_CTRL_AUTH_STATE;
 
 typedef enum
 {
-    FT_CTRL_RESULT_INVALID              = 0,    //ÎÞÐ§Êý¾Ý
-    FT_CTRL_RESULT_EXE_SUCCESS,                 //Ö´ÐÐ³É¹¦
-    FT_CTRL_RESULT_EXE_FAIL,                    //Ö´ÐÐÎ´³É¹¦
-    FT_CTRL_RESULT_EXECING,                     //Ö´ÐÐÖÐ
-    FT_CTRL_RESULT_VEH_AUTH_FAIL,               //°²È«ÈÏÖ¤Î´Í¨¹ý
-    FT_CTRL_RESULT_VEH_TIMEOUT,                 //³¬Ê±
+    FT_CTRL_RESULT_INVALID              = 0,    //ï¿½ï¿½Ð§ï¿½ï¿½ï¿½ï¿½
+    FT_CTRL_RESULT_EXE_SUCCESS,                 //Ö´ï¿½Ð³É¹ï¿½
+    FT_CTRL_RESULT_EXE_FAIL,                    //Ö´ï¿½ï¿½Î´ï¿½É¹ï¿½
+    FT_CTRL_RESULT_EXECING,                     //Ö´ï¿½ï¿½ï¿½ï¿½
+    FT_CTRL_RESULT_VEH_AUTH_FAIL,               //ï¿½ï¿½È«ï¿½ï¿½Ö¤Î´Í¨ï¿½ï¿½
+    FT_CTRL_RESULT_VEH_TIMEOUT,                 //ï¿½ï¿½Ê±
 //5
-    FT_CTRL_RESULT_VEH_UNCRTL,                  //IG ÐÅºÅ¿ª¡¢³µÃÅ´ò¿ª»òÓÍÃÅÌ¤°åÓÐÐ§£¬³µÁ¾²»¿É¿Ø
-    FT_CTRL_RESULT_FUEL_LEVEL_LOW,                     //È¼ÓÍÒºÎ»¹ýµÍ
-    FT_CTRL_RESULT_ACC_NO_OFF_VEH_NO_SLEEP,            //ACC ²»Îª off »òÕû³µÎ´ÐÝÃß
-    FT_CTRL_RESULT_VEH_NM_WAKEUP_FAIL,                 //Õû³µÍøÂç»½ÐÑÊ§°Ü
-    FT_CTRL_RESULT_VEH_BCU_PART_FAIL,                  //BCU Áã²¿¼þÊ§Ð§
+    FT_CTRL_RESULT_VEH_UNCRTL,                  //IG ï¿½ÅºÅ¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Å´ò¿ª»ï¿½ï¿½ï¿½ï¿½ï¿½Ì¤ï¿½ï¿½ï¿½ï¿½Ð§ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½É¿ï¿½
+    FT_CTRL_RESULT_FUEL_LEVEL_LOW,                     //È¼ï¿½ï¿½ÒºÎ»ï¿½ï¿½ï¿½ï¿½
+    FT_CTRL_RESULT_ACC_NO_OFF_VEH_NO_SLEEP,            //ACC ï¿½ï¿½Îª off ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Î´ï¿½ï¿½ï¿½ï¿½
+    FT_CTRL_RESULT_VEH_NM_WAKEUP_FAIL,                 //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ç»½ï¿½ï¿½Ê§ï¿½ï¿½
+    FT_CTRL_RESULT_VEH_BCU_PART_FAIL,                  //BCU ï¿½ã²¿ï¿½ï¿½Ê§Ð§
 //10
     FT_CTRL_RESULT_VEH_DCM_PART_FAIL,                  //DCM Ê§Ð§
-    FT_CTRL_RESULT_VEH_PAC_PART_FAIL,                  //PAC Ê§Ð§£¨×¤³µ¿Õµ÷£©
-    FT_CTRL_RESULT_VEH_PHS_PART_FAIL,                  //PHS Ê§Ð§£¨¶ÀÁ¢ÈÈÔ´£©
-    FT_CTRL_RESULT_VEH_BATTERY_SUPPY_LOW,               //Ðîµç³ØµçÑ¹²»´¦ÓÚÔÊÐíÆô¶¯·¶Î§ÄÚ
-    FT_CTRL_RESULT_VEH_HANDBRAKE_INVALID,               //ÊÖÉ²ÐÅºÅÎÞÐ§
+    FT_CTRL_RESULT_VEH_PAC_PART_FAIL,                  //PAC Ê§Ð§ï¿½ï¿½×¤ï¿½ï¿½ï¿½Õµï¿½ï¿½ï¿½
+    FT_CTRL_RESULT_VEH_PHS_PART_FAIL,                  //PHS Ê§Ð§ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ô´ï¿½ï¿½
+    FT_CTRL_RESULT_VEH_BATTERY_SUPPY_LOW,               //ï¿½ï¿½ï¿½Øµï¿½Ñ¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Î§ï¿½ï¿½
+    FT_CTRL_RESULT_VEH_HANDBRAKE_INVALID,               //ï¿½ï¿½É²ï¿½Åºï¿½ï¿½ï¿½Ð§
 //15
-    FT_CTRL_RESULT_GEAR_NO_P_N,                         //µµÎ»·Ç P µµ»ò N µµ
+    FT_CTRL_RESULT_GEAR_NO_P_N,                         //ï¿½ï¿½Î»ï¿½ï¿½ P ï¿½ï¿½ï¿½ï¿½ N ï¿½ï¿½
 
-    FT_CTRL_RESULT_CMD_NOMARL,//Ö¸ÁîÕý³£
+    FT_CTRL_RESULT_CMD_NOMARL,//Ö¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 }FT_CTRL_CMD_RESULT_ST;
 
-//Ô¶³Ì¿ØÖÆÖ¸ÁîÖ´ÐÐ×´Ì¬
+//Ô¶ï¿½Ì¿ï¿½ï¿½ï¿½Ö¸ï¿½ï¿½Ö´ï¿½ï¿½×´Ì¬
 typedef enum {
-    FT_CTRL_EXECUTION_SUCCESS             = 0x01,   // Ö´ÐÐ³É¹¦
-    FT_CTRL_EXECUTION_FAILURE             = 0x02,   // Ö´ÐÐÊ§°Ü
-    FT_CTRL_EXECUTION_IN_PROGRESS         = 0x03,   // Ö´ÐÐÖÐ(Ô¤Ô¼³É¹¦)
-    FT_CTRL_EXECUTION_SUCCESS_TIMING      = 0x04,   // Ö´ÐÐ³É¹¦£¬¼ÆÊ±ÖÐ
-    FT_CTRL_EXECUTION_INTERRUPTED         = 0x05,   // ¼ÆÊ±¹ý³ÌÖÐ£¬Òì³£ÊÂ¼þ´¥·¢£¬Ö÷¶¯¹Ø±Õ
-    FT_CTRL_EXECUTION_TIMED_OUT           = 0x06,   // ¼ÆÊ±Ê±¼äµ½£¬Ö÷¶¯¹Ø±Õ
-    FT_CTRL_EXECUTION_SUCCESS_TIMING_PHASE= 0x07,   // Ö´ÐÐ³É¹¦
-    FT_CTRL_EXECUTION_FAILURE_TIMING_PHASE= 0x08,   // Ö´ÐÐÊ§°Ü£¨¼ÆÊ±½×¶Î£©
-    FT_CTRL_EXECUTION_INTERRUPTED_LCTASK  = 0x09,   // ¼ÆÊ±¹ý³ÌÖÐ£¬Òì³£ÊÂ¼þ´¥·¢£¬½áÊøÔ¶¿ØÈÎÎñ
-    FT_CTRL_EXECUTION_TIMED_OUT_LCTASK    = 0x0A,   // ¼ÆÊ±Ê±¼äµ½£¬½áÊøÔ¶¿ØÈÎÎñ
-    FT_CTRL_EXECUTION_REPEAT_LCTASK       = 0x0B,   // Ô¶¿ØÈÎÎñ×îÖÕ½áÊø(ÖØ¸´)£»
-    FT_CTRL_EXECUTION_TERM_LOGIN          = 0xFF    // Ô¤¼ÓÈÈ»½ÐÑºóÖÕ¶ËµÇÈë
+    FT_CTRL_EXECUTION_SUCCESS             = 0x01,   // Ö´ï¿½Ð³É¹ï¿½
+    FT_CTRL_EXECUTION_FAILURE             = 0x02,   // Ö´ï¿½ï¿½Ê§ï¿½ï¿½
+    FT_CTRL_EXECUTION_IN_PROGRESS         = 0x03,   // Ö´ï¿½ï¿½ï¿½ï¿½(Ô¤Ô¼ï¿½É¹ï¿½)
+    FT_CTRL_EXECUTION_SUCCESS_TIMING      = 0x04,   // Ö´ï¿½Ð³É¹ï¿½ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½
+    FT_CTRL_EXECUTION_INTERRUPTED         = 0x05,   // ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ï¿½ï¿½Ð£ï¿½ï¿½ì³£ï¿½Â¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ø±ï¿½
+    FT_CTRL_EXECUTION_TIMED_OUT           = 0x06,   // ï¿½ï¿½Ê±Ê±ï¿½äµ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ø±ï¿½
+    FT_CTRL_EXECUTION_SUCCESS_TIMING_PHASE= 0x07,   // Ö´ï¿½Ð³É¹ï¿½
+    FT_CTRL_EXECUTION_FAILURE_TIMING_PHASE= 0x08,   // Ö´ï¿½ï¿½Ê§ï¿½Ü£ï¿½ï¿½ï¿½Ê±ï¿½×¶Î£ï¿½
+    FT_CTRL_EXECUTION_INTERRUPTED_LCTASK  = 0x09,   // ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ï¿½ï¿½Ð£ï¿½ï¿½ì³£ï¿½Â¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ô¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+    FT_CTRL_EXECUTION_TIMED_OUT_LCTASK    = 0x0A,   // ï¿½ï¿½Ê±Ê±ï¿½äµ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ô¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+    FT_CTRL_EXECUTION_REPEAT_LCTASK       = 0x0B,   // Ô¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Õ½ï¿½ï¿½ï¿½(ï¿½Ø¸ï¿½)ï¿½ï¿½
+    FT_CTRL_EXECUTION_TERM_LOGIN          = 0xFF    // Ô¤ï¿½ï¿½ï¿½È»ï¿½ï¿½Ñºï¿½ï¿½Õ¶Ëµï¿½ï¿½ï¿½
 }FT_CTRL_EXECUTION_STATE;
 
-//Ô¶³Ì¿ØÖÆÖ¸ÁîÖ´ÐÐ´íÎóÂë
+//Ô¶ï¿½Ì¿ï¿½ï¿½ï¿½Ö¸ï¿½ï¿½Ö´ï¿½Ð´ï¿½ï¿½ï¿½ï¿½ï¿½
 typedef enum {
-    FT_CTRL_ERROR_UNKNOWN               = 0xFFFF,   // Î´Öª´íÎó
-    FT_CTRL_ERROR_NONE                  = 0x0000,   // ÎÞ´íÎóÂë
-    FT_CTRL_ERROR_INVALID_COMMAND       = 0x0001,   // Ö¸ÁîÎÞÐ§
-    FT_CTRL_ERROR_INVALID_SUBCOMMAND    = 0x0002,   // ×ÓÖ¸ÁîÎÞÐ§
-    FT_CTRL_ERROR_INVALID_PARAMETER     = 0x0003,   // ²ÎÊýÎÞÐ§
-    FT_CTRL_ERROR_COMMAND_TOO_FAST      = 0x0004,   // Í¬Ò»Ä£¿éÖ¸ÁîÇëÇó¼ä¸ôÊ±¼äÐ¡ÓÚ10Ãë
-    FT_CTRL_ERROR_NETWORK_WAKE_UP_FAIL  = 0x0005,   // Õû³µÍøÂç»½ÐÑÊ§°Ü
-    FT_CTRL_ERROR_SECURITY_FAIL         = 0x0006,   // °²È«ÈÏÖ¤Î´Í¨¹ý£¨ÓëÊÜ¿ØÄ£¿é£©
-    FT_CTRL_ERROR_MODULE_EXECUTION_FAIL = 0x0007,   // ÊÜ¿ØÄ£¿éÖ´ÐÐÊ§°Ü
-    FT_CTRL_ERROR_MODULE_TIMEOUT        = 0x0008,   // ÊÜ¿ØÄ£¿éÖ´ÐÐ³¬Ê±
-    FT_CTRL_ERROR_NOT_OFF_GEAR          = 0x0009,   // ·ÇOFFµµ
-    FT_CTRL_ERROR_DOOR_OPEN             = 0x000A,   // ³µÃÅ´ò¿ª
-    FT_CTRL_ERROR_HANDBRAKE_RELEASED    = 0x000B,   // ÊÖÉ²ÊÍ·Å
-    FT_CTRL_ERROR_LOW_FUEL_LEVEL        = 0x000C,   // È¼ÓÍÒºÎ»¹ýµÍ
-    FT_CTRL_ERROR_GEAR_NOT_P_OR_N       = 0x000D,   // µµÎ»·ÇPµµ»òNµµ
-    FT_CTRL_ERROR_ACCEL_PEDAL_ACTIVE    = 0x000E,   // ¼ÓËÙÌ¤°åÓÐÐ§
-    FT_CTRL_ERROR_ALARM_TRIGGERED       = 0x000F,   // Éè·À±¨¾¯×´Ì¬´¥·¢
-    FT_CTRL_ERROR_IG_POWER_ON_FAIL      = 0x0010,   // IGÉÏµçÊ§°Ü
-    FT_CTRL_ERROR_IG_POWER_OFF_FAIL     = 0x0011,   // IGÏÂµçÊ§°Ü
-    // Ô¤Áô´íÎóÂë·¶Î§
+    FT_CTRL_ERROR_UNKNOWN               = 0xFFFF,   // Î´Öªï¿½ï¿½ï¿½ï¿½
+    FT_CTRL_ERROR_NONE                  = 0x0000,   // ï¿½Þ´ï¿½ï¿½ï¿½ï¿½ï¿½
+    FT_CTRL_ERROR_INVALID_COMMAND       = 0x0001,   // Ö¸ï¿½ï¿½ï¿½ï¿½Ð§
+    FT_CTRL_ERROR_INVALID_SUBCOMMAND    = 0x0002,   // ï¿½ï¿½Ö¸ï¿½ï¿½ï¿½ï¿½Ð§
+    FT_CTRL_ERROR_INVALID_PARAMETER     = 0x0003,   // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð§
+    FT_CTRL_ERROR_COMMAND_TOO_FAST      = 0x0004,   // Í¬Ò»Ä£ï¿½ï¿½Ö¸ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½Ð¡ï¿½ï¿½10ï¿½ï¿½
+    FT_CTRL_ERROR_NETWORK_WAKE_UP_FAIL  = 0x0005,   // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ç»½ï¿½ï¿½Ê§ï¿½ï¿½
+    FT_CTRL_ERROR_SECURITY_FAIL         = 0x0006,   // ï¿½ï¿½È«ï¿½ï¿½Ö¤Î´Í¨ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ü¿ï¿½Ä£ï¿½é£©
+    FT_CTRL_ERROR_MODULE_EXECUTION_FAIL = 0x0007,   // ï¿½Ü¿ï¿½Ä£ï¿½ï¿½Ö´ï¿½ï¿½Ê§ï¿½ï¿½
+    FT_CTRL_ERROR_MODULE_TIMEOUT        = 0x0008,   // ï¿½Ü¿ï¿½Ä£ï¿½ï¿½Ö´ï¿½Ð³ï¿½Ê±
+    FT_CTRL_ERROR_NOT_OFF_GEAR          = 0x0009,   // ï¿½ï¿½OFFï¿½ï¿½
+    FT_CTRL_ERROR_DOOR_OPEN             = 0x000A,   // ï¿½ï¿½ï¿½Å´ï¿½
+    FT_CTRL_ERROR_HANDBRAKE_RELEASED    = 0x000B,   // ï¿½ï¿½É²ï¿½Í·ï¿½
+    FT_CTRL_ERROR_LOW_FUEL_LEVEL        = 0x000C,   // È¼ï¿½ï¿½ÒºÎ»ï¿½ï¿½ï¿½ï¿½
+    FT_CTRL_ERROR_GEAR_NOT_P_OR_N       = 0x000D,   // ï¿½ï¿½Î»ï¿½ï¿½Pï¿½ï¿½ï¿½ï¿½Nï¿½ï¿½
+    FT_CTRL_ERROR_ACCEL_PEDAL_ACTIVE    = 0x000E,   // ï¿½ï¿½ï¿½ï¿½Ì¤ï¿½ï¿½ï¿½ï¿½Ð§
+    FT_CTRL_ERROR_ALARM_TRIGGERED       = 0x000F,   // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½×´Ì¬ï¿½ï¿½ï¿½ï¿½
+    FT_CTRL_ERROR_IG_POWER_ON_FAIL      = 0x0010,   // IGï¿½Ïµï¿½Ê§ï¿½ï¿½
+    FT_CTRL_ERROR_IG_POWER_OFF_FAIL     = 0x0011,   // IGï¿½Âµï¿½Ê§ï¿½ï¿½
+    // Ô¤ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ë·¶Î§
     FT_CTRL_ERROR_RESERVED_START        = 0x0012,
     FT_CTRL_ERROR_RESERVED_END          = 0x0033,
-    FT_CTRL_ERROR_LOCAL_WORKING_MODE    = 0x0044,    //±¾µØ¹¤×÷Ä£Ê½
-    FT_CTRL_ERROR_HIGH_VOLTAGE_CONNECTION_FAILED = 0x0045,  //¸ßÑ¹Á¬½ÓÊ§°Ü
-    FT_CTRL_ERROR_COLD_MACHINE_NOT_STARTED       = 0x0046,  //Àä»úÎ´Æô¶¯
-    FT_CTRL_ERROR_COLD_MACHINE_START_FAILED      = 0x0047,  //Àä»úÆô¶¯Ê§°Ü
-    FT_CTRL_ERROR_MANUAL_DEFROST_START_FAILED    = 0x0048,  //ÊÖ¶¯³ýËª¿ªÆôÊ§°Ü
-    FT_CTRL_ERROR_MANUAL_DEFROST_STOP_FAILED     = 0x0049,  //ÊÖ¶¯³ýËª¹Ø±ÕÊ§°Ü
-    FT_CTRL_ERROR_TEMPERATURE_SET_FAILED         = 0x004A   //µ÷ÎÂÊ§°Ü
+    FT_CTRL_ERROR_LOCAL_WORKING_MODE    = 0x0044,    //ï¿½ï¿½ï¿½Ø¹ï¿½ï¿½ï¿½Ä£Ê½
+    FT_CTRL_ERROR_HIGH_VOLTAGE_CONNECTION_FAILED = 0x0045,  //ï¿½ï¿½Ñ¹ï¿½ï¿½ï¿½ï¿½Ê§ï¿½ï¿½
+    FT_CTRL_ERROR_COLD_MACHINE_NOT_STARTED       = 0x0046,  //ï¿½ï¿½ï¿½Î´ï¿½ï¿½ï¿½ï¿½
+    FT_CTRL_ERROR_COLD_MACHINE_START_FAILED      = 0x0047,  //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê§ï¿½ï¿½
+    FT_CTRL_ERROR_MANUAL_DEFROST_START_FAILED    = 0x0048,  //ï¿½Ö¶ï¿½ï¿½ï¿½Ëªï¿½ï¿½ï¿½ï¿½Ê§ï¿½ï¿½
+    FT_CTRL_ERROR_MANUAL_DEFROST_STOP_FAILED     = 0x0049,  //ï¿½Ö¶ï¿½ï¿½ï¿½Ëªï¿½Ø±ï¿½Ê§ï¿½ï¿½
+    FT_CTRL_ERROR_TEMPERATURE_SET_FAILED         = 0x004A   //ï¿½ï¿½ï¿½ï¿½Ê§ï¿½ï¿½
 }FT_CTRL_NEWCMD_RESULT_ST;
 
 
@@ -130,4 +130,8 @@ extern int  ft_get_chg_state(void);
 extern void lcctrl_freq_cmd_set( unsigned char value );
 extern int get_allow_logout(void);
 extern int ft_get_logint_st();
+extern double get_vehi_speed(void);//è½¦é€Ÿ
+extern double get_vehi_GEAR(void);//æ¡£ä½
+extern double get_vehi_charge(void);//å……ç”µçŠ¶æ€
+extern int thr_get_pm_st(void);
 #endif
