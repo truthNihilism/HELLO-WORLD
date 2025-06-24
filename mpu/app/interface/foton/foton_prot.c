@@ -7826,9 +7826,11 @@ static void *ft_main(void)
 #endif
         all_can_sample_st();
         can_sample_data_send(&state);
+
+        ft_lock_car_event_poll(&state);
 #ifdef FUNC_CAR_38_PKI
-		ft_lock_car_report(&state);
-		ft_emergency_unlock_main(&state);
+        
+        ft_emergency_unlock_main(&state);
 #endif
 #ifdef FUNC_CAR_38_PKI
         if(ft_getRegState())
@@ -8760,9 +8762,8 @@ int ft_init(INIT_PHASE phase)
 	#ifdef FOTON_DM1
 	ret |= ft_dm1_init(phase);
 	#endif
-
+    ret |= foton_lc_init(phase);
 #ifdef FUNC_CAR_38
-	ret |= foton_lc_init(phase);
 
 	ret |= ft_emergency_unlock_init(phase);
 
