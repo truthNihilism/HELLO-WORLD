@@ -42,8 +42,12 @@ typedef struct
 
 typedef struct
 {
-    uint32_t msg_id;     // CAN消息ID
-    uint8_t msg_data[8]; // CAN消息数据
+    uint8_t port;     // CAN通道 1: CAN1, 2: CAN2
+    uint8_t brs;      // CAN FD使能标识 0: CAN, 1: CAN FD
+    uint8_t edl;      // 扩展帧标识 0: 标准帧, 1: 扩展帧
+    uint8_t dlc;      // CAN报文长度
+    uint32_t id;      // CAN报文ID
+    uint8_t data[64]; // CAN报文数据
 } FOTA_CAN_MESSAGE_T;
 
 typedef struct
@@ -60,8 +64,8 @@ typedef struct
 
 typedef enum
 {
-    FOTA_CAR_TYPE_L5 = 0,       // L5车型
-    FOTA_CAR_TYPE_UNKNOWN = 99, // 未知类型
+    FOTA_CAR_TYPE_L5 = 0x32,       // L5车型
+    FOTA_CAR_TYPE_UNKNOWN = 0xFF, // 未知类型
 } FOTA_CAR_TYPE_E;
 
 typedef struct
@@ -90,9 +94,9 @@ typedef enum
 
 typedef struct
 {
-    uint16_t id;
-    uint8_t  data[1024]; // OTA任务状态数据
-    uint32_t data_len;   // OTA任务状态数据长度
+    uint16_t id;         // OTA自定义消息ID
+    uint8_t  data[1024]; // OTA消息数据
+    uint32_t data_len;   // OTA消息数据长度
 } FOTA_OTA_STATE_T;
 
 typedef struct
@@ -154,8 +158,8 @@ typedef enum
 typedef enum
 {
     TBOX_MODE_IDLE = 0,        // 空闲模式
-    TBOX_MODE_OTA_BRUSH = 1,   // OTA 刷写模式
-    TBOX_MODE_OTA_ECU_VER = 2, // OTA 读版本模式
+    TBOX_MODE_OTA_BRUSH = 1,   // OTA刷写模式
+    TBOX_MODE_OTA_ECU_VER = 2, // OTA读版本模式
     TBOX_MODE_RMD_CTRL = 3,    // 远控模式
     TBOX_MODE_RMD_DIAG = 4,    // 远程诊断模式
 } FOTA_TBOX_MODE_E;

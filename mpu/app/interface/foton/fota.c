@@ -19,7 +19,8 @@
 #include "dev_api.h"
 #include "fota_sdk.h"
 #include "xpc.h"
-
+#include "file.h"
+#include "pm_api.h"
 
 
 fota_status_t  fota_st = {
@@ -37,10 +38,26 @@ static uint8_t fota_update_flag = 0;//升级标识 0:升级完成 1:开始同步
 static uint16_t  fota_ecuinfo_num = 0;//版本信息缓冲区数据包号
 
 
-int fota_allow_sleep_st(void)
+int fota_allow_sleep_st(PM_EVT_ID id)
 {
     return fota_st.fota_allow_sleep;
 }
+
+
+// void check_tsp_allow_sleep(void)//判断TSP进程是否休眠
+// {
+//     if (PM_M_REQSLEEP == pm_pmst || pm_pmst == PM_M_REQPOWEROFF)//TSP
+//     {
+//         if(fota_allow_sleep_st() == 0)//判断FOTA
+//         {
+//             // INFOR("fota forbid sleep");
+//             PM_STRUCT info;
+//             strcpy((char *)info.pname,"FOTA");
+//             info.sleep_mode = PM_MS_WKUP;
+//             modulePM_set_pm_state_call((uint8_t *)&info,sizeof(PM_STRUCT));
+//         }
+//     }
+// }
 
 int fota_fms_upgst_ack(int ack)
 {
@@ -250,14 +267,26 @@ FOTA_ECODE_E fota_tbox_self_upg(FOTA_TBOX_PKG_PATH_T *file_path) // TBOX 自升�
         ERROR("para error");
         return FOTA_ECODE_PARAERROR;
     }
+
+    if (access(file_path->path, F_OK) != 0) {
+        ERROR("file path error: %s",file_path->path);
+        return FOTA_ECODE_PARAERROR;
+    }
+
+    int ret1;
+    if ((ret1 = file_copy(file_path->path,UPDATE_FILE_PATH))){
+        ERROR("copy update file not exist!!!: %s(%d)",UPDATE_FILE_PATH,ret1);
+        return	FOTA_ECODE_FAILED;
+    }
+    sync();
     
     Upgrade_struct req, rsp;
     memset(&req, 0, sizeof(req));
     memset(&rsp, 0, sizeof(rsp));
     strncpy(req.m_header.m_sender, "FOTA", sizeof(req.m_header.m_sender));
-    strncpy(req.m_msgBody, file_path->path, file_path->path_len);
+    strncpy(req.m_msgBody, UPDATE_FILE_PATH, 128);
     req.m_header.m_type = UPG_REQ_MSG_TYPE_UPDATE;
-    INFOR("Send upg msg to tb_upg!");
+    INFOR("Send upg msg to tb_upg: %s",req.m_msgBody);
     int ret = moduleUpgrade_UpgradeGet_call((uint8_t *)&req, sizeof(req), (uint8_t *)&rsp);
     INFOR("moduleUpgrade_UpgradeGet_call ret :%d, rsp.m_msgBody[0] = %d",ret,rsp.m_msgBody[0]);
     if (rsp.m_msgBody[0] != 3) { /* 1 -- upgrading, 2 -- syncing, 3 -- succ */
@@ -370,15 +399,26 @@ FOTA_ECODE_E fota_tbox_send_can_message(FOTA_CAN_MESSAGE_T *can_msg, uint32_t nu
         // }
         mpu_can_bc_msg_t can_bc_msg;
         memset(&can_bc_msg,0,sizeof(can_bc_msg));
-        can_bc_msg.pdu.msid = can_msg->msg_id;
-        can_bc_msg.pdu.size = 8;
-        memcpy(can_bc_msg.pdu.da08,can_msg->msg_data,8);
-        can_bc_msg.pdu.port = 0;
-        can_bc_msg.send_type = MSG_SENDTYPE_EVENT;
-        can_bc_msg.fast_reption = 10;//次数
-        can_bc_msg.fast_cycle = 100;//周期(ms)
-        INFOR("send num(%d)| port: %u, id: 0x%X, size: %u, reption:%u, cycle:%u", i, can_bc_msg.pdu.port, can_bc_msg.pdu.msid, can_bc_msg.pdu.size
-            , can_bc_msg.fast_reption, can_bc_msg.fast_cycle);
+        can_bc_msg.send_type = MSG_SENDTYPE_EVENT;//事件报文
+        can_bc_msg.fast_reption = 1;//次数
+        can_bc_msg.fast_cycle = 50;//事件型报文周期(只发1帧无效)
+        can_bc_msg.cycle = 0;
+
+        can_bc_msg.pdu.msid = can_msg->id;
+        can_bc_msg.pdu.size = can_msg->dlc;
+        memcpy(can_bc_msg.pdu.da08,can_msg->data,can_msg->dlc);//数据
+        if (can_msg->port == 1){
+            can_bc_msg.pdu.port = 0;
+        }else if (can_msg->port == 2){
+            can_bc_msg.pdu.port = 1;
+        }else{
+            ERROR("can port error:%d", can_msg->port);
+            return FOTA_ECODE_FAILED;
+        }
+        can_bc_msg.pdu.edl = can_msg->edl;//扩展帧
+        can_bc_msg.pdu.brs = can_msg->brs;//canfd标识
+        INFOR("send num(%d)| port: %u, id: 0x%X, size: %u, reption:%u, cycle:%u, edl:%u, brs:%u", i, can_bc_msg.pdu.port, can_bc_msg.pdu.msid, 
+            can_bc_msg.pdu.size, can_bc_msg.fast_reption, can_bc_msg.fast_cycle, can_bc_msg.pdu.edl, can_bc_msg.pdu.brs);
 
         int ret = can_bc_updata_msg(BC_MSG_REG_MSG,(const void *)&can_bc_msg ,sizeof(can_bc_msg));
         if (ret)
@@ -817,7 +857,7 @@ static uint32_t FOTA_msgid[] = {0x5A5, 0x18FF3197, 0x3A7, 0x18FFDF97, 0x5A7, 0x1
 
 static void cancb_fota_getcan(unsigned event, long arg1, long arg2)
 {
-    FOTA_CAN_MESSAGE_T can_msg[1024];
+    FOTA_CAN_MESSAGE_T can_msg[10];
     uint32_t nums = 0;
     int i = 0;
     
@@ -839,8 +879,12 @@ static void cancb_fota_getcan(unsigned event, long arg1, long arg2)
             if (pdu->msid == FOTA_msgid[i])
             {
                 nums = 1;
-                memcpy(can_msg->msg_data,pdu->da08,8);
-                can_msg->msg_id = pdu->msid;
+                memcpy(can_msg[0].data,pdu->da08,pdu->size);
+                can_msg[0].id = pdu->msid;
+                can_msg[0].port = pdu->port;
+                can_msg[0].brs = 0xff;
+                can_msg[0].edl = 0xff;
+                can_msg[0].dlc = pdu->size;
                 fota_tbox_post_can_message(can_msg,nums);
             }
         }
@@ -852,18 +896,35 @@ static void cancb_fota_getcan(unsigned event, long arg1, long arg2)
         }
         int msg_num = arg2;
         for (canpdu_t *pdu = (void*)arg1; msg_num; msg_num--, pdu = CAN_NEXT_PDU(pdu)) {
-            if (pdu->size == 8 && (pdu->msid != -1)){//ota只要8字节报文
+            if (pdu->msid != -1){//
                 for ( i= 0;  i < sizeof(FOTA_msgid) / sizeof(uint32_t);  i++)
                 {
+                    int j = 0;
                     if (pdu->msid == FOTA_msgid[i])
                     {
-                        memcpy(can_msg->msg_data,pdu->da08,8);
-                        can_msg->msg_id = pdu->msid;
+                        memcpy(can_msg[j].data,pdu->da08,pdu->size);
+                        can_msg[j].id = pdu->msid;
+                        can_msg[j].port = pdu->port;
+                        can_msg[j].brs = 0xff;
+                        can_msg[j].edl = 0xff;
+                        can_msg[j].dlc = pdu->size;
+                        nums++;
+                        j++;
+                    }
+                    if (nums >= (sizeof(can_msg)/sizeof(FOTA_CAN_MESSAGE_T)))
+                    {
+                        fota_tbox_post_can_message(can_msg,nums);
+                        nums = 0;
+                        j = 0;
                     }
                 }
             }
         }
-        fota_tbox_post_can_message(can_msg,nums);
+        if (nums)
+        {
+            fota_tbox_post_can_message(can_msg,nums);
+        }
+
         break;
     case CANEV_DEACTIVE:
         break;
@@ -1121,9 +1182,10 @@ static int shcmd_fotacansend(unsigned argc, const char** argv)
     }else if(1 == argc){
         if (argv[0][0] == '0'){//一帧
             FOTA_CAN_MESSAGE_T can_msg = {0};
-            can_msg.msg_id = 0x18F;
+            can_msg.id = 0x18F;
+            can_msg.edl = 1;
             unsigned char m[8] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07};
-            memcpy(can_msg.msg_data,m,8);
+            memcpy(can_msg.data,m,8);
             fota_func.fota_tbox_send_can_message(&can_msg,1);
         }
         // if (argv[0][0] == '1'){//3帧

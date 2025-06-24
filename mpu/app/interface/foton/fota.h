@@ -3,6 +3,10 @@
 
 #include "can.h"
 #include "com_app_def.h"
+#include "pm_api.h"
+
+
+#define UPDATE_FILE_PATH      ("/mnt/sdcard/update_dir/upgradefile.zip")
 
 #define    L5_VEHI_TYPE                     (0B00110010) //L5配置
 #define    SET_TIMEOUT_TIMES                (1800)  //1800秒
@@ -54,7 +58,7 @@ extern fota_ecuinfo_rpt_t fota_ecuinfo_list[FOTA_ECUINFO_LIST_SIZE];
 extern void manual_trigger(int type); //PM事件通知FOTA
 extern int fota_task_trigger(uint8_t *data, int len);//OTA任务通知FOTA库
 
-extern int fota_allow_sleep_st(void);
+extern int fota_allow_sleep_st(PM_EVT_ID id);
 
 
 

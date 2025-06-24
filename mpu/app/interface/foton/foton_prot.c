@@ -7407,21 +7407,6 @@ void ft_diag_on()
 }
 
 
-void check_tsp_allow_sleep(void)//判断TSP进程是否休眠
-{
-    if (PM_M_REQSLEEP == pm_pmst || pm_pmst == PM_M_REQPOWEROFF)//TSP
-    {
-        if(fota_allow_sleep_st() == 0)//判断FOTA
-        {
-            // INFOR("fota forbid sleep");
-            PM_STRUCT info;
-            strcpy((char *)info.pname,"FOTA");
-            info.sleep_mode = PM_MS_WKUP;
-            modulePM_set_pm_state_call((uint8_t *)&info,sizeof(PM_STRUCT));
-        }
-    }
-}
-
 static void *ft_main(void)
 {
     int tcomfd;
@@ -7780,7 +7765,6 @@ static void *ft_main(void)
         #endif
         
         ft_peripheral_state_chk();
-        check_tsp_allow_sleep();
 
         res = ft_do_checksock(&state) ||
               ft_do_receive(&state) ||
