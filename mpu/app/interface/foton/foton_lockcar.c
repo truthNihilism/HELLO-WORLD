@@ -1625,21 +1625,18 @@ void scom_locktypecmd_receive(unsigned char * data,unsigned int len)
     }
     return ;
 }
-
 /* xpc mpu read mcu msg */
-void *cl_mcu_get_result(void *arg)
+int cl_mcu_get_result()
 {
-	int retv = 0;
-    char result_data[64];
+    int retv = 0;
+    char result_data[64]={0};
     int ret = 0;
     ret = xpc_call("cl_get_result", &retv, "%*po%u",(unsigned)sizeof(result_data),(void *)result_data,(unsigned)sizeof(result_data));
     if( ret || retv)
     {
         ERROR("cl get result error :%d  retv %d\n", ret , retv);
-        return NULL;
+        return 0;
     }
-    ERROR("cl get result ret = :%d, retv = %d\n", ret, retv);
-    IDUMP("cl_get_result data: ",result_data,64) ;
     foton_lc_spi_cmd *data = (foton_lc_spi_cmd*)result_data;
     switch( data->msgid )
     {
@@ -1662,18 +1659,16 @@ void *cl_mcu_get_result(void *arg)
                 //foton_emergency_unlock_datesync(&msg);
             }
 
+            LC_LOCK();
             if(data->msgid == 0xF6)
             {
-                LC_LOCK();
                 foton_lc_rpt_put(data,NEED_PACKAGE_TIMESTAMP);
-                LC_UNLOCK();
             }
             else
             {
-                LC_LOCK();
                 foton_lc_rpt_put(data,NO_PACKAGE_TIMESTAMP);
-                LC_UNLOCK();
             }
+            LC_UNLOCK();
 
             if (log_rpt_info)
             {
@@ -1681,17 +1676,19 @@ void *cl_mcu_get_result(void *arg)
                 //foton_lcrpt_info(0, NULL);
             }
         }
+        break;
         case 0x8304:
         case 0x8305:
         {
             INFOR("data mgid 0x%04x",data->msgid);
             LC_LOCK();
-            //foton_lc_rpt_put(data,NO_PACKAGE_TIMESTAMP);
+            foton_lc_rpt_put(data,NO_PACKAGE_TIMESTAMP);
             LC_UNLOCK();
         }
+        break;
         default://无效数据
             ERROR("invalid msg 0x%04x",data->msgid);
-        case 0://无数据
+        case 0://无需上报
         break;
     }
     return NULL;
@@ -1701,21 +1698,22 @@ int foton_lockcar_result_st_check()
 {
     int rest = internal_sig_get_cl_rst();
     INFOR("rest %d",rest);
+    
     switch( rest )
     {
         case CL_SIG_VALUE_PARA_SYNC:
         {
-            //XPCCALL_Thread_Create(cl_mcu_get_result)
+            ;//reserved
         }
         break;
         case CL_SIG_VALUE_GET_RST:
         {
-            XPCCALL_Thread_Create(cl_mcu_get_result);
+            cl_mcu_get_result();
         }
         break;
         case 3:
         {
-            //XPCCALL_Thread_Create(cl_mcu_get_result);
+            ;//reserved
         }
         break;
         case CL_SIG_VALUE_DEFAULT:
