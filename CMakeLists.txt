@@ -177,6 +177,7 @@ target_link_libraries(${PROJECT_NAME} ModuleUDSClientClientIf)
 target_link_libraries(${PROJECT_NAME} pkiinterface) 
 target_link_libraries(${PROJECT_NAME} ModulePMClientIf) 
 target_link_libraries(${PROJECT_NAME} ModuleIDPSServiceIf)
+target_link_libraries(${PROJECT_NAME} ModuleSyncTimeClientIf)
 
 #target_link_libraries(${PROJECT_NAME} gmssl gmcrypto ioTSecuSrv nts_se_sdk espi)
 target_link_libraries(${PROJECT_NAME} gmssl gmcrypto ioTSecuSrv)
