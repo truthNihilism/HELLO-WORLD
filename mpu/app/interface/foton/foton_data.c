@@ -4854,14 +4854,43 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
             break;
         case CANEV_TAG:
             {
-                //CAN_MSG tagMsg;
-                uint64_t cur_time;
+                static uint64_t s_time = 0;
+                uint64_t current_time;
+                current_time = *((uint64_t *)arg1);
 
-                cur_time = *((uint64_t *)arg1);
-                cantag_times = cur_time;
+                if (0 == s_time)
+                {
+                    s_time = current_time;
+                    INFOR("foton s_time is 0,get uptime:%" PRIu64, s_time);
+                }
+
+                if((current_time - s_time) >= 1000) //1S
+                {
+                    s_time = current_time;
+                    uint8_t onvalue; 
+                    unsigned int len = 1;
+
+                    st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
+
+                    if(onvalue)
+                    {
+                        foton_dynainfo_switchON();
+                        foton_dynainfo_chk(ft_inf);
+                    }
+                    else
+                    {
+                        foton_dynainfo_switchOFF();
+                        if(foton_dynainfo_determined() <= 0)
+                        {
+                            if(foton_dynainfo_getSwitch())
+                                log_o(LOG_FOTON, " foton_dynainfo_reset (due to not finish)");
+                            
+                            foton_dynainfo_reset();
+                        }
+                    }  
+                }
+                break;
             }
-            break;
-            
         case CANEV_DATA:
             {
  #if 0

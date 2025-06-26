@@ -18,7 +18,7 @@
 #include "rds.h"
 #include "dev_api.h"
 #include "foton_api.h"
-
+#include "can.h"
 #ifdef __GB32960_H__
     #error "include tainted"
 #endif
@@ -2087,7 +2087,7 @@ void gb_0_adapt_init()
     return ;
 }
 
-static int gb_0_data_dbc_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
+static int dbccb_gb_0_data_dbc_cb(int event, long arg1, long arg2)
 {
     static gb_info_t *gb_rld = NULL;
     int ret = 0;
@@ -2201,6 +2201,7 @@ static int gb_0_data_dbc_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 
     return ret;
 }
+DECLARE_DBCCB(gb_0_data_dbc_cb);
 
 static void gb_0_zk_data_save_realtm(gb_info_t *gbinf,uint8_t* buf,uint32_t length,uint32_t seq)
 {
@@ -2407,6 +2408,7 @@ __attribute__((unused)) static void gb_0_data_periodic(gb_info_t *gbinf, int int
     }
 }
 
+#if 0
 static int gb_0_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 {
     static int canact = 0;
@@ -2463,7 +2465,69 @@ static int gb_0_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 
     return 0;
 }
+#endif
+static void cancb_gb_0_data_can_cb(uint32_t event, long arg1, long arg2)
+{
+    static int canact = 0;
+    switch (event)
+    {
+        case CANEV_ACTIVE:
+            canact = 1;
+            break;
 
+        case CANEV_DEACTIVE:
+            canact = 0;
+            gb_0_data_clear_error();
+            break;
+            
+        case CANEV_TAG:
+            {
+                static uint64_t s_time = 0;
+                uint64_t current_time;
+                current_time = *((uint64_t *)arg1);
+
+                if (0 == s_time)
+                {
+                    s_time = current_time;
+                    INFOR("gb s_time is 0,get uptime:%" PRIu64, s_time);
+                }
+
+                if((current_time - s_time) >= 1000) //1S
+                {
+                    s_time = current_time;
+
+                    uint8_t onvalue; 
+                    unsigned int len = 1;
+
+                    st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
+
+                    if( (ft_check_vinf_charge_status() > 0 || onvalue ) && canact )
+                    {
+                        gb_link0_set_login_allow( GB_ALLOW_LOGIN );//allow login
+                        gb_link0_set_sleep_allow( 0 );//not allow sleep
+                    }
+                    else
+                    {
+                        gb_link0_set_login_allow( GB_NOT_ALLOW_LOGIN );//not allow login
+                    }
+                    
+                    //gb_data_periodic(gb_inf, gb_datintv, msg->uptime);
+					//foton_engine_msg_check(msg);
+                }
+
+                break;
+            }
+        case CANEV_DATA:
+
+            break;
+
+        default:
+            break;
+    }
+
+    return;
+}
+DECLARE_CANCB(gb_0_data_can_cb);
 
 #include "gb32960_disp.h"
 
@@ -2610,8 +2674,8 @@ int gb_0_data_init(INIT_PHASE phase)
                 }
 
                 gb_warnflag = dbc_request_flag();
-                ret |= dbc_register_callback(gb_0_data_dbc_cb);
-                ret |= can_register_callback(gb_0_data_can_cb);
+                // ret |= dbc_register_callback(gb_0_data_dbc_cb);
+                // ret |= can_register_callback(gb_0_data_can_cb);
                 ret |= shell_cmd_register_ex("gbdump0", "dumpgb0", gb_shell_dumpgb,
                                              "show NevLink0 signals information");
                 ret |= shell_cmd_register_ex("gbsetintv0", "setintvd0", gb_shell_setintv,

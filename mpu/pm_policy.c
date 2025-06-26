@@ -25,6 +25,9 @@ static sleep_handler pm_client_cbs[] = {
 
 static uint32_t pm_client_modules[] = {
     MPU_MID_FOTON,
+    MPU_MID_GB32960,
+    MPU_MID_NEVLINK0,
+    MPU_MID_NEVLINK1,
     0
 };
 
