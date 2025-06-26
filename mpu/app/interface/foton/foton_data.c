@@ -6367,15 +6367,15 @@ uint8_t lcctrl_check_coldstatus_after_cmd(int* typ, unsigned int* target_result,
 	return FT_CTRL_ERROR_NONE;
 }
 
-double get_vehi_speed(void)//车速
-{
-    if (!ft_inf->vehi.info[0])
-    {
-        return 0xffffffff;
-    }
+// double get_vehi_speed(void)//车速
+// {
+//     if (!ft_inf->vehi.info[0])
+//     {
+//         return 0xffffffff;
+//     }
     
-    return dbc_get_signal_curr_value(ft_inf->vehi.info[0]);
-}
+//     return dbc_get_signal_curr_value(ft_inf->vehi.info[0]);
+// }
 
 double get_vehi_GEAR(void)//档位
 {
@@ -6395,4 +6395,34 @@ double get_vehi_charge(void)//充电状态
     }
 
     return dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE]);
+}
+
+double get_OTA_VehicleSpeed(void)//车速
+{
+    if (!ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed])
+    {
+        return 0xffffffff;
+    }
+
+    return dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed]);
+}
+
+double get_OTA_HVConnect_st(void)//高压连接状态
+{
+    if (!ft_inf->vehi.info[FT_VINF_OTA_HVConnect])
+    {
+        return 0xffffffff;
+    }
+
+    return dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_OTA_HVConnect]);
+}
+
+double get_OTA_ParkingBrake(void)//手刹状态
+{
+    if (!ft_inf->vehi.info[FT_VINF_OTA_ParkingBrakeSwitch])
+    {
+        return 0xffffffff;
+    }
+
+    return dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_OTA_ParkingBrakeSwitch]);
 }

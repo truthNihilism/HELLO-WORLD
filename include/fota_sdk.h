@@ -65,7 +65,7 @@ typedef struct
 typedef enum
 {
     FOTA_CAR_TYPE_L5 = 0x32,       // L5车型
-    FOTA_CAR_TYPE_UNKNOWN = 0xFF, // 未知类型
+    FOTA_CAR_TYPE_UNKNOWN = 0xFF,  // 未知类型
 } FOTA_CAR_TYPE_E;
 
 typedef struct
@@ -113,14 +113,15 @@ typedef enum
 
 typedef enum
 {
-    CAR_SIGNAL_GET_VOID = 0,           // void
-    CAR_SIGNAL_GET_POWER_STATE = 1,    // IG电状态
-    CAR_SIGNAL_GET_SPEED = 2,          // 车速
-    CAR_SIGNAL_GET_GEAR = 3,           // 车辆档位
-    CAR_SIGNAL_GET_HANDBRAKE = 4,      // 手刹状态
-    CAR_SIGNAL_GET_ENGINE_SPEED = 5,   // 发动机转速
-    CAR_SIGNAL_GET_HIGH_VOL_STATE = 6, // 上高压状态
-    CAR_SIGNAL_GET_CHARGE_STATE = 7,   // 充电状态
+    CAR_SIGNAL_GET_VOID = 0,            // void
+    CAR_SIGNAL_GET_POWER_STATE = 1,     // IG电状态
+    CAR_SIGNAL_GET_SPEED = 2,           // 车速
+    CAR_SIGNAL_GET_GEAR = 3,            // 车辆档位
+    CAR_SIGNAL_GET_HANDBRAKE = 4,       // 手刹状态
+    CAR_SIGNAL_GET_ENGINE_SPEED = 5,    // 发动机转速
+    CAR_SIGNAL_GET_HIGH_VOL_STATE = 6,  // 上高压状态
+    CAR_SIGNAL_GET_CHARGE_STATE = 7,    // 充电状态
+    CAR_SIGNAL_GET_BATTERY_VOLTAGE = 8, // 蓄电池电压
     CAR_SIGNAL_GET_MAX_NUM,
 } FOTA_CAR_SIG_TYPE_GET_E;
 
@@ -164,6 +165,18 @@ typedef enum
     TBOX_MODE_RMD_DIAG = 4,    // 远程诊断模式
 } FOTA_TBOX_MODE_E;
 
+typedef enum
+{
+    TBOX_NET_TYPE_PRIVATE_NET = 0, // 私网
+    TBOX_NET_TYPE_PUBLIC_NET,      // 公网
+} FOTA_TBOX_NET_TYPE_E;
+
+typedef struct
+{
+    FOTA_TBOX_NET_TYPE_E type; // TBOX网络类型
+    char name[64];             // TBOX网络名称
+} FOTA_TBOX_NET_INTF_T;
+
 typedef struct
 {
     FOTA_ECODE_E (*fota_tbox_get_car_vin)(FOTA_CAR_VIN_T *vin_info);                             // 获取车辆VIN
@@ -185,6 +198,7 @@ typedef struct
     FOTA_ECODE_E (*fota_tbox_set_tbox_mode)(FOTA_TBOX_MODE_E mode);                              // 设置TBOXOTA模式
     FOTA_ECODE_E (*fota_tbox_get_tbox_mode)(FOTA_TBOX_MODE_E *mode);                             // 获取TBOX当前工作模式
     FOTA_ECODE_E (*fota_tbox_set_ota_tmout)(uint32_t tmout);                                     // 更新TBOX端OTA状态维持时间
+    FOTA_ECODE_E (*fota_tbox_get_net_intf_name)(FOTA_TBOX_NET_INTF_T *net_intf);                 // 获取TBOX公网/私网名称
 } FOTA_FUNC_T;
 
 /*************************************************************************

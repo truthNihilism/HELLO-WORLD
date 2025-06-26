@@ -96,6 +96,16 @@ typedef enum {
     FT_CTRL_ERROR_TEMPERATURE_SET_FAILED         = 0x004A   //����ʧ��
 }FT_CTRL_NEWCMD_RESULT_ST;
 
+typedef struct
+{   
+    uint16_t ecuvoltage;    //ECU供电电压
+    double vehiclespd;    //车速
+    uint32_t odometer;      //故障里程数
+    uint8_t powermode;      //电源档位
+    uint16_t battsoc;        //电池包SOC
+    uint16_t enginespd;        //引擎转速
+    uint16_t motorspd;        //电机转速
+} mcu_data_t;
 
 int get_foton_time_st(void );
 uint32_t ft_get_cell_cnt(void);
@@ -130,8 +140,11 @@ extern int  ft_get_chg_state(void);
 extern void lcctrl_freq_cmd_set( unsigned char value );
 extern int get_allow_logout(void);
 extern int ft_get_logint_st();
-extern double get_vehi_speed(void);//车速
+// extern double get_vehi_speed(void);//车速
 extern double get_vehi_GEAR(void);//档位
 extern double get_vehi_charge(void);//充电状态
+extern double get_OTA_VehicleSpeed(void);
+extern double get_OTA_HVConnect_st(void);
+extern double get_OTA_ParkingBrake(void);
 extern int thr_get_pm_st(void);
 #endif

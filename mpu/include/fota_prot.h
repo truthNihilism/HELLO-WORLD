@@ -263,7 +263,6 @@ extern int fota_tsp_recv_proc(ft_stat_t *state, uint8_t *data, int len, int ack)
 extern int fotaft_cust_ext_flowid(void);
 extern void fota_get_bcd_time(uint8_t *buf);
 extern uint8_t dec_to_bcd(uint8_t decimal);
-extern int fota_upgst_data_put(fota_upgst_t *data, int (*ack_proc)(int));
 extern int fota_xmlst_pack_gen_put(fota_ftp_param_t *ftpst, const char *func);
 extern int fota_upgrade_report(ft_stat_t *state);
-extern int fota_upgst_data_put(fota_upgst_t *data, int (*ack_proc)(int));
+extern int fota_upgst_data_put(fota_upgst_t *data, int (*ack_proc)(int), int len);

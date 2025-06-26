@@ -309,7 +309,8 @@ int fota_upg_task_notify(ft_stat_t *state, uint8_t *data, int len)
     // protocol_dump(LOG_FOTA, "fota task data:", data, len, 1);
     if (pdat[1] == FOTA_DOWN_FILE_TYPE_OTA)
     {
-        fota_task_trigger(data,len);
+        protocol_dump(LOG_FOTA, "0x079E send fota", pdat, len - 15, 1);
+        fota_task_trigger(pdat,len - 15);
     }
     else if (pdat[1] == FOTA_DOWN_FILE_TYPE_XML)
     {
@@ -531,6 +532,7 @@ typedef struct
     uint64_t tick; //reget the upgst data time after the time is valid
     int (*ack_proc)(int);
     fota_upgst_t data;
+    int len;
 } fota_upgst_rpt_t;
 
 static fota_upgst_rpt_t fota_upgst_list[FOTA_UPGST_LIST_SIZE];
@@ -649,7 +651,7 @@ static int fota_upgst_rpt(ft_stat_t *state)
     uint32_t flowid;
     RTCTIME time;
     fota_upgst_rpt_t *rpt = NULL;
-    fota_upgst_t *pdata = NULL;
+    uint8_t *pdata = NULL;
 
     if (upgst_trylock())
     {
@@ -667,7 +669,8 @@ static int fota_upgst_rpt(ft_stat_t *state)
         if (fota_upgst_list[upgst_get_idx].flowid <= FOTA_CUST_FLOWID_MAX)
         {
             rpt = fota_upgst_list + upgst_get_idx;
-            pdata = &fota_upgst_list[upgst_get_idx].data;
+            pdata = (uint8_t *)&fota_upgst_list[upgst_get_idx].data;
+            int data_len = fota_upgst_list[upgst_get_idx].len;
             memset(data, 0, sizeof(data));
             log_o(LOG_FOTA, "upgst_get_idx:%d, upgst_put_idx:%d", upgst_get_idx, upgst_put_idx);
 
@@ -700,42 +703,51 @@ static int fota_upgst_rpt(ft_stat_t *state)
             len2 = len;
             len += 2;
 
-            data[len++] = pdata->filetype;
-            data[len++] = pdata->time[0];
-            data[len++] = pdata->time[1];
-            data[len++] = pdata->time[2];
-            data[len++] = pdata->time[3];
-            data[len++] = pdata->time[4];
-            data[len++] = pdata->time[5];
-            //pdata->tasknolen = 14; //Fixed length 14 in P203
-            data[len++] = pdata->tasknolen;
-            log_o(LOG_FOTA, "8788 reporting, num len:%d, task num is:%s, otast(%d)", pdata->tasknolen, pdata->taskno,pdata->otast);
+            memcpy(data + len,pdata,data_len);
+            len += data_len;
 
-            if (pdata->tasknolen)
-            {
-                memcpy(data + len, pdata->taskno, pdata->tasknolen);
-                len += pdata->tasknolen;
-            }
-            data[len++] = pdata->otast >> 8;
-            data[len++] = pdata->otast;
-            data[len++] = pdata->totalprog;
-            data[len++] = pdata->ecucnt[0];
-            data[len++] = pdata->ecucnt[1];
-            data[len++] = pdata->ecunamelen;
-            if (pdata->ecunamelen)
-            {
-                memcpy(data + len, pdata->ecuname, pdata->ecunamelen);
-                len += pdata->ecunamelen;
-            }
-            data[len++] = pdata->ecust;
-            data[len++] = pdata->ecuprog;
-            data[len++] = pdata->errcnt;
-            log_o(LOG_FOTA, "fota upgst errcnt:%d", pdata->errcnt);
-            if (pdata->errcnt)
-            {
-                memcpy(data + len, pdata->errcode, pdata->errcnt * 7);
-                len += pdata->errcnt * 7;
-            }
+            uint8_t taskno_len = pdata[7];
+            uint8_t *otast_ptr = pdata + 8 + taskno_len;
+            uint16_t otast_value;
+            memcpy(&otast_value, otast_ptr, sizeof(uint16_t));
+            log_o(LOG_FOTA, "8788 reporting, otast(%d), data len(%d)", otast_value, data_len);
+            // data[len++] = pdata->filetype;
+            // data[len++] = pdata->time[0];
+            // data[len++] = pdata->time[1];
+            // data[len++] = pdata->time[2];
+            // data[len++] = pdata->time[3];
+            // data[len++] = pdata->time[4];
+            // data[len++] = pdata->time[5];
+            // //pdata->tasknolen = 14; //Fixed length 14 in P203
+            // data[len++] = pdata->tasknolen;
+            // log_o(LOG_FOTA, "8788 reporting, num len:%d, task num is:%s, otast(%d)", pdata->tasknolen, pdata->taskno,pdata->otast);
+
+            // if (pdata->tasknolen)
+            // {
+            //     memcpy(data + len, pdata->taskno, pdata->tasknolen);
+            //     len += pdata->tasknolen;
+            // }
+            // data[len++] = pdata->otast >> 8;
+            // data[len++] = pdata->otast;
+            // data[len++] = pdata->totalprog;
+            // data[len++] = pdata->ecucnt[0];
+            // data[len++] = pdata->ecucnt[1];
+            // data[len++] = pdata->ecunamelen;
+            // log_o(LOG_FOTA, "fota upgst ecunamelen:%d", pdata->ecunamelen);
+            // if (pdata->ecunamelen)
+            // {
+            //     memcpy(data + len, pdata->ecuname, pdata->ecunamelen);
+            //     len += pdata->ecunamelen;
+            // }
+            // data[len++] = pdata->ecust;
+            // data[len++] = pdata->ecuprog;
+            // data[len++] = pdata->errcnt;
+            // log_o(LOG_FOTA, "fota upgst errcnt:%d", pdata->errcnt);
+            // if (pdata->errcnt)
+            // {
+            //     memcpy(data + len, pdata->errcode, pdata->errcnt * 7);
+            //     len += pdata->errcnt * 7;
+            // }
 
             data[len2] = (len - len2 - 2) >> 8;
             data[len2 + 1] = len - len2 - 2;
@@ -957,7 +969,7 @@ int fota_upgst_general_ack(int ack)
     return 0;
 }
 
-int fota_upgst_data_put(fota_upgst_t *data, int (*ack_proc)(int))
+int fota_upgst_data_put(fota_upgst_t *data, int (*ack_proc)(int), int len)
 {
     int ret = 0;
     int cnt = 0;
@@ -968,8 +980,9 @@ int fota_upgst_data_put(fota_upgst_t *data, int (*ack_proc)(int))
     log_o(LOG_FOTA, "fota upgst data cnt:%d", cnt);
     log_o(LOG_FOTA, "upgst_get_idx:%d, upgst_put_idx:%d", upgst_get_idx, upgst_put_idx);
     upgst_put_idx = fota_upgst_get_put_idx();
-    memset(fota_upgst_list + upgst_put_idx, 0, sizeof(fota_upgst_t));
-    memcpy(&fota_upgst_list[upgst_put_idx].data, data, sizeof(fota_upgst_t));
+    memset(&fota_upgst_list[upgst_put_idx], 0, sizeof(fota_upgst_rpt_t));
+    memcpy(&fota_upgst_list[upgst_put_idx].data, data, len);
+    fota_upgst_list[upgst_put_idx].len = len;
 
     log_e(LOG_FOTA, "name     : %s",data->ecuname);
     log_e(LOG_FOTA, "otast    : %02X",data->otast);
@@ -987,7 +1000,7 @@ int fota_upgst_data_put(fota_upgst_t *data, int (*ack_proc)(int))
         fota_upgst_list[upgst_put_idx].tick = tm_get_systick();
     }
     log_o(LOG_FOTA, "put upgst data to list[%d] succeed", upgst_put_idx);
-    fota_upgst_put_show(&fota_upgst_list[upgst_put_idx].data);
+    //fota_upgst_put_show(&fota_upgst_list[upgst_put_idx].data);
     upgst_put_idx = (upgst_put_idx + 1) % FOTA_UPGST_LIST_SIZE;
     log_o(LOG_FOTA, "upgst_get_idx:%d, upgst_put_idx:%d", upgst_get_idx, upgst_put_idx);
 
@@ -1010,7 +1023,7 @@ void fota_upgst_put_show(fota_upgst_t *pdata)
     data[len++] = pdata->time[5];
     //pdata->tasknolen = 14; //Fixed length 14 in P203
     data[len++] = pdata->tasknolen;
-    log_o(LOG_FOTA, "8788 show, num len:%d, task num is:%s, otast(%d)", pdata->tasknolen, pdata->taskno,pdata->otast);
+    log_o(LOG_FOTA, "8788 show, num len:%u, task num is:%s, otast(%d)", pdata->tasknolen, pdata->taskno,pdata->otast);
     if (pdata->tasknolen)
     {
         memcpy(data + len, pdata->taskno, pdata->tasknolen);
@@ -1063,7 +1076,7 @@ int fota_xmlst_pack_gen_put(fota_ftp_param_t *ftpst, const char *func)
     upgst.ecuprog = 0xFF;
     upgst.ecucnt[0] = 0xFF;
     upgst.ecucnt[1] = 0xFF;
-    return fota_upgst_data_put(&upgst, NULL);
+    return fota_upgst_data_put(&upgst, NULL, sizeof(fota_upgst_t));
 }
 
 void fota_upgst_tsp_ack(uint32_t flowid)

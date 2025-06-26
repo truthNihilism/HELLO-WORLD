@@ -21,6 +21,7 @@
 #include "xpc.h"
 #include "file.h"
 #include "pm_api.h"
+#include "internal_signals.h"
 
 
 fota_status_t  fota_st = {
@@ -36,6 +37,7 @@ unsigned int ota_arrive_time = 0;//ota预约时间
 static FOTA_TBOX_UPG_PROGRESS_T fota_prog_info;//升级进度存储区
 static uint8_t fota_update_flag = 0;//升级标识 0:升级完成 1:开始同步升级标识
 static uint16_t  fota_ecuinfo_num = 0;//版本信息缓冲区数据包号
+static uint8_t kl15_last_st = 0xff;//上一次获取kl15状态
 
 
 int fota_allow_sleep_st(PM_EVT_ID id)
@@ -216,7 +218,7 @@ FOTA_ECODE_E fota_tbox_post_ota_state(FOTA_OTA_STATE_T *ota_state) // 向 TSP �
     }
     
     uint16_t cust_msgid = ota_state->id;
-    INFOR("call fota_tbox_post_ota_state(), msgid:%d, data_len:%d\n", cust_msgid, ota_state->data_len);
+    INFOR("call fota_tbox_post_ota_state(), msgid:0x%x, data_len:%d\n", cust_msgid, ota_state->data_len);
     switch (cust_msgid)
     {
         case 0x8788:
@@ -226,8 +228,8 @@ FOTA_ECODE_E fota_tbox_post_ota_state(FOTA_OTA_STATE_T *ota_state) // 向 TSP �
                 ERROR("otast len error");
                 return FOTA_ECODE_PARAERROR;
             }
-            fota_upgst_data_put((fota_upgst_t *)ota_state->data, fota_fms_upgst_ack);
-            protocol_dump(LOG_FOTA, "fota upgst data", ota_state->data, ota_state->data_len, 1);
+            protocol_dump(LOG_FOTA, "fota upgst data recv", ota_state->data, ota_state->data_len, 1);
+            fota_upgst_data_put((fota_upgst_t *)ota_state->data, fota_fms_upgst_ack, ota_state->data_len);
         }
         break;
         case 0x879f:
@@ -242,11 +244,11 @@ FOTA_ECODE_E fota_tbox_post_ota_state(FOTA_OTA_STATE_T *ota_state) // 向 TSP �
             {
                 fota_ecuinfo_num = 0;
             }
+            protocol_dump(LOG_FOTA, "fota ecuver data recv", ota_state->data, ota_state->data_len, 1);
             memcpy(fota_ecuinfo_list[fota_ecuinfo_num].data,ota_state->data,ota_state->data_len);
             fota_ecuinfo_list[fota_ecuinfo_num].len = ota_state->data_len;
             fota_ecuinfo_list[fota_ecuinfo_num].used = 1;
             fota_ecuinfo_num++;
-            protocol_dump(LOG_FOTA, "fota ecu ver data", ota_state->data, ota_state->data_len, 1);
         }
         break;
         default:
@@ -334,36 +336,44 @@ FOTA_ECODE_E fota_tbox_get_car_state_by_singal(FOTA_CAR_SIG_GET_T *signal, uint8
         return FOTA_ECODE_PARAERROR;
     }
 
+    INFOR("Get sig nums:%d",nums);
     for (uint8_t i = 0; i < nums; i++)
     {
         switch (signal[i].signal_type)
         {
             case CAR_SIGNAL_GET_POWER_STATE:
-                signal[i].signal_value = 0xffffffff; 
+                if(dev_get_KL15_signal() == 0){
+                    signal[i].signal_value = POWER_STATE_OFF;
+                } else {
+                    signal[i].signal_value = POWER_STATE_ON;
+                }
                 break;
             case CAR_SIGNAL_GET_SPEED:
-                signal[i].signal_value = get_vehi_speed(); 
+                signal[i].signal_value = get_OTA_VehicleSpeed(); 
                 break;
             case CAR_SIGNAL_GET_GEAR:
                 signal[i].signal_value = get_vehi_GEAR(); 
                 break;
             case CAR_SIGNAL_GET_HANDBRAKE:
-                signal[i].signal_value = 0xffffffff; 
+                signal[i].signal_value = get_OTA_ParkingBrake(); 
                 break;
             case CAR_SIGNAL_GET_ENGINE_SPEED:
                 signal[i].signal_value = 0xffffffff; 
                 break;
             case CAR_SIGNAL_GET_HIGH_VOL_STATE:
-                signal[i].signal_value = 0xffffffff; 
+                signal[i].signal_value = get_OTA_HVConnect_st(); 
                 break;
             case CAR_SIGNAL_GET_CHARGE_STATE:
                 signal[i].signal_value = get_vehi_charge(); 
                 break;
+            case CAR_SIGNAL_GET_BATTERY_VOLTAGE:
+                signal[i].signal_value = (internal_sig_get_workvolt()/1000);
+                break;
             default:
-                ERROR("Unknown signal type: %d", signal[i].signal_type);
+                ERROR("unknown signal type:%d,num:%d", signal[i].signal_type, i);
                 return FOTA_ECODE_PARAERROR;
         }
-        INFOR("Get car signal[%d]: type=%d, value=%.2f", i, signal[i].signal_type, signal[i].signal_value);
+        INFOR("Get car signal[%d]: type=%d, value=%.2f(0x%x)", i, signal[i].signal_type, signal[i].signal_value, signal[i].signal_value);
     }
     
     return FOTA_ECODE_OK;
@@ -633,6 +643,41 @@ FOTA_ECODE_E fota_tbox_set_ota_tmout(uint32_t tmout) // 更新 TBOX 端 OTA 状�
     return FOTA_ECODE_OK;
 }
 
+FOTA_ECODE_E fota_tbox_get_net_intf_name(FOTA_TBOX_NET_INTF_T *net_intf)                 // 获取TBOX公网/私网名称
+{
+    if (net_intf == NULL)
+    {
+        ERROR("para error");
+        return FOTA_ECODE_PARAERROR;
+    }
+
+    switch(net_intf->type){
+        case TBOX_NET_TYPE_PRIVATE_NET://
+        {    
+            int ret = param_get_by_id_string(PARA_CFG_NET_APN1_IFACE, net_intf->name, sizeof(net_intf->name));
+            if (ret) {
+                ERROR("get apn1 interface failure");
+                return FOTA_ECODE_FAILED;
+            } 
+        }
+        break;
+        case TBOX_NET_TYPE_PUBLIC_NET:
+        {    
+            int ret = param_get_by_id_string(PARA_CFG_NET_APN2_IFACE, net_intf->name, sizeof(net_intf->name));
+            if (ret) {
+                ERROR("get apn2 interface failure");
+                return FOTA_ECODE_FAILED;
+            } 
+        }
+        break;
+        default:
+        ERROR("unknown network type:%d",net_intf->type);
+        return FOTA_ECODE_PARAERROR;
+    }
+    INFOR("get tbox network interface name: %s(%s)",net_intf->name,(net_intf->type == TBOX_NET_TYPE_PUBLIC_NET) ? "public":"private");
+    return FOTA_ECODE_OK;
+}
+
 int tbox_sync_upg_progress(void) //TBOX 升级进度推送
 {
     UPG_upgradeState_t state;
@@ -791,7 +836,7 @@ void manual_trigger(int type) //PM变化相关的事件触发传递到FOTA
 
 int fota_task_trigger(uint8_t *data, int len)
 {
-    FOTA_TRIGGER_T trigger;
+    FOTA_TRIGGER_T trigger = {0};
     int try_nums = 0,ret = -1;
 
     trigger.type = FOTA_TRIGGER_TSP;
@@ -812,6 +857,7 @@ int fota_task_trigger(uint8_t *data, int len)
     return 0;
 }
 
+
 static void check_pmst_trigger(int pmst) //检查PM变化类型,通知OTA状态改变
 {
     if (PM_M_SLEEPIND == pmst)
@@ -821,16 +867,19 @@ static void check_pmst_trigger(int pmst) //检查PM变化类型,通知OTA状态�
     else if (PM_M_POWEROFFIND == pmst)
     {
         manual_trigger(FOTA_TRIGGER_HMI);
-    }
-    else if (PM_MS_WKUP == pmst)
-    {
+    } 
+}
+
+static void check_kl15_trigger(uint8_t kl15_st) //检查KL15变化,通知OTA状态改变
+{
+    INFOR("kl15 state change:%d",kl15_st);
+    if (kl15_st == 0)
+    {//IGN OFF
+        manual_trigger(FOTA_TRIGGER_POWER_OFF);
+    }else
+    {//IGN ON
         manual_trigger(FOTA_TRIGGER_POWER_ON);
     }
-    else if (PM_M_REQPOWEROFF == pmst)
-    {
-        manual_trigger(FOTA_TRIGGER_POWER_OFF);
-    }
-
 }
 
 static void check_VIN_change(void) //检查VIN变化时,通知OTA状态改变
@@ -937,6 +986,7 @@ static void task_FOTA(void)
 {
     static uint64_t readvin_time = 0, sync_time = 0;
     int pmst = PM_INVALID,last_pmst = PM_INVALID;
+    uint8_t kl15_st;
 	int retval = -1;
     INFOR("FOTA SDK therad running ");
 
@@ -959,6 +1009,7 @@ static void task_FOTA(void)
     fota_func.fota_tbox_set_tbox_mode = fota_tbox_set_tbox_mode;
     fota_func.fota_tbox_get_tbox_mode = fota_tbox_get_tbox_mode;
     fota_func.fota_tbox_set_ota_tmout = fota_tbox_set_ota_tmout;
+    fota_func.fota_tbox_get_net_intf_name = fota_tbox_get_net_intf_name;
 
     // 注册TBOX功能回调函数
     INFOR("Registering TBOX function callbacks...");
@@ -995,6 +1046,13 @@ static void task_FOTA(void)
         { 
             check_pmst_trigger(pmst);
             last_pmst = pmst;
+        }
+
+        kl15_st = dev_get_KL15_signal();
+        if (kl15_last_st != kl15_st)
+        {
+            check_kl15_trigger(kl15_st);
+            kl15_last_st = kl15_st;
         }
 
         fota_check_istimeout();
@@ -1153,15 +1211,13 @@ static int shcmd_fotapost(unsigned argc, const char** argv)
     }else if(1 == argc){
         if (memcmp(argv[0],"8788",5) == 0){
             FOTA_OTA_STATE_T ota_state = {0};
-            ota_state.data_len = sizeof(fota_upgst_t) + 2;
-            uint16_t msgid = 0x8788;
-            memcpy(ota_state.data,&msgid,sizeof(msgid));
+            ota_state.data_len = sizeof(fota_upgst_t);
+            ota_state.id = 0x8788;
             fota_func.fota_tbox_post_ota_state(&ota_state);
         }else if (memcmp(argv[0],"879f",5) == 0 || memcmp(argv[0],"879F",5) == 0){
             FOTA_OTA_STATE_T ota_state = {0};
             ota_state.data_len = 1024;
-            uint16_t msgid = 0x879f;
-            memcpy(ota_state.data,&msgid,sizeof(msgid));
+            ota_state.id = 0x879f;
             fota_func.fota_tbox_post_ota_state(&ota_state);
         }else{
             shellprintf("unknown msgid:%s\r\n",argv[0]);
@@ -1313,3 +1369,57 @@ static int shcmd_fotasettmout(unsigned argc, const char** argv)
     return 0;
 }
 DECLARE_SHCMD(fotasettmout, "fotasettmout", "Usage:fotasettmout time\n");
+
+static int shcmd_fotagetsigst(unsigned argc, const char** argv)
+{
+    if (0 == argc)
+    { 
+        char *note[] = {"void","power st","speed","gear","handbrake","eng spe","high vol","charge st","bat vol"};
+        FOTA_CAR_SIG_GET_T signal[CAR_SIGNAL_GET_MAX_NUM] = {0};
+        for (int i = 1; i < CAR_SIGNAL_GET_MAX_NUM; i++)
+        {
+            signal[i-1].signal_type = i;
+        }
+        fota_tbox_get_car_state_by_singal((FOTA_CAR_SIG_GET_T *)&signal,CAR_SIGNAL_GET_MAX_NUM);
+        for (int j = 1; j < CAR_SIGNAL_GET_MAX_NUM; j++)
+        {
+            shellprintf("sig(%s)<%02d>:val:%f\r\n",note[j],signal[j-1].signal_type,signal[j-1].signal_value);
+        }
+    }else{
+        shellprintf(" error:fotagetsigst error!\r\n");
+        shellprintf(" usage: fotagetsigst\r\n");
+        return SHELL_INVALID_PARAMETER;
+    }
+    shellprintf("cmd execute completed\r\n");
+    return 0;
+}
+DECLARE_SHCMD(fotagetsigst, "fotagetsigst", "Usage:fotagetsigst\n");
+
+static int shcmd_fotagetiface(unsigned argc, const char** argv)
+{
+    if (0 == argc)
+    {
+        shellprintf(" error:fotasetmode error!\r\n");
+        shellprintf(" usage: fotasetmode <0/1/2/3/4>\r\n");
+        return SHELL_INVALID_PARAMETER;
+    }else if(1 == argc){
+        if (argv[0][0] == '0'){
+            FOTA_TBOX_NET_INTF_T net_info = {
+                .type = TBOX_NET_TYPE_PRIVATE_NET,
+                .name = {0},
+            };
+            fota_func.fota_tbox_get_net_intf_name(&net_info);
+            shellprintf("get interface %s\r\n",net_info.name);
+        }else if (argv[0][0] == '1'){
+            FOTA_TBOX_NET_INTF_T net_info = {
+                .type = TBOX_NET_TYPE_PUBLIC_NET,
+                .name = {0},
+            };
+            fota_func.fota_tbox_get_net_intf_name(&net_info);
+            shellprintf("get interface %s\r\n",net_info.name);
+        }
+    }
+    shellprintf("cmd execute completed\r\n");
+    return 0;
+}
+DECLARE_SHCMD(fotagetiface, "fotagetiface", "Usage:fotagetiface <0/1>\n");

@@ -87,6 +87,9 @@ EX_DECLARE_SHCMD(fotawakecar);
 EX_DECLARE_SHCMD(fotasetsleep);
 EX_DECLARE_SHCMD(fotasetmode);
 EX_DECLARE_SHCMD(fotasettmout);
+EX_DECLARE_SHCMD(fotagetsigst);
+EX_DECLARE_SHCMD(fotagetiface);
+
 static int init_shcmd(void)
 {
     /* sys */
@@ -120,6 +123,8 @@ static int init_shcmd(void)
     sh_regcmd((shcmd_t *)SHCMD_NODE(fotasetsleep),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(fotasetmode),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(fotasettmout),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(fotagetsigst),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(fotagetiface),1);
     
 #ifdef FOTON_POWERON_DIAG    
     sh_regcmd((shcmd_t *)SHCMD_NODE(rmtdiag),1);
