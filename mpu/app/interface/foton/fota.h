@@ -59,7 +59,7 @@ extern void manual_trigger(int type); //PM事件通知FOTA
 extern int fota_task_trigger(uint8_t *data, int len);//OTA任务通知FOTA库
 
 extern int fota_allow_sleep_st(PM_EVT_ID id);
-
+extern int fota_can_fitter(uint32_t id);
 
 
 

@@ -902,13 +902,25 @@ static void check_VIN_change(void) //检查VIN变化时,通知OTA状态改变
     }
 }
 
-static uint32_t FOTA_msgid[] = {0x5A5, 0x18FF3197, 0x3A7, 0x18FFDF97, 0x5A7, 0x18FF0917, 0x3A5, 0x3A2, 0x18FFDE4A, 0x18FFDF17};
+static uint32_t FOTA_msgid[] = {0x3A5, 0x3A2, 0x5A5, 0x18FF3197, 0x3A7, 0x18FFDF97, 0x5A7, 0x18FF0917, 0x18FFDE4A, 0x18FFDF17};
+
+int fota_can_fitter(uint32_t id)
+{
+    int i;
+    for ( i= 0;  i < (sizeof(FOTA_msgid) / sizeof(uint32_t));  i++)
+    {
+        if (id == FOTA_msgid[i])
+        {
+            return 0;
+        }
+    }
+    return -1;
+}
 
 static void cancb_fota_getcan(unsigned event, long arg1, long arg2)
 {
-    FOTA_CAN_MESSAGE_T can_msg[10];
+    FOTA_CAN_MESSAGE_T can_msg[20];
     uint32_t nums = 0;
-    int i = 0;
     
     switch (event) {
     case CANEV_TAG:
@@ -923,19 +935,16 @@ static void cancb_fota_getcan(unsigned event, long arg1, long arg2)
             return;
         }
         
-        for ( i= 0;  i < sizeof(FOTA_msgid) / sizeof(uint32_t);  i++)
+        if (!fota_can_fitter(pdu->msid))
         {
-            if (pdu->msid == FOTA_msgid[i])
-            {
-                nums = 1;
-                memcpy(can_msg[0].data,pdu->da08,pdu->size);
-                can_msg[0].id = pdu->msid;
-                can_msg[0].port = pdu->port;
-                can_msg[0].brs = 0xff;
-                can_msg[0].edl = 0xff;
-                can_msg[0].dlc = pdu->size;
-                fota_tbox_post_can_message(can_msg,nums);
-            }
+            nums = 1;
+            memcpy(can_msg[0].data,pdu->da08,pdu->size);
+            can_msg[0].id = pdu->msid;
+            can_msg[0].port = pdu->port;
+            can_msg[0].brs = 0xff;
+            can_msg[0].edl = 0xff;
+            can_msg[0].dlc = pdu->size;
+            fota_tbox_post_can_message(can_msg,nums);
         }
 
         break;  
@@ -944,12 +953,10 @@ static void cancb_fota_getcan(unsigned event, long arg1, long arg2)
             return;
         }
         int msg_num = arg2;
+        int j = 0;
         for (canpdu_t *pdu = (void*)arg1; msg_num; msg_num--, pdu = CAN_NEXT_PDU(pdu)) {
             if (pdu->msid != -1){//
-                for ( i= 0;  i < sizeof(FOTA_msgid) / sizeof(uint32_t);  i++)
-                {
-                    int j = 0;
-                    if (pdu->msid == FOTA_msgid[i])
+                    if (!fota_can_fitter(pdu->msid))
                     {
                         memcpy(can_msg[j].data,pdu->da08,pdu->size);
                         can_msg[j].id = pdu->msid;
@@ -959,6 +966,7 @@ static void cancb_fota_getcan(unsigned event, long arg1, long arg2)
                         can_msg[j].dlc = pdu->size;
                         nums++;
                         j++;
+                        // INFOR("FOTA msgid:0x%x",pdu->msid); 
                     }
                     if (nums >= (sizeof(can_msg)/sizeof(FOTA_CAN_MESSAGE_T)))
                     {
@@ -966,7 +974,6 @@ static void cancb_fota_getcan(unsigned event, long arg1, long arg2)
                         nums = 0;
                         j = 0;
                     }
-                }
             }
         }
         if (nums)
