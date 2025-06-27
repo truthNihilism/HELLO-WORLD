@@ -74,6 +74,7 @@
 #include "commonapi/ModuleUDSClientClientImpl.h"
 #include "diag_comm.h"
 #include "pm_policy.h"
+#include "commonapi/ModuleSyncTimeClientImpl.h"
 
 int sock_tmp;
 int ft_pki_flag = 0;    //0:none pki 1:use pki
@@ -935,6 +936,53 @@ int can_sample_checksum(uint8_t *data, int len)
     return cs;
 }
 
+#define MIN_TIMEZONE_OFFSET -12  // 最小时区（UTC-12）
+#define MAX_TIMEZONE_OFFSET  14  // 最大时区（UTC+14）
+
+void convert_tm_to_utc(struct tm *local_tm, int timezone_offset) {
+    if (!local_tm) return;
+    
+    // 限制时区范围
+    if (timezone_offset < MIN_TIMEZONE_OFFSET || timezone_offset > MAX_TIMEZONE_OFFSET) {
+        ERROR("timezone_offset error !!!");
+        return;
+    }
+
+    // 计算本地时间戳
+    time_t local_time = timegm(local_tm);
+    log_e(LOG_FOTON, "local_time:%lld",local_time);
+    if (local_time == -1) {
+        ERROR("timegm failed");
+        return;
+    }
+
+    // 计算 UTC 时间戳
+    time_t utc_time = local_time - timezone_offset * 3600;
+    log_e(LOG_FOTON, "utc_time:%lld",utc_time);
+    // 将 UTC 时间戳转换回 tm 结构体，并写回 local_tm
+    gmtime_r(&utc_time, local_tm);
+}
+
+static int inst_synctime_set(struct tm *settime)
+{
+    if(settime == NULL){
+        ERROR("settime == NULL");
+        return -1;
+    }
+    SYNCTIME synctime;
+
+    convert_tm_to_utc(settime, 8);
+
+    synctime.datetime.year = settime->tm_year +1900 ;
+    synctime.datetime.mon = settime->tm_mon +1;
+    synctime.datetime.mday = settime->tm_mday;
+    synctime.datetime.hour = settime->tm_hour;
+    synctime.datetime.min = settime->tm_min;
+    synctime.datetime.sec = settime->tm_sec;
+
+    strcpy(synctime.timesource,"tsp");
+    return moduleSyncTime_set_synctime_state_call((uint8_t *)&synctime,sizeof(SYNCTIME)); 
+}
 // ????????,???????,???????(?????????????)
 void ft_security_certificate_info_reported(ft_stat_t *state)//add pki 230608
 {
@@ -1716,7 +1764,7 @@ static int ft_pack_terinfo(uint8_t *buf)
 #endif
 
 #endif
-#ifdef FOTON_AUTO_REG
+
 static int ft_pack_caltime(uint8_t *buf)
 {
     
@@ -1746,7 +1794,6 @@ static int ft_pack_caltime(uint8_t *buf)
     
         return len + 1;
 }
-#endif
 
 #ifdef FOTON_AUTO_REG
 static int ft_pack_reg_query(uint8_t *buf)
@@ -4484,7 +4531,6 @@ static int ft_do_wait(ft_stat_t *state)
     return -1;
 }
 
-#ifdef FOTON_AUTO_REG
 static int ft_do_caltime(ft_stat_t *state)
 {
 	if (true == dev_is_time_syn() && !ft_reCalib)
@@ -4498,7 +4544,7 @@ static int ft_do_caltime(ft_stat_t *state)
         uint8_t buf[256];
         int len, res;
 
-        log_i(LOG_FOTON, "start calibration time");
+        log_o(LOG_FOTON, "start calibration time");
         
         len = ft_pack_caltime(buf);
         pthread_mutex_lock(&send_mutex);
@@ -4525,7 +4571,6 @@ static int ft_do_caltime(ft_stat_t *state)
     
     return -1;
 }
-#endif
 
 #ifdef FOTON_AUTO_REG
 static void foton_force_autoregup(ft_stat_t * state);
@@ -5675,7 +5720,7 @@ static int ft_do_receive(ft_stat_t *state)
 			 
             case PROT_CALTIME:
             {
-                RTCTIME tsptime;
+                RTCTIME tsptime = {0};
                 if (state->wait != PROT_CALTIME)
                 {
                     log_e(LOG_FOTON, "unexpected time-calibration acknowlage");
@@ -5700,7 +5745,17 @@ static int ft_do_receive(ft_stat_t *state)
                 #ifdef FUNC_CAR_38
                 dev_syn_time(&tsptime, TSP_TIME_SOURCE);
                 #endif
-                log_o(LOG_FOTON, "time-calibration succeed sec=%d",tsptime.sec);
+                struct tm settime ;
+                memset(&settime,0,sizeof(settime));
+                settime.tm_year = tsptime.year - 1900;
+                settime.tm_mon  = tsptime.mon -1 ;
+                settime.tm_mday = tsptime.mday;
+                settime.tm_hour = tsptime.hour;
+                settime.tm_min  = tsptime.min;
+                settime.tm_sec  = tsptime.sec;
+                ret = inst_synctime_set(&settime);
+
+                log_o(LOG_FOTON, "formal time-calibration succeed hour=%d",tsptime.hour);
                 break;
             }
             case PROT_QUREY:
@@ -7780,8 +7835,8 @@ static void *ft_main(void)
         res = ft_do_checksock(&state) ||
               ft_do_receive(&state) ||
               ft_do_wait(&state) ||            
-              #ifdef FOTON_AUTO_REG
               ft_do_caltime(&state)||
+              #ifdef FOTON_AUTO_REG
               ft_do_regist(&state) ||
               ft_do_reg_query(&state) ||
               #endif
@@ -9084,6 +9139,7 @@ int init_ft_init(void)
 
     //ret |= moduleUpgrade_UpgradeChange_subscribe(moduleUpgrade_state_subscribe_L5_callback);
     ret |= modulePM_register_client("ModulePM_register_L5");
+    ret |= moduleSyncTime_register_client("ModuleSyncTime_register_L5");
 
     ret |= modulePM_Pm_state_subscribe(modulePM_Pm_state_subscribe_cb_func);
 
@@ -9159,10 +9215,10 @@ int init_ft_init(void)
 #else
     gb_run();
 #endif
-#if 0
+
     nevlink0_run();
     nevlink1_run();
-#endif
+
     return 0;
 }
 DECLARE_INIT(ft_init);

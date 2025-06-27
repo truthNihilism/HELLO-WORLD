@@ -31,6 +31,9 @@ EX_DECLARE_DBCCB(trip_dbcdata);
 EX_DECLARE_DBCCB(notifi_data);
 #endif
 EX_DECLARE_DBCCB(ft_data_dbc_cb);
+EX_DECLARE_DBCCB(gb_data_dbc_cb);
+EX_DECLARE_DBCCB(gb_0_data_dbc_cb);
+EX_DECLARE_DBCCB(gb_1_data_dbc_cb);
 #ifdef FOTON_G5_CHECK
 EX_DECLARE_DBCCB(g5_data_dbc_cb);
 #endif
@@ -58,6 +61,9 @@ static int  init_candbccb(void)
 #endif
 
     ret |= dbccb_resigster((dbccb_t *)DBCCB_NODE(ft_data_dbc_cb),1);
+    ret |= dbccb_resigster((dbccb_t *)DBCCB_NODE(gb_data_dbc_cb),1);
+    ret |= dbccb_resigster((dbccb_t *)DBCCB_NODE(gb_0_data_dbc_cb),1);
+    ret |= dbccb_resigster((dbccb_t *)DBCCB_NODE(gb_1_data_dbc_cb),1);
 #ifdef FOTON_G5_CHECK
     ret |= dbccb_resigster((dbccb_t *)DBCCB_NODE(g5_data_dbc_cb),1);
 #endif
@@ -80,6 +86,9 @@ DECLARE_INIT(candbccb);
 
 EX_DECLARE_CANCB(CANDBC);
 EX_DECLARE_CANCB(ft_data_can_cb);
+EX_DECLARE_CANCB(gb_data_can_cb);
+EX_DECLARE_CANCB(gb_0_data_can_cb);
+EX_DECLARE_CANCB(gb_1_data_can_cb);
 #ifdef FOTON_G5_CHECK
 EX_DECLARE_CANCB(g5_data_can_cb);
 #endif
@@ -104,6 +113,9 @@ static int init_cancb(void)
     
     ret = cancb_resigster((cancb_t *)CANCB_NODE(CANDBC),1);
     ret |= cancb_resigster((cancb_t *)CANCB_NODE(ft_data_can_cb),1);
+    ret |= cancb_resigster((cancb_t *)CANCB_NODE(gb_data_can_cb),1);
+    ret |= cancb_resigster((cancb_t *)CANCB_NODE(gb_0_data_can_cb),1);
+    ret |= cancb_resigster((cancb_t *)CANCB_NODE(gb_1_data_can_cb),1);
 #ifdef FOTON_G5_CHECK
     ret |= cancb_resigster((cancb_t *)CANCB_NODE(g5_data_can_cb),1);
 #endif
