@@ -103,7 +103,6 @@ static int ft_index_get_flag = 0;
 
 static uint8_t stableChgState;
 
-static uint64_t cantag_times;
 volatile uint64_t ft_can_tag;
 
 #ifdef FOTON_ZONED_DATA
@@ -287,7 +286,7 @@ int ft_platform_init()
     memset(ft_platform,0,sizeof(ft_platform));
     cfg_get_eol_para(EOL_CFG_ITEM_PLATFORM_CAHR,bufstr,&len);
     str2hex(bufstr,sizeof(bufstr),bufhex,sizeof(bufhex));
-    memcpy(ft_platform,bufhex,FT_PTF_CONFIG_WORD_BT_BYTE_OFFSET);
+    memcpy(ft_platform,bufhex,FT_PTF_CONFIG_WORD_LENGTH);
     log_o ( LOG_FOTON , "get bt func:%d byte=%X",ft_platform_get_bluetooth_key(),ft_platform[FT_PTF_CONFIG_WORD_BT_BYTE_OFFSET]);
     printf("get bt func:%d byte:%02X(%02X)",ft_platform_get_bluetooth_key(),ft_platform[FT_PTF_CONFIG_WORD_BT_BYTE_OFFSET],FT_PTF_CONFIG_WORD_BT_BITMASK);//TODO
 #endif

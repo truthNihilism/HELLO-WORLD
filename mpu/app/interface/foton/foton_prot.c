@@ -75,6 +75,7 @@
 #include "diag_comm.h"
 #include "pm_policy.h"
 #include "commonapi/ModuleSyncTimeClientImpl.h"
+#include "can.h"
 
 int sock_tmp;
 int ft_pki_flag = 0;    //0:none pki 1:use pki
@@ -8815,15 +8816,14 @@ int ft_init(INIT_PHASE phase)
 	#ifdef FOTON_DM1
 	ret |= ft_dm1_init(phase);
 	#endif
-
+    #ifdef FOTON_POWERON_DIAG
+	ret |= foton_remotediag_init(phase);
+	ret |= ft_extend_init(phase);
+    #endif
 #ifdef FUNC_CAR_38
 	ret |= foton_lc_init(phase);
 
 	ret |= ft_emergency_unlock_init(phase);
-
-	ret |= foton_remotediag_init(phase);
-
-	ret |= ft_extend_init(phase);
     
     ret |= ft_lcctrl_init(phase);
 
