@@ -98,7 +98,7 @@ typedef struct {
 #define  PARA_CFG_ITEM_FTBIGDATA_CHARGE_ENDTIME         {"customer:bigdata/FTBIGDATA_Charge_endtime="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_EVENT_REPOTR_ENABLE              {"customer:bigdata/FT_event_report_enable="C_LONGLONG_UINT, .val_u= 1}
 #define  PARA_CFG_ITEM_FTBIGDATA_NO_REPOTR_DATA_TIME    {"customer:bigdata/FTBIGDATA_no_reportdata_tm="C_LONGLONG_UINT, .val_u= 5*60}
-#define  PARA_CFG_ITEM_EVENT_LOCKKEY                    {"customer:event/customer="C_STRING,.val_s={""}}
+#define  PARA_CFG_ITEM_EVENT_LOCKKEY                    {"customer:event/FT_LOCK_KEY="C_STRING,.val_s={""}}
 #define  PARA_CFG_ITEM_EVENT_LCKTIME                    {"customer:event/FT_LOCK_TIME="C_LONGLONG_UINT, .val_u= 12}
 #define  PARA_CFG_ITEM_EVENT_LOCKTYPE                   {"customer:event/FT_LOCK_TYPE="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_EVENT_VCUNUM                     {"customer:event/FT_LOCK_VCUNUM="C_STRING,.val_s={""}}

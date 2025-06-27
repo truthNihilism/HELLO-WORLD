@@ -31,50 +31,40 @@
 
 #define TIMESTAMP_LENGTH                6
 #define PACKAGE_TIMESTAMP_LEN           6
-#define FOTON_LC_MAJOR_VER CAN_BUS_DATA_OR_LC_DATA_MAJOR_VER   // 锁车协议 v6.2 
-#define FOTON_LC_MINOR_VER CAN_BUS_DATA_OR_LC_DATA_MINOR_VER
+#define FOTON_LC_MAJOR_VER              CAN_BUS_DATA_OR_LC_DATA_MAJOR_VER   // 锁车协议 v6.2 
+#define FOTON_LC_MINOR_VER              CAN_BUS_DATA_OR_LC_DATA_MINOR_VER
 
 #define SCOM_LOCK_MSG_LEN 32
 
 typedef enum
 {
+    CL_CTL_VCU_BIND = 0,
+    CL_CTL_VCU_UNBIND,
+    CL_CTL_VCU_LOCK,
+    CL_CTL_VCU_UNLOCK,
+    CL_CTL_RMOTE_EMGY_UP,
+    CL_CTL_VCU_IMM_LOCK,
+    CL_CTL_VCU_IMM_UNLOCK,
+    CL_CTL_VCU_LIMIT_SPEED,
+}CL_0B_01_CTL_TYPE;
+typedef enum
+{
     CL_SIG_VALUE_DEFAULT = 0,
-    CL_SIG_VALUE_PARA_SYNC,
     CL_SIG_VALUE_GET_RST,
 }CL_SIG_VALUE_TYPE;
-typedef struct
-{
-    uint8_t _lc_bind_st;        //绑定状态
-    uint8_t _lc_lock_st;        //锁车状态
-    uint8_t _lc_bind_from;      //绑定指令来源
-    uint8_t _lc_lock_check_st;  //锁车验证状态
-    uint8_t _lc_offline_st;//下线状态
-    uint8_t _lc_auto_lock_st;//自动锁车状态
-    uint8_t _lc_vcu_version; // VCU类型
-}_F001_CMD_T;
-
-typedef struct
-{
-    uint8_t _lc_can_bind;//can 绑定指令
-}_F002_CMD_T;
-
-typedef struct
-{
-    uint8_t _858B_cmd_type;
-    uint8_t _858B_test_rl;
-    uint8_t _858B_tbox_status;
-}_858B_CMD_T;
 
 #pragma pack(1)
 typedef struct
 {
-    uint8_t _8303_time[6];
-    uint16_t _8303_eventid;
-    uint16_t _8303_length;
-    uint8_t _8303_data;
-}_8303_CMD_T;
+    uint8_t _lc_bind_st;        //绑定状态
+    uint8_t _lc_lock_st;        //锁车状态
+    uint8_t _lc_vcu_version;    // VCU类型
+    // uint8_t _lc_bind_from;      //绑定指令来源
+    // uint8_t _lc_lock_check_st;  //锁车验证状态
+    // uint8_t _lc_offline_st;     //下线状态
+    // uint8_t _lc_auto_lock_st;   //自动锁车状态
+}_F001_CMD_T;
 #pragma pack(0)
-
 
 /*  MPU给MCU下发的变量都是以_0X开头、MCU给MPU上报的变量都是以_Fx开头(x~(1~10))*/
 typedef struct
@@ -90,7 +80,7 @@ typedef struct
     //TODO Lock car state machine data
     union
     {
-        uint8_t usrdat[508];
+        uint8_t usrdat[50];
         /*用于mcu回复 绑定 锁车的操作*/
         struct
         {
@@ -203,12 +193,6 @@ typedef struct
         } __attribute__((packed));
         /*sync lock car relevant information ,MCU to MPU*/
         _F001_CMD_T cmd_F001;
-        /*can bind infor ,MPU to MCU*/
-        _F002_CMD_T cmd_F002;
-        /*can lock bind card ,MPU to MCU*/
-        _858B_CMD_T cmd_858B;
-        /*can instrument ,MPU to MCU*/
-        _8303_CMD_T cmd_8303;
     };
 }__attribute__ ((packed)) foton_lc_spi_cmd;
 typedef struct
@@ -254,12 +238,12 @@ typedef struct
 
 typedef struct
 {
-    unsigned char bind;//终端绑定状态
-    unsigned char lock;//终端锁车状态
-    unsigned char bind_cmd_from;//绑定指令来源 F107
-    unsigned char lock_check_st;//锁车下线检测 F107
-    unsigned char auto_lock_st; //自动锁车状态 FE17
-    unsigned char offline_st;   //锁车下线状态
+    unsigned char bind;          //终端绑定状态
+    unsigned char lock;         //终端锁车状态
+    // unsigned char bind_cmd_from;//绑定指令来源 F107
+    // unsigned char lock_check_st;//锁车下线检测 F107
+    // unsigned char auto_lock_st; //自动锁车状态 FE17
+    // unsigned char offline_st;   //锁车下线状态
 }foton_lc_infor;
 
 enum

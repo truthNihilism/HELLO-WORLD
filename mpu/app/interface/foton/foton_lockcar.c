@@ -14,6 +14,7 @@
 #include <stdint.h>
 #include "../../../../gl20/include/status.h"
 #include "../../../internal_signals.h"
+#include "param.h"
 
 typedef struct
 {
@@ -49,7 +50,7 @@ static int startup_flag = 0;
 static sem_t lockcmd_sem;
 static scom_tl_lock_msg_t scom_tl_lock_msg;
 
-foton_lc_infor ft_lock_information;
+foton_lc_infor ft_lock_information;//mcu 同步到 mpu 的信息
 
 static uint8_t vcustate_timestamp[TIMESTAMP_LENGTH];
 static uint8_t key_timestamp[TIMESTAMP_LENGTH];
@@ -70,6 +71,70 @@ static foton_lc_rpt_t lc_rpt_mem[32];
 static list_t lcrptlst_free;
 static list_t lcrptlst_used;
 
+#define CL_isDigit(c)             (((c) <= '9' && (c) >= '0') ? (1) : (0))
+uint8_t CL_hex2dec(char hex)
+{
+    if (CL_isDigit(hex)) {
+        return (hex - '0');
+    }
+    if (hex >= 'a' && hex <= 'f') {
+        return (hex - 'a' + 10);
+    }
+    if (hex >= 'A' && hex <= 'F') {
+        return (hex - 'A' + 10);
+    }
+    return 0;
+}
+
+int CL_hex2str(unsigned char *input, int input_len, char *output, int max_len)
+{
+    int  i = 0, j = 0;
+    if (input_len % 2 != 0) {
+        return 0;
+    }
+    if(max_len <= input_len *2 ){
+        return 0;
+    }
+    for( i = 0 ;i < input_len ; i++ ){
+       j = 2 *i;
+   	   sprintf(output+j,  "%X", input[i]& 0XF0);
+	   sprintf(output+(j+1),"%X", input[i]& 0X0F);
+    }
+    return i;
+}
+int CL_str2hex(char *input, int input_len, unsigned char *output, int max_len)
+{
+    int             i = 0;
+    uint8_t         ch0, ch1;
+    if (input_len % 2 != 0) {
+        return -1;
+    }
+    while (i < input_len / 2 && i < max_len) {
+        ch0 = CL_hex2dec((char)input[2 * i]);
+        ch1 = CL_hex2dec((char)input[2 * i + 1]);
+        output[i] = (ch0 << 4 | ch1);
+        i++;
+    }
+    return i;
+}
+
+void cl_cfg_set_lockidkey_para(uint8_t* data , uint32_t length )
+{
+    if(data == NULL || length != 8)  return;
+    uint8_t save_data[17] = {0};
+    unsigned int save_len = 17;
+    CL_hex2str( (unsigned char*)data , length , (char*)save_data, save_len );
+    cfg_set_para(CFG_ITEM_EVENT_LOCKKEY, save_data, 17 );
+}
+
+void cl_cfg_get_lockidkey_para(uint8_t* data , uint32_t length )
+{
+    if( data == NULL || length != 8 )  return;
+    uint8_t get_data[17] = {0};
+    unsigned int get_len = 17;
+    cfg_get_para(CFG_ITEM_EVENT_LOCKKEY, get_data, &get_len );
+    CL_str2hex( (char*)get_data , get_len-1 , (unsigned char*)data, length );
+}
 /* foton lock list */ 
 void foton_lst_init()
 {
@@ -158,7 +223,6 @@ static int ft_lockcarcmd_msg_send(unsigned char * data,unsigned int len)//同步
     return retv;
 }
 
-
 static int foton_lc_rpt_get_report(ft_stat_t *state)// 获取链表中的锁车相关事件进行上报
 {
     list_t *node = NULL;
@@ -193,7 +257,7 @@ static int foton_lc_rpt_get_report(ft_stat_t *state)// 获取链表中的锁车�
                     foton_msg_data_resp_vcustate(state,&rpt->data);
                 break;
                 case 0xF8:// 查询终端初始密钥应答
-                    if(startup_flag == 1)
+                    if(startup_flag == 1)//启动信息上报
                     {
                         foton_lc_spi_cmd cmd;
                         cmd.msgid = 0xF3;
@@ -220,8 +284,6 @@ static int foton_lc_rpt_get_report(ft_stat_t *state)// 获取链表中的锁车�
     LC_UNLOCK();
     return rpt ? 1 : 0;
 }
-
-
 
 
 
@@ -256,12 +318,7 @@ int foton_lcrpt_info(int argc, const char **argv)
     return 0;
 }
 
-
-
-
-
-
-
+//启动信息上报
 void foton_msg_data_startup(ft_stat_t *state)
 {
     static unsigned int status_kl15 = 0;
@@ -276,8 +333,6 @@ void foton_msg_data_startup(ft_stat_t *state)
         startup_flag = 1; //启动信息上报
     }
 }
-
-
 
 // 下行数据 0x01 设置终端参数
 static int ft_hand_setup_para(ft_stat_t *state,uint8_t *data,int len) //下行id 01
@@ -895,7 +950,7 @@ static int ft_hand_setup_key(ft_stat_t *state,uint8_t *data,int len) //下行id 
         data += 11;
         length = *data++;
         protocol_dump(LOG_FOTON, "FOTON", data, length, 0); 
-        cfg_set_para(CFG_ITEM_EVENT_LOCKKEY, (void *)data, length);
+        cl_cfg_set_lockidkey_para(data, length);
         foton_lc_spi_cmd cmd;
         cmd.msgid = 0x08;
         cmd.usrlen = 8;
@@ -1086,13 +1141,15 @@ int foton_msg_data_resp_vcustate(ft_stat_t *state,foton_lc_spi_cmd *result)
 /*************上行01 02 03 04 05 06***************/
 int foton_msg_data(ft_stat_t *state,foton_lc_spi_cmd *result,unsigned char * timestamp, unsigned int timestamp_len)
 {
-    uint8_t sdata[1024], *plen,*p;
+    uint8_t sdata[1024], *plen,*p,rst_mg, key[8],lock_type = 0,vcu_num[32],lock_id[8];
+    uint16_t offline_time = 0;
     int slen, ulen,len, res;
+    uint32_t length;
 
     RTCTIME time;
     memset(sdata, 0, sizeof(sdata));
 
-    slen = ft_pack_head(0x0B, 0xFE, sdata);   //应
+    slen = ft_pack_head(0x0B, 0xFE, sdata);
 
     plen = sdata + slen;
     slen += 2;   //预留自已消息体长度
@@ -1116,45 +1173,47 @@ int foton_msg_data(ft_stat_t *state,foton_lc_spi_cmd *result,unsigned char * tim
         slen += timestamp_len;
     }
 
-    switch(result->msgid - 0xF0)
+    rst_mg = result->msgid - 0xF0;
+    switch( rst_mg )
     {
         case 0x01:
         {
-            sdata[slen++] = 0x01;
-            sdata[slen++] = 0;
-            sdata[slen++] = 9;
             log_o(LOG_FOTON,"result->_F1_pfm_type = %d",result->_F1_pfm_type);
             log_o(LOG_FOTON,"result->_F1_pfm_rst = %d",result->_F1_pfm_rst);
-            if((result->_F1_pfm_type == 0) || (result->_F1_pfm_type == 1))
+            log_o(LOG_FOTON,"result->flowtime:%x %x %x %x %x %x",result->flowid_time[0],result->flowid_time[1],\
+                    result->flowid_time[2],result->flowid_time[3],result->flowid_time[4],result->flowid_time[5]);
+
+            sdata[slen++] = rst_mg;
+            sdata[slen++] = 0;  sdata[slen++] = 9;//msg len
+            memcpy(sdata+slen,result->flowid_time,6);  slen += 6;
+
+            switch( result->_F1_pfm_type)
             {
-                log_i(LOG_FOTON,"0B->01 send bind cmd flowidtime: %x %x %x %x %x %x",result->flowid_time[0],result->flowid_time[1],\
-                result->flowid_time[2],result->flowid_time[3],result->flowid_time[4],result->flowid_time[5]);
-                memcpy(sdata+slen,result->flowid_time,6);
-                slen += 6;
-                sdata[slen++] = 0x04;
+                case CL_CTL_VCU_BIND: case CL_CTL_VCU_UNBIND:
+                {
+                    sdata[slen++] = 0x04;//绑定相关指令
+                }
+                break;
+                case CL_CTL_VCU_LOCK:     case CL_CTL_VCU_UNLOCK:     case CL_CTL_RMOTE_EMGY_UP:
+                case CL_CTL_VCU_IMM_LOCK: case CL_CTL_VCU_IMM_UNLOCK: case CL_CTL_VCU_LIMIT_SPEED:
+                {
+                    sdata[slen++] = 0x05;//锁车相关质量
+                }
+                break;
+                default:
+                {
+                    return 0;
+                }
+                break;
             }
-            else if((result->_F1_pfm_type == 2) || (result->_F1_pfm_type == 3)|| (result->_F1_pfm_type == 4)||  \
-                    (result->_F1_pfm_type == 5) || (result->_F1_pfm_type == 6) || (result->_F1_pfm_type == 7))
-            {
-                log_i(LOG_FOTON,"0B->01 send lock cmd flowidtime: %x %x %x %x %x %x",result->flowid_time[0],result->flowid_time[1],\
-                result->flowid_time[2],result->flowid_time[3],result->flowid_time[4],result->flowid_time[5]);
-                memcpy(sdata+slen,result->flowid_time,6);
-                slen += 6;
-                sdata[slen++] = 0x05;
-            }
-            else
-            {
-                return 0;
-            }
-            sdata[slen++] =  result->_F1_pfm_type;
+            sdata[slen++] = result->_F1_pfm_type;
             sdata[slen++] = result->_F1_pfm_rst;
         }
         break;
         case 0x02:
         {
-            sdata[slen++] = 0x02;
-            sdata[slen++] = 0;
-            sdata[slen++] = 11;
+            sdata[slen++] = rst_mg;
+            sdata[slen++] = 0;  sdata[slen++] = 11;//msg len
             
             log_o(LOG_FOTON,"result->_F2_lock_type = %d",result->_F2_lock_type);
             log_o(LOG_FOTON,"result->_F2_vcu_valid = %d",result->_F2_vcu_valid);
@@ -1168,20 +1227,68 @@ int foton_msg_data(ft_stat_t *state,foton_lc_spi_cmd *result,unsigned char * tim
             slen += result->_F2_vcu_len;
         }
         break;
+        case 0x03:
+        {
+            sdata[slen++] = rst_mg;
+
+            p = sdata + slen;
+            slen += 2;
+
+            memcpy(sdata+slen,ft_vin,17);
+            slen += 17;
+
+            length = 8; sdata[slen++] = length; //秘钥长度
+            cl_cfg_get_lockidkey_para(key, length);
+            memcpy(sdata+slen,key,length);
+            slen += length;
+
+            sdata[slen++] = 4; //参数总数为4个
+           
+            length = 2;
+            //cfg_get_para(CFG_ITEM_EVENT_LCKTIME, &time, &length); // 2024/3/11 智科输入新能源暂时未有离线锁车功能，故此字节应填充0000
+            sdata[slen++] = 0xF0;  sdata[slen++] = 0x01; // 0xF001
+            sdata[slen++] = 2;
+            sdata[slen++] = offline_time >> 8;
+            sdata[slen++] = offline_time;
+
+            length = 1;
+            cfg_get_para(CFG_ITEM_EVENT_LOCKTYPE, &lock_type, &length);
+            sdata[slen++] = 0xF0;  sdata[slen++] = 0x02; // 0xF002
+            sdata[slen++] = 0x01;
+            sdata[slen++] = lock_type;                  //VCU锁车类型
+
+            length = 32;
+            cfg_get_para(CFG_ITEM_EVENT_VCUNUM, vcu_num, &length);
+            sdata[slen++] = 0xF0;  sdata[slen++] = 0x03;
+            sdata[slen++] = (uint8_t)strlen((char *)vcu_num);
+            memcpy(sdata+slen,vcu_num,strlen((char *)vcu_num));
+            slen += strlen((char *)vcu_num);
+
+            length = 8;
+            cl_cfg_get_lockidkey_para( lock_id, length);
+            sdata[slen++] = 0xF0;  sdata[slen++] = 0x04;
+            sdata[slen++] = 4;
+            memcpy(sdata+slen,lock_id,4);
+            slen += 4;
+
+            len = slen - 35;
+            *p++ = len >> 8;
+            *p++ = len;
+        }
+        break;
         case 0x04:
         {
-            sdata[slen++] = 0x04;
+            sdata[slen++] = rst_mg;
             sdata[slen++] = 0;
             sdata[slen++] = 2;
-            log_o(LOG_FOTON,"result->_F4_pfm_type = %d",result->_F4_pfm_type);
-            log_o(LOG_FOTON,"result->_F4_pfm_rst = %d",result->_F4_pfm_rst);
+            log_o(LOG_FOTON,"_F4_pfm_type = %d _F4_pfm_rst %d",result->_F4_pfm_type,result->_F4_pfm_rst);
             sdata[slen++] = result->_F4_pfm_type;
             sdata[slen++] = result->_F4_pfm_rst;
         }
         break;
         case 0x05:
         {
-            sdata[slen++] = 0x05;
+            sdata[slen++] = rst_mg;
             sdata[slen++] = 0;
             sdata[slen++] = 3;
             log_o(LOG_FOTON,"result->_F5_lock_type = %d",result->_F5_lock_type);
@@ -1194,136 +1301,26 @@ int foton_msg_data(ft_stat_t *state,foton_lc_spi_cmd *result,unsigned char * tim
         break;
         case 0x06:
         {
-            sdata[slen++] = 0x06;
+            sdata[slen++] = rst_mg;
             sdata[slen++] = 0;
             sdata[slen++] = 2;
-            log_o(LOG_FOTON,"result->_F6_lock_state = %d",result->_F6_lock_state);
-            log_o(LOG_FOTON,"result->_F6_tbox_state = %d",result->_F6_tbox_state);
+            log_o(LOG_FOTON,"_F6_lock_state = %d _F6_tbox_state = %d",result->_F6_lock_state,result->_F6_tbox_state);
             sdata[slen++] = result->_F6_lock_state;
             sdata[slen++] = result->_F6_tbox_state;
-        }
-        break;
-        case 0x03:
-        {
-            uint32_t length;
-
-            sdata[slen++] = 0x03; //消息ID = 3
-
-            p = sdata + slen;
-
-            slen += 2;
-            
-            memcpy(sdata+slen,ft_vin,17);
-
-            slen += 17;
-
-            sdata[slen++] = 8; //秘钥长度
-
-            uint8_t key[8];
-
-            length = 8;
-
-            cfg_get_para(CFG_ITEM_EVENT_LOCKKEY, key, &length);
-
-            memcpy(sdata+slen,key,length);
-            
-            slen += length;
-
-            sdata[slen++] = 4; //参数总数为4个
-
-            uint16_t time = 0; 
-
-            length = 2;
-
-            // cfg_get_para(CFG_ITEM_EVENT_LCKTIME, &time, &length); // 2024/3/11 智科输入新能源暂时未有离线锁车功能，故此字节应填充0000
-
-            sdata[slen++] = 0xF0;
-
-            sdata[slen++] = 0x01;
-
-            sdata[slen++] = 2;
-
-            sdata[slen++] = time >> 8;
-
-            sdata[slen++] = time;
-
-            //sdata[slen++] = 0xFF;
-
-            //sdata[slen++] = 0xFF;
-
-            uint8_t lock_type = 0;
-
-            length = 1;
-
-            cfg_get_para(CFG_ITEM_EVENT_LOCKTYPE, &lock_type, &length);
-
-            sdata[slen++] = 0xF0;
-
-            sdata[slen++] = 0x02;
-
-            sdata[slen++] = 0x01;
-
-            sdata[slen++] = lock_type; //VCU锁车类型
-
-            // sdata[slen++] = 1;  //VCU锁车
-            
-            uint8_t vcu_num[32];
-
-            length = 32;
-
-            cfg_get_para(CFG_ITEM_EVENT_VCUNUM, vcu_num, &length);
-
-            sdata[slen++] = 0xF0;
-
-            sdata[slen++] = 0x03;
-
-            sdata[slen++] = (uint8_t)strlen((char *)vcu_num);
-
-            memcpy(sdata+slen,vcu_num,strlen((char *)vcu_num));
-
-            slen += strlen((char *)vcu_num);
-
-            uint8_t lock_id[8];
-
-            length = 8;
-
-            cfg_get_para(CFG_ITEM_EVENT_LOCKKEY, lock_id,  &length);
-
-            sdata[slen++] = 0xF0;
-
-            sdata[slen++] = 0x04;
-                
-            sdata[slen++] = 4;
-
-            memcpy(sdata+slen,lock_id,4);
-
-            slen += 4;
-
-            len = slen - 35;
-            
-            *p++ = len >> 8;
-
-            *p++ = len;
         }
         break;
     }
 
     ulen = slen - 24;
-        
     *plen++ = ulen >> 8;
-
     *plen++ = ulen;
 
     sdata[slen] = ft_checksum(sdata + 2, slen - 2);
-        
     slen++;
 
     pthread_mutex_lock(&send_mutex);
-        
     res = sock_send(state->socket, sdata, slen, NULL);
-
     protocol_dump(LOG_FOTON, "FOTON", sdata, slen, 1);
-
     if (res < 0)
     {
         log_e(LOG_FOTON, "socket send error, reset protocol");
@@ -1339,7 +1336,6 @@ int foton_msg_data(ft_stat_t *state,foton_lc_spi_cmd *result,unsigned char * tim
     {
         log_e(LOG_FOTON, "unack list is full, send is canceled");
     }
-        
     pthread_mutex_unlock(&send_mutex);
 
     return 0;
@@ -1638,6 +1634,9 @@ int cl_mcu_get_result()
         return 0;
     }
     foton_lc_spi_cmd *data = (foton_lc_spi_cmd*)result_data;
+
+    INFOR("data mgid 0x%04x",data->msgid);
+
     switch( data->msgid )
     {
         case 0xF1: // 终端主动上报 VCU 绑定及锁车控制状态
@@ -1648,7 +1647,6 @@ int cl_mcu_get_result()
         case 0xF7: // 远程 VCU 控制状态同步应答
         case 0xF9:  //下发终端初始密钥应答
         {
-            log_o(LOG_FOTON,"data->msgid = 0x%04x",data->msgid);
             // 0B->01  或者 0B->04
             if(data->msgid == 0xF1 || data->msgid == 0xF4)
             {
@@ -1677,51 +1675,91 @@ int cl_mcu_get_result()
             }
         }
         break;
+        case 0xF8:
+        {
+            cl_cfg_set_lockidkey_para(data->_F8_key,data->_F8_key_len);
+            LC_LOCK();
+            foton_lc_rpt_put(data,NO_PACKAGE_TIMESTAMP);
+            LC_UNLOCK();
+        }
+        break;
         case 0x8304:
         case 0x8305:
         {
-            INFOR("data mgid 0x%04x",data->msgid);
             LC_LOCK();
             foton_lc_rpt_put(data,NO_PACKAGE_TIMESTAMP);
             LC_UNLOCK();
         }
         break;
         default://无效数据
-            ERROR("invalid msg 0x%04x",data->msgid);
-        case 0://无需上报
+        case 0:
         break;
     }
-    return NULL;
+    return 0;
 }
 
 int foton_lockcar_result_st_check()
 {
-    int rest = internal_sig_get_cl_rst();
-    INFOR("rest %d",rest);
-    
-    switch( rest )
+    switch( internal_sig_get_cl_rst() )
     {
-        case CL_SIG_VALUE_PARA_SYNC:
-        {
-            ;//reserved
-        }
-        break;
         case CL_SIG_VALUE_GET_RST:
         {
             cl_mcu_get_result();
         }
         break;
-        case 3:
-        {
-            ;//reserved
-        }
-        break;
         case CL_SIG_VALUE_DEFAULT:
         default:
+            ;//do nothing
         break;
     }
     return 0;
 }
+
+void ft_lock_car_para_sync_form_mcu()
+{
+    static uint64_t time = 0;
+    if( !time || ( (tm_get_time() - time) >= 5000) )
+    {
+        int retv = 0;
+        uint8_t data[64] = {0};
+        int ret = 0;
+
+        ret = xpc_call("cl_para_sync", &retv, "%*po%u",(unsigned)sizeof(data),(void *)data,(unsigned)sizeof(data));
+        if( ret || retv)
+        {
+            ERROR("cl_para_sync error :%d  retv %d\n", ret , retv);
+            return;
+        }
+        foton_lc_spi_cmd* rpt = (foton_lc_spi_cmd*)data;
+        if( rpt->msgid != 0xF001 ) 
+        {
+            ERROR("unkonw mgid 0x%x",rpt->msgid);
+            return;
+        }
+
+        uint8_t lock_type = 0;
+        unsigned int lock_type_len = 1;
+        cfg_get_para(CFG_ITEM_EVENT_LOCKTYPE, &lock_type, &lock_type_len);
+        if(lock_type != rpt->cmd_F001._lc_vcu_version)  // 同步mcu端VCU类型
+        {
+            switch ( rpt->cmd_F001._lc_vcu_version )
+            {
+                case 1:  case 2:
+                    lock_type = rpt->cmd_F001._lc_vcu_version;
+                break;
+                default:
+                    lock_type = 1;
+                break;
+            }
+            cfg_set_para(CFG_ITEM_EVENT_LOCKTYPE, (void *)&lock_type, lock_type_len);
+            log_o(LOG_FOTON,"carlock set vcu type is:%d",lock_type);
+        }
+        ft_lock_information.bind = rpt->cmd_F001._lc_bind_st;
+        ft_lock_information.lock = rpt->cmd_F001._lc_lock_st;
+        time = tm_get_time();
+    }
+}
+
 /* xpc mpu read mcu msg end*/
 
 void ft_lock_car_report(ft_stat_t *state)
@@ -1733,7 +1771,7 @@ void ft_lock_car_report(ft_stat_t *state)
     }
     if ((state->online == 1) && (state->login == 1))  //连接平台成功
     {
-        //foton_msg_data_startup(state); //启动信息上报
+        foton_msg_data_startup(state); //启动信息上报
         foton_lc_rpt_get_report(state);
     }
 }
@@ -1742,7 +1780,9 @@ void ft_lock_car_event_poll(ft_stat_t *state)
 {
     foton_lockcar_result_st_check();
     ft_lock_car_report(state);
+    ft_lock_car_para_sync_form_mcu();
 }
+
 /* foton carlock parameter init */
 int foton_lc_init(int phase)
 {
@@ -1848,9 +1888,9 @@ int foton_lc_shell_dump_sync_info(int argc,char* argv[])
     shellprintf("lock sync information\r\n");
     shellprintf("bind st       : %d\r\n",ft_lock_information.bind);
     shellprintf("lock st       : %d\r\n",ft_lock_information.lock);
-    shellprintf("auto lock st  : %d\r\n",ft_lock_information.auto_lock_st);
-    shellprintf("lock check st : %x\r\n",ft_lock_information.lock_check_st);
-    shellprintf("bind cmd from : %x\r\n",ft_lock_information.bind_cmd_from);
-    shellprintf("offline st    : %d\r\n",ft_lock_information.offline_st);
+    // shellprintf("auto lock st  : %d\r\n",ft_lock_information.auto_lock_st);
+    // shellprintf("lock check st : %x\r\n",ft_lock_information.lock_check_st);
+    // shellprintf("bind cmd from : %x\r\n",ft_lock_information.bind_cmd_from);
+    // shellprintf("offline st    : %d\r\n",ft_lock_information.offline_st);
     return 0;
 }
