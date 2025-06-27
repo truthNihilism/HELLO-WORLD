@@ -94,6 +94,8 @@ static int        ft_isallow_triggerflag = 0;  //远控数据变化上报标识
 int 	          ft_is_allow_login = 0;
 extern int 	      ft_allow_sleep;
 
+DECLARE_DBCFLAG(ft_warn);
+
 static pthread_mutex_t ft_errmtx;
 static pthread_mutex_t ft_datmtx;
 static uint16_t ft_datintv;
@@ -1433,15 +1435,29 @@ static uint32_t ft_data_save_motor(ft_info_t *ftinf, uint8_t *buf)
         backup = i; i = 0;
         if (ftinf->motor[i].info[FT_MINF_STATE])
         {
-			uint32_t value_tmp = 0;
-            //tmp = dbc_get_signal_curr_value(ftinf->motor[i].info[FT_MINF_STATE]);
-            tmp = foton_dynainfo_getval(ftinf, 0, FT_MINF_STATE);
-			value_tmp = (ftinf->vehi.info[FT_VINF_STATE]) ? dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_STATE]):0xff;
-			if ((value_tmp == 0)||(value_tmp == 1))
-				buf[len++] = 3;
-			else				
-            buf[len++] = ftinf->motor[i].state_tbl[tmp] ?
-                         ftinf->motor[i].state_tbl[tmp] : 0xfe;
+            if (backup == 1)//驱动电机2
+            {
+                uint32_t value_tmp = 0;
+                tmp = foton_dynainfo_getval(ftinf, 1, FT_MINF_STATE);
+                value_tmp = (ftinf->vehi.info[FT_VINF_STATE]) ? dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_STATE]):0xff;
+                if ((value_tmp == 0)||(value_tmp == 1))
+                    buf[len++] = 3;
+                else				
+                buf[len++] = ftinf->motor[i].state_tbl[tmp] ?
+                            ftinf->motor[i].state_tbl[tmp] : 0xfe;
+            }
+            else//驱动电机1或其他
+            {
+                uint32_t value_tmp = 0;
+                //tmp = dbc_get_signal_curr_value(ftinf->motor[i].info[FT_MINF_STATE]);
+                tmp = foton_dynainfo_getval(ftinf, 0, FT_MINF_STATE);
+                value_tmp = (ftinf->vehi.info[FT_VINF_STATE]) ? dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_STATE]):0xff;
+                if ((value_tmp == 0)||(value_tmp == 1))
+                    buf[len++] = 3;
+                else				
+                buf[len++] = ftinf->motor[i].state_tbl[tmp] ?
+                            ftinf->motor[i].state_tbl[tmp] : 0xfe;
+            }
         }
         else
         {
@@ -1847,8 +1863,8 @@ static uint32_t ft_data_save_warn(ft_info_t *ftinf, uint8_t *buf)
         {
             if (ftinf->warn[i][j] && 
             ((dbc_get_signal_curr_value(ftinf->warn[i][j]) && (dbc_get_signal_curr_value(ftinf->warn[i][j]) != 0xfffffffe)) || 
-            (ftinf->warn[3][j] && 
-            (dbc_get_signal_curr_value(ftinf->warn[3][j]) && (dbc_get_signal_curr_value(ftinf->warn[3][j]) != 0xfffffffe)))))
+            (ftinf->warn[4][j] && 
+            (dbc_get_signal_curr_value(ftinf->warn[4][j]) && (dbc_get_signal_curr_value(ftinf->warn[4][j]) != 0xfffffffe)))))
             // index 3,as a relevance channel,if the is two canid used for on warning
             {
                 warnbit |= 1 << j;
@@ -3582,7 +3598,7 @@ static int ft_data_parse_surfix(ft_info_t *ftinf, int sigid, const char *sfx)
             break;
 
         case FT_DATA_WARNNING:
-            if ((gbindex >> 8) >= 4)
+            if ((gbindex >> 8) >= 5)
             {
                 log_e(LOG_FOTON, "warnning level over %d! ", gbindex >> 8);
                 break;
@@ -4096,15 +4112,7 @@ static int ft_data_dbc_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
             break;
 
         case DBC_EVENT_UPDATE:
-            if (ft_inf &&
-                dbc_test_signal_flag((int)arg1, ft_warnflag, 0) &&
-                (dbc_get_signal_lastval((int)arg1) == 0 || dbc_get_signal_lastval((int)arg1) == 0xfffffffe) &&
-                dbc_get_signal_value((int)arg1) != 0 &&
-                dbc_get_signal_value((int)arg1) != 0xfffffffe)
-            {
-                log_e(LOG_FOTON, "warnning triggered (%d)(%lf)(%lf)", dbc_test_signal_flag((int)arg1, ft_warnflag, 0), dbc_get_signal_lastval((int)arg1), dbc_get_signal_value((int)arg1));
-                ft_inf->warntrig = 1;
-            }
+
             if (ft_inf && dbc_test_signal_flag((int)arg1, ft_triggerflag, 0))
             {
                 ft_isallow_triggerflag= 1;
@@ -4168,6 +4176,36 @@ void ft_reset_chg_confirmed_state(void)
     stableChgState = 0;
 }
 
+/*3级报警信息检查*/
+static uint8_t ft_warnlev3_trig_check(ft_info_t *ftinf)
+{
+    int i = 0;
+    uint32_t warninfo = 0; //报警信息
+    for(i = 0; i < FT_MAX_WARN_INFO ; i++)
+    {
+        if((0 != ftinf->warn[2][i]) && (dbc_getsig(ftinf->warn[2][i])->curr_val) && (dbc_getsig(ftinf->warn[3][i])->curr_val))
+		{
+		   	warninfo |= 1 << i;
+		}
+    }
+
+	// ftinf->trigmsg = warninfo;
+
+    // /*满足三级触发条件 满足最高报警等级及报警信息bit置位*/
+	// if(ftinf->trigmsg > (1 << GB_WARN_ERRLEVEL))
+	// {
+	// 	ERROR("glinf->trigmsg: %08x",ftinf->trigmsg);
+	// 	return 1;    
+	// }
+    
+    if (warninfo)
+    {
+        return 1;
+    }
+    
+    return 0;
+}
+
 static int L5_cancat;
 static void ft_data_periodic(ft_info_t *ftinf, int intv, uint32_t uptime);
 static int ft_get_dbc_data_tm_diff(int id);
@@ -4223,8 +4261,13 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                 {
                     if (ft_inf->warn[2][i] != 0)
                     {
-                        dbc_set_signal_flag(ft_inf->warn[2][i], ft_warnflag);
+                        log_e(LOG_FOTON, "warn %d",ft_inf->warn[2][i]);
+                        dbc_setflag(ft_inf->warn[2][i], DBC_FLAG(ft_warn));
                     }
+                    // if (ft_inf->warn[3][i] != 0xffffffff)//4级报警
+                    // {
+                    //     dbc_setflag(ft_inf->warn[3][i], DBC_FLAG(ft_warn));
+                    // }
                 }
 
                 for(subsys = 0; subsys < 4; subsys++)
@@ -4282,14 +4325,37 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
             break;
 
         case DBC_EVENT_UPDATE:
-            if (ft_inf &&
-                dbc_test_signal_flag((int)arg1, ft_warnflag, 0) &&
-                (dbc_get_signal_lastval((int)arg1) == 0 || dbc_get_signal_lastval((int)arg1) == 0xfffffffe) &&
-                dbc_get_signal_value((int)arg1) != 0 &&
-                dbc_get_signal_value((int)arg1) != 0xfffffffe)
             {
-                log_e(LOG_FOTON, "warnning triggered (%d)(%lf)(%lf)", dbc_test_signal_flag((int)arg1, ft_warnflag, 0), dbc_get_signal_lastval((int)arg1), dbc_get_signal_value((int)arg1));
-                ft_inf->warntrig = 1;
+                const dbcsig_t *sig;
+                if (ft_inf && dbc_tstflag((int)arg1, DBC_FLAG(ft_warn), 0))
+                {
+                    sig = dbc_getsig((int)arg1);
+                    if ((sig->last_val == 0) && (sig->curr_val != 0) )
+                    {
+                        ERROR("warnning triggered (%d)(%lf)(%lf)",DBC_FLAG(ft_warn),sig->last_val,sig->curr_val);
+                        ft_inf->warntrig = 1;
+                    }
+                }
+                // const dbcsig_t *sig;
+                // if (ft_inf)
+                // {
+                //     for (int i = 0; i < FT_MAX_WARN_INFO; i++)
+                //     {
+                //         if (ft_inf->warn[2][i] != 0 && ((int)arg1 == ft_inf->warn[3][i])){
+                //             sig = dbc_getsig((int)arg1);
+                //         }else if (ft_inf->warn[3][i] != 0 && ((int)arg1 == ft_inf->warn[3][i])){
+                //             sig = dbc_getsig((int)arg1);
+                //         }else{
+                //             continue;
+                //         }
+                //         // if ((sig->last_val == 0) && (sig->curr_val != 0) && (ft_warnlev3_trig_check(ft_inf)))
+                //         if ((sig->last_val == 0) && (sig->curr_val != 0))
+                //         {
+                //             ERROR("warnning triggered (%d)(%lf)(%lf)",DBC_FLAG(ft_warn),sig->last_val,sig->curr_val);
+                //             ft_inf->warntrig = 1;
+                //         }
+                //     }
+                // }
             }
 
             ft_adapt_value_check((int)arg1);
@@ -4352,6 +4418,23 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
 				    st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
                     //ERROR(" uptime:%llu, on:%u ", s_time, onvalue);
                     
+                    if(onvalue)
+                    {
+                        //foton_dynainfo_switchON();
+                        foton_dynainfo_chk(ft_inf);
+                    }
+                    // else
+                    // {
+                    //     foton_dynainfo_switchOFF();
+                    //     if(foton_dynainfo_determined() <= 0)
+                    //     {
+                    //         if(foton_dynainfo_getSwitch())
+                    //             log_o(LOG_FOTON, " foton_dynainfo_reset (due to not finish)");
+                            
+                    //         foton_dynainfo_reset();
+                    //     }
+                    // }
+
 					if((((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE]))
                         && (0 < dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE])))
                         || onvalue ) && L5_cancat)
