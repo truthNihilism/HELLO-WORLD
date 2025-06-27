@@ -1454,6 +1454,15 @@ int foton_msg_remotediag_data_3(ft_stat_t *state,unsigned char *data,unsigned ch
  return 0;
 }
 
+void ft_set_remotediag_status(char state)
+{
+    if(state != remotediag_status)
+    {
+        log_o(LOG_POWERON_DIAG, "remote diag st from %d to %d",remotediag_status,state);
+        remotediag_status = state;
+    }
+}
+
 void ft_remotediag_report(ft_stat_t *state)
 {
    if(ft_get_sms_allow_login() == 1  || ft_self_check_wakesrc_report_det() == 1 )
@@ -1494,26 +1503,26 @@ void ft_remotediag_report(ft_stat_t *state)
 		    switch(diag_sev)
 		    {
                 case DIAG_SRV_14:
-			       remotediag_status = REMOTEDIAG_REPORTING;
+			       ft_set_remotediag_status(REMOTEDIAG_REPORTING);
 	               foton_msg_remotediag_data(state,data);
-			       remotediag_status = REMOTEDIAG_REPORT_FINISH;
+			       ft_set_remotediag_status(REMOTEDIAG_REPORT_FINISH);
 			    break;
 				case DIAG_SRV_19:
 				    ecu_total_number = foton_diag_rsp_data.ecu_total_number;
 					for(i = 0;i<ecu_total_number;i++)
 					{
-                        remotediag_status = REMOTEDIAG_REPORTING;
+                        ft_set_remotediag_status(REMOTEDIAG_REPORTING);
 	                    foton_msg_remotediag_data_2(state,data,i);
 					}
-			       remotediag_status = REMOTEDIAG_REPORT_FINISH;
+					ft_set_remotediag_status(REMOTEDIAG_REPORT_FINISH);
 			    break;
 				case DIAG_SRV_22:
 				   diag_sev_type = foton_ecu_sev22_rsp[0].diag_sev_type;
 				   if(0 == diag_sev_type)
 				   {
-				  	   remotediag_status = REMOTEDIAG_REPORTING;
-					   foton_msg_remotediag_data(state,data);
-					   remotediag_status = REMOTEDIAG_REPORT_FINISH;
+						ft_set_remotediag_status(REMOTEDIAG_REPORTING);
+						foton_msg_remotediag_data(state,data);
+						ft_set_remotediag_status(REMOTEDIAG_REPORT_FINISH);
 				   }
 				   else if(1 == diag_sev_type)
 				   {
@@ -1532,7 +1541,7 @@ void ft_remotediag_report(ft_stat_t *state)
 						{
 							log_o(LOG_FOTON,"report remote diag msg over!");
 							report_cnt = 0;
-					  		remotediag_status = REMOTEDIAG_REPORT_FINISH;
+					  		ft_set_remotediag_status(REMOTEDIAG_REPORT_FINISH);
 						}
 						else
 						{
@@ -1548,7 +1557,7 @@ void ft_remotediag_report(ft_stat_t *state)
 		else if(REMOTEDIAG_REPORT_NRF == remotediag_status)
 		{
              foton_msg_remotediag_data(state,data);
-			 remotediag_status = REMOTEDIAG_REPORT_FINISH;
+			 ft_set_remotediag_status(REMOTEDIAG_REPORT_FINISH);
 		}
 	}
 	
@@ -1898,6 +1907,7 @@ int remoteDiag_clc_dtcvalue(unsigned char *subfun,unsigned char *buff, int size,
 
 static int remoteDiag_uds_serv_14h(int port,int ecu_pid,int ecu_rid,unsigned char *subfun,char *response_data,int *response_len,unsigned char FillValue)
 {
+#ifdef FUNC_CAR_38_POWERON
     if (remoteDiag_uds_open(port,ecu_rid, ecu_pid , FillValue) != 0)
 	{
 		log_i(LOG_FOTON,"open UDS for ECU(0x%x) fail", ecu_pid);
@@ -1913,9 +1923,13 @@ static int remoteDiag_uds_serv_14h(int port,int ecu_pid,int ecu_rid,unsigned cha
     }
     remoteDiag_uds_close();
     return 0;
+#else
+	return 0; 
+#endif
 }
 static int remoteDiag_uds_serv_19h2(int port,int ecu_pid,int ecu_rid,unsigned char *subfun,char *response_data,int *response_len,unsigned char FillValue)
 {
+#ifdef FUNC_CAR_38_POWERON
     if (remoteDiag_uds_open(port,ecu_rid, ecu_pid ,FillValue) != 0)
     {
         log_i(LOG_FOTON,"open UDS for ECU(0x%x) fail", ecu_pid);
@@ -1931,18 +1945,25 @@ static int remoteDiag_uds_serv_19h2(int port,int ecu_pid,int ecu_rid,unsigned ch
     }
     remoteDiag_uds_close();
 	return 0;
+#else
+	return 0; 
+#endif
 }
 int poweron_uds_serv_19h2(int port,int ecu_pid,int ecu_rid,unsigned char *subfun,char *response_data,int *response_len)
 {
+#ifdef FUNC_CAR_38_POWERON
     int ret = 0;
 	remotediag_uds_code = 0;
 	remotediag_rsp_sid = 0;
     ret = remoteDiag_uds_serv_19h2(port,ecu_pid,ecu_rid,subfun,response_data,response_len,0x00);
-    
 	return ret;
+#else
+	return 0; 
+#endif
 }
 static int remoteDiag_uds_serv_19h4(int port,int ecu_pid,int ecu_rid,unsigned char *subfun,char *response_data,int *response_len,unsigned char FillValue)
 {
+#ifdef FUNC_CAR_38_POWERON
     if (remoteDiag_uds_open(port,ecu_rid, ecu_pid,FillValue) != 0)
 	{
 	    log_i(LOG_FOTON,"open UDS for ECU(0x%x) fail", ecu_pid);
@@ -1958,6 +1979,9 @@ static int remoteDiag_uds_serv_19h4(int port,int ecu_pid,int ecu_rid,unsigned ch
 	}
 	remoteDiag_uds_close();
 	return 0; 
+#else
+	return 0; 
+#endif
 }
 
 static int remoteDiag_uds_serv_22h(int port,int ecu_pid,int ecu_rid,unsigned char *subfun,char *response_data,int *response_len,unsigned char FillValue)
@@ -3021,6 +3045,7 @@ int ft_remotediag_uds_hanle(void)
 	unsigned char requeset_subfun[64] = {0};
     int result = 0;
 	ecu_total_number = foton_diag_rq_data.ecu_total_number;
+	memset(response_data,0,sizeof(response_data));
 	log_i(LOG_FOTON,"ft_uds total=%d",ecu_total_number);
     for(i = 0;i < ecu_total_number;i++)
     {
@@ -3154,14 +3179,15 @@ int ft_remotediag_uds_hanle(void)
 				    {
                         if(5 == foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id)
                         {
-							#ifdef FUNC_CAR_38_POWERON
+						#ifdef FUNC_CAR_38_POWERON
                             response_data_len = (int)Uds_Get_Dtc_data((unsigned char*)response_data);
-							#endif
                             log_o(LOG_FOTON,"read tbox dtc %d ",response_data_len);
                             //log_hex_dump(LOG_FOTON, response_data, response_data_len);
                             memcpy(foton_ecu_sev19h2_rsp[i].dtc_data,response_data+2,response_data_len-2);
                             foton_ecu_sev19h2_rsp[i].dtc_data_len = response_data_len-2;
 							foton_diag_rsp_data.diag_ecu_info[i].ok_or_not = SUCCESS;
+						#else //TODO
+						#endif
                             break;
                         }
                         
@@ -3286,7 +3312,7 @@ int ft_remotediag_uds_hanle(void)
 				foton_ecu_sev22_rsp[i].hold_time = foton_ecu_sev22[i].diag_sev_time;
 				if(1 == foton_ecu_sev22[i].diag_sev_type)
 				{
-                   remotediag_status = REMOTEDIAG_22_DATA_STEAM;
+                   ft_set_remotediag_status(REMOTEDIAG_22_DATA_STEAM);
 				   return 0;
 				}
 				for(m = 0;m < foton_ecu_sev22_rsp[i].did_number;m++)
@@ -3364,7 +3390,7 @@ int ft_remotediag_uds_hanle(void)
     foton_diag_rsp_data.ecu_total_number = ecu_total_number;
 	foton_diag_rsp_data.diag_sev = diag_sev;
 	
-	remotediag_status = REMOTEDIAG_FINISH;
+	ft_set_remotediag_status(REMOTEDIAG_FINISH);
 	return 0; 
 }
 
@@ -3634,7 +3660,7 @@ static unsigned char first_enter_flag = 0;
 unsigned char g_remote_diag_charge_flag;
 void test_charge_remote_diag()
 {
-   remotediag_status = REMOTEDIAG_START;
+   ft_set_remotediag_status(REMOTEDIAG_START);
 }
 
 void ft_remotediag_handle_main()
@@ -3664,7 +3690,7 @@ void ft_remotediag_handle_main()
 			    log_i(LOG_FOTON,"igon(%d) charge(%d)",remotediag_get_kl15(),g_remote_diag_charge_flag);
 			    remotediag_report_type = 1;
 			    preremotediag_nrc_code  = NRC_CAR_CONDITION_NO_SUPPORT;
-                remotediag_status = REMOTEDIAG_REPORT_NRF;
+                ft_set_remotediag_status(REMOTEDIAG_REPORT_NRF);
 			}
 			
 		break;
@@ -3680,7 +3706,7 @@ void ft_remotediag_handle_main()
                 read_cnt_22 = 0;
                 ft_remotediag_uds_hanle_22(read_cnt_22); //read once
                 read_cnt_22 = read_cnt_22 + 1;
-                remotediag_status = REMOTEDIAG_FINISH;
+                ft_set_remotediag_status(REMOTEDIAG_FINISH);
             }
             else
             {
@@ -3703,7 +3729,7 @@ void ft_remotediag_handle_main()
                     }
                     else
                     {
-                        remotediag_status = REMOTEDIAG_FINISH;
+                        ft_set_remotediag_status(REMOTEDIAG_FINISH);
 						remotediag_22srv_diag_status = UNFINISHED;
                     }
                 }
@@ -3717,7 +3743,7 @@ void ft_remotediag_handle_main()
                     read_cnt_22 = 0;
                     ft_remotediag_uds_hanle_22(read_cnt_22); //read once
                     read_cnt_22 = read_cnt_22 + 1;
-                    remotediag_status = REMOTEDIAG_FINISH;
+                    ft_set_remotediag_status(REMOTEDIAG_FINISH);
                     check_time = 0;
                 }
                 else
@@ -3734,7 +3760,7 @@ void ft_remotediag_handle_main()
                     }
                     else
                     {
-                        remotediag_status = REMOTEDIAG_FINISH;
+                        ft_set_remotediag_status(REMOTEDIAG_FINISH);
                         check_time = 0;
                     }
                 }
@@ -3749,7 +3775,7 @@ void ft_remotediag_handle_main()
 			       read_cnt_22 = 0;
                    ft_remotediag_uds_hanle_22(read_cnt_22); //read once
                    read_cnt_22 = read_cnt_22 + 1; 
-                   remotediag_status = REMOTEDIAG_FINISH;
+                   ft_set_remotediag_status(REMOTEDIAG_FINISH);
 			   }
 			   else
 			   {
@@ -3768,7 +3794,7 @@ void ft_remotediag_handle_main()
                    }
                    else
                    {
-                       remotediag_status = REMOTEDIAG_FINISH;
+                       ft_set_remotediag_status(REMOTEDIAG_FINISH);
                    }
                    #else
 			       if((tm_get_time() - check_time)< foton_ecu_sev22[0].diag_sev_time*1000)
@@ -3779,7 +3805,7 @@ void ft_remotediag_handle_main()
 			       }
 				   else
 				   {
-				       remotediag_status = REMOTEDIAG_FINISH;
+				       ft_set_remotediag_status(REMOTEDIAG_FINISH);
 				   }
                    #endif
 
@@ -3791,10 +3817,10 @@ void ft_remotediag_handle_main()
 		case REMOTEDIAG_FINISH:
 			  first_enter_flag = 0;
               check_time = 0;
-			  remotediag_status = REMOTEDIAG_REPORT;
+			  ft_set_remotediag_status(REMOTEDIAG_REPORT);
 		break;
 		case REMOTEDIAG_REPORT_FINISH:
-			  remotediag_status = REMOTEDIAG_IDLE;
+			  ft_set_remotediag_status(REMOTEDIAG_IDLE);
 			  read_cnt_22 = 0;
 		break;
 		default:
@@ -3997,7 +4023,7 @@ int ft_hand_remotediag_request(uint8_t *data,int len)
     } 
     }
 
-    remotediag_status = REMOTEDIAG_START;
+    ft_set_remotediag_status(REMOTEDIAG_START);
     log_i(LOG_POWERON_DIAG,"REMOTEDIAG START!");
  #endif
     return 0;
@@ -4042,7 +4068,7 @@ int ft_handle_remotediag(ft_stat_t *state, uint8_t *data, int len)
                 remotediag_report_busy_type = 1;
                 //remotediag_report_type = 1;
                 //preremotediag_nrc_code  = NRC_BUS_BUSY;
-                //remotediag_status = REMOTEDIAG_REPORT_NRF;
+                //ft_set_remotediag_status(REMOTEDIAG_REPORT_NRF);
             }
         }
         break;
