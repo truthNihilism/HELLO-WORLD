@@ -1357,7 +1357,7 @@ static uint32_t ft_data_save_cell(ft_info_t *ftinf, uint8_t *buf)
     /* packet current, scale 0.1A, offset -1000A */
     tmp = ftinf->batt.current ?
     ((dbc_get_signal_curr_value(ftinf->batt.current) == 0xfffffffe) ? \
-         0xfffe : (dbc_get_signal_curr_value(ftinf->batt.current) * 10 + 10000)) : 0xffff;
+         0xfffe : (dbc_get_signal_curr_value(ftinf->batt.current) * 10 + 30000)) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
@@ -3623,6 +3623,10 @@ static int ft_data_parse_surfix(ft_info_t *ftinf, int sigid, const char *sfx)
             {
                 log_e(LOG_FOTON, "battery number over %u! ", gbindex >> 10);
             }
+            else if ((gbindex & 0x3ff) == 0x3fd)
+            {
+                ftinf->batt.cellcnt_id = sigid;//最小并联单元总数
+            }
             else if ((gbindex & 0x3ff) == 0x3fe)
             {
                 ftinf->batt.voltage = sigid;
@@ -3645,9 +3649,13 @@ static int ft_data_parse_surfix(ft_info_t *ftinf, int sigid, const char *sfx)
             break;
 
         case FT_DATA_BATTTEMP:
-            if ((gbindex >> 8) >= 1)
+            if ((gbindex >> 9) >= 1)
             {
                 log_e(LOG_FOTON, "battery number over %d! ", gbindex >> 8);
+            }
+            else if ((gbindex & 0x1ff) == 0x100)
+            {
+                ftinf->batt.tempcnt_id = sigid;//动力电池包温度探针个数
             }
             else if ((gbindex & 0xff) >= FT_MAX_PACK_TEMP)
             {

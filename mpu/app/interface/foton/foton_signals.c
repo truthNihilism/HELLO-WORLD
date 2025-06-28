@@ -146,6 +146,16 @@ void foton_dynainfo_chk(ft_info_t *ftinf)
             // }
 
             // get motor count (default to 1)
+
+            if(ftinf->batt.cellcnt_id && (dbc_get_signal_last_uptime(ftinf->batt.cellcnt_id) > lastUpTime))
+            {
+                ftinf->batt.cell_cnt = (dbc_get_signal_curr_value(ftinf->batt.cellcnt_id));
+            }
+            if(ftinf->batt.tempcnt_id && (dbc_get_signal_last_uptime(ftinf->batt.tempcnt_id) > lastUpTime))
+            {
+                ftinf->batt.temp_cnt = (dbc_get_signal_curr_value(ftinf->batt.tempcnt_id));
+            }
+
             motorCnt = 1;
             if(sig_received(ftinf, 0, FT_MINF_MCUNUM))
             {
@@ -276,6 +286,8 @@ void foton_dynainfo_dumpall(ft_info_t *ftinf)
                                        sig_value(ftinf, 0, FT_MINF_TORQUE), sig_value(ftinf, 2, FT_MINF_TORQUE));
     printf(" MCU Temp  : mcu0 %d, mcu1 %d \n", (int)sig_value(ftinf, 0, FT_MINF_MCUTMP), (int)sig_value(ftinf, 1, FT_MINF_MCUTMP));
     printf(" Voltage Accuracy: %s \n", (cellVoltAccuracy==2) ? "0.001":"0.01");
+    printf(" batt cell cnt: %d \n", ftinf->batt.cell_cnt);
+    printf(" batt temp cnt: %d \n", ftinf->batt.temp_cnt);
 }
 
 // foton total electricity offset standardization

@@ -686,6 +686,8 @@ typedef struct
 {
     int voltage;
     int current;
+    int cellcnt_id;
+    int tempcnt_id;
     int cell[FT_MAX_PACK_CELL];
     int temp[FT_MAX_PACK_TEMP];
     uint32_t   cell_cnt;
