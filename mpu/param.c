@@ -274,7 +274,7 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
 	PARA_NET_SINGAL_LEVEL,				
 	PARA_DiagActivePort,
     PARA_Veh_PowerMode,     
-    PARA_FOTON_ONLINE    
+    PARA_FOTON_ONLINE,  
     PARA_DTC_PKI_CER_APPLY_FAULT,                         
     PARA_DTC_PKI_CHECK_SELF_RESULT,                            
     PARA_DTC_PKI_TWO_WAY_AUTH_FAULT,                                    
