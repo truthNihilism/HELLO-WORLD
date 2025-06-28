@@ -225,6 +225,11 @@ typedef enum
     PARA_CFG_DiagActivePort,
     PARA_CFG_Veh_PowerMode, 
     PARA_CFG_ID_FOTON_ONLINE,                 
+    PARA_CFG_PKI_CER_APPLY_FAULT,                         
+    PARA_CFG_PKI_CHECK_SELF_RESULT,                            
+    PARA_CFG_PKI_TWO_WAY_AUTH_FAULT,                                    
+    PARA_CFG_PKI_CA_FAULT,                                              
+    PARA_CFG_PKI_ONE_WAY_AUTH_FAULT,  
     PARAM_ITEM_ID_MAX ,
 }PARAM_ITEM_ID;
 #define PARA_CFG_ID_UINT_TYPE_START       PARA_CFG_ID_FT_TYPE

@@ -3988,7 +3988,7 @@ static int cert_exist_check()
 
     while( (entry = readdir(dir)) != NULL )
     {
-        if(entry->d_type == DT_REG && entry->d_name[0] != '.')
+        if(entry->d_type == DT_REG && !(strstr(entry->d_name, ".log")))
         {
             log_o(LOG_FOTON,"File: %s\n", entry->d_name);
             cnt ++;
@@ -3997,9 +3997,7 @@ static int cert_exist_check()
 
     if(cnt == 5)
     {
-        #ifdef FUNC_CAR_38
         pki_file_backup(CERTS_BACKUPS_PATH,CERTS_PATH);
-        #endif
     }
     
     return 0;
@@ -4136,9 +4134,6 @@ int shell_ccs(int argc, const char **argv)
 }
 #endif
 
-#ifdef FUNC_CAR_38
-extern void set_diag_self_check_fault(int status);
-#endif
 
 static int check_gmssl_sync_pare(void)
 {
@@ -4157,21 +4152,17 @@ static int check_gmssl_sync_pare(void)
     /*PKI-SDK ??*/
     if( (dev_get_KL15_signal()==1) && (lastIgStatus == 0) ) //??IG_ON????
     {
-    #ifdef FUNC_CAR_38
         int sdkstatus = 0;
         unsigned int len = 0;
         int certStatus = 0;
         int cert_flag = 0;
         sdkstatus = szitrus_check_self_result(); //PKI-SDK ?????
-        log_i(LOG_FOTON,"SDK error code %x", sdkstatus);
+        log_o(LOG_FOTON,"SDK error code %x", sdkstatus);
         if(sdkstatus)
         {
-            set_diag_self_check_fault(1);
+           sdkstatus = 1;
         }
-        else
-        {
-            set_diag_self_check_fault(0);
-        }   
+        cfg_set_para(PARA_CFG_PKI_CHECK_SELF_RESULT, &sdkstatus, sizeof(sdkstatus)); 
     
         len = sizeof(cert_flag);
         cfg_get_para ( CFG_ITEM_CERT_USED, &cert_flag, &len);
@@ -4184,14 +4175,11 @@ static int check_gmssl_sync_pare(void)
                 || certStatus == ERROR_CERT_INCOMPLETE 
                 || certStatus == ERROR_CERT_KEY_COMP)
             {
-                set_diag_ca_fault(1); //CA????????? 
+                certStatus = 1;
             }
-            else
-            {
-                set_diag_ca_fault(0);
-            }
+            cfg_set_para(PARA_CFG_PKI_CER_APPLY_FAULT, &certStatus, sizeof(sdkstatus));
+
         }
-    #endif
     }
     lastIgStatus = dev_get_KL15_signal();
 
@@ -4283,6 +4271,7 @@ static int ft_check_ioTsecuSrv(void)
     int ret = 0;
     int certStatus;
     static int cert_cnt = 0;
+    int cfg = 0;
 
     if(!ft_pki_flag)
     {
@@ -4353,21 +4342,21 @@ static int ft_check_ioTsecuSrv(void)
         }
         else if(cert_cnt > 60)   //?????? ??????15s?? ???????????????
         {
-            #ifdef FUNC_CAR_38
             if (   certStatus == ERROR_CERT_EXIST 
                 || certStatus == ERROR_CERT_INCOMPLETE 
                 || certStatus == ERROR_CERT_KEY_COMP) //CA????????? 
             {
-                set_diag_ca_fault(1);
+                cfg = 1;
+                cfg_set_para(PARA_CFG_PKI_CA_FAULT, &cfg, 4);
             }
             else if (  certStatus == ERROR_CERT_GENER_SOCKET 
                     || certStatus == ERROR_CERT_GENER_CLIENT
                     || certStatus == ERROR_CERT_GENER_SERVER 
                     || certStatus == ERROR_CERT_GENER_CMS)              //TBOX??????  
             {
-                set_diag_cer_apply_fault(1);
+                cfg = 1;
+                cfg_set_para(PARA_CFG_PKI_CER_APPLY_FAULT, &cfg, 4);
             }
-            #endif
             cert_cnt = 0;
             log_e(LOG_SOCK, "cert file error %x",certStatus);
         }
@@ -4380,10 +4369,10 @@ static int ft_check_ioTsecuSrv(void)
     {
         unsigned char cert_flag = 1;
         cfg_set_para(CFG_ITEM_CERT_USED, &cert_flag, 1);
-        #ifdef FUNC_CAR_38
-        set_diag_ca_fault(0);
-        set_diag_cer_apply_fault(0);
-        #endif
+
+        cfg = 0;
+        cfg_set_para(PARA_CFG_PKI_CA_FAULT, &cfg, 4);
+        cfg_set_para(PARA_CFG_PKI_CER_APPLY_FAULT, &cfg, 4);
     }
 
     return 0;
@@ -4393,10 +4382,9 @@ static int ft_do_checksock(ft_stat_t *state)
 {
     int res = 0;
     res = check_gmssl_sync_pare();
-    
+    log_i(LOG_FOTON, "start to connect cond=%d-%d-%d-%d-%d",!state->network,!ft_addr.port,!ft_addr.url[0],ft_allow_sleep,res);
     if (!state->network || !ft_addr.port || !ft_addr.url[0] || ft_allow_sleep || res)
     {
-        log_i(LOG_FOTON, "start to connect cond=%d-%d-%d-%d-%d",!state->network,!ft_addr.port,!ft_addr.url[0],ft_allow_sleep,res);
         #ifdef FOTON_AUTO_REG
         if (0 == ft_register && sock_status(state->socket) == SOCK_STAT_OPENED)
         {
@@ -4404,9 +4392,9 @@ static int ft_do_checksock(ft_stat_t *state)
             goto sock_check;
         }
         #endif
-        #ifndef FOTON_EMC_CHECK
+        // #ifndef FOTON_EMC_CHECK
         return -1;
-        #endif
+        // #endif
     }
 
     if (sock_status(state->socket) == SOCK_STAT_CLOSED)
@@ -7900,8 +7888,9 @@ static void *ft_main(void)
         foton_lcctrl_msg_report(&state);
         foton_hfdata_msg_report(&state); //获取ft_hfdata_used链表数据上报
 #endif
-#ifdef FUNC_CAR_38_PKI
+
         foton_check_pki_cert_backups(&state);
+#ifdef FUNC_CAR_38_PKI
         ft_security_certificate_info_reported(&state);//add pki 230608
 
         ft_diag_on();
@@ -9646,9 +9635,7 @@ void foton_check_pki_cert_backups(ft_stat_t *state)
 
     if( last_lg == 0 && state->login == 1 ) //logout -> login
     {
-        #ifdef FUNC_CAR_38
         pki_file_backup(CERTS_PATH,CERTS_BACKUPS_PATH);
-        #endif
     }
     last_lg = state->login;
 }

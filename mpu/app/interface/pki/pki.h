@@ -3,9 +3,9 @@
 //mpu/app/interface/pki/pki.h
 //mpu/app/interface/foton/foton.h
 
-#define CERTS_PATH         "/usrdata/current/data/cert"
+#define CERTS_PATH         "/usrdata/current/data/cert/"
 /* 证书备案路径 */
-#define CERTS_BACKUPS_PATH "/mnt/sdcard/cert"
+#define CERTS_BACKUPS_PATH "/mnt/sdcard/cert/"
 
 /* 客户端的证书(需经CA签名)，微服务申请证书时设置的路径 */
 #define CLIENT_CERT_PATH		"/usrdata/current/data/cert/clientCert.crt"
