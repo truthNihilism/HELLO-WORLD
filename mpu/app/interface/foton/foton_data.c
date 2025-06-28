@@ -1863,16 +1863,21 @@ static uint32_t ft_data_save_warn(ft_info_t *ftinf, uint8_t *buf)
         {
             if (ftinf->warn[i][j] && 
             ((dbc_get_signal_curr_value(ftinf->warn[i][j]) && (dbc_get_signal_curr_value(ftinf->warn[i][j]) != 0xfffffffe)) || 
-            (ftinf->warn[4][j] && 
-            (dbc_get_signal_curr_value(ftinf->warn[4][j]) && (dbc_get_signal_curr_value(ftinf->warn[4][j]) != 0xfffffffe)))))
+            (ftinf->warn[3][j] && 
+            (dbc_get_signal_curr_value(ftinf->warn[3][j]) && (dbc_get_signal_curr_value(ftinf->warn[3][j]) != 0xfffffffe)))))
             // index 3,as a relevance channel,if the is two canid used for on warning
             {
                 warnbit |= 1 << j;
                 warnlvl  = i + 1;
+                if (j == 0x15)//可充电储能装置热事件报警
+                {
+                    ERROR("lv4 warnning triggered");
+                    maxWarnlvl = 4;
+                }
                 if(warnlvl > maxWarnlvl)
                 {
                     maxWarnlvl = warnlvl;
-                }
+                } 
             }
         }
     }
@@ -3598,7 +3603,7 @@ static int ft_data_parse_surfix(ft_info_t *ftinf, int sigid, const char *sfx)
             break;
 
         case FT_DATA_WARNNING:
-            if ((gbindex >> 8) >= 5)
+            if ((gbindex >> 8) >= 4)
             {
                 log_e(LOG_FOTON, "warnning level over %d! ", gbindex >> 8);
                 break;
@@ -4183,7 +4188,7 @@ static uint8_t ft_warnlev3_trig_check(ft_info_t *ftinf)
     uint32_t warninfo = 0; //报警信息
     for(i = 0; i < FT_MAX_WARN_INFO ; i++)
     {
-        if((0 != ftinf->warn[2][i]) && (dbc_getsig(ftinf->warn[2][i])->curr_val) && (dbc_getsig(ftinf->warn[3][i])->curr_val))
+        if((0 != ftinf->warn[2][i]) && (dbc_getsig(ftinf->warn[2][i])->curr_val))
 		{
 		   	warninfo |= 1 << i;
 		}
@@ -4198,6 +4203,7 @@ static uint8_t ft_warnlev3_trig_check(ft_info_t *ftinf)
 	// 	return 1;    
 	// }
     
+    ERROR("warninfo: %08x",warninfo);
     if (warninfo)
     {
         return 1;
@@ -4261,13 +4267,9 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                 {
                     if (ft_inf->warn[2][i] != 0)
                     {
-                        log_e(LOG_FOTON, "warn %d",ft_inf->warn[2][i]);
+                        // log_e(LOG_FOTON, "warn %d",ft_inf->warn[2][i]);
                         dbc_setflag(ft_inf->warn[2][i], DBC_FLAG(ft_warn));
                     }
-                    // if (ft_inf->warn[3][i] != 0xffffffff)//4级报警
-                    // {
-                    //     dbc_setflag(ft_inf->warn[3][i], DBC_FLAG(ft_warn));
-                    // }
                 }
 
                 for(subsys = 0; subsys < 4; subsys++)
@@ -4330,9 +4332,9 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                 if (ft_inf && dbc_tstflag((int)arg1, DBC_FLAG(ft_warn), 0))
                 {
                     sig = dbc_getsig((int)arg1);
-                    if ((sig->last_val == 0) && (sig->curr_val != 0) )
+                    if ((sig->last_val == 0) && (sig->curr_val != 0) && (ft_warnlev3_trig_check(ft_inf)))
                     {
-                        ERROR("warnning triggered (%d)(%lf)(%lf)",DBC_FLAG(ft_warn),sig->last_val,sig->curr_val);
+                        ERROR("warnning triggered (%lf)(%lf)",sig->last_val,sig->curr_val);
                         ft_inf->warntrig = 1;
                     }
                 }
