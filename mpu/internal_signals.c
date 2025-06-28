@@ -16,6 +16,7 @@ ft_internal_t  internal;
 #define INTERN_SIG_ON           (1)
 #define INTERN_SIG_ACC          (2)
 #define INTERN_SIG_KL30         (5)
+#define INTERN_SIG_CL_RST       (0x28)
 
 int ft_data_parse_internal(ft_info_t *ftinf, int sigid, const char *sfx)
 {
@@ -90,4 +91,19 @@ int internal_sig_get_acc(void)
     return 0;
 }
 
-
+int internal_sig_get_cl_rst(void)
+{
+    if(ft_inf)
+    {
+        int cl_rst = internal.sigMap[INTERN_SIG_CL_RST];
+        if( cl_rst )
+        {
+            const dbcsig_t * sig_cl_rst = dbc_getsig(cl_rst);
+            if(sig_cl_rst)
+            {
+                return sig_cl_rst->curr_val;
+            }
+        }
+    }
+    return 0;
+}
