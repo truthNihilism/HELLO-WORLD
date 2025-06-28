@@ -4338,26 +4338,6 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         ft_inf->warntrig = 1;
                     }
                 }
-                // const dbcsig_t *sig;
-                // if (ft_inf)
-                // {
-                //     for (int i = 0; i < FT_MAX_WARN_INFO; i++)
-                //     {
-                //         if (ft_inf->warn[2][i] != 0 && ((int)arg1 == ft_inf->warn[3][i])){
-                //             sig = dbc_getsig((int)arg1);
-                //         }else if (ft_inf->warn[3][i] != 0 && ((int)arg1 == ft_inf->warn[3][i])){
-                //             sig = dbc_getsig((int)arg1);
-                //         }else{
-                //             continue;
-                //         }
-                //         // if ((sig->last_val == 0) && (sig->curr_val != 0) && (ft_warnlev3_trig_check(ft_inf)))
-                //         if ((sig->last_val == 0) && (sig->curr_val != 0))
-                //         {
-                //             ERROR("warnning triggered (%d)(%lf)(%lf)",DBC_FLAG(ft_warn),sig->last_val,sig->curr_val);
-                //             ft_inf->warntrig = 1;
-                //         }
-                //     }
-                // }
             }
 
             ft_adapt_value_check((int)arg1);
@@ -4411,7 +4391,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                     g6_active_get_engspeed(g6_inf);
                     #endif
                 }
-                
+          
                 if (ft_inf && oneSec)
                 {
                 	uint8_t onvalue; 
@@ -4424,6 +4404,34 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                     {
                         //foton_dynainfo_switchON();
                         foton_dynainfo_chk(ft_inf);
+
+                        unsigned char cartype = ft_get_cartype();
+                        unsigned char car_odo_suffix = 0;
+                        switch( cartype )
+                        {
+                            case FT_M4_EV_VEHICLE:
+                            case FT_M4_FUEL_VEHICLE:
+                            case FT_V1_VEHICLE:
+                            case FT_K1_VEHICLE:
+                                car_odo_suffix = FT_VINF_ODO;
+                            break;
+                            case FT_P202_VEHICLE:
+                                car_odo_suffix = FT_VINF_ODO_1;
+                            break;
+                            case FT_P203_EV_VEHICLE:
+                                car_odo_suffix = FT_VINF_ODO_THREE;
+                            break;
+                            case FT_VB2_EV_VEHICLE:
+                                car_odo_suffix = FT_VING_ODO_ICM;
+                            break;
+                        }
+                        if(dbc_get_signal_from_id(ft_inf->vehi.info[car_odo_suffix]))
+                        {
+                            if(dbc_get_signal_last_uptime(ft_inf->vehi.info[car_odo_suffix]))
+                            {
+                                ft_set_odo_flag(1);
+                            }
+                        }
                     }
                     // else
                     // {
