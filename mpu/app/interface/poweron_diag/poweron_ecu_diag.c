@@ -25,16 +25,17 @@
 #include <diag.h>
 #include "../foton/foton_remotediag.h"
 #include "dev.h"
+#include "ModuleUDSClientClientImpl.h"
+#include "diag_comm.h"
 
 #define MAX_SIZE 	3*1024
-
 enum
 {
     POWERON_DIAG_TIMEOUT = MPU_MID_POWERON_DIAG,
     //POWERON_DIAG_DTC_CHECK,
 };
 
-
+#ifdef FUNC_CAR_38_POWERON
 static ECU_DIAG_PARA poweron_diag_ecu[ECU_DIAG_MAX] =
 {
 //	uds_ecuid  attr    can      tx(pid)     rx(rid)     fn
@@ -49,6 +50,20 @@ static ECU_DIAG_PARA poweron_diag_ecu_92[ECU_DIAG_MAX] =
     {ECU_BMS, 	0,      1,      0x7E1,      0x7E9,      0x7DF},
     {ECU_MCU, 	0,      1,      0x724,      0x7A4,      0x7DF}
 };
+#else
+static ECU_DIAG_PARA poweron_diag_ecu[ECU_DIAG_MAX] =
+{
+//	uds_ecuid  attr  doip（def）tx(doip)     rx(docan)    fn(doip)
+    {ECU_VCU, 	0,      0,      0x0027,      0x18DAF927, 0xE400},
+    {ECU_BMS, 	0,      0,      0x00F3,      0x7E9,      0xE400},
+    {ECU_MCU, 	0,      0,      0x00F0,      0x7A4,      0xE400}
+};
+static char ecu_name[ECU_DIAG_MAX][8] = {
+    {"VDCU"}, //VDCU
+    {"BMS"},
+    {"MCU"}
+};
+#endif
 
 static timer_t poweron_diag_timer;
 static DIAG_ECU diag_ecu_contain[ECU_DIAG_MAX];             //被诊断ECU的信息
@@ -68,7 +83,7 @@ unsigned char poweron_rsp_sid;
 #define DTC_DATA_LENGTH       26
 
 //static timer_t Dtc_upload_timer;
-static unsigned char dtc_data[DTC_DATA_LENGTH];
+//static unsigned char dtc_data[DTC_DATA_LENGTH];
 
 #ifndef FUNC_CAR_38_POWERON
 unsigned char uds_l_result(void)
@@ -112,6 +127,8 @@ void Dtc_upload_do_pkg()
     unsigned int can_id = TBOX_RX_CANID;
 #ifdef FUNC_CAR_38_POWERON
     dtc_len = Uds_Get_Dtc_data(dtc);
+#else
+    //TBOX_DTC TODO
 #endif
 
 	data[length++] = 0x01;      //开机上报
@@ -149,8 +166,8 @@ void Dtc_upload_do_pkg()
 
 void Dtc_data_init()
 {
-    memset(dtc_data , 0 , DTC_DATA_LENGTH);
-    dev_diag_dtc_current_status(dtc_data);
+    //memset(dtc_data , 0 , DTC_DATA_LENGTH);
+    //dev_diag_dtc_current_status(dtc_data);
 
 }
 
@@ -214,10 +231,10 @@ void poweron_diag_check_ign(void)
         log_o(LOG_POWERON_DIAG, "The poweron diag start = %d",bt_stat_time);
         poweron_set_diag_state(POWERON_DIAG_NONE);
         memset(&poweron_diag_pack_iteam, 0, sizeof(POWERON_DIAG_PACK_INFO));
-    #ifdef FUNC_CAR_38_POWERON
+    //#ifdef FUNC_CAR_38_POWERON
         tm_start(poweron_diag_timer, 500, TIMER_TIMEOUT_REL_PERIOD);
         Dtc_upload_do_pkg();    //DTC故障上报
-    #endif
+    //#endif
         bt_stat_time = tm_get_time();//start time record
     }
     else if( ign_stat && (!dev_get_KL15_signal()))      //KL15 ON  ---->  OFF
@@ -239,6 +256,7 @@ void poweron_diag_check_ign(void)
     ign_stat = dev_get_KL15_signal();
 }
 
+#ifdef FUNC_CAR_38_POWERON
 int poweron_diag_execute_1902(DIAG_ECU *ecu_info, char *response_data, int *response_len,int* uds_use_result)
 {
 	int ret = 0;
@@ -248,19 +266,15 @@ int poweron_diag_execute_1902(DIAG_ECU *ecu_info, char *response_data, int *resp
 	unsigned char sure[]={0x59,0x02};
 	unsigned char deny[]={0x7F,0x19};
 	//char rep = 0;
-    
 	poweron_diag_code = 0;
 	poweron_rsp_sid = 0x00;
-
     //请求uds资源
-#ifdef FUNC_CAR_38_POWERON
 	if((*uds_use_result = uds_cli_rsrc_req(UDS_CLI_REQ_POWERON_DIAG)) != 0)//返回非0，资源正在被占用
 	{
         *uds_use_result = 1;
         log_e(LOG_POWERON_DIAG,"poweron diagnose use UDS resource fail %d",*uds_use_result);
         return ret;
     }  
-#endif
 	for(i = 0 ; i < DIAG_RETRY_MAX; i++ )
 	{
 		ret = poweron_uds_serv_19h2(ecu_info->ecu_para.ecu_canport,ecu_info->ecu_para.uds_tx_canid,ecu_info->ecu_para.uds_rx_canid,subfun,(char*)pbuf,&len);
@@ -321,14 +335,68 @@ int poweron_diag_execute_1902(DIAG_ECU *ecu_info, char *response_data, int *resp
 			log_e(LOG_POWERON_DIAG,"ret value erro: 0x%02x",ret);
 		}
 	}
-
     //释放uds资源
     uds_cli_rsrc_rls(UDS_CLI_REQ_POWERON_DIAG);
-
 	protocol_dump(LOG_POWERON_DIAG, "POWERON_UDS_DATA", (const unsigned char*)pbuf, len, 1);
 	protocol_dump(LOG_POWERON_DIAG, "POWERON_res_data", (const unsigned char*)response_data, *response_len, 1);
 	return ret;
 }
+#else
+#define DIAG_TRY_TIEMS  5
+int poweron_diag_execute_1902(DIAG_ECU *ecu_info, char *response_data, int *response_len,int* uds_use_result)
+{
+    int ret = 0;
+    int id = 0; 
+    unsigned char data[3]={0x19,0x02,0x09};
+    unsigned char deny[3]={0x7F,0x19,0x00}; //0:noAck 1:DtcOver 2:over 3:unExec 4:unCond 0x12:subfuncNoSupport
+    unsigned char rxbuf[1024];
+    uint32_t rxlen = sizeof(rxbuf);
+    poweron_diag_code = 0;
+	poweron_rsp_sid = 0;
+    id = ecu_info->ecu_para.uds_ecuid;
+    ret = diag_doip_request_open_client("net3",ecu_name[id]);
+    if(ret)
+    {
+        if(ecu_info->try_times <= DIAG_TRY_TIEMS){
+            *uds_use_result = 1;
+            ecu_info->try_times++;
+        }else{
+            memcpy(response_data,deny,3);
+            *response_len = 3;
+            ecu_info->try_times = 0;
+        }
+        log_e(LOG_POWERON_DIAG,"doip 1902 fail ret:%d res=%d try=%d",ret,*uds_use_result,ecu_info->try_times);
+        return ret;
+    }
+    memset(rxbuf,0,sizeof(rxbuf));
+    rxlen = sizeof(rxbuf);
+    ret = diag_doip_send_recv(UDS_DIAG_MODE_PHY, "net3",ecu_name[id], ecu_info->ecu_para.uds_tx_canid, data, sizeof(data),rxbuf, &rxlen,1000);
+    if(ret == 0)
+    {   //ack ok
+        log_o(LOG_POWERON_DIAG,"doip 1902 ok ret:%d len=%d Data=%02X %02X %02X %02X\n",ret,rxlen,rxbuf[0],rxbuf[1],rxbuf[2],rxbuf[3]);
+        poweron_diag_code = 0;  //TODO
+        poweron_rsp_sid = rxbuf[1];
+        if(rxlen > *response_len){
+            memcpy(response_data,deny,3);
+            response_data[2] = 1;
+            *response_len = 3;
+            log_e(LOG_POWERON_DIAG,"doip 1902 over %d > %d",rxlen,*response_len);
+        }else{
+            memcpy(response_data,rxbuf,rxlen);
+            *response_len = rxlen;
+        }
+    }
+    else
+    {   //ack error
+        memcpy(response_data,deny,3);
+        *response_len = 3;
+        log_o(LOG_POWERON_DIAG,"doip 1902 err ret:%d len=%d Data=%02X %02X %02X",ret,rxlen,rxbuf[0],rxbuf[1],rxbuf[2]);
+    }
+    diag_doip_request_close_client("net3",ecu_name[id]);
+    protocol_dump(LOG_POWERON_DIAG, "DOIP_1902_DATA", (const unsigned char*)rxbuf, rxlen, 1);
+    return 0;
+}
+#endif
 
 int poweron_diag_resp_check(int ret, DIAG_ECU *ecu_diag_info, POWERON_DIAG_DATA_INFO *data, char *pbuf, int pbuf_len)
 {
@@ -382,7 +450,7 @@ int poweron_diag_execute(POWERON_DIAG_PACK_INFO *pack, DIAG_ECU *ecu_info)
 {
 	int resp_code = 0;
     char pbuf[1024] = {0};
-    int pbuf_len = 0;
+    int pbuf_len = sizeof(pbuf);
     int id = 0;
     int occupy = 0;
 		
@@ -404,20 +472,24 @@ int poweron_diag_execute(POWERON_DIAG_PACK_INFO *pack, DIAG_ECU *ecu_info)
 	return 0;
 }
 
-int poweron_diag_do_send(POWERON_DIAG_PACK_INFO diag_data)
+int poweron_diag_do_send(POWERON_DIAG_PACK_INFO * diag_data)
 {
     TCOM_MSG_HEADER msg;
     unsigned char tembuf[1024] = {0};
+    unsigned int buflen = sizeof(tembuf);
     unsigned int datalen = 0;
     int i;
 
     for (i = 0; i < ECU_DIAG_MAX; i++)
     {
-        if (diag_data.send_data[i].isuse == 0)
+        if (diag_data->send_data[i].isuse == 0)
             continue;
-
-        datalen = diag_data.send_data[i].length;
-        memcpy(tembuf, diag_data.send_data[i].rep_data, datalen);
+        if (diag_data->send_data[i].length > buflen){
+            log_o(LOG_POWERON_DIAG, "send diag len over %d > %d",diag_data->send_data[i].length,buflen);
+            continue;
+        }
+        datalen = diag_data->send_data[i].length;
+        memcpy(tembuf, diag_data->send_data[i].rep_data, datalen);
 
         protocol_dump(LOG_POWERON_DIAG, "POWERON_DIAG", tembuf, datalen, 1);
 
@@ -425,7 +497,7 @@ int poweron_diag_do_send(POWERON_DIAG_PACK_INFO diag_data)
         msg.receiver = MPU_MID_FOTON;
         msg.msgid = FT_POWERON_DIAG_SEND;
         msg.msglen = datalen;
-        log_o(LOG_POWERON_DIAG, "send diag result");
+        log_o(LOG_POWERON_DIAG, "send diag result msglen=%d",msg.msglen);
 
         tcom_send_msg(&msg, tembuf);
     }
@@ -630,7 +702,7 @@ int poweron_diag_process(void)
         case POWERON_DIAG_UPLOAD:
         {
             log_o(LOG_POWERON_DIAG, "send pack to ft pthread");
-            poweron_diag_do_send(poweron_diag_pack_iteam);
+            poweron_diag_do_send(&poweron_diag_pack_iteam);
             poweron_set_diag_state(POWERON_DIAG_OVER);
             break;
         }
@@ -686,11 +758,12 @@ int poweron_diag_ecu_para_init()
 
     for (i = 0; i < ECU_DIAG_MAX; i++)
     {
+    #ifdef FUNC_CAR_38_POWERON
         if(dev_get_part_no() == L179400000092)
         {
             memcpy(&diag_ecu_contain[i].ecu_para, &poweron_diag_ecu_92[i], sizeof(ECU_DIAG_PARA));
-        }
-        else
+        }else
+    #endif
         {
             memcpy(&diag_ecu_contain[i].ecu_para, &poweron_diag_ecu[i], sizeof(ECU_DIAG_PARA));
         }

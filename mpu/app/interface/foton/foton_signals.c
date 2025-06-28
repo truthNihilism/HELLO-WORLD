@@ -95,7 +95,7 @@ void foton_dynainfo_switchON(void)
         foton_dynainfo_reset();
     }
     switchON = 1;
-    log_o(LOG_FOTON, "switchON open");
+    log_i(LOG_FOTON, "switchON open");
 }
 
 void foton_dynainfo_switchOFF(void)

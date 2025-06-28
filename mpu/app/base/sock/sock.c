@@ -35,6 +35,8 @@ author        liuzhenrong
 #include "uds_diag_op.h"
 #include "ql_nslookup.h"
 #endif
+#include"param.h"
+#include"cfg_api.h"
 
 /* maximum socket can be openned */
 #define SOCK_MAX_SOCKET     10
@@ -158,25 +160,23 @@ int sock_reconnect_times_clear(int sid)
     return 0;
 }
 
-#ifdef FUNC_CAR_38
+
 // add pki 230608
 extern int get_pki_enable();
 int set_diag_way_auth_fault(int status)
 {
     if( get_pki_enable() & 0x01 )
     {
-        set_diag_two_way_auth_fault(status);
+        cfg_set_para(PARA_CFG_PKI_TWO_WAY_AUTH_FAULT, &status, 4);
     }
     else
     {
-        set_diag_one_way_auth_fault(status);
-
+        cfg_set_para(PARA_CFG_PKI_ONE_WAY_AUTH_FAULT, &status, 4);
     }
 
     return 0;
 }
 //add pki end
-#endif
 
 int sock_error(int sid)
 {
@@ -919,17 +919,13 @@ static void *sock_finish(sock_t *sock, int fd, int stat, struct addrinfo *aip)
             {
                 stat = SOCK_STAT_CLOSED;
                 close(fd);
-                #ifdef FUNC_CAR_38
                 set_diag_way_auth_fault(1);//add pki 230608
-                #endif
                 tls_ctx_free(&sock->tls);
             }
             else
             {
                 tls_show_peer_info(sock->tls.ssl);
-                #ifdef FUNC_CAR_38
                 set_diag_way_auth_fault(0);//add pki 230608
-                #endif
                 stat = SOCK_STAT_OPENED;                
             }
         }
@@ -1671,17 +1667,13 @@ int sock_open(int type, int sid, const char *url, uint16_t port)
                     if (sock_tls_open(sock) < 0)
                     {
                         log_e(LOG_SOCK, "socket(%s) ssl open fail", sock->name);
-                        #ifdef FUNC_CAR_38
                         set_diag_way_auth_fault(1);//add pki 230608
-                        #endif
                         sock_finish(sock, -1, SOCK_STAT_CLOSED, 0);
                         goto exit_sock_open;
                     }
                     else
                     {
-                        #ifdef FUNC_CAR_38
                         set_diag_way_auth_fault(0);//add pki 230608
-                        #endif
                     }
                 }
                 else

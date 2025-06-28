@@ -559,7 +559,6 @@ extern int ft_shell_rcv_register(int argc, const char **argv);
 extern void can_sample_clear_queue(P_CAN_RX_QUEUE q);
 extern void can_sample_run(CAN_MSG *msg);
 extern void can_sample_data_send(ft_stat_t *state);
-extern void ft_lock_car_report(ft_stat_t *state);
 extern int can_sample_creat_timer(void);
 extern void can_sample_timeout(unsigned int msgid);
 extern void all_can_sample_st(void);

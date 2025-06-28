@@ -73,6 +73,7 @@ typedef struct
     ECU_DIAG_PARA ecu_para;
     char ecu_state;             //diagnose status
     unsigned char result_type;  //0：诊断信息上报 1：通用消息上报
+    unsigned char try_times;    //noAck try times
 } DIAG_ECU;
 
 typedef struct
