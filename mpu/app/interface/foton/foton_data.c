@@ -1871,7 +1871,7 @@ static uint32_t ft_data_save_warn(ft_info_t *ftinf, uint8_t *buf)
                 warnlvl  = i + 1;
                 if (j == 0x15)//可充电储能装置热事件报警
                 {
-                    ERROR("lv4 warnning triggered");
+                    // ERROR("lv4 warnning triggered");
                     maxWarnlvl = 4;
                 }
                 if(warnlvl > maxWarnlvl)
@@ -3148,6 +3148,8 @@ void ft_data_syn_link(unsigned char* data,unsigned int length,unsigned int req)
     gb_0_zk_data_in(data,length,req);
     gb_1_zk_data_in(data,length,req);
 }
+
+uint16_t save_index = 0;
 static void ft_data_save_realtm(ft_info_t *ftinf, uint32_t uptime)
 {
     int i;
@@ -3161,6 +3163,8 @@ static void ft_data_save_realtm(ft_info_t *ftinf, uint32_t uptime)
     {
         ft_pack_t *rpt;
         list_t *node;
+        WARNN("ft_data_save_realtm,save_index:%d",save_index);
+        save_index++;
 
         if (list_empty(&ft_free_lst) && ft_cache_save() == 0)
         {
@@ -5418,7 +5422,8 @@ ft_pack_t *ft_data_get_pack(void)
             node = ft_emerg ? list_get_last(&ft_delay_lst) : list_get_first(&ft_delay_lst);
         }
     }
-
+    if(save_index)
+        save_index--;
     DAT_UNLOCK();
 
     return node == NULL ? NULL : list_entry(node, ft_pack_t, link);;
