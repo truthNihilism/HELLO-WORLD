@@ -1245,7 +1245,7 @@ static int ft_pack_regist(uint8_t *buf)
                 log_o(LOG_FOTON, " ft port \t= %d", ((int)port) & 0x0ff);
                 break;
             }
-            #if 0
+            
             case GB1_TSP_STS:
             {
                 uint8_t enable = 0;
@@ -1356,7 +1356,6 @@ static int ft_pack_regist(uint8_t *buf)
                 buf[len++] = nevlink1_port;
                 break;
             }
-            #endif
 
             default:break;
         }
