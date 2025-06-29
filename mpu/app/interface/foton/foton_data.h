@@ -78,35 +78,35 @@
 
 /*    long range control add    */
 
-#define FT_VINF_RIGHT_LIGHT_STATE           0x3D    //ÓÒ×ªµÆ×´Ì¬
-#define FT_VINF_LEFT_LIGHT_STATE            0x3E    //×ó×ªµÆ×´Ì¬
-#define FT_VINF_CAUTION_LIGHT_STATE         0x3F    //¾¯Ê¾µÆ×´Ì¬
-#define FT_VINF_DRIVER_DOOR_LOCK_STATE      0x40    //Ë¾»úÃÅËø×´Ì¬
-#define FT_VINF_RIGHT_REAR_DOOR_STATE       0x41    //ÓÒºóÃæ¿ª±Õ×´Ì¬
-#define FT_VINF_LEFT_REAR_DOOR_STATE        0x42    //×óºóÃÅ¿ª±Õ×´Ì¬
-#define FT_VINF_KEY_POSITION_STATE          0x43    //Ô¿³×Î»ÖÃ
-#define FT_VINF_BCM_HAND_RESP_RESULT        0x44    //ÎÕÊÖ½á¹û
+#define FT_VINF_RIGHT_LIGHT_STATE           0x3D    //å³è½¬ç¯çŠ¶æ€
+#define FT_VINF_LEFT_LIGHT_STATE            0x3E    //å·¦è½¬ç¯çŠ¶æ€
+#define FT_VINF_CAUTION_LIGHT_STATE         0x3F    //è­¦ç¤ºç¯çŠ¶æ€
+#define FT_VINF_DRIVER_DOOR_LOCK_STATE      0x40    //å¸æœºé—¨é”çŠ¶æ€
+#define FT_VINF_RIGHT_REAR_DOOR_STATE       0x41    //å³åé¢å¼€é—­çŠ¶æ€
+#define FT_VINF_LEFT_REAR_DOOR_STATE        0x42    //å·¦åé—¨å¼€é—­çŠ¶æ€
+#define FT_VINF_KEY_POSITION_STATE          0x43    //é’¥åŒ™ä½ç½®
+#define FT_VINF_BCM_HAND_RESP_RESULT        0x44    //æ¡æ‰‹ç»“æœ
 /*    long range control end    */
 
 #define FT_VINF_HANDBRAKE                   0x45
-#define FT_VINF_DOOROPENSW                  0x46    //ÃÅÅö¿ª¹Ø
+#define FT_VINF_DOOROPENSW                  0x46    //é—¨ç¢°å¼€å…³
 #define FT_VINF_CAR_SPEED_BY_ABS            0x47
 
-#define FT_VINF_RIGHT_FRONT_DOOR_STATE      0x49    //ÓÒÇ°ÃÅ¿ª±Õ×´Ì¬
-#define FT_VINF_LEFT_FRONT_DOOR_STATE       0x50    //×óÇ°ÃÅ¿ª±Õ×´Ì¬
+#define FT_VINF_RIGHT_FRONT_DOOR_STATE      0x49    //å³å‰é—¨å¼€é—­çŠ¶æ€
+#define FT_VINF_LEFT_FRONT_DOOR_STATE       0x50    //å·¦å‰é—¨å¼€é—­çŠ¶æ€
 
 #define FT_VINF_SPEED_ICM                   0x51    //speed from ICM usr EVB2
 #define FT_VING_ODO_ICM                     0x52    //odo from ICM user EVB2
 
-#define FT_VINF_ACCM_CMPSROPVOL              0x53    //¿Õµ÷Ñ¹Ëõ»ú¹¤×÷µçÑ¹
-#define FT_VINF_ACCM_CMPSROPRNT              0x54    //¿Õµ÷Ñ¹Ëõ»ú¹¤×÷µçÁ÷
-#define FT_VINF_ACCM_CMPSRSTS                0x55    //¿Õµ÷Ñ¹Ëõ»ú¹¤×÷×´Ì¬
-#define FT_VINF_VCU_VEHWEIGHT                0x56    //VCU¼ì²â³µÖØÄ£Ê½ 0x212
-#define FT_VINF_ECC_COMP_REQ                0x57    //ÖÆÀäÇëÇó
-#define FT_VINF_VECC_WPTC_REQ               0x58    //ÖÆÈÈÇëÇó
-#define FT_VINF_BMS_TOTAL_CHG_PWR           0x59    //µç³ØÀÛ»ı³äµçµçÁ¿
-#define FT_VINF_BMS_TOTAL_DISCHG_PWR        0x5A    //µç³ØÀÛ»ı·ÅµçµçÁ¿
-#define FT_VINF_VCU_INSTANT_CONSUMED_POWER  0x5B    //Ë²Ê±µçºÄ
+#define FT_VINF_ACCM_CMPSROPVOL              0x53    //ç©ºè°ƒå‹ç¼©æœºå·¥ä½œç”µå‹
+#define FT_VINF_ACCM_CMPSROPRNT              0x54    //ç©ºè°ƒå‹ç¼©æœºå·¥ä½œç”µæµ
+#define FT_VINF_ACCM_CMPSRSTS                0x55    //ç©ºè°ƒå‹ç¼©æœºå·¥ä½œçŠ¶æ€
+#define FT_VINF_VCU_VEHWEIGHT                0x56    //VCUæ£€æµ‹è½¦é‡æ¨¡å¼ 0x212
+#define FT_VINF_ECC_COMP_REQ                0x57    //åˆ¶å†·è¯·æ±‚
+#define FT_VINF_VECC_WPTC_REQ               0x58    //åˆ¶çƒ­è¯·æ±‚
+#define FT_VINF_BMS_TOTAL_CHG_PWR           0x59    //ç”µæ± ç´¯ç§¯å……ç”µç”µé‡
+#define FT_VINF_BMS_TOTAL_DISCHG_PWR        0x5A    //ç”µæ± ç´¯ç§¯æ”¾ç”µç”µé‡
+#define FT_VINF_VCU_INSTANT_CONSUMED_POWER  0x5B    //ç¬æ—¶ç”µè€—
 #define FT_VINF_MAX      FT_VINF_VCU_INSTANT_CONSUMED_POWER + 1   //FT_VING_ODO_ICM + 1
 
 /* motor information index */
@@ -374,29 +374,29 @@
 #define FT_BWINF_BREAK_SYS_FAIL             0x102
 
 #define FT_XINF_BIGDATAWARN_MAX         FT_BWINF_BREAK_SYS_FAIL +1
-#define FT_AEINF_AEBS_ST				0x00	        //AEBS×´Ì¬
-#define FT_AEINF_AEBS_ENABLE_ST			0x01	        //AEBSÊ¹ÄÜ¿ª¹Ø×´Ì¬	
-#define FT_AEINF_FRONT_CAR_SPEED		0x02	        //Ç°³µ³µËÙ	
-#define FT_AEINF_FRONT_CAR_DIST			0x03	        //Ç°³µ¾àÀë	
-#define FT_AEINF_YELLOW_ALARM			0x04	        //»ÆÉ«¾¯¸æ	
+#define FT_AEINF_AEBS_ST				0x00	        //AEBSçŠ¶æ€
+#define FT_AEINF_AEBS_ENABLE_ST			0x01	        //AEBSä½¿èƒ½å¼€å…³çŠ¶æ€	
+#define FT_AEINF_FRONT_CAR_SPEED		0x02	        //å‰è½¦è½¦é€Ÿ	
+#define FT_AEINF_FRONT_CAR_DIST			0x03	        //å‰è½¦è·ç¦»	
+#define FT_AEINF_YELLOW_ALARM			0x04	        //é»„è‰²è­¦å‘Š	
 #define FT_AEINF_TROU_CODE_1			0x05	        //Diagnostic Trouble Code	
-#define FT_AEINF_LDW_ENABLE				0x06	        //LDWSÊ¹ÄÜĞÅºÅ	
-#define FT_AEINF_R_SIDE_ALARM			0x07	        // ÓÒÆ«±¨¾¯	
-#define FT_AEINF_L_SIDE_ALARM			0x08	        //×óÆ«±¨¾¯	
-#define FT_AEINF_R_LANE			        0x09	        //ÓÒ²à³µµÀÏß	
-#define FT_AEINF_L_LANE				    0x0a	        //×ó²à³µµÀÏß	
-#define FT_AEINF_LDW_EBABLE_ST			0x0b	        //LDWSÊ¹ÄÜ×´Ì¬	
-#define FT_AEINF_LDW_SYS_ST				0x0c	        //LDWSÏµÍ³×´Ì¬	
-#define FT_AEINF_YELLOW_F				0x0d	        //Amber warning lamp statusLDWS»ÆÉ«¹ÊÕÏ	
+#define FT_AEINF_LDW_ENABLE				0x06	        //LDWSä½¿èƒ½ä¿¡å·	
+#define FT_AEINF_R_SIDE_ALARM			0x07	        // å³åæŠ¥è­¦	
+#define FT_AEINF_L_SIDE_ALARM			0x08	        //å·¦åæŠ¥è­¦	
+#define FT_AEINF_R_LANE			        0x09	        //å³ä¾§è½¦é“çº¿	
+#define FT_AEINF_L_LANE				    0x0a	        //å·¦ä¾§è½¦é“çº¿	
+#define FT_AEINF_LDW_EBABLE_ST			0x0b	        //LDWSä½¿èƒ½çŠ¶æ€	
+#define FT_AEINF_LDW_SYS_ST				0x0c	        //LDWSç³»ç»ŸçŠ¶æ€	
+#define FT_AEINF_YELLOW_F				0x0d	        //Amber warning lamp statusLDWSé»„è‰²æ•…éšœ	
 #define FT_AEINF_TROU_CODE_2			0x0e	        //Diagnostic Trouble Code	
-#define FT_AEINF_DEC_REQ_1				0x0f	        //¼õËÙ¶ÈÇëÇó1
-#define FT_AEINF_EBI_1				    0x10	        //EBIÄ£Ê½1	
-#define FT_AEINF_XBR_PIOR_1				0x11	        //XBRÓÅÏÈ¼¶1	
-#define FT_AEINF_XBR_CTRL_1				0x12	        //XBR¿ØÖÆÄ£Ê½1	
-#define FT_AEINF_DEC_REQ_2				0x13	        //¼õËÙ¶ÈÇëÇó2	
-#define FT_AEINF_EBI_2				    0x14	        //EBIÄ£Ê½2	
-#define FT_AEINF_XBR_PIOR_2				0x15	        //XBRÓÅÏÈ¼¶2	
-#define FT_AEINF_XBR_CTRL_2				0x16	        //XBR¿ØÖÆÄ£Ê½2	
+#define FT_AEINF_DEC_REQ_1				0x0f	        //å‡é€Ÿåº¦è¯·æ±‚1
+#define FT_AEINF_EBI_1				    0x10	        //EBIæ¨¡å¼1	
+#define FT_AEINF_XBR_PIOR_1				0x11	        //XBRä¼˜å…ˆçº§1	
+#define FT_AEINF_XBR_CTRL_1				0x12	        //XBRæ§åˆ¶æ¨¡å¼1	
+#define FT_AEINF_DEC_REQ_2				0x13	        //å‡é€Ÿåº¦è¯·æ±‚2	
+#define FT_AEINF_EBI_2				    0x14	        //EBIæ¨¡å¼2	
+#define FT_AEINF_XBR_PIOR_2				0x15	        //XBRä¼˜å…ˆçº§2	
+#define FT_AEINF_XBR_CTRL_2				0x16	        //XBRæ§åˆ¶æ¨¡å¼2	
 #define FT_AEINF_SEC		    		0x17	        //The seconds 	
 #define FT_AEINF_MIN				    0x18	        //The minutes 	
 #define FT_AEINF_HOUR				    0x19	        //The hour 	
@@ -405,92 +405,92 @@
 #define FT_AEINF_YEAR				    0x1c	        //The year 	
 #define FT_AEINF_MIN_OFFSET				0x1d	        //The minute component of the offset between the UTC time and date and a local time zone time and date.	
 #define FT_AEINF_HOUR_OFFSET			0x1e	        //The hour component of the offset between the UTC (Universal Time Coordinate) time and date and a local time zone time	
-#define FT_AEINF_AEBS_ACTIVE_ST			0x1f	        //ABS¼¤»î×´Ì¬	
-#define FT_AEINF_BRAKE_ST				0x20	        //ÖÆ¶¯Ì¤°åÎ»ÖÃ	
+#define FT_AEINF_AEBS_ACTIVE_ST			0x1f	        //ABSæ¿€æ´»çŠ¶æ€	
+#define FT_AEINF_BRAKE_ST				0x20	        //åˆ¶åŠ¨è¸æ¿ä½ç½®	
 #define FT_AEINF_AEBS_FO				0x21	        //Signal which indicates whether an ABS system is fully operational or whether its functionality is reduced by a defect or by	
 #define FT_AEINF_TROU_CODE_3			0x22	        //Diagnostic Trouble Code	
-#define FT_AEINF_CURSE_OUT_1			0x23	        //Ñ²º½ÍË³öÇëÇó1	
-#define FT_AEINF_CURSE_OUT_2			0x24	        //Ñ²º½ÍË³öÇëÇó2	
-#define FT_AEINF_F_AXLE_SPEED 			0x25	        //Ç°ÇÅËÙ¶È	
-#define FT_AEINF_RSpeed_F_Axle_LW 		0x26	        //Ç°ÇÅ×óÂÖÏà¶ÔËÙ¶È	
-#define FT_AEINF_RSpeed_F_Axle_RW		0x27	        //Ç°ÇÅÓÒÂÖÏà¶ÔËÙ¶È	
-#define FT_AEINF_RSpeed_R_Axle_LW_1		0x28	        //ºóÇÅ×óÂÖÏà¶ÔËÙ¶È1	
-#define FT_AEINF_RSpeed_R_Axle_RW_1		0x29	        //ºóÇÅÓÒÂÖÏà¶ÔËÙ¶È1	
-#define FT_AEINF_RSpeed_R_Axle_LW_2		0x2a	        //ºóÇÅ×óÂÖÏà¶ÔËÙ¶È2	
-#define FT_AEINF_RSpeed_R_Axle_RW_2		0x2b	        //ºóÇÅÓÒÂÖÏà¶ÔËÙ¶È2	
-#define FT_AEINF_PRESS_F_Axle_LW		0x2c	        //Ç°ÇÅ×óÂÖÆøÑ¹	
-#define FT_AEINF_PRESS_F_Axle_RW		0x2d	        //Ç°ÇÅÓÒÂÖÆøÑ¹	
-#define FT_AEINF_PRESS_1_Axle_LW		0x2e	        //ÇÅ1×óÂÖÆøÑ¹	
-#define FT_AEINF_PRESS_1_Axle_RW		0x2f	        //ÇÅ1ÓÒÂÖÆøÑ¹	
-#define FT_AEINF_PRESS_2_Axle_LW		0x30	        //ÇÅ2×óÂÖÆøÑ¹	
-#define FT_AEINF_PRESS_2_Axle_RW		0x31	        //.ÇÅ2ÓÒÂÖÆøÑ¹	
-#define FT_AEINF_PRESS_3_Axle_LW		0x32	        //ÇÅ3×óÂÖÆøÑ¹	
-#define FT_AEINF_PRESS_3_Axle_RW		0x33	        //ÇÅ3ÓÒÂÖÆøÑ¹	
-#define FT_AEINF_XBR_SYS_ST				0x34	        //XBRÏµÍ³×´Ì¬	
-#define FT_AEINF_XBR_CTRL_3				0x35	        //XBR¿ØÖÆÄ£Ê½3	
-#define FT_AEINF_XBR_ACCLE_LIMIT		0x36	        //XBR¼ÓËÙ¶ÈÏŞÖÆ	
-#define FT_AEINF_PARK_BRAKE_LAMP		0x37	        //×¤³µÖÆ¶¯Ö¸Ê¾µÆ	
-#define FT_AEINF_WB_SPEED				0x38	        //Speed of the vehicle as calculated from wheel or tailshaft speed.³µËÙ	
-#define FT_AEINF_BRAKE_SWITCH 			0x39	        //½ÅÉ²	
-#define FT_AEINF_TG_Speed				0x3a	        //"Speed of the vehicle registered by the tachograph.³µËÙ	
-#define FT_AEINF_ESP1				    0x3b	        //ESP×´Ì¬1	
-#define FT_AEINF_ESP2				    0x3c	        //ESP×´Ì¬2	
-#define FT_AEINF_SteerWheelAngle		0x3d	        //·½ÏòÅÌ×ª½Ç	
-#define FT_AEINF_YawRate 				0x3e	        //ºá°Ú½ÇËÙ¶È	
-#define FT_AEINF_LateralAccele 			0x3f	        //ºáÏò¼ÓËÙ¶È	
-#define FT_AEINF_LongAccele 	        0x40	        //×İÏò¼ÓËÙ¶È	
-#define FT_AEINF_EngTorqueMode 			0x41	        //.·¢¶¯»úÅ¤¾ØÄ£Ê½	
-#define FT_AEINF_DrvPercentTorque 		0x42	        //¼İÊ»Ô±ÇëÇóÅ¤¾Ø°Ù·Ö±È	
-#define FT_AEINF_EngSpeed				0x43	        //·¢¶¯»ú×ªËÙ	
-#define FT_AEINF_SRCOfEngCtrl 			0x44	        //·¢¶¯»ú¿ØÖÆÀ´Ô´	
-#define FT_AEINF_Accel_PedalPos1		0x45	        //ÓÍÃÅÌ¤°å	
-#define FT_AEINF_Vehicle_Weight 		0x46	        //Õû³µÖØÁ¿	
-#define FT_AEINF_TurnLightSW			0x47	        //×ªÏòµÆ¿ª¹Ø	
-#define FT_AEINF_HazardSw				0x48	        //Î£ÏÕ±¨¾¯µÆ¿ª¹Ø	
-#define FT_AEINF_CurrentGear 			0x49	        //µ±Ç°µµÎ»	
-#define FT_AEINF_ReverseSw				0x4a	        //±äËÙÏäµ¹µµ¿ª¹Ø	
-#define FT_AEINF_WiperSw_ST				0x4b	        //Óê¹Î¿ª¹Ø×´Ì¬	
-#define FT_AEINF_LOWBeamST				0x4c	        //½ü¹âµÆÊä³ö×´Ì¬	
-#define FT_AEINF_HighbeamST				0x4d	        //Ô¶¹âµÆÊä³ö×´Ì¬	
-#define FT_AEINF_SYS_CUR_ST				0x4e	        //ÏµÍ³µ±Ç°×´Ì¬	
-#define FT_AEINF_LDW_ENABLE_ST			0x4f	        //LDWS¹¦ÄÜ¿ªÆô×´Ì¬	
-#define FT_AEINF_LD_R_SIDE				0x50	        //³µÁ¾ÒÑÏòÓÒÆ«Àë³µµÀ	
-#define FT_AEINF_LD_L_SIDE				0x51	        //³µÁ¾ÒÑÏò×óÆ«Àë³µµÀ	
-#define FT_AEINF_MDIST_F				0x52	        //Ç°·½Ö÷ÒªÄ¿±ê¾àÀë	
-#define FT_AEINF_MREL_SPEED_F			0x53	        //Ç°·½Ö÷ÒªÄ¿±êÏà¶ÔËÙ¶È	
-#define FT_AEINF_LDW_LAMP				0x54	        //LDW¹ÊÕÏµÆ	
-#define FT_AEINF_FCW_LAMP				0x55	        //FCW¹ÊÕÏµÆ	
-#define FT_AEINF_Trail_ABS_FO		    0x60	        //¹Ò³µABS¹¤×÷×´Ì¬	
-#define FT_AEINF_Trail_ABS_CON_ST		0x61            //¹Ò³µABSÁ¬½Ó×´Ì¬
-#define FT_AEINF_Trail_CON_ST		    0x62           //¹Ò³µÁ¬½Ó×´Ì¬
-#define FT_AEINF_Trail_FAN_SW		    0x63           //Ô¶½ü¹â¿ª¹Ø
-#define FT_AEINF_Trail_ReverseSw_ST		0x64           //µ¹µµ¿ª¹Ø×´Ì¬
-#define FT_AEINF_Trail_AEBS_ENABLE_ST	0x65	        //AEBSÊ¹ÄÜ¿ª¹Ø×´Ì¬	
+#define FT_AEINF_CURSE_OUT_1			0x23	        //å·¡èˆªé€€å‡ºè¯·æ±‚1	
+#define FT_AEINF_CURSE_OUT_2			0x24	        //å·¡èˆªé€€å‡ºè¯·æ±‚2	
+#define FT_AEINF_F_AXLE_SPEED 			0x25	        //å‰æ¡¥é€Ÿåº¦	
+#define FT_AEINF_RSpeed_F_Axle_LW 		0x26	        //å‰æ¡¥å·¦è½®ç›¸å¯¹é€Ÿåº¦	
+#define FT_AEINF_RSpeed_F_Axle_RW		0x27	        //å‰æ¡¥å³è½®ç›¸å¯¹é€Ÿåº¦	
+#define FT_AEINF_RSpeed_R_Axle_LW_1		0x28	        //åæ¡¥å·¦è½®ç›¸å¯¹é€Ÿåº¦1	
+#define FT_AEINF_RSpeed_R_Axle_RW_1		0x29	        //åæ¡¥å³è½®ç›¸å¯¹é€Ÿåº¦1	
+#define FT_AEINF_RSpeed_R_Axle_LW_2		0x2a	        //åæ¡¥å·¦è½®ç›¸å¯¹é€Ÿåº¦2	
+#define FT_AEINF_RSpeed_R_Axle_RW_2		0x2b	        //åæ¡¥å³è½®ç›¸å¯¹é€Ÿåº¦2	
+#define FT_AEINF_PRESS_F_Axle_LW		0x2c	        //å‰æ¡¥å·¦è½®æ°”å‹	
+#define FT_AEINF_PRESS_F_Axle_RW		0x2d	        //å‰æ¡¥å³è½®æ°”å‹	
+#define FT_AEINF_PRESS_1_Axle_LW		0x2e	        //æ¡¥1å·¦è½®æ°”å‹	
+#define FT_AEINF_PRESS_1_Axle_RW		0x2f	        //æ¡¥1å³è½®æ°”å‹	
+#define FT_AEINF_PRESS_2_Axle_LW		0x30	        //æ¡¥2å·¦è½®æ°”å‹	
+#define FT_AEINF_PRESS_2_Axle_RW		0x31	        //.æ¡¥2å³è½®æ°”å‹	
+#define FT_AEINF_PRESS_3_Axle_LW		0x32	        //æ¡¥3å·¦è½®æ°”å‹	
+#define FT_AEINF_PRESS_3_Axle_RW		0x33	        //æ¡¥3å³è½®æ°”å‹	
+#define FT_AEINF_XBR_SYS_ST				0x34	        //XBRç³»ç»ŸçŠ¶æ€	
+#define FT_AEINF_XBR_CTRL_3				0x35	        //XBRæ§åˆ¶æ¨¡å¼3	
+#define FT_AEINF_XBR_ACCLE_LIMIT		0x36	        //XBRåŠ é€Ÿåº¦é™åˆ¶	
+#define FT_AEINF_PARK_BRAKE_LAMP		0x37	        //é©»è½¦åˆ¶åŠ¨æŒ‡ç¤ºç¯	
+#define FT_AEINF_WB_SPEED				0x38	        //Speed of the vehicle as calculated from wheel or tailshaft speed.è½¦é€Ÿ	
+#define FT_AEINF_BRAKE_SWITCH 			0x39	        //è„šåˆ¹	
+#define FT_AEINF_TG_Speed				0x3a	        //"Speed of the vehicle registered by the tachograph.è½¦é€Ÿ	
+#define FT_AEINF_ESP1				    0x3b	        //ESPçŠ¶æ€1	
+#define FT_AEINF_ESP2				    0x3c	        //ESPçŠ¶æ€2	
+#define FT_AEINF_SteerWheelAngle		0x3d	        //æ–¹å‘ç›˜è½¬è§’	
+#define FT_AEINF_YawRate 				0x3e	        //æ¨ªæ‘†è§’é€Ÿåº¦	
+#define FT_AEINF_LateralAccele 			0x3f	        //æ¨ªå‘åŠ é€Ÿåº¦	
+#define FT_AEINF_LongAccele 	        0x40	        //çºµå‘åŠ é€Ÿåº¦	
+#define FT_AEINF_EngTorqueMode 			0x41	        //.å‘åŠ¨æœºæ‰­çŸ©æ¨¡å¼	
+#define FT_AEINF_DrvPercentTorque 		0x42	        //é©¾é©¶å‘˜è¯·æ±‚æ‰­çŸ©ç™¾åˆ†æ¯”	
+#define FT_AEINF_EngSpeed				0x43	        //å‘åŠ¨æœºè½¬é€Ÿ	
+#define FT_AEINF_SRCOfEngCtrl 			0x44	        //å‘åŠ¨æœºæ§åˆ¶æ¥æº	
+#define FT_AEINF_Accel_PedalPos1		0x45	        //æ²¹é—¨è¸æ¿	
+#define FT_AEINF_Vehicle_Weight 		0x46	        //æ•´è½¦é‡é‡	
+#define FT_AEINF_TurnLightSW			0x47	        //è½¬å‘ç¯å¼€å…³	
+#define FT_AEINF_HazardSw				0x48	        //å±é™©æŠ¥è­¦ç¯å¼€å…³	
+#define FT_AEINF_CurrentGear 			0x49	        //å½“å‰æ¡£ä½	
+#define FT_AEINF_ReverseSw				0x4a	        //å˜é€Ÿç®±å€’æ¡£å¼€å…³	
+#define FT_AEINF_WiperSw_ST				0x4b	        //é›¨åˆ®å¼€å…³çŠ¶æ€	
+#define FT_AEINF_LOWBeamST				0x4c	        //è¿‘å…‰ç¯è¾“å‡ºçŠ¶æ€	
+#define FT_AEINF_HighbeamST				0x4d	        //è¿œå…‰ç¯è¾“å‡ºçŠ¶æ€	
+#define FT_AEINF_SYS_CUR_ST				0x4e	        //ç³»ç»Ÿå½“å‰çŠ¶æ€	
+#define FT_AEINF_LDW_ENABLE_ST			0x4f	        //LDWSåŠŸèƒ½å¼€å¯çŠ¶æ€	
+#define FT_AEINF_LD_R_SIDE				0x50	        //è½¦è¾†å·²å‘å³åç¦»è½¦é“	
+#define FT_AEINF_LD_L_SIDE				0x51	        //è½¦è¾†å·²å‘å·¦åç¦»è½¦é“	
+#define FT_AEINF_MDIST_F				0x52	        //å‰æ–¹ä¸»è¦ç›®æ ‡è·ç¦»	
+#define FT_AEINF_MREL_SPEED_F			0x53	        //å‰æ–¹ä¸»è¦ç›®æ ‡ç›¸å¯¹é€Ÿåº¦	
+#define FT_AEINF_LDW_LAMP				0x54	        //LDWæ•…éšœç¯	
+#define FT_AEINF_FCW_LAMP				0x55	        //FCWæ•…éšœç¯	
+#define FT_AEINF_Trail_ABS_FO		    0x60	        //æŒ‚è½¦ABSå·¥ä½œçŠ¶æ€	
+#define FT_AEINF_Trail_ABS_CON_ST		0x61            //æŒ‚è½¦ABSè¿æ¥çŠ¶æ€
+#define FT_AEINF_Trail_CON_ST		    0x62           //æŒ‚è½¦è¿æ¥çŠ¶æ€
+#define FT_AEINF_Trail_FAN_SW		    0x63           //è¿œè¿‘å…‰å¼€å…³
+#define FT_AEINF_Trail_ReverseSw_ST		0x64           //å€’æ¡£å¼€å…³çŠ¶æ€
+#define FT_AEINF_Trail_AEBS_ENABLE_ST	0x65	        //AEBSä½¿èƒ½å¼€å…³çŠ¶æ€	
 
-/*ÓÃÓÚ³äµçĞÅÏ¢²É¼¯   */
-#define FT_DATA_BMS_SINGLE_CHE_PWD   	0x7e	    	//ÒÑ³äµçÄÜÁ¿(µ¥´Î)
-#define FT_DATA_VBUS_VCU_CRUISESPEED	0x7f	    	//Ñ²º½Ä¿±ê³µËÙ
-#define FT_DATA_REMAIN_CHARGE_TIME		0x80			//Ê£Óà³äµçÊ±¼ä
-#define FT_DATA_REMAIN_RUN_MILA			0x81			//Ê£Óà¿ÉĞĞÊ»Àï³Ì
-#define FT_DATA_ENERGY_PER_100KM	    0x82			//°Ù¹«ÀïµçºÄ
+/*ç”¨äºå……ç”µä¿¡æ¯é‡‡é›†   */
+#define FT_DATA_BMS_SINGLE_CHE_PWD   	0x7e	    	//å·²å……ç”µèƒ½é‡(å•æ¬¡)
+#define FT_DATA_VBUS_VCU_CRUISESPEED	0x7f	    	//å·¡èˆªç›®æ ‡è½¦é€Ÿ
+#define FT_DATA_REMAIN_CHARGE_TIME		0x80			//å‰©ä½™å……ç”µæ—¶é—´
+#define FT_DATA_REMAIN_RUN_MILA			0x81			//å‰©ä½™å¯è¡Œé©¶é‡Œç¨‹
+#define FT_DATA_ENERGY_PER_100KM	    0x82			//ç™¾å…¬é‡Œç”µè€—
 
-#define FT_DATA_HYDROGEN_SOC            0x83            /* ÇâÆøSOC */
-#define FT_DATA_FC_RUNNING_POWER        0x84            /* È¼ÁÏµç³Ø¹¦ÂÊ */
-#define FT_DATA_FC_SETTING_POWER        0x85            /* È¼ÁÏµç³ØÄ¿±ê¹¦ÂÊ */
-#define FT_DATA_FC_WORKST_CODE          0x86            /* È¼ÁÏµç³Ø¹¤×÷×´Ì¬Âë */
-#define FT_DATA_FC_FAULT_RANK           0x87            /* È¼ÁÏµç³Ø¹ÊÕÏµÈ¼¶ */
-#define FT_DATA_FC_NP_INS_RESISTANCE    0x88            /* ¶¯Á¦µç³Ø¸º¼«¶ÔGND¾øÔµµç×è, Negative Pole Insulation Resistance */
+#define FT_DATA_HYDROGEN_SOC            0x83            /* æ°¢æ°”SOC */
+#define FT_DATA_FC_RUNNING_POWER        0x84            /* ç‡ƒæ–™ç”µæ± åŠŸç‡ */
+#define FT_DATA_FC_SETTING_POWER        0x85            /* ç‡ƒæ–™ç”µæ± ç›®æ ‡åŠŸç‡ */
+#define FT_DATA_FC_WORKST_CODE          0x86            /* ç‡ƒæ–™ç”µæ± å·¥ä½œçŠ¶æ€ç  */
+#define FT_DATA_FC_FAULT_RANK           0x87            /* ç‡ƒæ–™ç”µæ± æ•…éšœç­‰çº§ */
+#define FT_DATA_FC_NP_INS_RESISTANCE    0x88            /* åŠ¨åŠ›ç”µæ± è´Ÿæå¯¹GNDç»ç¼˜ç”µé˜», Negative Pole Insulation Resistance */
 
-#define FT_DATA_PWR_BAT_HEALTH_STATE    0x89            /* ¶¯Á¦µç³Ø½¡¿µ×´Ì¬ SOH */
-#define FT_DATA_ENERGY_REGEN_RANK       0x8a            /* ÖÆ¶¯ÄÜÁ¿»ØÊÕµ²Î» Energy Regeneration Rank */
-#define FT_DATA_EBI_SWITCH_STATE        0x8b            /* EBI¿ª¹Ø×´Ì¬ EBI Switch */
-#define FT_DATA_ENERGY_REGEN_STATE      0x8c            /* ÄÜÁ¿»ØÊÕ±êÖ¾Î» Energy Regeneration State */
-#define FT_DATA_PB_MAX_AVAIL_ENERGY     0x8d            /* ¶¯Á¦µç³ØÏµÍ³×î´ó¿ÉÓÃÄÜÁ¿ Power Battery Max Available Energy */
-#define FT_DATA_VBUS_VCU_ST_CRUISE      0x8e            /* Ñ²º½×´Ì¬ */
-#define FT_DATA_VBUS_VCU_ST_CHARGERLINE 0x8f            /* ³äµçÏßÁ¬½Ó×´Ì¬ */
+#define FT_DATA_PWR_BAT_HEALTH_STATE    0x89            /* åŠ¨åŠ›ç”µæ± å¥åº·çŠ¶æ€ SOH */
+#define FT_DATA_ENERGY_REGEN_RANK       0x8a            /* åˆ¶åŠ¨èƒ½é‡å›æ”¶æŒ¡ä½ Energy Regeneration Rank */
+#define FT_DATA_EBI_SWITCH_STATE        0x8b            /* EBIå¼€å…³çŠ¶æ€ EBI Switch */
+#define FT_DATA_ENERGY_REGEN_STATE      0x8c            /* èƒ½é‡å›æ”¶æ ‡å¿—ä½ Energy Regeneration State */
+#define FT_DATA_PB_MAX_AVAIL_ENERGY     0x8d            /* åŠ¨åŠ›ç”µæ± ç³»ç»Ÿæœ€å¤§å¯ç”¨èƒ½é‡ Power Battery Max Available Energy */
+#define FT_DATA_VBUS_VCU_ST_CRUISE      0x8e            /* å·¡èˆªçŠ¶æ€ */
+#define FT_DATA_VBUS_VCU_ST_CHARGERLINE 0x8f            /* å……ç”µçº¿è¿æ¥çŠ¶æ€ */
 
 //FT_SPE_CARTYPE_IS_VALID
-//cartype[6]:Æ¤¿¨:P0038:GD0xx ft_inf->aebs_dwarn[]
+//cartype[6]:çš®å¡:P0038:GD0xx ft_inf->aebs_dwarn[]
 #define FT_EC_BR7_St_HBBIntervention       0X90
 #define FT_EC_TPMS1_F_SensorFL             0X91
 #define FT_EC_TPMS1_F_SensorFR             0X92
@@ -515,7 +515,7 @@
 #define FT_EC_BD1_F_SunroofLINError        0XA5
 #define FT_EC_BCM_F_FPASLINError           0XA6
 #define FT_EC_BCM_F_RPASLINError           0XA7
-//#define FT_EC_EAS_ACCM_CmpsrSts_car6              //[G1034] 0x381 Motorola LsB 40 2 <<FOTON_P203EV_CAN_Matrix_TBOX_20241010¡ª¡ªTBOXÔö¼ÓÌØ¶¨³¡¾°Êı¾İ²É¼¯£¨ĞÂÔö²¿·Ö£©.xlsx>>
+//#define FT_EC_EAS_ACCM_CmpsrSts_car6              //[G1034] 0x381 Motorola LsB 40 2 <<FOTON_P203EV_CAN_Matrix_TBOX_20241010â€”â€”TBOXå¢åŠ ç‰¹å®šåœºæ™¯æ•°æ®é‡‡é›†ï¼ˆæ–°å¢éƒ¨åˆ†ï¼‰.xlsx>>
 #define FT_EC_DCDC_351_FaultLevel          0XA8     //[G710E] 0x351 Motorola MSB 63 3 [0|2]  <<FOTON_CEV_ECAN_T-BOX_CAN_V2.9_20240105.xlsx>>
 #define FT_EC_VCU5_F_OverTemperature       0XA9
 //#define FT_EC_VCU5_F_OverTemperature     0XAA    //GC0DB
@@ -541,8 +541,8 @@
 #define FT_EC_DCDC_355_STA                 0xB9
 #define FT_EC_DCDC_356_STA                 0xBA
 #define FT_EC_VCU_213_VCU_FAULT_LEVEL_car6 0xBB
-#define FT_EC_BMS_230_HV_OFF_REQ_car6      0xDA     //0x230 Motorola MSB 61 1 [0|1] <<FOTON_M4-L_Matrix_J1939_Tbox_V1.7_»ì¶¯_202401011.xlsx>>
-//cartype[0]:Çá¿¨:P038:GD0xx ft_inf->aebs_dwarn[]
+#define FT_EC_BMS_230_HV_OFF_REQ_car6      0xDA     //0x230 Motorola MSB 61 1 [0|1] <<FOTON_M4-L_Matrix_J1939_Tbox_V1.7_æ··åŠ¨_202401011.xlsx>>
+//cartype[0]:è½»å¡:P038:GD0xx ft_inf->aebs_dwarn[]
 #define FT_EC_EPB1_WarningLamp             0XBC     //0x18FFB150
 #define FT_EC_ASREngCtrlActive             0XBD     //0x18F0010B
 #define FT_EC_ASRBrakeCtrlActive           0XBE     //0x18F0010B
@@ -576,56 +576,56 @@
 #define FT_EC_SecAlarm                     0XD7
 #define FT_EC_EHPS_WarningLamp             0xD8  
 #define FT_EC_HaltBrakeSwitch              0xD9  
-#define FT_EC_BMS_230_HV_OFF_REQ_car0      0xDA     //FOTON_M4-L_Matrix_J1939_Tbox_V1.7_»ì¶¯_202401011.xlsx
-#define FT_EC_VBUS_VCU4_St_BrakeSta         0xDB    //FOTON_M4L_T-BOX_CAN_V3.4£¨µç¶¯³µ£©_20241010.xlsx
-#define FT_EC_EHB_N_BrakePedalPosition      0xDC    //FOTON_M4L_T-BOX_CAN_V3.4£¨µç¶¯³µ£©_20241010.xlsx
-#define FT_EC_EPB_BraSwitch                 0xDD    //FOTON_M4L_T-BOX_CAN_V3.4£¨µç¶¯³µ£©_20241010.xlsx
-#define FT_EC_ParkBtSwitch                  0xDE    //FOTON_M4L_T-BOX_CAN_V3.4£¨µç¶¯³µ£©_20241010.xlsx
-#define FT_EC_ABS_ESP_VehicleSpeedVSOSig    0xDF    //0x331 Motorola LSB 43 13 (0.05625,0)[0,260] <<V1?K1?EVC3ÖÆ¶¯Ïà¹ØĞÅºÅ20241021.xlsx>>
-#define FT_EC_BUS_VCU11_St_BrakSwitchSts    0xE0    //0X127 Motorola LSB 12 2 (1,0)[0,3] <<V1?K1?EVC3ÖÆ¶¯Ïà¹ØĞÅºÅ20241021.xlsx>>
-#define FT_EC_BrakePedalStatus              0xE1    //0X279 Motorola LSB 37 2 (1,0)[0,3] <<V1?K1?EVC3ÖÆ¶¯Ïà¹ØĞÅºÅ20241021.xlsx>>
-#define FT_EC_ParkBrake                     0xE2    //0X431 Motorola LSB 0 1 (1,0)[0,1] <<V1?K1?EVC3ÖÆ¶¯Ïà¹ØĞÅºÅ20241021.xlsx>>
-#define FT_EC_EPBSwitchState                0xE3    //0X320 Motorola LSB 4 2 (1,0)[0,3] <<V1?K1?EVC3ÖÆ¶¯Ïà¹ØĞÅºÅ20241021.xlsx>>
-#define FT_EC_AEB_ACC_StatusDecelerationRequest 0xE4    //0X286 Motorola LSB 22 2 (1,0)[0,3] <<V1?K1?EVC3ÖÆ¶¯Ïà¹ØĞÅºÅ20241021.xlsx>>
-#define FT_EC_BR1_N_VehicleSpeed            0xE5    //0X130 Motorola LSB 40 15 (0.01,0)[0|372.66] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX¡ª¡ªÒÑ·¢ËÍÔö¼ÓWCM&ÌØ¶¨³¡¾°Êı¾İ²É¼¯.xlsx>>
-#define FT_EC_EMS5_St_Bpedal                0xE6    //0X125 Motorola LSB 24 1 (1,0)[0,1] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX¡ª¡ªÒÑ·¢ËÍÔö¼ÓWCM&ÌØ¶¨³¡¾°Êı¾İ²É¼¯.xlsx>>
-#define FT_EC_EHB1_BrkPelPosAct             0xE7    //0X131 Motorola LSB 40 10 (1,0)[0,3] <<FOTON_P203EV_CAN_Matrix_TBOX_20241010¡ª¡ªTBOXÔö¼ÓÌØ¶¨³¡¾°Êı¾İ²É¼¯£¨ĞÂÔö²¿·Ö£©.xlsx>>
-#define FT_EC_VBUS_VCU11_St_BrakSwitchSts   0xE8    //0X127 Motorola LSB 12 2 (1,0)[0,3] <<FOTON_P203EV_CAN_Matrix_TBOX_20241010¡ª¡ªTBOXÔö¼ÓÌØ¶¨³¡¾°Êı¾İ²É¼¯£¨ĞÂÔö²¿·Ö£©.xlsx>>
-#define FT_EC_EPB1_St_PBrakeSwInfo          0xE9    //0X436 Motorola LSB 17 2 (1,0)[0,3] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX¡ª¡ªÒÑ·¢ËÍÔö¼ÓWCM&ÌØ¶¨³¡¾°Êı¾İ²É¼¯.xlsx>>
-#define FT_EC_ICM1_N_Handbrake              0xEA    //0X470 Motorola LSB 58 1 (1,0)[0,1] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX¡ª¡ªÒÑ·¢ËÍÔö¼ÓWCM&ÌØ¶¨³¡¾°Êı¾İ²É¼¯.xlsx>>
-#define FT_EC_FRS1_N_AEBTgtDeceleration     0xEB    //0X320 Motorola LSB 30 10 (0.05,-16)[-16|16] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX¡ª¡ªÒÑ·¢ËÍÔö¼ÓWCM&ÌØ¶¨³¡¾°Êı¾İ²É¼¯.xlsx>>
-#define FT_EC_FRS3_N_ACCTgtAcceleration     0xEC    //0X320 Motorola LSB 16 8 (0.05,-7)[-7,5.75] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX¡ª¡ªÒÑ·¢ËÍÔö¼ÓWCM&ÌØ¶¨³¡¾°Êı¾İ²É¼¯.xlsx>>
+#define FT_EC_BMS_230_HV_OFF_REQ_car0      0xDA     //FOTON_M4-L_Matrix_J1939_Tbox_V1.7_æ··åŠ¨_202401011.xlsx
+#define FT_EC_VBUS_VCU4_St_BrakeSta         0xDB    //FOTON_M4L_T-BOX_CAN_V3.4ï¼ˆç”µåŠ¨è½¦ï¼‰_20241010.xlsx
+#define FT_EC_EHB_N_BrakePedalPosition      0xDC    //FOTON_M4L_T-BOX_CAN_V3.4ï¼ˆç”µåŠ¨è½¦ï¼‰_20241010.xlsx
+#define FT_EC_EPB_BraSwitch                 0xDD    //FOTON_M4L_T-BOX_CAN_V3.4ï¼ˆç”µåŠ¨è½¦ï¼‰_20241010.xlsx
+#define FT_EC_ParkBtSwitch                  0xDE    //FOTON_M4L_T-BOX_CAN_V3.4ï¼ˆç”µåŠ¨è½¦ï¼‰_20241010.xlsx
+#define FT_EC_ABS_ESP_VehicleSpeedVSOSig    0xDF    //0x331 Motorola LSB 43 13 (0.05625,0)[0,260] <<V1?K1?EVC3åˆ¶åŠ¨ç›¸å…³ä¿¡å·20241021.xlsx>>
+#define FT_EC_BUS_VCU11_St_BrakSwitchSts    0xE0    //0X127 Motorola LSB 12 2 (1,0)[0,3] <<V1?K1?EVC3åˆ¶åŠ¨ç›¸å…³ä¿¡å·20241021.xlsx>>
+#define FT_EC_BrakePedalStatus              0xE1    //0X279 Motorola LSB 37 2 (1,0)[0,3] <<V1?K1?EVC3åˆ¶åŠ¨ç›¸å…³ä¿¡å·20241021.xlsx>>
+#define FT_EC_ParkBrake                     0xE2    //0X431 Motorola LSB 0 1 (1,0)[0,1] <<V1?K1?EVC3åˆ¶åŠ¨ç›¸å…³ä¿¡å·20241021.xlsx>>
+#define FT_EC_EPBSwitchState                0xE3    //0X320 Motorola LSB 4 2 (1,0)[0,3] <<V1?K1?EVC3åˆ¶åŠ¨ç›¸å…³ä¿¡å·20241021.xlsx>>
+#define FT_EC_AEB_ACC_StatusDecelerationRequest 0xE4    //0X286 Motorola LSB 22 2 (1,0)[0,3] <<V1?K1?EVC3åˆ¶åŠ¨ç›¸å…³ä¿¡å·20241021.xlsx>>
+#define FT_EC_BR1_N_VehicleSpeed            0xE5    //0X130 Motorola LSB 40 15 (0.01,0)[0|372.66] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOXâ€”â€”å·²å‘é€å¢åŠ WCM&ç‰¹å®šåœºæ™¯æ•°æ®é‡‡é›†.xlsx>>
+#define FT_EC_EMS5_St_Bpedal                0xE6    //0X125 Motorola LSB 24 1 (1,0)[0,1] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOXâ€”â€”å·²å‘é€å¢åŠ WCM&ç‰¹å®šåœºæ™¯æ•°æ®é‡‡é›†.xlsx>>
+#define FT_EC_EHB1_BrkPelPosAct             0xE7    //0X131 Motorola LSB 40 10 (1,0)[0,3] <<FOTON_P203EV_CAN_Matrix_TBOX_20241010â€”â€”TBOXå¢åŠ ç‰¹å®šåœºæ™¯æ•°æ®é‡‡é›†ï¼ˆæ–°å¢éƒ¨åˆ†ï¼‰.xlsx>>
+#define FT_EC_VBUS_VCU11_St_BrakSwitchSts   0xE8    //0X127 Motorola LSB 12 2 (1,0)[0,3] <<FOTON_P203EV_CAN_Matrix_TBOX_20241010â€”â€”TBOXå¢åŠ ç‰¹å®šåœºæ™¯æ•°æ®é‡‡é›†ï¼ˆæ–°å¢éƒ¨åˆ†ï¼‰.xlsx>>
+#define FT_EC_EPB1_St_PBrakeSwInfo          0xE9    //0X436 Motorola LSB 17 2 (1,0)[0,3] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOXâ€”â€”å·²å‘é€å¢åŠ WCM&ç‰¹å®šåœºæ™¯æ•°æ®é‡‡é›†.xlsx>>
+#define FT_EC_ICM1_N_Handbrake              0xEA    //0X470 Motorola LSB 58 1 (1,0)[0,1] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOXâ€”â€”å·²å‘é€å¢åŠ WCM&ç‰¹å®šåœºæ™¯æ•°æ®é‡‡é›†.xlsx>>
+#define FT_EC_FRS1_N_AEBTgtDeceleration     0xEB    //0X320 Motorola LSB 30 10 (0.05,-16)[-16|16] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOXâ€”â€”å·²å‘é€å¢åŠ WCM&ç‰¹å®šåœºæ™¯æ•°æ®é‡‡é›†.xlsx>>
+#define FT_EC_FRS3_N_ACCTgtAcceleration     0xEC    //0X320 Motorola LSB 16 8 (0.05,-7)[-7,5.75] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOXâ€”â€”å·²å‘é€å¢åŠ WCM&ç‰¹å®šåœºæ™¯æ•°æ®é‡‡é›†.xlsx>>
 #define FT_AEINF_MAX                        (FT_EC_FRS3_N_ACCTgtAcceleration + 1) //FT_DATA_PB_MAX_AVAIL_ENERGY
 
-//Ô¶¿Ø±ä»¯ÉÏ±¨
-#define FT_CTRL_CHAREPORT_BATTHEART_ACTIST 0x01   //Ô¤Ô¼¼ÓÈÈ¹¦ÄÜÆô¶¯×´Ì¬
-#define FT_CTRL_CHAREPORT_BATTHEART_ST     0x02   //¶¯Á¦µç³Ø¼ÓÈÈ×´Ì¬
-#define FT_CTRL_CHAREPORT_CANACTIVE_STOPST 0x03   //ÇëÇóCAN¼¤»î±¨ÎÄÍ£Ö¹ĞÅºÅ
-#define FT_CTRL_VCU_DEFROST_STA            0x04   //³ıËª×´Ì¬
-#define FT_CTRL_VCU_OPERATE_STA            0x05   //Àä»úÆô¶¯×´Ì¬
-#define FT_CTRL_VCU_COOLANDHEAT_STA        0x06   //ÖÆÀä¼ÓÎÂÔËĞĞ×´Ì¬
-#define FT_CTRL_VCU_STANDBY_STA            0x07   //±¸µç×´Ì¬
-#define FT_CTRL_VCU_FLT_STA                0x08   //¹ÊÕÏ×´Ì¬
-#define FT_CTRL_PEPS_POWERMODE             0x09   //µçÔ´µµÎ»ĞÅºÅ
-#define FT_CTRL_VCU_REMOTE_HV              0x0a   //Ô¶³Ì¸ßÑ¹×´Ì¬
-#define FT_CTRL_VBUS_CHARGE_KEEPWARM_STA   0x0b   //³äµç±£ÎÂ¹¦ÄÜ¿ª¹Ø×´Ì¬ tsp·¢Æğ£¬vbus·´À¡
-#define FT_CTRL_IC_TIMEHEAT_SW             0x0c   //¶¨Ê±¼ÓÈÈ¹¦ÄÜÉèÖÃ¿ª¹Ø IC·¢Æğ
-#define FT_CTRL_DoorSt_FL                  0x0d   //×óÇ°ÃÅ×´Ì¬
-#define FT_CTRL_DoorSt_FR                  0x0e   //ÓÒÇ°ÃÅ×´Ì¬
-#define FT_CTRL_MechKey_St                 0x0f   //»úĞµ¿ª±ÕËøĞÅºÅ×´Ì¬
-#define FT_CTRL_PostionLight_St            0x10   //Ğ¡µÆ×´Ì¬
-#define FT_CTRL_VBUS_CHARGING_KEEPWARM_STA 0x11   //¶¯Á¦µç³Ø³äµç±£ÎÂ×´Ì¬
+//è¿œæ§å˜åŒ–ä¸ŠæŠ¥
+#define FT_CTRL_CHAREPORT_BATTHEART_ACTIST 0x01   //é¢„çº¦åŠ çƒ­åŠŸèƒ½å¯åŠ¨çŠ¶æ€
+#define FT_CTRL_CHAREPORT_BATTHEART_ST     0x02   //åŠ¨åŠ›ç”µæ± åŠ çƒ­çŠ¶æ€
+#define FT_CTRL_CHAREPORT_CANACTIVE_STOPST 0x03   //è¯·æ±‚CANæ¿€æ´»æŠ¥æ–‡åœæ­¢ä¿¡å·
+#define FT_CTRL_VCU_DEFROST_STA            0x04   //é™¤éœœçŠ¶æ€
+#define FT_CTRL_VCU_OPERATE_STA            0x05   //å†·æœºå¯åŠ¨çŠ¶æ€
+#define FT_CTRL_VCU_COOLANDHEAT_STA        0x06   //åˆ¶å†·åŠ æ¸©è¿è¡ŒçŠ¶æ€
+#define FT_CTRL_VCU_STANDBY_STA            0x07   //å¤‡ç”µçŠ¶æ€
+#define FT_CTRL_VCU_FLT_STA                0x08   //æ•…éšœçŠ¶æ€
+#define FT_CTRL_PEPS_POWERMODE             0x09   //ç”µæºæ¡£ä½ä¿¡å·
+#define FT_CTRL_VCU_REMOTE_HV              0x0a   //è¿œç¨‹é«˜å‹çŠ¶æ€
+#define FT_CTRL_VBUS_CHARGE_KEEPWARM_STA   0x0b   //å……ç”µä¿æ¸©åŠŸèƒ½å¼€å…³çŠ¶æ€ tspå‘èµ·ï¼Œvbusåé¦ˆ
+#define FT_CTRL_IC_TIMEHEAT_SW             0x0c   //å®šæ—¶åŠ çƒ­åŠŸèƒ½è®¾ç½®å¼€å…³ ICå‘èµ·
+#define FT_CTRL_DoorSt_FL                  0x0d   //å·¦å‰é—¨çŠ¶æ€
+#define FT_CTRL_DoorSt_FR                  0x0e   //å³å‰é—¨çŠ¶æ€
+#define FT_CTRL_MechKey_St                 0x0f   //æœºæ¢°å¼€é—­é”ä¿¡å·çŠ¶æ€
+#define FT_CTRL_PostionLight_St            0x10   //å°ç¯çŠ¶æ€
+#define FT_CTRL_VBUS_CHARGING_KEEPWARM_STA 0x11   //åŠ¨åŠ›ç”µæ± å……ç”µä¿æ¸©çŠ¶æ€
 #define FT_CTRL_MAX         (FT_CTRL_VBUS_CHARGING_KEEPWARM_STA + 1)
 
-//Ô¶¿Ø´òÀä
-#define FT_CTRL_PEPS_HAND_RESP_RESULT      0x01   //ÎÕÊÖ×´Ì¬·´À¡
-#define FT_CTRL_VCU_DOOR_STA               0x03   //ÃÅÅö¿ª¹Ø
-#define FT_CTRL_VCU_PARKINGBRAKE_SWITCH    0x04   //ÊÖÉ²¿ª¹Ø
-#define FT_CTRL_VCU_VBUS_ST_GEARS          0x05   //µµÎ»×´Ì¬
-#define FT_CTRL_VCU_ACCELPEDAL_POS         0x06   //ÓÍÃÅ¿ª¶È
-#define FT_CTRL_VCU_SEC_ALARM              0x07   //Éè·À±¨¾¯×´Ì¬
-#define FT_CTRL_VCU_TEMP_VAL               0x08   //Éè¶¨ÎÂ¶ÈÖµ
-#define FT_CTRL_VCU_TEMP_INVAL             0x09   //¿âÄÚÎÂ¶È(THF)Öµ
+//è¿œæ§æ‰“å†·
+#define FT_CTRL_PEPS_HAND_RESP_RESULT      0x01   //æ¡æ‰‹çŠ¶æ€åé¦ˆ
+#define FT_CTRL_VCU_DOOR_STA               0x03   //é—¨ç¢°å¼€å…³
+#define FT_CTRL_VCU_PARKINGBRAKE_SWITCH    0x04   //æ‰‹åˆ¹å¼€å…³
+#define FT_CTRL_VCU_VBUS_ST_GEARS          0x05   //æ¡£ä½çŠ¶æ€
+#define FT_CTRL_VCU_ACCELPEDAL_POS         0x06   //æ²¹é—¨å¼€åº¦
+#define FT_CTRL_VCU_SEC_ALARM              0x07   //è®¾é˜²æŠ¥è­¦çŠ¶æ€
+#define FT_CTRL_VCU_TEMP_VAL               0x08   //è®¾å®šæ¸©åº¦å€¼
+#define FT_CTRL_VCU_TEMP_INVAL             0x09   //åº“å†…æ¸©åº¦(THF)å€¼
 
 #define FT_CTRL_COLD_MAX         (FT_CTRL_VCU_TEMP_INVAL + 1)
 
@@ -657,11 +657,11 @@
 #define FT_CAN_WHITELIST_NUM 370
 
 
-#define FT_DATA_CHAREPORT   0x01 //Ô¶¿Ø±ä»¯ÉÏ±¨ĞÅºÅ
-#define FT_DATA_COLDEPORT   0x02 //´òÀäĞÅºÅ
+#define FT_DATA_CHAREPORT   0x01 //è¿œæ§å˜åŒ–ä¸ŠæŠ¥ä¿¡å·
+#define FT_DATA_COLDEPORT   0x02 //æ‰“å†·ä¿¡å·
 
 
-#define FT_CANDATA_REPORT_MSGID  0x8103  //CANÊı¾İ²É¼¯ÉÏ±¨ --ÉÏĞĞ
+#define FT_CANDATA_REPORT_MSGID  0x8103  //CANæ•°æ®é‡‡é›†ä¸ŠæŠ¥ --ä¸Šè¡Œ
 
 typedef enum
 {
@@ -686,6 +686,8 @@ typedef struct
 {
     int voltage;
     int current;
+    int cellcnt_id;
+    int tempcnt_id;
     int cell[FT_MAX_PACK_CELL];
     int temp[FT_MAX_PACK_TEMP];
     uint32_t   cell_cnt;
@@ -749,7 +751,7 @@ typedef struct _ft_info_t
     ft_fuelcell_t fuelcell;
     ft_engin_t engin;
     ft_batt_t  batt;
-    int warn[4][FT_MAX_WARN_INFO];
+    int warn[5][FT_MAX_WARN_INFO];
     int extr[FT_MAX_EXTR_INFO];
     int warntrig;
     int warntest;
@@ -757,37 +759,37 @@ typedef struct _ft_info_t
     int bigdata_warn[4][FT_BIGDATA_MAX_WARN_INFO];
     int aebs_dwarn[FT_MAX_AEBS_DWARN_INFO];
     int warn_custom[3 * 4][FT_CUSTOM_MAX_WARN_INFO];   /* custom warnings of rechargeable system OR electric motor OR power engine OR other subsystems */
-    int trigger_info[FT_MAX_CHAREPORT_INFO]; //Ô¶¿Ø±ä»¯ÉÏ±¨
-    int cold_info[FT_MAX_COLD_INFO];         //´òÀä
+    int trigger_info[FT_MAX_CHAREPORT_INFO]; //è¿œæ§å˜åŒ–ä¸ŠæŠ¥
+    int cold_info[FT_MAX_COLD_INFO];         //æ‰“å†·
    struct _ft_info_t *next;
 } ft_info_t;
 
 
 typedef struct 
 {
-	uint8_t  block_id;          //¿éµÄID
-	uint16_t bitmap_sig_bit;    //Î»Í¼ĞÅºÅÎ»
-	uint8_t  bitmap_info;       //Î»Í¼ĞÅÏ¢
-	uint16_t candata_info_len;  //CANDATAĞÅÏ¢³¤¶È
-    uint8_t  battheat_actist;   //Ô¤Ô¼¼ÓÈÈ¹¦ÄÜÆô¶¯×´Ì¬
-    uint8_t  battheat_st;       //¶¯Á¦µç³Ø¼ÓÈÈ×´Ì¬
-    uint8_t  canactive_stopst;  //ÇëÇóCAN¼¤»î±¨ÎÄÍ£Ö¹ĞÅºÅ
-}__attribute__ ((packed))candata_block_info_t; //Ò»¸öÊı¾İ¿éµÄĞÅÏ¢
+	uint8_t  block_id;          //å—çš„ID
+	uint16_t bitmap_sig_bit;    //ä½å›¾ä¿¡å·ä½
+	uint8_t  bitmap_info;       //ä½å›¾ä¿¡æ¯
+	uint16_t candata_info_len;  //CANDATAä¿¡æ¯é•¿åº¦
+    uint8_t  battheat_actist;   //é¢„çº¦åŠ çƒ­åŠŸèƒ½å¯åŠ¨çŠ¶æ€
+    uint8_t  battheat_st;       //åŠ¨åŠ›ç”µæ± åŠ çƒ­çŠ¶æ€
+    uint8_t  canactive_stopst;  //è¯·æ±‚CANæ¿€æ´»æŠ¥æ–‡åœæ­¢ä¿¡å·
+}__attribute__ ((packed))candata_block_info_t; //ä¸€ä¸ªæ•°æ®å—çš„ä¿¡æ¯
 
 typedef struct 
 {
-	uint8_t data_group_snum;    //Êı¾İ×éµÄĞòºÅ
-	uint8_t data_block_num;     //Êı¾İ¿éµÄÊıÁ¿
-	candata_block_info_t data_block_info; //Êı¾İ¿éµÄĞÅÏ¢
-}__attribute__ ((packed))candata_group_info_t; //Ò»¸öÊı¾İ×éµÄĞÅÏ¢
+	uint8_t data_group_snum;    //æ•°æ®ç»„çš„åºå·
+	uint8_t data_block_num;     //æ•°æ®å—çš„æ•°é‡
+	candata_block_info_t data_block_info; //æ•°æ®å—çš„ä¿¡æ¯
+}__attribute__ ((packed))candata_group_info_t; //ä¸€ä¸ªæ•°æ®ç»„çš„ä¿¡æ¯
 
 typedef struct 
 {
-	uint16_t pkg_total_snum; //°ü×ÜĞòºÅ
-	uint16_t pkg_num;        //°üĞòºÅ
-	uint8_t data_group_total_num; //Êı¾İ×éµÄ×ÜÊıÁ¿
-	candata_group_info_t data_group_info; //Êı¾İ×éµÄĞÅÏ¢
-}__attribute__ ((packed))candata_change_report_t; //Ò»¸öCANDATA²É¼¯±¨¸æµÄĞÅÏ¢
+	uint16_t pkg_total_snum; //åŒ…æ€»åºå·
+	uint16_t pkg_num;        //åŒ…åºå·
+	uint8_t data_group_total_num; //æ•°æ®ç»„çš„æ€»æ•°é‡
+	candata_group_info_t data_group_info; //æ•°æ®ç»„çš„ä¿¡æ¯
+}__attribute__ ((packed))candata_change_report_t; //ä¸€ä¸ªCANDATAé‡‡é›†æŠ¥å‘Šçš„ä¿¡æ¯
 
 
 //int adfsdf = 3;

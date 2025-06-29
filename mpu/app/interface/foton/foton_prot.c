@@ -4738,7 +4738,7 @@ static int ft_do_login(ft_stat_t *state)
     }
 	#endif
 	
-    if (state->online || state->allowlogout)
+    if (state->online)
     {
         return 0;
     }
@@ -4795,6 +4795,7 @@ static int ft_do_suspend(ft_stat_t *state)
         #endif
         {
         log_e(LOG_FOTON, "communication is suspended");
+        usleep(1000);
         ft_reset(state);
         return -1;
         }
@@ -9795,3 +9796,28 @@ static int shcmd_showtime(unsigned argc, const char **argv)
 }
 DECLARE_SHCMD(showtime, "ft show time", "Usage: showtime \n");
 
+static int shcmd_gbsuspend(unsigned argc, const char **argv)
+{
+    if (0 == argc)
+    {
+        shellprintf(" Usage: gbsuspend <0/1>\r\n");
+        return SHELL_INVALID_PARAMETER;
+    }else if(1 == argc){
+        TCOM_MSG_HEADER msg;
+        msg.sender   = MPU_MID_FOTON;
+        msg.receiver = MPU_MID_FOTON;
+        msg.msglen   = 0;
+
+        if (argv[0][0] == '0'){
+            msg.msgid    = FT_MSG_SUSPEND;
+            shellprintf("ftdata report suspend\r\n");
+        }else{
+            msg.msgid    = FT_MSG_RESUME;
+            shellprintf("ftdata report resume\r\n");
+        }
+        tcom_send_msg(&msg, NULL);
+    }
+    shellprintf("cmd execute completed\r\n");
+    return 0;
+}
+DECLARE_SHCMD(gbsuspend, "ftdata report suspend", "Usage: gbsuspend <0/1> \n");
