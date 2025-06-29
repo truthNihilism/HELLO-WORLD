@@ -94,6 +94,7 @@ extern  dbcflg_t dbcflg_ ## _name ## tbl[];
         double    spec_val;\
         double    ltsp_val;\
         double    init_val;\
+        double    bus_val;\
         char      invalid;\
         char      change;\
         dbcmsg_t *message;\
