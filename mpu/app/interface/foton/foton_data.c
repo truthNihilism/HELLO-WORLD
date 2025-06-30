@@ -3512,7 +3512,7 @@ static int ft_data_parse_surfix(ft_info_t *ftinf, int sigid, const char *sfx)
 
     if (2 != sscanf(sfx, "G%1x%3x", &gbtype, &gbindex))
     {
-        if (2 == sscanf(sfx, "C%1x%3x", &gbtype, &gbindex))
+        if (2 == sscanf(sfx, "H%1x%3x", &gbtype, &gbindex))
         {
             return ft_data_parse_internal(ftinf, sigid, sfx);
         }
@@ -4979,7 +4979,7 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
                     if(onvalue)
                     {
                         foton_dynainfo_switchON();
-                        foton_dynainfo_chk(ft_inf);
+                        // foton_dynainfo_chk(ft_inf);
                     }
                     else
                     {

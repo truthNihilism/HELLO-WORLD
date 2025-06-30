@@ -17,6 +17,19 @@
 #include "sock_api.h"
 #include "protocol_038.h"
 
+uint8_t ftdbg_loglv = LOGLV_DEBUG;
+
+void set_ftdbg_loglv(uint8_t loglv)
+{
+    ftdbg_loglv = loglv;
+}
+
+uint8_t get_ftdbg_loglv(void)
+{
+    return ftdbg_loglv;
+}
+
+
 int protocol_wait_msg(uint16_t mid, int pipe, TCOM_MSG_HEADER *msg, void *msgdata, int timeout)
 {
     fd_set set;
