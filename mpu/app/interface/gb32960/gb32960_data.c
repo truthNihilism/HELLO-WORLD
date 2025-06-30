@@ -212,7 +212,8 @@ static list_t     gb_realtm_lst;
 static list_t     gb_delay_lst;
 static list_t     gb_trans_lst;
 static list_t    *gb_errlst_head;
-static int        gb_warnflag;
+//static int        gb_warnflag;
+DECLARE_DBCFLAG(gb_warnflag);
 static int        gb_pendflag;
 static pthread_mutex_t gb_errmtx;
 static pthread_mutex_t gb_datmtx;
@@ -2130,9 +2131,7 @@ static int dbccb_gb_data_dbc_cb(int event, long arg1, long arg2)
                 {
                     if (gb_inf->warn[2][i] != 0)
                     {
-                        #ifdef FUNC_CAR_38_DBC
-                        dbc_set_signal_flag(gb_inf->warn[2][i], gb_warnflag);
-                        #endif
+                        dbc_setflag(gb_inf->warn[2][i], DBC_FLAG(gb_warnflag));
                     }
                 }
 
@@ -2180,17 +2179,20 @@ static int dbccb_gb_data_dbc_cb(int event, long arg1, long arg2)
             break;
 
         case DBC_EVENT_UPDATE:
-            if (gb_inf &&
-                dbc_test_signal_flag((int)arg1, gb_warnflag, 0) &&
-                (dbc_get_signal_lastval((int)arg1) == 0 || dbc_get_signal_lastval((int)arg1) == 0xfffffffe) &&
-                dbc_get_signal_value((int)arg1) != 0 &&
-                dbc_get_signal_value((int)arg1) != 0xfffffffe)
+        {
+            const dbcsig_t *sig;
+            if (gb_inf && dbc_tstflag((int)arg1, DBC_FLAG(gb_warnflag), 0))
             {
-                log_e(LOG_GB32960, "warnning triggered");
+                sig = dbc_getsig((int)arg1);
+                if ((sig->last_val == 0) && (sig->curr_val != 0))
+            {
+                    ERROR(" GB warnning triggered (%lf)(%lf)",sig->last_val,sig->curr_val);
                 gb_inf->warntrig = 1;
+                }
             }
 
             break;
+        }
         default:
             break;
     }
@@ -2676,7 +2678,7 @@ int gb_data_init(INIT_PHASE phase)
                     }
                 }
 
-                gb_warnflag = dbc_request_flag();
+                //gb_warnflag = dbc_request_flag();
                 // ret |= dbc_register_callback(gb_data_dbc_cb);
                 // ret |= can_register_callback(gb_data_can_cb);
                 ret |= shell_cmd_register_ex("gbdump", "dumpgb", gb_shell_dumpgb,
