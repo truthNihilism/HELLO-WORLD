@@ -38,9 +38,8 @@
 #include "timer.h"
 #include "foton_extend.h"
 #include "poweron_ecu_diag.h"
-#ifdef FUNC_CAR_38
-#include "../fota/fota_prot.h"
-#endif
+#include "fota_prot.h"
+#include "fota.h"
 #include "foton_lockcar.h"
 //mpu/app/base/dev/upg/fwupg.h
 #if FOTON_FIRMWARE_AMT
@@ -295,9 +294,8 @@ extern int foton_remotediag_init(int phase);
 extern int ft_emergency_unlock_init(int phase);
 
 void foton_check_pki_cert_backups(ft_stat_t *state);
-#ifdef FUNC_CAR_38
 extern fota_ftp_param_t fota_upg_xml;
-#endif
+
 extern unsigned char ecu_upgrade_finish_report_ecu_info_flag;
 
 /****************************************************************
@@ -3536,7 +3534,7 @@ static void ft_xml_cb(int evt, int par)
     tcom_send_msg(&msg, &ftpmsg);
 }
 
-#ifdef FUNC_CAR_38
+
 int ft_ftp_request(fota_ftp_param_t* ftpparam)
 {
     int ret = 0;
@@ -3583,15 +3581,14 @@ int ft_ftp_request(fota_ftp_param_t* ftpparam)
             if(strstr(ftpparam->ftp_host,"ftp.intestcar.com")){
                 cmode = FTPLIB_PASSIVE; //intest:FTPLIB_PASSIVE
             }
-            #ifdef FUNC_CAR_38
             i = ftp_request(FTP_REQ_GET, cmode, ftp_url, ftpparam->ftp_fpath, ft_xml_cb);
-            #endif   
+            //i = ftp_request(FTP_REQ_GET, ftp_url, ftpparam->ftp_fpath, ft_xml_cb);
             log_o(LOG_FOTON,"ftp get xml len=%d,res=%d,cmode=%d",len,i,cmode); 
         }
     }
     return(ret);
 }
-#endif
+
 
 static int ft_handle_control(ft_stat_t *state, uint8_t *data, int len)
 {
@@ -5786,10 +5783,8 @@ static int ft_do_receive(ft_stat_t *state)
                     uint16_t cust_msgid = (*(data + 11) << 8) + *(data + 12);
                     log_i(LOG_FOTON, "receive custom command:0x%04X", cust_msgid);
                     if (cust_msgid == FOTA_CUST_MSGID_TASK_NTFY)
-                    {
-                        #ifdef FUNC_CAR_38
+                    {                      
                         fota_tsp_recv_proc(state, data, dlen, ack);
-                        #endif
                     }
                     else if((0x01 == data[11])&&(0x01 == data[12]))
                     {
@@ -5870,9 +5865,7 @@ static int ft_do_receive(ft_stat_t *state)
                     if (cust_msgid == FOTA_CUST_MSGID_VEHI_INFO ||
                         cust_msgid == FOTA_CUST_MSGID_UPGST_RPT)
                     {
-                        #ifdef FUNC_CAR_38
                         fota_tsp_recv_proc(state, data, dlen, ack);
-                        #endif
                     }
                     else if( cust_msgid == TERMINAL_CALC_ENRCY_CREATE )//remote control
                     {
@@ -7785,7 +7778,6 @@ static void *ft_main(void)
                         break;
                     case FTP_ERROR:
                         log_e(LOG_FOTON, "get xml message: ERROR %d%%", msgdata.ftp_par);
-                        #ifdef FUNC_CAR_38
                         switch(msgdata.ftp_par)
                         {
                             case FTP_ERR_INVURL:
@@ -7795,14 +7787,11 @@ static void *ft_main(void)
                                 fota_upgxmlst_pack_gen_put(OTA_ST_FTP_DOWN_ERR,0);
                                 break;
                         }
-                        #endif
                         break;
                     case FTP_FINISH:
                         {
                             log_o(LOG_FOTON, "get xml message: FINISH %d%%", msgdata.ftp_par);
-                            #ifdef FUNC_CAR_38
                             fota_ftpxml_check_result();
-                            #endif
                         }
                         break;
                     default:
@@ -7835,9 +7824,7 @@ static void *ft_main(void)
               #endif
               ft_do_suspend(&state) ||
               ft_do_report(&state) ||
-              #ifdef FUNC_CAR_38
               fota_upgrade_report(&state) ||
-              #endif
               #ifdef FOTON_BIGDATA
               ft_do_bigdata_report(&state) ||
               #endif

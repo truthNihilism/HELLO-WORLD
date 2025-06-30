@@ -23,14 +23,19 @@ enum
 };
 
 enum ftp_direction_t {
+    FTP_REQ_PULL,//从FTP服务器下载
     FTP_REQ_PUSH,
-    FTP_REQ_PULL,
 };
 
-#define FTP_REQ_GET FTP_REQ_PULL
-#define FTP_REQ_PUT FTP_REQ_PUSH
+enum
+{
+    FTP_REQ_GET = 0,//从FTP服务器下载
+    FTP_REQ_PUT,
+};
 
-extern int ftp_request(enum ftp_direction_t dir, const char *url, const char *fpath, void (*callback)(int, int));
+
+// extern int ftp_request(enum ftp_direction_t dir, const char *url, const char *fpath, void (*callback)(int, int));
+extern int ftp_request(int req, int cmode, const char *url, const char *fpath, void (*callback)(int, int));
 //extern void ftp_init();
 extern const char *ftp_errstr(int err);
 

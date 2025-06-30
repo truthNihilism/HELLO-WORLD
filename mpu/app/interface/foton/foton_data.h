@@ -107,7 +107,11 @@
 #define FT_VINF_BMS_TOTAL_CHG_PWR           0x59    //电池累积充电电量
 #define FT_VINF_BMS_TOTAL_DISCHG_PWR        0x5A    //电池累积放电电量
 #define FT_VINF_VCU_INSTANT_CONSUMED_POWER  0x5B    //瞬时电耗
-#define FT_VINF_MAX      FT_VINF_VCU_INSTANT_CONSUMED_POWER + 1   //FT_VING_ODO_ICM + 1
+/* OTA 升级前置条件信号 */
+#define FT_VINF_OTA_VehicleSpeed            0x5C //车速
+#define FT_VINF_OTA_HVConnect               0x5D //高压连接状态
+#define FT_VINF_OTA_ParkingBrakeSwitch      0x5E //手刹状态
+#define FT_VINF_MAX      FT_VINF_OTA_ParkingBrakeSwitch + 1   //FT_VING_ODO_ICM + 1
 
 /* motor information index */
 #define FT_MINF_STATE       0x00

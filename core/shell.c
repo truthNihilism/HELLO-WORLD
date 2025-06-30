@@ -77,6 +77,19 @@ EX_DECLARE_SHCMD(gbtestwarn);
 EX_DECLARE_SHCMD(dumpgb);
 EX_DECLARE_SHCMD(gbsetintv);
 EX_DECLARE_SHCMD(showtime);
+EX_DECLARE_SHCMD(ftpxmltest);
+EX_DECLARE_SHCMD(fotaupg);
+EX_DECLARE_SHCMD(fotagetinfo);
+EX_DECLARE_SHCMD(fotapost);
+EX_DECLARE_SHCMD(fotacansend);
+EX_DECLARE_SHCMD(fotasettimer);
+EX_DECLARE_SHCMD(fotawakecar);
+EX_DECLARE_SHCMD(fotasetsleep);
+EX_DECLARE_SHCMD(fotasetmode);
+EX_DECLARE_SHCMD(fotasettmout);
+EX_DECLARE_SHCMD(fotagetsigst);
+EX_DECLARE_SHCMD(fotagetiface);
+
 EX_DECLARE_SHCMD(gbsuspend);
 EX_DECLARE_SHCMD(ftlogset);
 
@@ -105,6 +118,19 @@ static int init_shcmd(void)
     
     /* test */
     sh_regcmd((shcmd_t *)SHCMD_NODE(ftptest),1);
+	sh_regcmd((shcmd_t *)SHCMD_NODE(ftpxmltest),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(fotaupg),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(fotagetinfo),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(fotapost),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(fotacansend),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(fotasettimer),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(fotawakecar),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(fotasetsleep),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(fotasetmode),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(fotasettmout),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(fotagetsigst),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(fotagetiface),1);
+    
 #ifdef FOTON_POWERON_DIAG    
     sh_regcmd((shcmd_t *)SHCMD_NODE(rmtdiag),1);
 #endif

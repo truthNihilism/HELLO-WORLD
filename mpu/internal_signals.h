@@ -15,6 +15,7 @@ typedef struct
 extern int ft_data_parse_internal(ft_info_t *ftinf, int sigid, const char *sfx);
 extern int internal_sig_get_on(void);
 extern int internal_sig_get_acc(void);
+double internal_sig_get_workvolt(void);
 extern int internal_sig_get_cl_rst(void);
 #endif
 

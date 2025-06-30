@@ -143,4 +143,7 @@ void L5_check_version(void);
 #define UPG_FW_FPATH   "/usrdata/"COM_FW_UPDATE
 #endif
 
+#define COM_LOG_DIR                COM_SDCARD_DIR"/log/"
+#define COM_LOG_GZ_DIR             COM_SDCARD_DIR"/logupload"
+
 #endif

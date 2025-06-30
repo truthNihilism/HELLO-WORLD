@@ -88,6 +88,7 @@ include_directories(
   mpu/mid/dev_rw
   mpu/app/interface/pki
   mpu/app/interface/g5
+  mpu/app/interface/ftp
 )
 
 link_directories(
@@ -113,6 +114,7 @@ AUX_SOURCE_DIRECTORY(mpu/mid/timer                    DIR_SRCS14)
 AUX_SOURCE_DIRECTORY(mpu/mid/file                     DIR_SRCS15)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/pki            DIR_SRCS16)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/g5             DIR_SRCS17)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/ftp     	      DIR_SRCS18)
 
 SET(SRC
 ${DIR_SRCS0}
@@ -133,6 +135,8 @@ ${DIR_SRCS14}
 ${DIR_SRCS15}
 ${DIR_SRCS16}
 ${DIR_SRCS17}
+${DIR_SRCS18}
+${DIR_SRCS19}
 )
 
 ADD_EXECUTABLE(${PROJECT_NAME}  ${SRC})
@@ -141,7 +145,7 @@ target_compile_options(${PROJECT_NAME} PUBLIC
     -DFOTON_L5_MERGE
     -DFOTON_FIRMWARE_INTB
     -DFOTON_AEBS_DWARN
-    -DFOTON_AUTO_REG
+     #-DFOTON_AUTO_REG
     -DFOTON_POWERON_DIAG
 )
 
@@ -175,6 +179,7 @@ target_link_libraries(${PROJECT_NAME} ModuleGNSSClientIf)
 target_link_libraries(${PROJECT_NAME} ModuleUpgradeClientIf)
 target_link_libraries(${PROJECT_NAME} ModuleUDSClientClientIf) 
 target_link_libraries(${PROJECT_NAME} pkiinterface) 
+target_link_libraries(${PROJECT_NAME} fota_sdk)
 target_link_libraries(${PROJECT_NAME} ModulePMClientIf) 
 target_link_libraries(${PROJECT_NAME} ModuleIDPSServiceIf)
 target_link_libraries(${PROJECT_NAME} ModuleSyncTimeClientIf)

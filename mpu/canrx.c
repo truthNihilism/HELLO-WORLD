@@ -16,6 +16,7 @@
 #include "commonapi/ModuleCanTpClientImpl.h"
 #include "param.h"
 #include "gl_fun_config.h"
+#include "fota.h"
 
 static void cancb_CANDBC(unsigned event, long arg1, long arg2)
 {
@@ -94,6 +95,7 @@ DECLARE_INIT(candbccb);
 
 EX_DECLARE_CANCB(CANDBC);
 EX_DECLARE_CANCB(ft_data_can_cb);
+EX_DECLARE_CANCB(fota_getcan);
 EX_DECLARE_CANCB(gb_data_can_cb);
 EX_DECLARE_CANCB(gb_0_data_can_cb);
 EX_DECLARE_CANCB(gb_1_data_can_cb);
@@ -135,7 +137,8 @@ static int init_cancb(void)
     ret |= cancb_resigster((cancb_t *)CANCB_NODE(gl20_carlockcan),1);
     ret |= cancb_resigster((cancb_t *)CANCB_NODE(gl20_rmtctl_can),1);
 #endif
-    
+    ret |= cancb_resigster((cancb_t *)CANCB_NODE(fota_getcan),1);
+
     printf(" [L5_STARTUP] init_cancb out\n");
     return ret;
 }
@@ -186,6 +189,7 @@ int gl20_can_fitter(uint32_t id)
     if(id == auth_msgid) return 0;
     if(id == pmslockinfor_msgid) return 0;
     if(id == carlock_on_msgid) return 0;
+    if(!fota_can_fitter(id))return 0;
 
     return -1;
 }

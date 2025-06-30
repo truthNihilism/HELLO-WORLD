@@ -13,6 +13,7 @@
 #include "pm_api.h"
 #include "tcom_api.h"
 #include "commonapi/ModulePMClientImpl.h"
+#include "fota.h"
 
 extern ft_info_t * ft_inf;
 extern uint64_t ft_can_tag;
@@ -20,11 +21,13 @@ extern int ft_allow_sleep_handler(PM_EVT_ID id);
 
 static sleep_handler pm_client_cbs[] = {
     &ft_allow_sleep_handler,
+    &fota_allow_sleep_st,
     NULL
 };
 
 static uint32_t pm_client_modules[] = {
     MPU_MID_FOTON,
+    MPU_MID_FOTA,
     MPU_MID_GB32960,
     MPU_MID_NEVLINK0,
     MPU_MID_NEVLINK1,

@@ -18,6 +18,8 @@ ft_internal_t  internal;
 #define INTERN_SIG_KL30         (5)
 #define INTERN_SIG_CL_RST       (0x28)
 
+#define INTERN_SIG_WORKVOLTAGE         (0x1C)
+
 int ft_data_parse_internal(ft_info_t *ftinf, int sigid, const char *sfx)
 {
     uint32_t gbtype, gbindex;
@@ -88,6 +90,24 @@ int internal_sig_get_acc(void)
         }
     }
 
+    return 0;
+}
+
+double internal_sig_get_workvolt(void)
+{
+    if(ft_inf)
+    {
+        int id_workvolt = internal.sigMap[INTERN_SIG_WORKVOLTAGE];
+        if( id_workvolt )
+        {
+            const dbcsig_t * sig_workvolt = dbc_getsig(id_workvolt);
+            if(sig_workvolt)
+            {
+                return sig_workvolt->curr_val;
+
+            }
+        }
+    }
     return 0;
 }
 
