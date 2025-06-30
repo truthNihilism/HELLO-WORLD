@@ -108,6 +108,8 @@ double internal_sig_get_workvolt(void)
             }
         }
     }
+    return 0;
+}
 
 int internal_sig_get_cl_rst(void)
 {
