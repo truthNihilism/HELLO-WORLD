@@ -48,6 +48,9 @@ EX_DECLARE_DBCFLAG(gl20_vehstat_param);
 EX_DECLARE_DBCFLAG(gl20_travel_data);
 #endif
 EX_DECLARE_DBCFLAG(ft_warn);
+EX_DECLARE_DBCFLAG(gb_warnflag);
+EX_DECLARE_DBCFLAG(link0_warnflag);
+EX_DECLARE_DBCFLAG(link1_warnflag);
     
 static int  init_candbccb(void)
 {
@@ -63,6 +66,9 @@ static int  init_candbccb(void)
 
     ret |= dbccb_resigster((dbccb_t *)DBCCB_NODE(ft_data_dbc_cb),1);
     ret |= dbcflg_resigster((dbcflg_t *)DBCFLAG_NODE(ft_warn),1);
+    ret |= dbcflg_resigster((dbcflg_t *)DBCFLAG_NODE(gb_warnflag),1);
+    ret |= dbcflg_resigster((dbcflg_t *)DBCFLAG_NODE(link0_warnflag),1);
+    ret |= dbcflg_resigster((dbcflg_t *)DBCFLAG_NODE(link1_warnflag),1);
     ret |= dbccb_resigster((dbccb_t *)DBCCB_NODE(gb_data_dbc_cb),1);
     ret |= dbccb_resigster((dbccb_t *)DBCCB_NODE(gb_0_data_dbc_cb),1);
     ret |= dbccb_resigster((dbccb_t *)DBCCB_NODE(gb_1_data_dbc_cb),1);
