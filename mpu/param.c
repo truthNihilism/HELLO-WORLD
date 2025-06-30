@@ -122,6 +122,7 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_SIM_MSISDN,
     PARA_NET_APN3_IFACE,
     PARA_NET_APN4_IFACE,
+    PARA_CFG_ITEM_EVENT_LOCKKEY,
     PARA_DID_ENGINE_TYPE,   //------------------------------- C_LONGLONG_UINT start
     PARA_EOL_CFG_ITEM_FT_PORT,
     PARA_EOL_CFG_ITEM_FOTON_REGSTAT,
@@ -161,8 +162,7 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_CFG_ITEM_FTBIGDATA_CHARGE_ENDTIME,
     PARA_CFG_ITEM_EVENT_REPOTR_ENABLE,
     PARA_CFG_ITEM_FTBIGDATA_NO_REPOTR_DATA_TIME,
-    PARA_CFG_ITEM_EVENT_LOCKKEY,                
-    PARA_CFG_ITEM_EVENT_LCKTIME,      
+    PARA_CFG_ITEM_EVENT_LCKTIME,
     PARA_CFG_ITEM_EVENT_LOCKTYPE,
     PARA_CFG_ITEM_EYUNLOCKGLAG,
     PARA_CFG_ITEM_RUNNINGTIME,
@@ -279,6 +279,12 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_DID_SYSTEM_NAME, 
     PARA_OTA_WAKE_TIMEOUT,  
     PARA_OTA_START_TIME,       
+    //DTC 
+    PARA_DTC_PKI_CER_APPLY_FAULT,                         
+    PARA_DTC_PKI_CHECK_SELF_RESULT,                            
+    PARA_DTC_PKI_TWO_WAY_AUTH_FAULT,                                    
+    PARA_DTC_PKI_CA_FAULT,                                              
+    PARA_DTC_PKI_ONE_WAY_AUTH_FAULT,
 };
 /*********************************************
 function:     param_set_by_id_u64

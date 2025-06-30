@@ -90,6 +90,7 @@ EX_DECLARE_SHCMD(fotasettmout);
 EX_DECLARE_SHCMD(fotagetsigst);
 EX_DECLARE_SHCMD(fotagetiface);
 
+EX_DECLARE_SHCMD(gbsuspend);
 static int init_shcmd(void)
 {
     /* sys */
@@ -110,6 +111,7 @@ static int init_shcmd(void)
     sh_regcmd((shcmd_t *)SHCMD_NODE(socklist),1);   
     sh_regcmd((shcmd_t *)SHCMD_NODE(testcert),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(showtime),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gbsuspend),1);
     
     /* test */
     sh_regcmd((shcmd_t *)SHCMD_NODE(ftptest),1);

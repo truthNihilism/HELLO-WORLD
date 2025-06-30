@@ -95,7 +95,7 @@ void foton_dynainfo_switchON(void)
         foton_dynainfo_reset();
     }
     switchON = 1;
-    log_o(LOG_FOTON, "switchON open");
+    log_i(LOG_FOTON, "switchON open");
 }
 
 void foton_dynainfo_switchOFF(void)
@@ -113,7 +113,8 @@ unsigned int foton_dynainfo_getSwitch(void)
 
 void foton_dynainfo_chk(ft_info_t *ftinf)
 {
-    if(switchON && !determined)
+    // if(switchON && !determined)
+    if(!determined)
     {
         if(!lastUpTime || lastUpTime > tm_get_time())
         {
@@ -131,20 +132,30 @@ void foton_dynainfo_chk(ft_info_t *ftinf)
                 log_o(LOG_FOTON, " [dyna] chk done, determined");
 
             // get voltage factor (default to 1 which represents 0.01)
-            cellVoltAccuracy = 1;
-            if(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY] && (dbc_get_signal_last_uptime(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY]) > lastUpTime))
-            {
-                if(dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY]))
-                {
-                    cellVoltAccuracy = 2;
-                }
-            }
-            else
-            {
-                failed = 1;
-            }
+            // cellVoltAccuracy = 1;
+            // if(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY] && (dbc_get_signal_last_uptime(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY]) > lastUpTime))
+            // {
+            //     if(dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY]))
+            //     {
+            //         cellVoltAccuracy = 2;
+            //     }
+            // }
+            // else
+            // {
+            //     failed = 1;
+            // }
 
             // get motor count (default to 1)
+
+            if(ftinf->batt.cellcnt_id && (dbc_get_signal_last_uptime(ftinf->batt.cellcnt_id) > lastUpTime))
+            {
+                ftinf->batt.cell_cnt = (dbc_get_signal_curr_value(ftinf->batt.cellcnt_id));
+            }
+            if(ftinf->batt.tempcnt_id && (dbc_get_signal_last_uptime(ftinf->batt.tempcnt_id) > lastUpTime))
+            {
+                ftinf->batt.temp_cnt = (dbc_get_signal_curr_value(ftinf->batt.tempcnt_id));
+            }
+
             motorCnt = 1;
             if(sig_received(ftinf, 0, FT_MINF_MCUNUM))
             {
@@ -193,18 +204,33 @@ double foton_dynainfo_getval(ft_info_t *ftinf, int mcuIdx, int id)
         
         case FT_MINF_STATE:
         {
-            if(sig_received(ftinf, 0, id))
+            if (mcuIdx == 1)//驱动电机2判断专属信号
             {
-                return sig_value(ftinf, 0, id);
+                if(sig_received(ftinf, 1, id))
+                {
+                    return sig_value(ftinf, 1, id);
+                }
+                else
+                {
+                    return 0;
+                }
             }
-            else if(sig_received(ftinf, 2, id))
+            else//驱动电机1判断信号
             {
-                return sig_value(ftinf, 2, id);
+                if(sig_received(ftinf, 0, id))
+                {
+                    return sig_value(ftinf, 0, id);
+                }
+                else if(sig_received(ftinf, 2, id))
+                {
+                    return sig_value(ftinf, 2, id);
+                }
+                else
+                {
+                    return 0;
+                }
             }
-            else
-            {
-                return 0;
-            }
+
         }
         break;
 
@@ -260,6 +286,8 @@ void foton_dynainfo_dumpall(ft_info_t *ftinf)
                                        sig_value(ftinf, 0, FT_MINF_TORQUE), sig_value(ftinf, 2, FT_MINF_TORQUE));
     printf(" MCU Temp  : mcu0 %d, mcu1 %d \n", (int)sig_value(ftinf, 0, FT_MINF_MCUTMP), (int)sig_value(ftinf, 1, FT_MINF_MCUTMP));
     printf(" Voltage Accuracy: %s \n", (cellVoltAccuracy==2) ? "0.001":"0.01");
+    printf(" batt cell cnt: %d \n", ftinf->batt.cell_cnt);
+    printf(" batt temp cnt: %d \n", ftinf->batt.temp_cnt);
 }
 
 // foton total electricity offset standardization

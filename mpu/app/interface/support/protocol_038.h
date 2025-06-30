@@ -41,9 +41,9 @@ extern void protocol_dump(uint16_t logid, const char *title, const uint8_t *buf,
 #define protocol_dump(logid, title, buf, len, dir) \
 do{\
     if(dir == 1) \
-        IDUMP(title "\t  [c -> s] ", buf, len); \
+        DDUMP(title "\t  [c -> s] ", buf, len); \
     else \
-        IDUMP(title "\t  [c <- s] ", buf, len); \
+        DDUMP(title "\t  [c <- s] ", buf, len); \
 }while(0);
 
 #endif

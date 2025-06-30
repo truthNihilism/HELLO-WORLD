@@ -567,7 +567,7 @@ int gb_get_enable_st()
 
 static int gb_do_checksock(gb_stat_t *state)
 {
-    if (!state->network || !gb_enable || gb_addr.port == 0xffff || !gb_addr.url[0] || gb_allow_sleep)
+    if (!gb_enable || gb_addr.port == 0xffff || !gb_addr.url[0] || gb_allow_sleep)
     {
         return -1;
     }

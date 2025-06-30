@@ -3,8 +3,8 @@
 #include "commonapi/ModuleParamerClientImpl.h"
 
 
-#define PARA_APP_VERSION        {"cycle:version/tb_gl20="C_STRING,  .val_s={"APP_GL20 00.00.00"}} 
-#define SOFT_VERSION            "APP_GL20 02.01.14" "\\" __DATE__ "\\" __TIME__
+#define PARA_APP_VERSION        {"cycle:version/tb_tsp="C_STRING,  .val_s={"APP_TSP 00.00.00"}} 
+#define SOFT_VERSION            "APP_TSP 02.01.15" "\\" __DATE__ "\\" __TIME__
 typedef enum
 {
 	PARA_CFG_ID_VIN = 0,        //#define PARA_VIN  {"sys:dev/tbox_vin
@@ -63,15 +63,16 @@ typedef enum
     PARA_CFG_APN3,
     PARA_CFG_APN4,
     PARA_CFG_GL20_WRT_SK,
-    PARA_CFG_NET_APN1_IFACE,                                
-    PARA_CFG_NET_APN2_IFACE,                                
-    PARA_CFG_NET_CONFIG,                                    
+    PARA_CFG_NET_APN1_IFACE,
+    PARA_CFG_NET_APN2_IFACE,
+    PARA_CFG_NET_CONFIG,
     PARA_CFG_SIM_ICCID,
     PARA_CFG_DID_ECU_SW_VER,
     PARA_CFG_DID_ECU_HW_VER,
     PARA_CFG_SIM_MSISDN,
     PARA_CFG_NET_APN3_IFACE,
     PARA_CFG_NET_APN4_IFACE,
+    PARA_CFG_ID_EVENT_LOCKKEY,
     PARA_CFG_ID_FT_TYPE,        //------------------------------- C_LONGLONG_UINT
     PARA_CFG_ID_FT_PORT,
     PARA_CFG_ID_FOTON_REGSTAT,
@@ -111,7 +112,6 @@ typedef enum
 	PARA_CFG_ID_FTBIGDATA_CHARGE_ENDTIME, 
 	PARA_CFG_ID_EVENT_REPOTR_ENABLE,          
     PARA_CFG_ID_FTBIGDATA_NO_REPOTR_DATA_TIME,
-    PARA_CFG_ID_EVENT_LOCKKEY,
     PARA_CFG_ID_EVENT_LCKTIME, 						               
     PARA_CFG_ID_EVENT_LOCKTYPE,         			 
     PARA_CFG_ID_EYUNLOCKGLAG,                 		
@@ -229,6 +229,12 @@ typedef enum
     PARA_CFG_SYSTEM_NAME,   
     PARA_CFG_OTA_WAKE_TIMEOUT,   
     PARA_CFG_OTA_START_TIME,                 
+    //DTC                
+    PARA_CFG_PKI_CER_APPLY_FAULT,                         
+    PARA_CFG_PKI_CHECK_SELF_RESULT,                            
+    PARA_CFG_PKI_TWO_WAY_AUTH_FAULT,                                    
+    PARA_CFG_PKI_CA_FAULT,                                              
+    PARA_CFG_PKI_ONE_WAY_AUTH_FAULT,  
     PARAM_ITEM_ID_MAX ,
 }PARAM_ITEM_ID;
 #define PARA_CFG_ID_UINT_TYPE_START       PARA_CFG_ID_FT_TYPE

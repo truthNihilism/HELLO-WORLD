@@ -272,7 +272,7 @@ static int gb_handle_control(gb_stat_t *state, uint8_t *data, int len)
 
 static int gb_do_checksock(gb_stat_t *state)
 {
-    if (!state->network || !nevlink1_enable || gb_addr.port == 0xffff || !gb_addr.url[0] || gb_allow_sleep)
+    if (!nevlink1_enable || gb_addr.port == 0xffff || !gb_addr.url[0] || gb_allow_sleep)
     {
         return -1;
     }

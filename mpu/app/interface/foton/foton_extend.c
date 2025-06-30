@@ -712,9 +712,7 @@ uint32_t ft_power_diag_data_do_pkg(char* buf,int length)
     rpt->cust_msgid = TBOX2TSP_POWER_DIAG_RPT;
     rpt->type = FT_EXTEND_UP;
     rpt->dir = 0xFE;
-#ifdef FUNC_CAR_38
     poweron_logout = 0;
-#endif
     return 0;
 }
 #endif

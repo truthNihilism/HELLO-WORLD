@@ -73,6 +73,8 @@
 #include "commonapi/ModuleUDSClientClientImpl.h"
 #include "diag_comm.h"
 #include "pm_policy.h"
+#include "commonapi/ModuleSyncTimeClientImpl.h"
+#include "can.h"
 
 int sock_tmp;
 int ft_pki_flag = 0;    //0:none pki 1:use pki
@@ -933,6 +935,53 @@ int can_sample_checksum(uint8_t *data, int len)
     return cs;
 }
 
+#define MIN_TIMEZONE_OFFSET -12  // 最小时区（UTC-12）
+#define MAX_TIMEZONE_OFFSET  14  // 最大时区（UTC+14）
+
+void convert_tm_to_utc(struct tm *local_tm, int timezone_offset) {
+    if (!local_tm) return;
+    
+    // 限制时区范围
+    if (timezone_offset < MIN_TIMEZONE_OFFSET || timezone_offset > MAX_TIMEZONE_OFFSET) {
+        ERROR("timezone_offset error !!!");
+        return;
+    }
+
+    // 计算本地时间戳
+    time_t local_time = timegm(local_tm);
+    log_e(LOG_FOTON, "local_time:%lld",local_time);
+    if (local_time == -1) {
+        ERROR("timegm failed");
+        return;
+    }
+
+    // 计算 UTC 时间戳
+    time_t utc_time = local_time - timezone_offset * 3600;
+    log_e(LOG_FOTON, "utc_time:%lld",utc_time);
+    // 将 UTC 时间戳转换回 tm 结构体，并写回 local_tm
+    gmtime_r(&utc_time, local_tm);
+}
+
+static int inst_synctime_set(struct tm *settime)
+{
+    if(settime == NULL){
+        ERROR("settime == NULL");
+        return -1;
+    }
+    SYNCTIME synctime;
+
+    convert_tm_to_utc(settime, 8);
+
+    synctime.datetime.year = settime->tm_year +1900 ;
+    synctime.datetime.mon = settime->tm_mon +1;
+    synctime.datetime.mday = settime->tm_mday;
+    synctime.datetime.hour = settime->tm_hour;
+    synctime.datetime.min = settime->tm_min;
+    synctime.datetime.sec = settime->tm_sec;
+
+    strcpy(synctime.timesource,"tsp");
+    return moduleSyncTime_set_synctime_state_call((uint8_t *)&synctime,sizeof(SYNCTIME)); 
+}
 // ????????,???????,???????(?????????????)
 void ft_security_certificate_info_reported(ft_stat_t *state)//add pki 230608
 {
@@ -1194,7 +1243,7 @@ static int ft_pack_regist(uint8_t *buf)
                 log_o(LOG_FOTON, " ft port \t= %d", ((int)port) & 0x0ff);
                 break;
             }
-            #if 0
+            
             case GB1_TSP_STS:
             {
                 uint8_t enable = 0;
@@ -1305,7 +1354,6 @@ static int ft_pack_regist(uint8_t *buf)
                 buf[len++] = nevlink1_port;
                 break;
             }
-            #endif
 
             default:break;
         }
@@ -1714,7 +1762,7 @@ static int ft_pack_terinfo(uint8_t *buf)
 #endif
 
 #endif
-#ifdef FOTON_AUTO_REG
+
 static int ft_pack_caltime(uint8_t *buf)
 {
     
@@ -1744,7 +1792,6 @@ static int ft_pack_caltime(uint8_t *buf)
     
         return len + 1;
 }
-#endif
 
 #ifdef FOTON_AUTO_REG
 static int ft_pack_reg_query(uint8_t *buf)
@@ -3937,7 +3984,7 @@ static int cert_exist_check()
 
     while( (entry = readdir(dir)) != NULL )
     {
-        if(entry->d_type == DT_REG && entry->d_name[0] != '.')
+        if(entry->d_type == DT_REG && !(strstr(entry->d_name, ".log")))
         {
             log_o(LOG_FOTON,"File: %s\n", entry->d_name);
             cnt ++;
@@ -3946,9 +3993,7 @@ static int cert_exist_check()
 
     if(cnt == 5)
     {
-        #ifdef FUNC_CAR_38
         pki_file_backup(CERTS_BACKUPS_PATH,CERTS_PATH);
-        #endif
     }
     
     return 0;
@@ -4085,9 +4130,6 @@ int shell_ccs(int argc, const char **argv)
 }
 #endif
 
-#ifdef FUNC_CAR_38
-extern void set_diag_self_check_fault(int status);
-#endif
 
 static int check_gmssl_sync_pare(void)
 {
@@ -4106,21 +4148,17 @@ static int check_gmssl_sync_pare(void)
     /*PKI-SDK ??*/
     if( (dev_get_KL15_signal()==1) && (lastIgStatus == 0) ) //??IG_ON????
     {
-    #ifdef FUNC_CAR_38
         int sdkstatus = 0;
         unsigned int len = 0;
         int certStatus = 0;
         int cert_flag = 0;
         sdkstatus = szitrus_check_self_result(); //PKI-SDK ?????
-        log_i(LOG_FOTON,"SDK error code %x", sdkstatus);
+        log_o(LOG_FOTON,"SDK error code %x", sdkstatus);
         if(sdkstatus)
         {
-            set_diag_self_check_fault(1);
+           sdkstatus = 1;
         }
-        else
-        {
-            set_diag_self_check_fault(0);
-        }   
+        cfg_set_para(PARA_CFG_PKI_CHECK_SELF_RESULT, &sdkstatus, sizeof(sdkstatus)); 
     
         len = sizeof(cert_flag);
         cfg_get_para ( CFG_ITEM_CERT_USED, &cert_flag, &len);
@@ -4133,14 +4171,11 @@ static int check_gmssl_sync_pare(void)
                 || certStatus == ERROR_CERT_INCOMPLETE 
                 || certStatus == ERROR_CERT_KEY_COMP)
             {
-                set_diag_ca_fault(1); //CA????????? 
+                certStatus = 1;
             }
-            else
-            {
-                set_diag_ca_fault(0);
-            }
+            cfg_set_para(PARA_CFG_PKI_CER_APPLY_FAULT, &certStatus, sizeof(sdkstatus));
+
         }
-    #endif
     }
     lastIgStatus = dev_get_KL15_signal();
 
@@ -4232,6 +4267,7 @@ static int ft_check_ioTsecuSrv(void)
     int ret = 0;
     int certStatus;
     static int cert_cnt = 0;
+    int cfg = 0;
 
     if(!ft_pki_flag)
     {
@@ -4302,21 +4338,21 @@ static int ft_check_ioTsecuSrv(void)
         }
         else if(cert_cnt > 60)   //?????? ??????15s?? ???????????????
         {
-            #ifdef FUNC_CAR_38
             if (   certStatus == ERROR_CERT_EXIST 
                 || certStatus == ERROR_CERT_INCOMPLETE 
                 || certStatus == ERROR_CERT_KEY_COMP) //CA????????? 
             {
-                set_diag_ca_fault(1);
+                cfg = 1;
+                cfg_set_para(PARA_CFG_PKI_CA_FAULT, &cfg, 4);
             }
             else if (  certStatus == ERROR_CERT_GENER_SOCKET 
                     || certStatus == ERROR_CERT_GENER_CLIENT
                     || certStatus == ERROR_CERT_GENER_SERVER 
                     || certStatus == ERROR_CERT_GENER_CMS)              //TBOX??????  
             {
-                set_diag_cer_apply_fault(1);
+                cfg = 1;
+                cfg_set_para(PARA_CFG_PKI_CER_APPLY_FAULT, &cfg, 4);
             }
-            #endif
             cert_cnt = 0;
             log_e(LOG_SOCK, "cert file error %x",certStatus);
         }
@@ -4329,10 +4365,10 @@ static int ft_check_ioTsecuSrv(void)
     {
         unsigned char cert_flag = 1;
         cfg_set_para(CFG_ITEM_CERT_USED, &cert_flag, 1);
-        #ifdef FUNC_CAR_38
-        set_diag_ca_fault(0);
-        set_diag_cer_apply_fault(0);
-        #endif
+
+        cfg = 0;
+        cfg_set_para(PARA_CFG_PKI_CA_FAULT, &cfg, 4);
+        cfg_set_para(PARA_CFG_PKI_CER_APPLY_FAULT, &cfg, 4);
     }
 
     return 0;
@@ -4342,10 +4378,9 @@ static int ft_do_checksock(ft_stat_t *state)
 {
     int res = 0;
     res = check_gmssl_sync_pare();
-    
+    log_i(LOG_FOTON, "start to connect cond=%d-%d-%d-%d-%d",!state->network,!ft_addr.port,!ft_addr.url[0],ft_allow_sleep,res);
     if (!state->network || !ft_addr.port || !ft_addr.url[0] || ft_allow_sleep || res)
     {
-        log_i(LOG_FOTON, "start to connect cond=%d-%d-%d-%d-%d",!state->network,!ft_addr.port,!ft_addr.url[0],ft_allow_sleep,res);
         #ifdef FOTON_AUTO_REG
         if (0 == ft_register && sock_status(state->socket) == SOCK_STAT_OPENED)
         {
@@ -4353,9 +4388,9 @@ static int ft_do_checksock(ft_stat_t *state)
             goto sock_check;
         }
         #endif
-        #ifndef FOTON_EMC_CHECK
+        // #ifndef FOTON_EMC_CHECK
         return -1;
-        #endif
+        // #endif
     }
 
     if (sock_status(state->socket) == SOCK_STAT_CLOSED)
@@ -4481,7 +4516,6 @@ static int ft_do_wait(ft_stat_t *state)
     return -1;
 }
 
-#ifdef FOTON_AUTO_REG
 static int ft_do_caltime(ft_stat_t *state)
 {
 	if (true == dev_is_time_syn() && !ft_reCalib)
@@ -4495,7 +4529,7 @@ static int ft_do_caltime(ft_stat_t *state)
         uint8_t buf[256];
         int len, res;
 
-        log_i(LOG_FOTON, "start calibration time");
+        log_o(LOG_FOTON, "start calibration time");
         
         len = ft_pack_caltime(buf);
         pthread_mutex_lock(&send_mutex);
@@ -4522,7 +4556,6 @@ static int ft_do_caltime(ft_stat_t *state)
     
     return -1;
 }
-#endif
 
 #ifdef FOTON_AUTO_REG
 static void foton_force_autoregup(ft_stat_t * state);
@@ -4702,7 +4735,7 @@ static int ft_do_login(ft_stat_t *state)
     }
 	#endif
 	
-    if (state->online || state->allowlogout)
+    if (state->online)
     {
         return 0;
     }
@@ -4759,6 +4792,7 @@ static int ft_do_suspend(ft_stat_t *state)
         #endif
         {
         log_e(LOG_FOTON, "communication is suspended");
+        usleep(1000);
         ft_reset(state);
         return -1;
         }
@@ -5672,7 +5706,7 @@ static int ft_do_receive(ft_stat_t *state)
 			 
             case PROT_CALTIME:
             {
-                RTCTIME tsptime;
+                RTCTIME tsptime = {0};
                 if (state->wait != PROT_CALTIME)
                 {
                     log_e(LOG_FOTON, "unexpected time-calibration acknowlage");
@@ -5697,7 +5731,17 @@ static int ft_do_receive(ft_stat_t *state)
                 #ifdef FUNC_CAR_38
                 dev_syn_time(&tsptime, TSP_TIME_SOURCE);
                 #endif
-                log_o(LOG_FOTON, "time-calibration succeed sec=%d",tsptime.sec);
+                struct tm settime ;
+                memset(&settime,0,sizeof(settime));
+                settime.tm_year = tsptime.year - 1900;
+                settime.tm_mon  = tsptime.mon -1 ;
+                settime.tm_mday = tsptime.mday;
+                settime.tm_hour = tsptime.hour;
+                settime.tm_min  = tsptime.min;
+                settime.tm_sec  = tsptime.sec;
+                ret = inst_synctime_set(&settime);
+
+                log_o(LOG_FOTON, "formal time-calibration succeed hour=%d",tsptime.hour);
                 break;
             }
             case PROT_QUREY:
@@ -7769,8 +7813,8 @@ static void *ft_main(void)
         res = ft_do_checksock(&state) ||
               ft_do_receive(&state) ||
               ft_do_wait(&state) ||            
-              #ifdef FOTON_AUTO_REG
               ft_do_caltime(&state)||
+              #ifdef FOTON_AUTO_REG
               ft_do_regist(&state) ||
               ft_do_reg_query(&state) ||
               #endif
@@ -7813,9 +7857,11 @@ static void *ft_main(void)
 #endif
         all_can_sample_st();
         can_sample_data_send(&state);
+
+        ft_lock_car_event_poll(&state);
 #ifdef FUNC_CAR_38_PKI
-		ft_lock_car_report(&state);
-		ft_emergency_unlock_main(&state);
+        
+        ft_emergency_unlock_main(&state);
 #endif
 #ifdef FUNC_CAR_38_PKI
         if(ft_getRegState())
@@ -7831,8 +7877,9 @@ static void *ft_main(void)
         foton_lcctrl_msg_report(&state);
         foton_hfdata_msg_report(&state); //获取ft_hfdata_used链表数据上报
 #endif
-#ifdef FUNC_CAR_38_PKI
+
         foton_check_pki_cert_backups(&state);
+#ifdef FUNC_CAR_38_PKI
         ft_security_certificate_info_reported(&state);//add pki 230608
 
         ft_diag_on();
@@ -8747,15 +8794,14 @@ int ft_init(INIT_PHASE phase)
 	#ifdef FOTON_DM1
 	ret |= ft_dm1_init(phase);
 	#endif
-
+    ret |= foton_lc_init(phase);
+    #ifdef FOTON_POWERON_DIAG
+	ret |= foton_remotediag_init(phase);
+	ret |= ft_extend_init(phase);
+    #endif
 #ifdef FUNC_CAR_38
-	ret |= foton_lc_init(phase);
 
 	ret |= ft_emergency_unlock_init(phase);
-
-	ret |= foton_remotediag_init(phase);
-
-	ret |= ft_extend_init(phase);
     
     ret |= ft_lcctrl_init(phase);
 
@@ -9071,6 +9117,7 @@ int init_ft_init(void)
 
     //ret |= moduleUpgrade_UpgradeChange_subscribe(moduleUpgrade_state_subscribe_L5_callback);
     ret |= modulePM_register_client("ModulePM_register_L5");
+    ret |= moduleSyncTime_register_client("ModuleSyncTime_register_L5");
 
     ret |= modulePM_Pm_state_subscribe(modulePM_Pm_state_subscribe_cb_func);
 
@@ -9146,10 +9193,10 @@ int init_ft_init(void)
 #else
     gb_run();
 #endif
-#if 0
+
     nevlink0_run();
     nevlink1_run();
-#endif
+
     return 0;
 }
 DECLARE_INIT(ft_init);
@@ -9577,9 +9624,7 @@ void foton_check_pki_cert_backups(ft_stat_t *state)
 
     if( last_lg == 0 && state->login == 1 ) //logout -> login
     {
-        #ifdef FUNC_CAR_38
         pki_file_backup(CERTS_PATH,CERTS_BACKUPS_PATH);
-        #endif
     }
     last_lg = state->login;
 }
@@ -9738,3 +9783,28 @@ static int shcmd_showtime(unsigned argc, const char **argv)
 }
 DECLARE_SHCMD(showtime, "ft show time", "Usage: showtime \n");
 
+static int shcmd_gbsuspend(unsigned argc, const char **argv)
+{
+    if (0 == argc)
+    {
+        shellprintf(" Usage: gbsuspend <0/1>\r\n");
+        return SHELL_INVALID_PARAMETER;
+    }else if(1 == argc){
+        TCOM_MSG_HEADER msg;
+        msg.sender   = MPU_MID_FOTON;
+        msg.receiver = MPU_MID_FOTON;
+        msg.msglen   = 0;
+
+        if (argv[0][0] == '0'){
+            msg.msgid    = FT_MSG_SUSPEND;
+            shellprintf("ftdata report suspend\r\n");
+        }else{
+            msg.msgid    = FT_MSG_RESUME;
+            shellprintf("ftdata report resume\r\n");
+        }
+        tcom_send_msg(&msg, NULL);
+    }
+    shellprintf("cmd execute completed\r\n");
+    return 0;
+}
+DECLARE_SHCMD(gbsuspend, "ftdata report suspend", "Usage: gbsuspend <0/1> \n");

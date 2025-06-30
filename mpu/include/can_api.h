@@ -193,7 +193,7 @@ extern int dbc_test_signal_flag(int id, int flags, int and);
 
 extern int dbc_set_offset_signal_from_id( uint32_t id , double offset);
 
-/*set default Í¬²½½«default baudÇåÁã*/
+/*set default Í¬ï¿½ï¿½ï¿½ï¿½default baudï¿½ï¿½ï¿½ï¿½*/
 void can_baud_reset(void);
 void can_auto_baud_rs(void);
 short can_get_auto_baud(void);
@@ -232,7 +232,7 @@ extern double dbc_get_signal_lastval(int id);
 // void can_auto_baud_rs(void);
 // short can_get_auto_baud(void);
 // short get_can2_config_baud(void);
-#define can_get_active_st()             0   //FUNC_CAR_38
+#define can_get_active_st()             1   //FUNC_CAR_38
 extern int dbc_request_flag(void);
 
 

@@ -78,35 +78,35 @@
 
 /*    long range control add    */
 
-#define FT_VINF_RIGHT_LIGHT_STATE           0x3D    //��ת��״̬
-#define FT_VINF_LEFT_LIGHT_STATE            0x3E    //��ת��״̬
-#define FT_VINF_CAUTION_LIGHT_STATE         0x3F    //��ʾ��״̬
-#define FT_VINF_DRIVER_DOOR_LOCK_STATE      0x40    //˾������״̬
-#define FT_VINF_RIGHT_REAR_DOOR_STATE       0x41    //�Һ��濪��״̬
-#define FT_VINF_LEFT_REAR_DOOR_STATE        0x42    //����ſ���״̬
-#define FT_VINF_KEY_POSITION_STATE          0x43    //Կ��λ��
-#define FT_VINF_BCM_HAND_RESP_RESULT        0x44    //���ֽ��
+#define FT_VINF_RIGHT_LIGHT_STATE           0x3D    //右转灯状态
+#define FT_VINF_LEFT_LIGHT_STATE            0x3E    //左转灯状态
+#define FT_VINF_CAUTION_LIGHT_STATE         0x3F    //警示灯状态
+#define FT_VINF_DRIVER_DOOR_LOCK_STATE      0x40    //司机门锁状态
+#define FT_VINF_RIGHT_REAR_DOOR_STATE       0x41    //右后面开闭状态
+#define FT_VINF_LEFT_REAR_DOOR_STATE        0x42    //左后门开闭状态
+#define FT_VINF_KEY_POSITION_STATE          0x43    //钥匙位置
+#define FT_VINF_BCM_HAND_RESP_RESULT        0x44    //握手结果
 /*    long range control end    */
 
 #define FT_VINF_HANDBRAKE                   0x45
-#define FT_VINF_DOOROPENSW                  0x46    //��������
+#define FT_VINF_DOOROPENSW                  0x46    //门碰开关
 #define FT_VINF_CAR_SPEED_BY_ABS            0x47
 
-#define FT_VINF_RIGHT_FRONT_DOOR_STATE      0x49    //��ǰ�ſ���״̬
-#define FT_VINF_LEFT_FRONT_DOOR_STATE       0x50    //��ǰ�ſ���״̬
+#define FT_VINF_RIGHT_FRONT_DOOR_STATE      0x49    //右前门开闭状态
+#define FT_VINF_LEFT_FRONT_DOOR_STATE       0x50    //左前门开闭状态
 
 #define FT_VINF_SPEED_ICM                   0x51    //speed from ICM usr EVB2
 #define FT_VING_ODO_ICM                     0x52    //odo from ICM user EVB2
 
-#define FT_VINF_ACCM_CMPSROPVOL              0x53    //�յ�ѹ����������ѹ
-#define FT_VINF_ACCM_CMPSROPRNT              0x54    //�յ�ѹ������������
-#define FT_VINF_ACCM_CMPSRSTS                0x55    //�յ�ѹ��������״̬
-#define FT_VINF_VCU_VEHWEIGHT                0x56    //VCU��⳵��ģʽ 0x212
-#define FT_VINF_ECC_COMP_REQ                0x57    //��������
-#define FT_VINF_VECC_WPTC_REQ               0x58    //��������
-#define FT_VINF_BMS_TOTAL_CHG_PWR           0x59    //����ۻ�������
-#define FT_VINF_BMS_TOTAL_DISCHG_PWR        0x5A    //����ۻ��ŵ����
-#define FT_VINF_VCU_INSTANT_CONSUMED_POWER  0x5B    //˲ʱ���
+#define FT_VINF_ACCM_CMPSROPVOL              0x53    //空调压缩机工作电压
+#define FT_VINF_ACCM_CMPSROPRNT              0x54    //空调压缩机工作电流
+#define FT_VINF_ACCM_CMPSRSTS                0x55    //空调压缩机工作状态
+#define FT_VINF_VCU_VEHWEIGHT                0x56    //VCU检测车重模式 0x212
+#define FT_VINF_ECC_COMP_REQ                0x57    //制冷请求
+#define FT_VINF_VECC_WPTC_REQ               0x58    //制热请求
+#define FT_VINF_BMS_TOTAL_CHG_PWR           0x59    //电池累积充电电量
+#define FT_VINF_BMS_TOTAL_DISCHG_PWR        0x5A    //电池累积放电电量
+#define FT_VINF_VCU_INSTANT_CONSUMED_POWER  0x5B    //瞬时电耗
 /* OTA 升级前置条件信号 */
 #define FT_VINF_OTA_VehicleSpeed            0x5C //车速
 #define FT_VINF_OTA_HVConnect               0x5D //高压连接状态
@@ -378,29 +378,29 @@
 #define FT_BWINF_BREAK_SYS_FAIL             0x102
 
 #define FT_XINF_BIGDATAWARN_MAX         FT_BWINF_BREAK_SYS_FAIL +1
-#define FT_AEINF_AEBS_ST				0x00	        //AEBS״̬
-#define FT_AEINF_AEBS_ENABLE_ST			0x01	        //AEBSʹ�ܿ���״̬	
-#define FT_AEINF_FRONT_CAR_SPEED		0x02	        //ǰ������	
-#define FT_AEINF_FRONT_CAR_DIST			0x03	        //ǰ������	
-#define FT_AEINF_YELLOW_ALARM			0x04	        //��ɫ����	
+#define FT_AEINF_AEBS_ST				0x00	        //AEBS状态
+#define FT_AEINF_AEBS_ENABLE_ST			0x01	        //AEBS使能开关状态	
+#define FT_AEINF_FRONT_CAR_SPEED		0x02	        //前车车速	
+#define FT_AEINF_FRONT_CAR_DIST			0x03	        //前车距离	
+#define FT_AEINF_YELLOW_ALARM			0x04	        //黄色警告	
 #define FT_AEINF_TROU_CODE_1			0x05	        //Diagnostic Trouble Code	
-#define FT_AEINF_LDW_ENABLE				0x06	        //LDWSʹ���ź�	
-#define FT_AEINF_R_SIDE_ALARM			0x07	        // ��ƫ����	
-#define FT_AEINF_L_SIDE_ALARM			0x08	        //��ƫ����	
-#define FT_AEINF_R_LANE			        0x09	        //�Ҳ೵����	
-#define FT_AEINF_L_LANE				    0x0a	        //��೵����	
-#define FT_AEINF_LDW_EBABLE_ST			0x0b	        //LDWSʹ��״̬	
-#define FT_AEINF_LDW_SYS_ST				0x0c	        //LDWSϵͳ״̬	
-#define FT_AEINF_YELLOW_F				0x0d	        //Amber warning lamp statusLDWS��ɫ����	
+#define FT_AEINF_LDW_ENABLE				0x06	        //LDWS使能信号	
+#define FT_AEINF_R_SIDE_ALARM			0x07	        // 右偏报警	
+#define FT_AEINF_L_SIDE_ALARM			0x08	        //左偏报警	
+#define FT_AEINF_R_LANE			        0x09	        //右侧车道线	
+#define FT_AEINF_L_LANE				    0x0a	        //左侧车道线	
+#define FT_AEINF_LDW_EBABLE_ST			0x0b	        //LDWS使能状态	
+#define FT_AEINF_LDW_SYS_ST				0x0c	        //LDWS系统状态	
+#define FT_AEINF_YELLOW_F				0x0d	        //Amber warning lamp statusLDWS黄色故障	
 #define FT_AEINF_TROU_CODE_2			0x0e	        //Diagnostic Trouble Code	
-#define FT_AEINF_DEC_REQ_1				0x0f	        //���ٶ�����1
-#define FT_AEINF_EBI_1				    0x10	        //EBIģʽ1	
-#define FT_AEINF_XBR_PIOR_1				0x11	        //XBR���ȼ�1	
-#define FT_AEINF_XBR_CTRL_1				0x12	        //XBR����ģʽ1	
-#define FT_AEINF_DEC_REQ_2				0x13	        //���ٶ�����2	
-#define FT_AEINF_EBI_2				    0x14	        //EBIģʽ2	
-#define FT_AEINF_XBR_PIOR_2				0x15	        //XBR���ȼ�2	
-#define FT_AEINF_XBR_CTRL_2				0x16	        //XBR����ģʽ2	
+#define FT_AEINF_DEC_REQ_1				0x0f	        //减速度请求1
+#define FT_AEINF_EBI_1				    0x10	        //EBI模式1	
+#define FT_AEINF_XBR_PIOR_1				0x11	        //XBR优先级1	
+#define FT_AEINF_XBR_CTRL_1				0x12	        //XBR控制模式1	
+#define FT_AEINF_DEC_REQ_2				0x13	        //减速度请求2	
+#define FT_AEINF_EBI_2				    0x14	        //EBI模式2	
+#define FT_AEINF_XBR_PIOR_2				0x15	        //XBR优先级2	
+#define FT_AEINF_XBR_CTRL_2				0x16	        //XBR控制模式2	
 #define FT_AEINF_SEC		    		0x17	        //The seconds 	
 #define FT_AEINF_MIN				    0x18	        //The minutes 	
 #define FT_AEINF_HOUR				    0x19	        //The hour 	
@@ -409,92 +409,92 @@
 #define FT_AEINF_YEAR				    0x1c	        //The year 	
 #define FT_AEINF_MIN_OFFSET				0x1d	        //The minute component of the offset between the UTC time and date and a local time zone time and date.	
 #define FT_AEINF_HOUR_OFFSET			0x1e	        //The hour component of the offset between the UTC (Universal Time Coordinate) time and date and a local time zone time	
-#define FT_AEINF_AEBS_ACTIVE_ST			0x1f	        //ABS����״̬	
-#define FT_AEINF_BRAKE_ST				0x20	        //�ƶ�̤��λ��	
+#define FT_AEINF_AEBS_ACTIVE_ST			0x1f	        //ABS激活状态	
+#define FT_AEINF_BRAKE_ST				0x20	        //制动踏板位置	
 #define FT_AEINF_AEBS_FO				0x21	        //Signal which indicates whether an ABS system is fully operational or whether its functionality is reduced by a defect or by	
 #define FT_AEINF_TROU_CODE_3			0x22	        //Diagnostic Trouble Code	
-#define FT_AEINF_CURSE_OUT_1			0x23	        //Ѳ���˳�����1	
-#define FT_AEINF_CURSE_OUT_2			0x24	        //Ѳ���˳�����2	
-#define FT_AEINF_F_AXLE_SPEED 			0x25	        //ǰ���ٶ�	
-#define FT_AEINF_RSpeed_F_Axle_LW 		0x26	        //ǰ����������ٶ�	
-#define FT_AEINF_RSpeed_F_Axle_RW		0x27	        //ǰ����������ٶ�	
-#define FT_AEINF_RSpeed_R_Axle_LW_1		0x28	        //������������ٶ�1	
-#define FT_AEINF_RSpeed_R_Axle_RW_1		0x29	        //������������ٶ�1	
-#define FT_AEINF_RSpeed_R_Axle_LW_2		0x2a	        //������������ٶ�2	
-#define FT_AEINF_RSpeed_R_Axle_RW_2		0x2b	        //������������ٶ�2	
-#define FT_AEINF_PRESS_F_Axle_LW		0x2c	        //ǰ��������ѹ	
-#define FT_AEINF_PRESS_F_Axle_RW		0x2d	        //ǰ��������ѹ	
-#define FT_AEINF_PRESS_1_Axle_LW		0x2e	        //��1������ѹ	
-#define FT_AEINF_PRESS_1_Axle_RW		0x2f	        //��1������ѹ	
-#define FT_AEINF_PRESS_2_Axle_LW		0x30	        //��2������ѹ	
-#define FT_AEINF_PRESS_2_Axle_RW		0x31	        //.��2������ѹ	
-#define FT_AEINF_PRESS_3_Axle_LW		0x32	        //��3������ѹ	
-#define FT_AEINF_PRESS_3_Axle_RW		0x33	        //��3������ѹ	
-#define FT_AEINF_XBR_SYS_ST				0x34	        //XBRϵͳ״̬	
-#define FT_AEINF_XBR_CTRL_3				0x35	        //XBR����ģʽ3	
-#define FT_AEINF_XBR_ACCLE_LIMIT		0x36	        //XBR���ٶ�����	
-#define FT_AEINF_PARK_BRAKE_LAMP		0x37	        //פ���ƶ�ָʾ��	
-#define FT_AEINF_WB_SPEED				0x38	        //Speed of the vehicle as calculated from wheel or tailshaft speed.����	
-#define FT_AEINF_BRAKE_SWITCH 			0x39	        //��ɲ	
-#define FT_AEINF_TG_Speed				0x3a	        //"Speed of the vehicle registered by the tachograph.����	
-#define FT_AEINF_ESP1				    0x3b	        //ESP״̬1	
-#define FT_AEINF_ESP2				    0x3c	        //ESP״̬2	
-#define FT_AEINF_SteerWheelAngle		0x3d	        //������ת��	
-#define FT_AEINF_YawRate 				0x3e	        //��ڽ��ٶ�	
-#define FT_AEINF_LateralAccele 			0x3f	        //������ٶ�	
-#define FT_AEINF_LongAccele 	        0x40	        //������ٶ�	
-#define FT_AEINF_EngTorqueMode 			0x41	        //.������Ť��ģʽ	
-#define FT_AEINF_DrvPercentTorque 		0x42	        //��ʻԱ����Ť�ذٷֱ�	
-#define FT_AEINF_EngSpeed				0x43	        //������ת��	
-#define FT_AEINF_SRCOfEngCtrl 			0x44	        //������������Դ	
-#define FT_AEINF_Accel_PedalPos1		0x45	        //����̤��	
-#define FT_AEINF_Vehicle_Weight 		0x46	        //��������	
-#define FT_AEINF_TurnLightSW			0x47	        //ת��ƿ���	
-#define FT_AEINF_HazardSw				0x48	        //Σ�ձ����ƿ���	
-#define FT_AEINF_CurrentGear 			0x49	        //��ǰ��λ	
-#define FT_AEINF_ReverseSw				0x4a	        //�����䵹������	
-#define FT_AEINF_WiperSw_ST				0x4b	        //��ο���״̬	
-#define FT_AEINF_LOWBeamST				0x4c	        //��������״̬	
-#define FT_AEINF_HighbeamST				0x4d	        //Զ������״̬	
-#define FT_AEINF_SYS_CUR_ST				0x4e	        //ϵͳ��ǰ״̬	
-#define FT_AEINF_LDW_ENABLE_ST			0x4f	        //LDWS���ܿ���״̬	
-#define FT_AEINF_LD_R_SIDE				0x50	        //����������ƫ�복��	
-#define FT_AEINF_LD_L_SIDE				0x51	        //����������ƫ�복��	
-#define FT_AEINF_MDIST_F				0x52	        //ǰ����ҪĿ�����	
-#define FT_AEINF_MREL_SPEED_F			0x53	        //ǰ����ҪĿ������ٶ�	
-#define FT_AEINF_LDW_LAMP				0x54	        //LDW���ϵ�	
-#define FT_AEINF_FCW_LAMP				0x55	        //FCW���ϵ�	
-#define FT_AEINF_Trail_ABS_FO		    0x60	        //�ҳ�ABS����״̬	
-#define FT_AEINF_Trail_ABS_CON_ST		0x61            //�ҳ�ABS����״̬
-#define FT_AEINF_Trail_CON_ST		    0x62           //�ҳ�����״̬
-#define FT_AEINF_Trail_FAN_SW		    0x63           //Զ���⿪��
-#define FT_AEINF_Trail_ReverseSw_ST		0x64           //��������״̬
-#define FT_AEINF_Trail_AEBS_ENABLE_ST	0x65	        //AEBSʹ�ܿ���״̬	
+#define FT_AEINF_CURSE_OUT_1			0x23	        //巡航退出请求1	
+#define FT_AEINF_CURSE_OUT_2			0x24	        //巡航退出请求2	
+#define FT_AEINF_F_AXLE_SPEED 			0x25	        //前桥速度	
+#define FT_AEINF_RSpeed_F_Axle_LW 		0x26	        //前桥左轮相对速度	
+#define FT_AEINF_RSpeed_F_Axle_RW		0x27	        //前桥右轮相对速度	
+#define FT_AEINF_RSpeed_R_Axle_LW_1		0x28	        //后桥左轮相对速度1	
+#define FT_AEINF_RSpeed_R_Axle_RW_1		0x29	        //后桥右轮相对速度1	
+#define FT_AEINF_RSpeed_R_Axle_LW_2		0x2a	        //后桥左轮相对速度2	
+#define FT_AEINF_RSpeed_R_Axle_RW_2		0x2b	        //后桥右轮相对速度2	
+#define FT_AEINF_PRESS_F_Axle_LW		0x2c	        //前桥左轮气压	
+#define FT_AEINF_PRESS_F_Axle_RW		0x2d	        //前桥右轮气压	
+#define FT_AEINF_PRESS_1_Axle_LW		0x2e	        //桥1左轮气压	
+#define FT_AEINF_PRESS_1_Axle_RW		0x2f	        //桥1右轮气压	
+#define FT_AEINF_PRESS_2_Axle_LW		0x30	        //桥2左轮气压	
+#define FT_AEINF_PRESS_2_Axle_RW		0x31	        //.桥2右轮气压	
+#define FT_AEINF_PRESS_3_Axle_LW		0x32	        //桥3左轮气压	
+#define FT_AEINF_PRESS_3_Axle_RW		0x33	        //桥3右轮气压	
+#define FT_AEINF_XBR_SYS_ST				0x34	        //XBR系统状态	
+#define FT_AEINF_XBR_CTRL_3				0x35	        //XBR控制模式3	
+#define FT_AEINF_XBR_ACCLE_LIMIT		0x36	        //XBR加速度限制	
+#define FT_AEINF_PARK_BRAKE_LAMP		0x37	        //驻车制动指示灯	
+#define FT_AEINF_WB_SPEED				0x38	        //Speed of the vehicle as calculated from wheel or tailshaft speed.车速	
+#define FT_AEINF_BRAKE_SWITCH 			0x39	        //脚刹	
+#define FT_AEINF_TG_Speed				0x3a	        //"Speed of the vehicle registered by the tachograph.车速	
+#define FT_AEINF_ESP1				    0x3b	        //ESP状态1	
+#define FT_AEINF_ESP2				    0x3c	        //ESP状态2	
+#define FT_AEINF_SteerWheelAngle		0x3d	        //方向盘转角	
+#define FT_AEINF_YawRate 				0x3e	        //横摆角速度	
+#define FT_AEINF_LateralAccele 			0x3f	        //横向加速度	
+#define FT_AEINF_LongAccele 	        0x40	        //纵向加速度	
+#define FT_AEINF_EngTorqueMode 			0x41	        //.发动机扭矩模式	
+#define FT_AEINF_DrvPercentTorque 		0x42	        //驾驶员请求扭矩百分比	
+#define FT_AEINF_EngSpeed				0x43	        //发动机转速	
+#define FT_AEINF_SRCOfEngCtrl 			0x44	        //发动机控制来源	
+#define FT_AEINF_Accel_PedalPos1		0x45	        //油门踏板	
+#define FT_AEINF_Vehicle_Weight 		0x46	        //整车重量	
+#define FT_AEINF_TurnLightSW			0x47	        //转向灯开关	
+#define FT_AEINF_HazardSw				0x48	        //危险报警灯开关	
+#define FT_AEINF_CurrentGear 			0x49	        //当前档位	
+#define FT_AEINF_ReverseSw				0x4a	        //变速箱倒档开关	
+#define FT_AEINF_WiperSw_ST				0x4b	        //雨刮开关状态	
+#define FT_AEINF_LOWBeamST				0x4c	        //近光灯输出状态	
+#define FT_AEINF_HighbeamST				0x4d	        //远光灯输出状态	
+#define FT_AEINF_SYS_CUR_ST				0x4e	        //系统当前状态	
+#define FT_AEINF_LDW_ENABLE_ST			0x4f	        //LDWS功能开启状态	
+#define FT_AEINF_LD_R_SIDE				0x50	        //车辆已向右偏离车道	
+#define FT_AEINF_LD_L_SIDE				0x51	        //车辆已向左偏离车道	
+#define FT_AEINF_MDIST_F				0x52	        //前方主要目标距离	
+#define FT_AEINF_MREL_SPEED_F			0x53	        //前方主要目标相对速度	
+#define FT_AEINF_LDW_LAMP				0x54	        //LDW故障灯	
+#define FT_AEINF_FCW_LAMP				0x55	        //FCW故障灯	
+#define FT_AEINF_Trail_ABS_FO		    0x60	        //挂车ABS工作状态	
+#define FT_AEINF_Trail_ABS_CON_ST		0x61            //挂车ABS连接状态
+#define FT_AEINF_Trail_CON_ST		    0x62           //挂车连接状态
+#define FT_AEINF_Trail_FAN_SW		    0x63           //远近光开关
+#define FT_AEINF_Trail_ReverseSw_ST		0x64           //倒档开关状态
+#define FT_AEINF_Trail_AEBS_ENABLE_ST	0x65	        //AEBS使能开关状态	
 
-/*���ڳ����Ϣ�ɼ�   */
-#define FT_DATA_BMS_SINGLE_CHE_PWD   	0x7e	    	//�ѳ������(����)
-#define FT_DATA_VBUS_VCU_CRUISESPEED	0x7f	    	//Ѳ��Ŀ�공��
-#define FT_DATA_REMAIN_CHARGE_TIME		0x80			//ʣ����ʱ��
-#define FT_DATA_REMAIN_RUN_MILA			0x81			//ʣ�����ʻ���
-#define FT_DATA_ENERGY_PER_100KM	    0x82			//�ٹ�����
+/*用于充电信息采集   */
+#define FT_DATA_BMS_SINGLE_CHE_PWD   	0x7e	    	//已充电能量(单次)
+#define FT_DATA_VBUS_VCU_CRUISESPEED	0x7f	    	//巡航目标车速
+#define FT_DATA_REMAIN_CHARGE_TIME		0x80			//剩余充电时间
+#define FT_DATA_REMAIN_RUN_MILA			0x81			//剩余可行驶里程
+#define FT_DATA_ENERGY_PER_100KM	    0x82			//百公里电耗
 
-#define FT_DATA_HYDROGEN_SOC            0x83            /* ����SOC */
-#define FT_DATA_FC_RUNNING_POWER        0x84            /* ȼ�ϵ�ع��� */
-#define FT_DATA_FC_SETTING_POWER        0x85            /* ȼ�ϵ��Ŀ�깦�� */
-#define FT_DATA_FC_WORKST_CODE          0x86            /* ȼ�ϵ�ع���״̬�� */
-#define FT_DATA_FC_FAULT_RANK           0x87            /* ȼ�ϵ�ع��ϵȼ� */
-#define FT_DATA_FC_NP_INS_RESISTANCE    0x88            /* ������ظ�����GND��Ե����, Negative Pole Insulation Resistance */
+#define FT_DATA_HYDROGEN_SOC            0x83            /* 氢气SOC */
+#define FT_DATA_FC_RUNNING_POWER        0x84            /* 燃料电池功率 */
+#define FT_DATA_FC_SETTING_POWER        0x85            /* 燃料电池目标功率 */
+#define FT_DATA_FC_WORKST_CODE          0x86            /* 燃料电池工作状态码 */
+#define FT_DATA_FC_FAULT_RANK           0x87            /* 燃料电池故障等级 */
+#define FT_DATA_FC_NP_INS_RESISTANCE    0x88            /* 动力电池负极对GND绝缘电阻, Negative Pole Insulation Resistance */
 
-#define FT_DATA_PWR_BAT_HEALTH_STATE    0x89            /* ������ؽ���״̬ SOH */
-#define FT_DATA_ENERGY_REGEN_RANK       0x8a            /* �ƶ��������յ�λ Energy Regeneration Rank */
-#define FT_DATA_EBI_SWITCH_STATE        0x8b            /* EBI����״̬ EBI Switch */
-#define FT_DATA_ENERGY_REGEN_STATE      0x8c            /* �������ձ�־λ Energy Regeneration State */
-#define FT_DATA_PB_MAX_AVAIL_ENERGY     0x8d            /* �������ϵͳ���������� Power Battery Max Available Energy */
-#define FT_DATA_VBUS_VCU_ST_CRUISE      0x8e            /* Ѳ��״̬ */
-#define FT_DATA_VBUS_VCU_ST_CHARGERLINE 0x8f            /* ���������״̬ */
+#define FT_DATA_PWR_BAT_HEALTH_STATE    0x89            /* 动力电池健康状态 SOH */
+#define FT_DATA_ENERGY_REGEN_RANK       0x8a            /* 制动能量回收挡位 Energy Regeneration Rank */
+#define FT_DATA_EBI_SWITCH_STATE        0x8b            /* EBI开关状态 EBI Switch */
+#define FT_DATA_ENERGY_REGEN_STATE      0x8c            /* 能量回收标志位 Energy Regeneration State */
+#define FT_DATA_PB_MAX_AVAIL_ENERGY     0x8d            /* 动力电池系统最大可用能量 Power Battery Max Available Energy */
+#define FT_DATA_VBUS_VCU_ST_CRUISE      0x8e            /* 巡航状态 */
+#define FT_DATA_VBUS_VCU_ST_CHARGERLINE 0x8f            /* 充电线连接状态 */
 
 //FT_SPE_CARTYPE_IS_VALID
-//cartype[6]:Ƥ��:P0038:GD0xx ft_inf->aebs_dwarn[]
+//cartype[6]:皮卡:P0038:GD0xx ft_inf->aebs_dwarn[]
 #define FT_EC_BR7_St_HBBIntervention       0X90
 #define FT_EC_TPMS1_F_SensorFL             0X91
 #define FT_EC_TPMS1_F_SensorFR             0X92
@@ -519,7 +519,7 @@
 #define FT_EC_BD1_F_SunroofLINError        0XA5
 #define FT_EC_BCM_F_FPASLINError           0XA6
 #define FT_EC_BCM_F_RPASLINError           0XA7
-//#define FT_EC_EAS_ACCM_CmpsrSts_car6              //[G1034] 0x381 Motorola LsB 40 2 <<FOTON_P203EV_CAN_Matrix_TBOX_20241010����TBOX�����ض��������ݲɼ����������֣�.xlsx>>
+//#define FT_EC_EAS_ACCM_CmpsrSts_car6              //[G1034] 0x381 Motorola LsB 40 2 <<FOTON_P203EV_CAN_Matrix_TBOX_20241010——TBOX增加特定场景数据采集（新增部分）.xlsx>>
 #define FT_EC_DCDC_351_FaultLevel          0XA8     //[G710E] 0x351 Motorola MSB 63 3 [0|2]  <<FOTON_CEV_ECAN_T-BOX_CAN_V2.9_20240105.xlsx>>
 #define FT_EC_VCU5_F_OverTemperature       0XA9
 //#define FT_EC_VCU5_F_OverTemperature     0XAA    //GC0DB
@@ -545,8 +545,8 @@
 #define FT_EC_DCDC_355_STA                 0xB9
 #define FT_EC_DCDC_356_STA                 0xBA
 #define FT_EC_VCU_213_VCU_FAULT_LEVEL_car6 0xBB
-#define FT_EC_BMS_230_HV_OFF_REQ_car6      0xDA     //0x230 Motorola MSB 61 1 [0|1] <<FOTON_M4-L_Matrix_J1939_Tbox_V1.7_�춯_202401011.xlsx>>
-//cartype[0]:�Ῠ:P038:GD0xx ft_inf->aebs_dwarn[]
+#define FT_EC_BMS_230_HV_OFF_REQ_car6      0xDA     //0x230 Motorola MSB 61 1 [0|1] <<FOTON_M4-L_Matrix_J1939_Tbox_V1.7_混动_202401011.xlsx>>
+//cartype[0]:轻卡:P038:GD0xx ft_inf->aebs_dwarn[]
 #define FT_EC_EPB1_WarningLamp             0XBC     //0x18FFB150
 #define FT_EC_ASREngCtrlActive             0XBD     //0x18F0010B
 #define FT_EC_ASRBrakeCtrlActive           0XBE     //0x18F0010B
@@ -580,56 +580,56 @@
 #define FT_EC_SecAlarm                     0XD7
 #define FT_EC_EHPS_WarningLamp             0xD8  
 #define FT_EC_HaltBrakeSwitch              0xD9  
-#define FT_EC_BMS_230_HV_OFF_REQ_car0      0xDA     //FOTON_M4-L_Matrix_J1939_Tbox_V1.7_�춯_202401011.xlsx
-#define FT_EC_VBUS_VCU4_St_BrakeSta         0xDB    //FOTON_M4L_T-BOX_CAN_V3.4���綯����_20241010.xlsx
-#define FT_EC_EHB_N_BrakePedalPosition      0xDC    //FOTON_M4L_T-BOX_CAN_V3.4���綯����_20241010.xlsx
-#define FT_EC_EPB_BraSwitch                 0xDD    //FOTON_M4L_T-BOX_CAN_V3.4���綯����_20241010.xlsx
-#define FT_EC_ParkBtSwitch                  0xDE    //FOTON_M4L_T-BOX_CAN_V3.4���綯����_20241010.xlsx
-#define FT_EC_ABS_ESP_VehicleSpeedVSOSig    0xDF    //0x331 Motorola LSB 43 13 (0.05625,0)[0,260] <<V1?K1?EVC3�ƶ�����ź�20241021.xlsx>>
-#define FT_EC_BUS_VCU11_St_BrakSwitchSts    0xE0    //0X127 Motorola LSB 12 2 (1,0)[0,3] <<V1?K1?EVC3�ƶ�����ź�20241021.xlsx>>
-#define FT_EC_BrakePedalStatus              0xE1    //0X279 Motorola LSB 37 2 (1,0)[0,3] <<V1?K1?EVC3�ƶ�����ź�20241021.xlsx>>
-#define FT_EC_ParkBrake                     0xE2    //0X431 Motorola LSB 0 1 (1,0)[0,1] <<V1?K1?EVC3�ƶ�����ź�20241021.xlsx>>
-#define FT_EC_EPBSwitchState                0xE3    //0X320 Motorola LSB 4 2 (1,0)[0,3] <<V1?K1?EVC3�ƶ�����ź�20241021.xlsx>>
-#define FT_EC_AEB_ACC_StatusDecelerationRequest 0xE4    //0X286 Motorola LSB 22 2 (1,0)[0,3] <<V1?K1?EVC3�ƶ�����ź�20241021.xlsx>>
-#define FT_EC_BR1_N_VehicleSpeed            0xE5    //0X130 Motorola LSB 40 15 (0.01,0)[0|372.66] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX�����ѷ�������WCM&�ض��������ݲɼ�.xlsx>>
-#define FT_EC_EMS5_St_Bpedal                0xE6    //0X125 Motorola LSB 24 1 (1,0)[0,1] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX�����ѷ�������WCM&�ض��������ݲɼ�.xlsx>>
-#define FT_EC_EHB1_BrkPelPosAct             0xE7    //0X131 Motorola LSB 40 10 (1,0)[0,3] <<FOTON_P203EV_CAN_Matrix_TBOX_20241010����TBOX�����ض��������ݲɼ����������֣�.xlsx>>
-#define FT_EC_VBUS_VCU11_St_BrakSwitchSts   0xE8    //0X127 Motorola LSB 12 2 (1,0)[0,3] <<FOTON_P203EV_CAN_Matrix_TBOX_20241010����TBOX�����ض��������ݲɼ����������֣�.xlsx>>
-#define FT_EC_EPB1_St_PBrakeSwInfo          0xE9    //0X436 Motorola LSB 17 2 (1,0)[0,3] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX�����ѷ�������WCM&�ض��������ݲɼ�.xlsx>>
-#define FT_EC_ICM1_N_Handbrake              0xEA    //0X470 Motorola LSB 58 1 (1,0)[0,1] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX�����ѷ�������WCM&�ض��������ݲɼ�.xlsx>>
-#define FT_EC_FRS1_N_AEBTgtDeceleration     0xEB    //0X320 Motorola LSB 30 10 (0.05,-16)[-16|16] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX�����ѷ�������WCM&�ض��������ݲɼ�.xlsx>>
-#define FT_EC_FRS3_N_ACCTgtAcceleration     0xEC    //0X320 Motorola LSB 16 8 (0.05,-7)[-7,5.75] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX�����ѷ�������WCM&�ض��������ݲɼ�.xlsx>>
+#define FT_EC_BMS_230_HV_OFF_REQ_car0      0xDA     //FOTON_M4-L_Matrix_J1939_Tbox_V1.7_混动_202401011.xlsx
+#define FT_EC_VBUS_VCU4_St_BrakeSta         0xDB    //FOTON_M4L_T-BOX_CAN_V3.4（电动车）_20241010.xlsx
+#define FT_EC_EHB_N_BrakePedalPosition      0xDC    //FOTON_M4L_T-BOX_CAN_V3.4（电动车）_20241010.xlsx
+#define FT_EC_EPB_BraSwitch                 0xDD    //FOTON_M4L_T-BOX_CAN_V3.4（电动车）_20241010.xlsx
+#define FT_EC_ParkBtSwitch                  0xDE    //FOTON_M4L_T-BOX_CAN_V3.4（电动车）_20241010.xlsx
+#define FT_EC_ABS_ESP_VehicleSpeedVSOSig    0xDF    //0x331 Motorola LSB 43 13 (0.05625,0)[0,260] <<V1?K1?EVC3制动相关信号20241021.xlsx>>
+#define FT_EC_BUS_VCU11_St_BrakSwitchSts    0xE0    //0X127 Motorola LSB 12 2 (1,0)[0,3] <<V1?K1?EVC3制动相关信号20241021.xlsx>>
+#define FT_EC_BrakePedalStatus              0xE1    //0X279 Motorola LSB 37 2 (1,0)[0,3] <<V1?K1?EVC3制动相关信号20241021.xlsx>>
+#define FT_EC_ParkBrake                     0xE2    //0X431 Motorola LSB 0 1 (1,0)[0,1] <<V1?K1?EVC3制动相关信号20241021.xlsx>>
+#define FT_EC_EPBSwitchState                0xE3    //0X320 Motorola LSB 4 2 (1,0)[0,3] <<V1?K1?EVC3制动相关信号20241021.xlsx>>
+#define FT_EC_AEB_ACC_StatusDecelerationRequest 0xE4    //0X286 Motorola LSB 22 2 (1,0)[0,3] <<V1?K1?EVC3制动相关信号20241021.xlsx>>
+#define FT_EC_BR1_N_VehicleSpeed            0xE5    //0X130 Motorola LSB 40 15 (0.01,0)[0|372.66] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX——已发送增加WCM&特定场景数据采集.xlsx>>
+#define FT_EC_EMS5_St_Bpedal                0xE6    //0X125 Motorola LSB 24 1 (1,0)[0,1] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX——已发送增加WCM&特定场景数据采集.xlsx>>
+#define FT_EC_EHB1_BrkPelPosAct             0xE7    //0X131 Motorola LSB 40 10 (1,0)[0,3] <<FOTON_P203EV_CAN_Matrix_TBOX_20241010——TBOX增加特定场景数据采集（新增部分）.xlsx>>
+#define FT_EC_VBUS_VCU11_St_BrakSwitchSts   0xE8    //0X127 Motorola LSB 12 2 (1,0)[0,3] <<FOTON_P203EV_CAN_Matrix_TBOX_20241010——TBOX增加特定场景数据采集（新增部分）.xlsx>>
+#define FT_EC_EPB1_St_PBrakeSwInfo          0xE9    //0X436 Motorola LSB 17 2 (1,0)[0,3] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX——已发送增加WCM&特定场景数据采集.xlsx>>
+#define FT_EC_ICM1_N_Handbrake              0xEA    //0X470 Motorola LSB 58 1 (1,0)[0,1] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX——已发送增加WCM&特定场景数据采集.xlsx>>
+#define FT_EC_FRS1_N_AEBTgtDeceleration     0xEB    //0X320 Motorola LSB 30 10 (0.05,-16)[-16|16] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX——已发送增加WCM&特定场景数据采集.xlsx>>
+#define FT_EC_FRS3_N_ACCTgtAcceleration     0xEC    //0X320 Motorola LSB 16 8 (0.05,-7)[-7,5.75] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX——已发送增加WCM&特定场景数据采集.xlsx>>
 #define FT_AEINF_MAX                        (FT_EC_FRS3_N_ACCTgtAcceleration + 1) //FT_DATA_PB_MAX_AVAIL_ENERGY
 
-//Զ�ر仯�ϱ�
-#define FT_CTRL_CHAREPORT_BATTHEART_ACTIST 0x01   //ԤԼ���ȹ�������״̬
-#define FT_CTRL_CHAREPORT_BATTHEART_ST     0x02   //������ؼ���״̬
-#define FT_CTRL_CHAREPORT_CANACTIVE_STOPST 0x03   //����CAN�����ֹͣ�ź�
-#define FT_CTRL_VCU_DEFROST_STA            0x04   //��˪״̬
-#define FT_CTRL_VCU_OPERATE_STA            0x05   //�������״̬
-#define FT_CTRL_VCU_COOLANDHEAT_STA        0x06   //�����������״̬
-#define FT_CTRL_VCU_STANDBY_STA            0x07   //����״̬
-#define FT_CTRL_VCU_FLT_STA                0x08   //����״̬
-#define FT_CTRL_PEPS_POWERMODE             0x09   //��Դ��λ�ź�
-#define FT_CTRL_VCU_REMOTE_HV              0x0a   //Զ�̸�ѹ״̬
-#define FT_CTRL_VBUS_CHARGE_KEEPWARM_STA   0x0b   //��籣�¹��ܿ���״̬ tsp����vbus����
-#define FT_CTRL_IC_TIMEHEAT_SW             0x0c   //��ʱ���ȹ������ÿ��� IC����
-#define FT_CTRL_DoorSt_FL                  0x0d   //��ǰ��״̬
-#define FT_CTRL_DoorSt_FR                  0x0e   //��ǰ��״̬
-#define FT_CTRL_MechKey_St                 0x0f   //��е�������ź�״̬
-#define FT_CTRL_PostionLight_St            0x10   //С��״̬
-#define FT_CTRL_VBUS_CHARGING_KEEPWARM_STA 0x11   //������س�籣��״̬
+//远控变化上报
+#define FT_CTRL_CHAREPORT_BATTHEART_ACTIST 0x01   //预约加热功能启动状态
+#define FT_CTRL_CHAREPORT_BATTHEART_ST     0x02   //动力电池加热状态
+#define FT_CTRL_CHAREPORT_CANACTIVE_STOPST 0x03   //请求CAN激活报文停止信号
+#define FT_CTRL_VCU_DEFROST_STA            0x04   //除霜状态
+#define FT_CTRL_VCU_OPERATE_STA            0x05   //冷机启动状态
+#define FT_CTRL_VCU_COOLANDHEAT_STA        0x06   //制冷加温运行状态
+#define FT_CTRL_VCU_STANDBY_STA            0x07   //备电状态
+#define FT_CTRL_VCU_FLT_STA                0x08   //故障状态
+#define FT_CTRL_PEPS_POWERMODE             0x09   //电源档位信号
+#define FT_CTRL_VCU_REMOTE_HV              0x0a   //远程高压状态
+#define FT_CTRL_VBUS_CHARGE_KEEPWARM_STA   0x0b   //充电保温功能开关状态 tsp发起，vbus反馈
+#define FT_CTRL_IC_TIMEHEAT_SW             0x0c   //定时加热功能设置开关 IC发起
+#define FT_CTRL_DoorSt_FL                  0x0d   //左前门状态
+#define FT_CTRL_DoorSt_FR                  0x0e   //右前门状态
+#define FT_CTRL_MechKey_St                 0x0f   //机械开闭锁信号状态
+#define FT_CTRL_PostionLight_St            0x10   //小灯状态
+#define FT_CTRL_VBUS_CHARGING_KEEPWARM_STA 0x11   //动力电池充电保温状态
 #define FT_CTRL_MAX         (FT_CTRL_VBUS_CHARGING_KEEPWARM_STA + 1)
 
-//Զ�ش���
-#define FT_CTRL_PEPS_HAND_RESP_RESULT      0x01   //����״̬����
-#define FT_CTRL_VCU_DOOR_STA               0x03   //��������
-#define FT_CTRL_VCU_PARKINGBRAKE_SWITCH    0x04   //��ɲ����
-#define FT_CTRL_VCU_VBUS_ST_GEARS          0x05   //��λ״̬
-#define FT_CTRL_VCU_ACCELPEDAL_POS         0x06   //���ſ���
-#define FT_CTRL_VCU_SEC_ALARM              0x07   //�������״̬
-#define FT_CTRL_VCU_TEMP_VAL               0x08   //�趨�¶�ֵ
-#define FT_CTRL_VCU_TEMP_INVAL             0x09   //�����¶�(THF)ֵ
+//远控打冷
+#define FT_CTRL_PEPS_HAND_RESP_RESULT      0x01   //握手状态反馈
+#define FT_CTRL_VCU_DOOR_STA               0x03   //门碰开关
+#define FT_CTRL_VCU_PARKINGBRAKE_SWITCH    0x04   //手刹开关
+#define FT_CTRL_VCU_VBUS_ST_GEARS          0x05   //档位状态
+#define FT_CTRL_VCU_ACCELPEDAL_POS         0x06   //油门开度
+#define FT_CTRL_VCU_SEC_ALARM              0x07   //设防报警状态
+#define FT_CTRL_VCU_TEMP_VAL               0x08   //设定温度值
+#define FT_CTRL_VCU_TEMP_INVAL             0x09   //库内温度(THF)值
 
 #define FT_CTRL_COLD_MAX         (FT_CTRL_VCU_TEMP_INVAL + 1)
 
@@ -661,11 +661,11 @@
 #define FT_CAN_WHITELIST_NUM 370
 
 
-#define FT_DATA_CHAREPORT   0x01 //Զ�ر仯�ϱ��ź�
-#define FT_DATA_COLDEPORT   0x02 //�����ź�
+#define FT_DATA_CHAREPORT   0x01 //远控变化上报信号
+#define FT_DATA_COLDEPORT   0x02 //打冷信号
 
 
-#define FT_CANDATA_REPORT_MSGID  0x8103  //CAN���ݲɼ��ϱ� --����
+#define FT_CANDATA_REPORT_MSGID  0x8103  //CAN数据采集上报 --上行
 
 typedef enum
 {
@@ -690,6 +690,8 @@ typedef struct
 {
     int voltage;
     int current;
+    int cellcnt_id;
+    int tempcnt_id;
     int cell[FT_MAX_PACK_CELL];
     int temp[FT_MAX_PACK_TEMP];
     uint32_t   cell_cnt;
@@ -753,7 +755,7 @@ typedef struct _ft_info_t
     ft_fuelcell_t fuelcell;
     ft_engin_t engin;
     ft_batt_t  batt;
-    int warn[4][FT_MAX_WARN_INFO];
+    int warn[5][FT_MAX_WARN_INFO];
     int extr[FT_MAX_EXTR_INFO];
     int warntrig;
     int warntest;
@@ -761,37 +763,37 @@ typedef struct _ft_info_t
     int bigdata_warn[4][FT_BIGDATA_MAX_WARN_INFO];
     int aebs_dwarn[FT_MAX_AEBS_DWARN_INFO];
     int warn_custom[3 * 4][FT_CUSTOM_MAX_WARN_INFO];   /* custom warnings of rechargeable system OR electric motor OR power engine OR other subsystems */
-    int trigger_info[FT_MAX_CHAREPORT_INFO]; //Զ�ر仯�ϱ�
-    int cold_info[FT_MAX_COLD_INFO];         //����
+    int trigger_info[FT_MAX_CHAREPORT_INFO]; //远控变化上报
+    int cold_info[FT_MAX_COLD_INFO];         //打冷
    struct _ft_info_t *next;
 } ft_info_t;
 
 
 typedef struct 
 {
-	uint8_t  block_id;          //���ID
-	uint16_t bitmap_sig_bit;    //λͼ�ź�λ
-	uint8_t  bitmap_info;       //λͼ��Ϣ
-	uint16_t candata_info_len;  //CANDATA��Ϣ����
-    uint8_t  battheat_actist;   //ԤԼ���ȹ�������״̬
-    uint8_t  battheat_st;       //������ؼ���״̬
-    uint8_t  canactive_stopst;  //����CAN�����ֹͣ�ź�
-}__attribute__ ((packed))candata_block_info_t; //һ�����ݿ����Ϣ
+	uint8_t  block_id;          //块的ID
+	uint16_t bitmap_sig_bit;    //位图信号位
+	uint8_t  bitmap_info;       //位图信息
+	uint16_t candata_info_len;  //CANDATA信息长度
+    uint8_t  battheat_actist;   //预约加热功能启动状态
+    uint8_t  battheat_st;       //动力电池加热状态
+    uint8_t  canactive_stopst;  //请求CAN激活报文停止信号
+}__attribute__ ((packed))candata_block_info_t; //一个数据块的信息
 
 typedef struct 
 {
-	uint8_t data_group_snum;    //����������
-	uint8_t data_block_num;     //���ݿ������
-	candata_block_info_t data_block_info; //���ݿ����Ϣ
-}__attribute__ ((packed))candata_group_info_t; //һ�����������Ϣ
+	uint8_t data_group_snum;    //数据组的序号
+	uint8_t data_block_num;     //数据块的数量
+	candata_block_info_t data_block_info; //数据块的信息
+}__attribute__ ((packed))candata_group_info_t; //一个数据组的信息
 
 typedef struct 
 {
-	uint16_t pkg_total_snum; //�������
-	uint16_t pkg_num;        //�����
-	uint8_t data_group_total_num; //�������������
-	candata_group_info_t data_group_info; //���������Ϣ
-}__attribute__ ((packed))candata_change_report_t; //һ��CANDATA�ɼ��������Ϣ
+	uint16_t pkg_total_snum; //包总序号
+	uint16_t pkg_num;        //包序号
+	uint8_t data_group_total_num; //数据组的总数量
+	candata_group_info_t data_group_info; //数据组的信息
+}__attribute__ ((packed))candata_change_report_t; //一个CANDATA采集报告的信息
 
 
 //int adfsdf = 3;

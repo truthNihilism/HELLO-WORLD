@@ -98,7 +98,7 @@ typedef struct {
 #define  PARA_CFG_ITEM_FTBIGDATA_CHARGE_ENDTIME         {"customer:bigdata/FTBIGDATA_Charge_endtime="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_EVENT_REPOTR_ENABLE              {"customer:bigdata/FT_event_report_enable="C_LONGLONG_UINT, .val_u= 1}
 #define  PARA_CFG_ITEM_FTBIGDATA_NO_REPOTR_DATA_TIME    {"customer:bigdata/FTBIGDATA_no_reportdata_tm="C_LONGLONG_UINT, .val_u= 5*60}
-#define  PARA_CFG_ITEM_EVENT_LOCKKEY                    {"customer:event/customer="C_STRING,.val_s={""}}
+#define  PARA_CFG_ITEM_EVENT_LOCKKEY                    {"customer:event/FT_LOCK_KEY="C_STRING,.val_s={""}}
 #define  PARA_CFG_ITEM_EVENT_LCKTIME                    {"customer:event/FT_LOCK_TIME="C_LONGLONG_UINT, .val_u= 12}
 #define  PARA_CFG_ITEM_EVENT_LOCKTYPE                   {"customer:event/FT_LOCK_TYPE="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_EVENT_VCUNUM                     {"customer:event/FT_LOCK_VCUNUM="C_STRING,.val_s={""}}
@@ -495,7 +495,11 @@ typedef struct {
 #define PARA_ETH_TCP              {"cycle:diag/eth_tcp="C_LONGLONG_UINT,                            .val_u=0}
 #define PARA_ETH_OPEN             {"cycle:diag/eth_open="C_LONGLONG_UINT,                           .val_u=0}
 #define PARA_ETH_SHORT            {"cycle:diag/eth_short="C_LONGLONG_UINT,                          .val_u=0}
-
+#define PARA_DTC_PKI_CER_APPLY_FAULT            {"tmp:tbox/pki_cer_apply_fault="C_LONGLONG_UINT,        .val_u=0                               }   //9C1500
+#define PARA_DTC_PKI_CHECK_SELF_RESULT          {"tmp:tbox/pki_check_self_result="C_LONGLONG_UINT,      .val_u=0                               }   //9C1600
+#define PARA_DTC_PKI_TWO_WAY_AUTH_FAULT         {"tmp:tbox/pki_two_way_auth_fault="C_LONGLONG_UINT,     .val_u=0                               }   //9C1700
+#define PARA_DTC_PKI_CA_FAULT                   {"tmp:tbox/pki_ca_fault="C_LONGLONG_UINT,             	.val_u=0                               }   //9C1800
+#define PARA_DTC_PKI_ONE_WAY_AUTH_FAULT         {"tmp:tbox/pki_one_way_auth_fault="C_LONGLONG_UINT,     .val_u=0                               }   //9C1900
 
 //2E DID
 #define PARA_WRT_SK               {"customer:diag/write_sk="C_STRING,                                  .val_s="4F4E4D494B5253555666668888888888"}
