@@ -9821,3 +9821,21 @@ static int shcmd_gbsuspend(unsigned argc, const char **argv)
     return 0;
 }
 DECLARE_SHCMD(gbsuspend, "ftdata report suspend", "Usage: gbsuspend <0/1> \n");
+
+static int shcmd_ftlogset(unsigned argc, const char **argv)
+{
+    if (!argc) sh_leave(-1, "Missing <task>\n");
+    if (argc > 2) sh_leave(-1, "Invalid argument '%s'\n", argv[2]);
+    if (argv[0][1]) sh_leave(-1, "Invalid argument '%s'\n", argv[1]);
+    
+    switch (argv[0][0]) {
+    case 'e': set_ftdbg_loglv(LOGLV_ERROR); break;
+    case 'w': set_ftdbg_loglv(LOGLV_WARNN); break;
+    case 'i': set_ftdbg_loglv(LOGLV_INFOR); break;
+    case 'd': set_ftdbg_loglv(LOGLV_DEBUG); break;
+    default : sh_leave(-1, "Invalid argument '%s'\n", argv[1]);
+    }
+    shellprintf("cmd execute completed\r\n");
+    return 0;
+}
+DECLARE_SHCMD(ftlogset, "Set LOG-level for ft report data.", "Usage: ftlogset <i/d> \n");

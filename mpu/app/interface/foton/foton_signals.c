@@ -147,13 +147,35 @@ void foton_dynainfo_chk(ft_info_t *ftinf)
 
             // get motor count (default to 1)
 
-            if(ftinf->batt.cellcnt_id && (dbc_get_signal_last_uptime(ftinf->batt.cellcnt_id) > lastUpTime))
+            // if(ftinf->batt.cellcnt_id && (dbc_get_signal_last_uptime(ftinf->batt.cellcnt_id) > lastUpTime))
+            // {
+            //     if (dbc_get_signal_curr_value(ftinf->batt.cellcnt_id) != 0)
+            //     {
+            //         ftinf->batt.cell_cnt = (dbc_get_signal_curr_value(ftinf->batt.cellcnt_id));
+            //     }
+            // }
+            // if(ftinf->batt.tempcnt_id && (dbc_get_signal_last_uptime(ftinf->batt.tempcnt_id) > lastUpTime))
+            // {
+            //     if (dbc_get_signal_curr_value(ftinf->batt.tempcnt_id) != 0)
+            //     {
+            //         ftinf->batt.temp_cnt = (dbc_get_signal_curr_value(ftinf->batt.tempcnt_id));
+            //     }
+            // }
+
+            
+            if (ftinf->adapter[FT_ADAPT_CELLS].sig && (dbc_get_signal_last_uptime(ftinf->adapter[FT_ADAPT_CELLS].sig)))
             {
-                ftinf->batt.cell_cnt = (dbc_get_signal_curr_value(ftinf->batt.cellcnt_id));
+                if (dbc_get_signal_curr_value(ftinf->adapter[FT_ADAPT_CELLS].sig) != 0.0)
+                {
+                    ftinf->batt.cell_cnt = (dbc_get_signal_curr_value(ftinf->adapter[FT_ADAPT_CELLS].sig));
+                }
             }
-            if(ftinf->batt.tempcnt_id && (dbc_get_signal_last_uptime(ftinf->batt.tempcnt_id) > lastUpTime))
+            if (ftinf->adapter[FT_ADAPT_TEMPS].sig && (dbc_get_signal_last_uptime(ftinf->adapter[FT_ADAPT_TEMPS].sig)))
             {
-                ftinf->batt.temp_cnt = (dbc_get_signal_curr_value(ftinf->batt.tempcnt_id));
+                if (dbc_get_signal_curr_value(ftinf->adapter[FT_ADAPT_TEMPS].sig) != 0.0)
+                {
+                    ftinf->batt.temp_cnt = (dbc_get_signal_curr_value(ftinf->adapter[FT_ADAPT_TEMPS].sig));
+                }
             }
 
             motorCnt = 1;

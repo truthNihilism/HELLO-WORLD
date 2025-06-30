@@ -4979,7 +4979,7 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
                     if(onvalue)
                     {
                         foton_dynainfo_switchON();
-                        foton_dynainfo_chk(ft_inf);
+                        // foton_dynainfo_chk(ft_inf);
                     }
                     else
                     {

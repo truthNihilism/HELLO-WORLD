@@ -2,6 +2,7 @@
 #define __PROTOCOL_H__
 #include <stdint.h>
 #include "tcom_api.h"
+#include "log.h"
 
 #if 0
 #define MIN(a, b)           ((a) < (b) ? (a) : (b))
@@ -38,12 +39,22 @@ extern int protocol_wait_msg(uint16_t mid, int pipe, TCOM_MSG_HEADER *msg, void 
 extern void protocol_dump(uint16_t logid, const char *title, const uint8_t *buf, int len, int dir);
 #else
 
+void set_ftdbg_loglv(uint8_t loglv);
+uint8_t get_ftdbg_loglv(void);
+
 #define protocol_dump(logid, title, buf, len, dir) \
 do{\
-    if(dir == 1) \
-        DDUMP(title "\t  [c -> s] ", buf, len); \
-    else \
-        DDUMP(title "\t  [c <- s] ", buf, len); \
+    if (get_ftdbg_loglv() == LOGLV_DEBUG) { \
+        if(dir == 1) \
+            DDUMP(title "\t  [c -> s] ", buf, len); \
+        else \
+            DDUMP(title "\t  [c <- s] ", buf, len); \
+    } else { \
+        if(dir == 1) \
+            IDUMP(title "\t  [c -> s] ", buf, len); \
+        else \
+            IDUMP(title "\t  [c <- s] ", buf, len); \
+    } \
 }while(0);
 
 #endif

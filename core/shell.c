@@ -78,6 +78,8 @@ EX_DECLARE_SHCMD(dumpgb);
 EX_DECLARE_SHCMD(gbsetintv);
 EX_DECLARE_SHCMD(showtime);
 EX_DECLARE_SHCMD(gbsuspend);
+EX_DECLARE_SHCMD(ftlogset);
+
 static int init_shcmd(void)
 {
     /* sys */
@@ -99,6 +101,7 @@ static int init_shcmd(void)
     sh_regcmd((shcmd_t *)SHCMD_NODE(testcert),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(showtime),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(gbsuspend),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(ftlogset),1);
     
     /* test */
     sh_regcmd((shcmd_t *)SHCMD_NODE(ftptest),1);
