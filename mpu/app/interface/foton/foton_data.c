@@ -3512,7 +3512,7 @@ static int ft_data_parse_surfix(ft_info_t *ftinf, int sigid, const char *sfx)
 
     if (2 != sscanf(sfx, "G%1x%3x", &gbtype, &gbindex))
     {
-        if (2 == sscanf(sfx, "C%1x%3x", &gbtype, &gbindex))
+        if (2 == sscanf(sfx, "H%1x%3x", &gbtype, &gbindex))
         {
             return ft_data_parse_internal(ftinf, sigid, sfx);
         }

@@ -22,7 +22,7 @@ int ft_data_parse_internal(ft_info_t *ftinf, int sigid, const char *sfx)
 {
     uint32_t gbtype, gbindex;
 
-    if (2 != sscanf(sfx, "C%1x%3x", &gbtype, &gbindex))
+    if (2 != sscanf(sfx, "H%1x%3x", &gbtype, &gbindex))
     {
         return 0;
     }
