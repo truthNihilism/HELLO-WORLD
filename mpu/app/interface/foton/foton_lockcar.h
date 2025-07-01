@@ -275,7 +275,6 @@ extern int foton_msg_data(ft_stat_t *state,foton_lc_spi_cmd *result,unsigned cha
 extern int foton_msg_data_resp_vcustate(ft_stat_t *state,foton_lc_spi_cmd *result);
 extern int foton_msg_data_resp_key(ft_stat_t *state,foton_lc_spi_cmd *result);
 extern int ft_hand_resp_query_key(ft_stat_t *state,foton_lc_spi_cmd *result);
-extern void foton_engine_msg_check(CAN_MSG * pMsg);
 extern void foton_reset_lock_flag(void);
 extern void scom_locktypecmd_receive(unsigned char * data,unsigned int len);
 

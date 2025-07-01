@@ -43,7 +43,6 @@ extern double foton_emergency_unlock_getspeed(void);
 static int ft_bind_cmd_execresult_response(ft_stat_t *state , foton_lc_spi_cmd * data);
 static int ft_lock_cmd_execresult_response(ft_stat_t *state , foton_lc_spi_cmd * data);
 
-static int foton_engine_msg = 0;
 static int lckey_in_prog = 0;
 static int startup_flag = 0;
 
@@ -697,25 +696,6 @@ static int ft_bind_cmd_execresult_response(ft_stat_t *state , foton_lc_spi_cmd *
     }
     pthread_mutex_unlock(&send_mutex);
     return 0;
-}
-
-void foton_engine_msg_check(CAN_MSG * pMsg)
-{
-    static unsigned long long timeout = 0;
-
-    if (pMsg &&  ((pMsg->MsgID == 0x18FF12EF) || (pMsg->MsgID == 0x214)))
-    {
-        if (!foton_engine_msg)
-            log_e(LOG_FOTON, "....The VCU did not shut off");
-        foton_engine_msg = 1;
-        timeout = tm_get_time();
-    }
-    else if (tm_get_time() > timeout + 3000)
-    {
-        if(foton_engine_msg)
-            log_e(LOG_FOTON,"....The VCU did shut off");
-        foton_engine_msg = 0;
-    }
 }
 
 // 下行数据 0x05 VCU 锁车控制
