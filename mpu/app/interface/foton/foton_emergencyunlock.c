@@ -40,58 +40,6 @@ extern int ft_get_motor_speed(double *data);
 
 extern unsigned long long get_on_changed_time(void);
 
-/****Enter a random number to generate a password********/
-
-
-static int foton_shell_setruntime(int argc , const const char **argv)
-{
-    unsigned int time;
-    if (argc != 1)
-    {
-        shellprintf(" usage:ftcreatpasswd <random>\r\n");
-        return -1;
-    }
-sscanf(argv[0], "%u", &time);
-ey_running_time = (uint16_t)time;
-if(cfg_set_para(CFG_ITEM_RUNNINGTIME, &ey_running_time, sizeof(ey_running_time)))
-{
-        log_e(LOG_FOTON,"Failed to write ey_running_time");
-}
-return 0;
-}
-
-
-/***************Issue emergency unlock*************************/
-static int foton_shell_unlockcommand(int argc , const const char **argv)
-{
-    foton_eyunlock_cmd_flag = 1;
-    foton_lc_spi_cmd cmd;
-    cmd.msgid = 0x05;
-    cmd._05_pfm_type = 1;  //下发请求解锁
-    cmd._05_limit_max = 0xfffe;
-    cmd._05_limit_type = 0;
-    memset(cmd._05_flowid_time,0x00,6);
-    cmd.usrlen = 11;   // 
-    scom_tl_send_frame(SCOM_TL_CMD_LC_CMD, SCOM_TL_SINGLE_FRAME, 0, (unsigned char*) &cmd, 4 + cmd.usrlen);
-    return 0;
-}
-
-/***************Issue emergency unlock*************************/
-static int foton_shell_lockcommand(int argc , const const char **argv)
-{
-    foton_lc_spi_cmd cmd;
-    cmd.msgid = 0x05;
-    cmd._05_pfm_type = 0;  //下发请求锁车
-    cmd._05_limit_max = 0;
-    cmd._05_limit_type = 0;
-    memset(cmd._05_flowid_time,0x00,6);
-    cmd.usrlen = 11;   // 
-    scom_tl_send_frame(SCOM_TL_CMD_LC_CMD, SCOM_TL_SINGLE_FRAME, 0, (unsigned char*) &cmd, 4 + cmd.usrlen);
-    return 0;
-}
-
-
-
 static int foton_shell_syncstatus(int argc , const const char **argv)
 {
     foton_lc_sync_msg data;
@@ -99,35 +47,6 @@ static int foton_shell_syncstatus(int argc , const const char **argv)
     data.cmd._F1_pfm_type = 2;
     data.cmd._F1_pfm_rst = 0;
     foton_emergency_unlock_datesync(&data);
-    return 0;
-}
-
-
-static int foton_shell_setbrake(int argc , const const char **argv)
-{
-    unsigned int state;
-    if (argc != 1)
-    {
-        shellprintf(" usage:ftcreatpasswd <random>\r\n");
-        return -1;
-    }
-    sscanf(argv[0], "%u", &state);
-    brake_value = (uint8_t)state;
-    return 0;
-}
-
-static int foton_shell_setacc(int argc , const const char **argv)
-{
-    unsigned int state;
-    if (argc != 1)
-    {
-        shellprintf(" usage:ftcreatpasswd <random>\r\n");
-        return -1;
-    }
-    sscanf(argv[0], "%u", &state);
-    acc_value = (uint8_t)state;
-
-
     return 0;
 }
 
@@ -393,7 +312,6 @@ int foton_emergency_unlock_inputpassword(uint16_t *data)
     }
     return ret;
 }
-
 
 /**************Check password***************/
 int foton_emergency_unlock_checkpassword(uint8_t *flag)
@@ -788,7 +706,7 @@ DECLARE_SHCMD(ftsetlockstate,
     "Usage: ftsetlockstate 0/1\n");
 
 //Set eyunlock flag
-static int shcmd_ftsetunlflag(unsigned argc , const const char **argv)
+static int shcmd_ftsetunlflag(unsigned argc , const char **argv)
 {
     unsigned int state;
     if (argc != 1)
@@ -809,7 +727,8 @@ DECLARE_SHCMD(ftsetunlflag,
     "set CFG_ITEM_EYUNLOCKGLAG status",
     "Usage: ftsetunlflag 0/1\n");
 
-static int shcmd_ftcreatemkey(unsigned argc , const const char **argv)
+//set key buy flowid
+static int shcmd_ftcreatemkey(unsigned argc , const char **argv)
 {
     unsigned int random;
     if (argc != 1)
@@ -825,4 +744,78 @@ static int shcmd_ftcreatemkey(unsigned argc , const const char **argv)
 DECLARE_SHCMD(ftcreatemkey,
     "set CFG_ITEM_KEY by input flowid",
     "Usage: ftcreatemkey 0/1\n");
+
+//Enter a random number to generate a password
+static int shcmd_ftsetemrtm(unsigned argc , const char **argv)
+{
+    unsigned int time;
+    if (argc != 1)
+    {
+        shellprintf(" usage:ftsetemrtm <random>\r\n");
+        return -1;
+    }
+    sscanf(argv[0], "%u", &time);
+    ey_running_time = (uint16_t)time;
+    if(cfg_set_para(CFG_ITEM_RUNNINGTIME, &ey_running_time, sizeof(ey_running_time)))
+    {
+        log_e(LOG_FOTON,"Failed to write ey_running_time");
+    }
+    sh_leave(0);
+    return 0;
+}
+DECLARE_SHCMD(ftsetemrtm,
+    "set CFG_ITEM_RUNNINGTIME ",
+    "Usage: ftsetemrtm  <tm>\n");
+
+//Issue emergency unlock/lock test
+static int shcmd_ftemlocktest(unsigned argc , const char **argv)
+{
+    unsigned int lock = 0;
+    sscanf(argv[0], "%u", &lock);
+    if( lock )
+    {
+        foton_eyunlock_cmd_flag = 1;
+        ft_lock_emergency_unlock_cmd();
+    }
+    else
+    {
+        ft_lock_emergency_lock_cmd();
+    }
+    return 0;
+}
+DECLARE_SHCMD(ftemlocktest,
+    "set CFG_ITEM_RUNNINGTIME ",
+    "Usage: emlocktest  <tm>\n");
+
+static int shcmd_ftemsetbrake(unsigned argc , const char **argv)
+{
+    unsigned int state;
+    if (argc != 1)
+    {
+        shellprintf(" usage:ftemsetbrake <value>\r\n");
+        return -1;
+    }
+    sscanf(argv[0], "%u", &state);
+    brake_value = (uint8_t)state;
+    return 0;
+}
+DECLARE_SHCMD(ftemsetbrake,
+    "set em brake value ",
+    "Usage: ftemsetbrake  <value>\n");
+
+static int shcmd_ftemsetacc(unsigned argc , const char **argv)
+{
+    unsigned int state;
+    if (argc != 1)
+    {
+        shellprintf(" usage:ftemsetacc <value>\r\n");
+        return -1;
+    }
+    sscanf(argv[0], "%u", &state);
+    acc_value = (uint8_t)state;
+    return 0;
+}
+DECLARE_SHCMD(ftemsetacc,
+    "set em acc value ",
+    "Usage: ftemsetacc  <value>\n");
 /*      shell list end      */
