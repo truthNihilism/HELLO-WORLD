@@ -93,6 +93,12 @@ EX_DECLARE_SHCMD(fotagetiface);
 EX_DECLARE_SHCMD(gbsuspend);
 EX_DECLARE_SHCMD(ftlogset);
 
+/* carlock function shell list*/
+EX_DECLARE_SHCMD(ftsetlockstate);
+EX_DECLARE_SHCMD(ftsetunlflag);
+EX_DECLARE_SHCMD(ftcreatemkey);
+/* carlock function shell end*/
+
 static int init_shcmd(void)
 {
     /* sys */
@@ -131,6 +137,11 @@ static int init_shcmd(void)
     sh_regcmd((shcmd_t *)SHCMD_NODE(fotagetsigst),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(fotagetiface),1);
     
+    /* carlock function shell list*/
+    sh_regcmd((shcmd_t *)SHCMD_NODE(ftsetlockstate),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(ftsetunlflag),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(ftcreatemkey),1);
+    /* carlock function shell end*/
 #ifdef FOTON_POWERON_DIAG    
     sh_regcmd((shcmd_t *)SHCMD_NODE(rmtdiag),1);
 #endif

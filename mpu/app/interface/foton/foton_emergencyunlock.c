@@ -5,8 +5,11 @@
 #endif
 #include "scom_api.h"
 #include "math.h"
+#include "shell.h"
 
-unsigned char lockcarstate = 0;
+//extern ft_info_t * ft_inf;
+
+unsigned char lockcarstate = 0;         //锁车状态
 unsigned char bindstate = 0;
 static uint8_t foton_eyunlockflag = 0;
 static uint8_t foton_ey_timeout = 0;
@@ -21,33 +24,24 @@ static uint8_t acc_value = 0;
 static uint8_t foton_eyunlock_cmd_flag = 0;
 static uint8_t foton_emergency_unlock_stage = FOTON_EMERGENCY_UNLOCK_INIT;
 static int passwd_stage = FOTON_INPUTPASSWD_INIT;
+static uint64_t on_time = 0;
 
 extern bool nm_diag_chk_ota_link(void);
 
-extern int gb_get_accpad(double *data);
+// extern int gb_get_accpad(double *data);
+// extern int gb_get_brkpad(double *data);
+// extern int gb_get_speed(double *data);
+// extern int gb_get_motor_speed(double *data);
 
-extern int gb_get_brkpad(double *data);
-
-extern int gb_get_speed(double *data);
-
-extern int gb_get_motor_speed(double *data);
+extern int ft_get_accpad(double *data);
+extern int ft_get_brkpad(double *data);
+extern int ft_get_VCU_speed(double *data);
+extern int ft_get_motor_speed(double *data);
 
 extern unsigned long long get_on_changed_time(void);
 
-
 /****Enter a random number to generate a password********/
-static int foton_shell_creatpassword(int argc , const const char **argv)
-{
-    unsigned int random;
-    if (argc != 1)
-    {
-        shellprintf(" usage:ftcreatpasswd <random>\r\n");
-        return -1;
-    }
-sscanf(argv[0], "%u", &random);
-foton_emergency_unlock_creatkey(random);
-return 0;
-}
+
 
 static int foton_shell_setruntime(int argc , const const char **argv)
 {
@@ -96,42 +90,7 @@ static int foton_shell_lockcommand(int argc , const const char **argv)
     return 0;
 }
 
-/*******************Set lock state*********************/
-static int foton_shell_setlockstate(int argc , const const char **argv)
-{
-    unsigned int state;
-    uint8_t lockstate;
-    if (argc != 1)
-    {
-        shellprintf(" usage:ftcreatpasswd <random>\r\n");
-        return -1;
-    }
-    sscanf(argv[0], "%u", &state);
-    lockstate = (uint8_t)state;
-    if(cfg_set_para(CFG_ITEM_LOCKCARSTATU, &lockstate, sizeof(lockstate)))
-    {
-        log_e(LOG_FOTON,"Failed to write lockcarstate");
-    }	
-    return 0;
-}
 
-/*******************Set unlock flag*********************/
-static int foton_shell_setunlockflag(int argc , const const char **argv)
-{
-    unsigned int state;
-    if (argc != 1)
-    {
-        shellprintf(" usage:ftcreatpasswd <random>\r\n");
-        return -1;
-    }
-    sscanf(argv[0], "%u", &state);
-    foton_eyunlockflag = (uint8_t)state;
-    if(cfg_set_para(CFG_ITEM_EYUNLOCKGLAG, &foton_eyunlockflag, sizeof(foton_eyunlockflag)))
-    {
-        log_e(LOG_FOTON,"Failed to write lockcarstate");
-    }	
-    return 0;
-}
 
 static int foton_shell_syncstatus(int argc , const const char **argv)
 {
@@ -175,11 +134,7 @@ static int foton_shell_setacc(int argc , const const char **argv)
 /**********Get IGN ON timestamp***************************/
 unsigned long long foton_emergency_unlock_ontime(void)
 {
-#ifdef FUNC_CAR_38
-    return get_on_changed_time();
-#else
-    return 0;
-#endif
+    return on_time;
 }
 
 /******************Get IGN status***********************/
@@ -192,7 +147,7 @@ uint8_t foton_emergency_unlock_KL15signal(void)
 double foton_emergency_unlock_getspeed(void)
 {
     double speed;
-    if(gb_get_speed(&speed) != 0) //获取车速成功
+    if(ft_get_VCU_speed(&speed) != 0) //获取车速成功
     {
         speed = 0;
     }
@@ -203,7 +158,7 @@ double foton_emergency_unlock_getspeed(void)
 double foton_emergency_unlock_getRotate(void)
 {
     double engin_speed ;
-    if(gb_get_motor_speed(&engin_speed) != 0)
+    if(ft_get_motor_speed(&engin_speed) != 0)
     {
         engin_speed = 0;
     }
@@ -214,7 +169,7 @@ double foton_emergency_unlock_getRotate(void)
 double foton_emergency_unlock_getaccelerator(void)
 {
     double acc;
-    if(gb_get_accpad(&acc) != 0)
+    if(ft_get_accpad(&acc) != 0)
     {
         acc = 0;
     }
@@ -225,7 +180,7 @@ double foton_emergency_unlock_getaccelerator(void)
 double foton_emergency_unlock_getbrake(void)
 {
     double brake;
-    if(gb_get_brkpad(&brake) != 0)
+    if(ft_get_brkpad(&brake) != 0)
     {
         brake = 0;
     }
@@ -354,7 +309,7 @@ int foton_emergency_unlock_inputpassword(uint16_t *data)
                     }
                 }
                 else
-                {	//上电一分钟之内没有检测到油门开度大于40，且持续10S
+                {   //上电一分钟之内没有检测到油门开度大于40，且持续10S
                     acc_start_flag = 0;
                     acc_10_flag = 0;
                     if(tm_get_time() - pirnt_time > 180000)   //每三分钟打印一次
@@ -408,13 +363,12 @@ int foton_emergency_unlock_inputpassword(uint16_t *data)
             if(foton_emergency_unlock_accelerator() == 1)
             {
                 accel_cnt++;
-                log_o(LOG_FOTON,"index = %d,value = %d",accel_cnt,brake_cnt);
+                log_e(LOG_FOTON,"index = %d,value = %d",accel_cnt,brake_cnt);
                 passwd_stage = FOTON_INPUTPASSWD_CONFIRM;
             }
             if(foton_emergency_unlock_getspeed() != 0)
             {
-
-                log_o(LOG_FOTON,"Rotation speed or speed during password input");
+                log_e(LOG_FOTON,"Rotation speed or speed during password input");
                 passwd_stage = FOTON_INPUTPASSWD_INIT;
             }
         }
@@ -427,7 +381,7 @@ int foton_emergency_unlock_inputpassword(uint16_t *data)
             if(accel_cnt == PASSWD_LENGTH)
             {
                 *data = password ;
-                log_o(LOG_FOTON,"Password entered by the driver %d",password);
+                log_e(LOG_FOTON,"Password entered by the driver %d",password);
                 ret = FOTON_EMERGENCY_UNLOCK_FINISH;  //4位密码输入完成
                 passwd_stage = FOTON_INPUTPASSWD_INIT;
                 break;
@@ -500,24 +454,14 @@ void foton_emergency_unlock_runtime(void)
                 {
                     log_e(LOG_FOTON,"Failed to write ey_running_time");
                 }
-
-                foton_lc_spi_cmd cmd;
-                cmd.msgid = 0x05;
-                cmd._05_pfm_type = 0xF0;  //下发请求锁车
-                cmd._05_limit_max = 0;
-                cmd._05_limit_type = 0;
-                memset(cmd._05_flowid_time,0x00,6);
-                cmd.usrlen = 11;   // 
-                scom_tl_send_frame(SCOM_TL_CMD_LC_CMD, SCOM_TL_SINGLE_FRAME, 0, (unsigned char*) &cmd, 4 + cmd.usrlen);
+                ft_lock_emergency_lock_cmd();
             }
         }
         else
         {
             Rotat_speed_flag = 0;
-        
-}	
+        }
     }
-    
 }
 
 
@@ -573,14 +517,13 @@ static int ft_emergency_lock_test(int argc , char* argv[])
 void ft_emergency_unlock_main(ft_stat_t *state)
 {
     unsigned char foton_powercurrent_status;
-    static uint64_t on_time = 0;
     static unsigned char off_on_flag = 0;
     
     /***********************检测上下流程***************************/
     foton_powercurrent_status = foton_emergency_unlock_KL15signal();//获取状态
     if((foton_powercurrent_status == 1) && (foton_ON_status == 0))
-    {	//重新上下电，重新走紧急解锁流程
-        log_o(LOG_FOTON, "EMERGENCY_UNLOCK off->on status");
+    {   //重新上下电，重新走紧急解锁流程
+        log_e(LOG_FOTON, "EMERGENCY_UNLOCK off->on status");
         foton_reset_lock_flag();
         foton_emergency_unlock_stage = FOTON_EMERGENCY_UNLOCK_INIT;
         passwd_stage = FOTON_INPUTPASSWD_INIT;
@@ -596,7 +539,7 @@ void ft_emergency_unlock_main(ft_stat_t *state)
     }
     else if((foton_powercurrent_status == 0) && (foton_ON_status == 1))
     {
-        log_o(LOG_FOTON,"The vehicle has been powered off");
+        log_e(LOG_FOTON,"EMERGENCY_UNLOCK on->off status");
         foton_ON_status = foton_powercurrent_status ;
     }
     
@@ -634,11 +577,11 @@ void ft_emergency_unlock_main(ft_stat_t *state)
         break;
         case FOTON_EMERGENCY_UNLOCK_CHECK:    //是否满足紧急锁车的场景
         {
-            if(tm_get_time() - on_time > 1000)
+            if ( tm_get_time() - on_time > 1000 )
             {
                 if(foton_emergency_unlock_checkscenes(state))
                 {
-                    log_o(LOG_FOTON,"FOTON_EMERGENCY_UNLOCK_CHECK");
+                    log_o(LOG_FOTON,"changed state to WAITPASSWD");
                     foton_emergency_unlock_stage = FOTON_EMERGENCY_UNLOCK_WAITPASSWD;
                 }
             }
@@ -665,21 +608,14 @@ void ft_emergency_unlock_main(ft_stat_t *state)
         break;
         case FOTON_EMERGENCY_UNLOCK_COMMAND:   //本地下发紧急解锁的命令
         {
-            foton_lc_spi_cmd cmd;
-            cmd.msgid = 0x05;
-            cmd._05_pfm_type = 0xF1;  //下发请求解锁
-            cmd._05_limit_max = 0xfffe;
-            cmd._05_limit_type = 0;
-            memset(cmd._05_flowid_time,0x00,6);
-            cmd.usrlen = 11;   // 
-            scom_tl_send_frame(SCOM_TL_CMD_LC_CMD, SCOM_TL_SINGLE_FRAME, 0, (unsigned char*) &cmd, 4 + cmd.usrlen);
+            if(ft_lock_emergency_unlock_cmd())   ERROR("cmd download fail!");
             foton_eyunlock_cmd_flag = 1;  //记录本地下发了紧急解锁的标志
             foton_emergency_unlock_stage = FOTON_EMERGENCY_UNLOCK_WAITONCHANGE;
         }
         break;
         case FOTON_EMERGENCY_UNLOCK_WAITONCHANGE:
         {  //密码输入错误，跳到此处等待，等待下一个上电期待
-            
+
         }
         break;
         default:
@@ -687,68 +623,15 @@ void ft_emergency_unlock_main(ft_stat_t *state)
     }
 }
 
-int ft_emergency_unlock_init(int phase)
-{
-    int ret = 0;
-    uint32_t cfglen;
-
-    switch (phase)
-    {
-        case INIT_PHASE_INSIDE:
-        break;
-        case INIT_PHASE_RESTORE:
-        break;
-        case INIT_PHASE_OUTSIDE:
-            cfglen = sizeof(lockcarstate);
-            ret |= cfg_get_para(CFG_ITEM_LOCKCARSTATU, &lockcarstate, &cfglen);
-            ret |= cfg_get_para(CFG_ITEM_EYUNLOCKGLAG, &foton_eyunlockflag, &cfglen);
-            if(lockcarstate == 1) //已经锁车
-            {
-                cfglen = sizeof(passwd);
-                ret |= cfg_get_para(CFG_ITEM_KEY, &passwd, &cfglen); //如果已经锁车获取密码
-            }
-            log_o(LOG_FOTON,"lockcarstate = %d",lockcarstate);
-            if(foton_eyunlockflag == 1) //已经处于紧急解锁
-            {
-                cfglen = sizeof(ey_running_time);
-                ret |= cfg_get_para(CFG_ITEM_RUNNINGTIME, &ey_running_time, &cfglen); //如果已经锁车获取密码
-            }
-
-            cfglen = 2;
-    
-            cfg_get_para(CFG_ITEM_EVENT_LCKTIME, &ey_running_time_max, &cfglen); 
-            
-            ret |= shell_cmd_register("ftcreatpasswd", foton_shell_creatpassword, "Generate password");
-            ret |= shell_cmd_register("ftunlockcar", foton_shell_unlockcommand, "Emergency unlock");
-            ret |= shell_cmd_register("ftlockcar", foton_shell_lockcommand, "lock after emergrny unlock");
-            ret |= shell_cmd_register("ftsetlockstate", foton_shell_setlockstate, "Emergency lock state");
-            ret |= shell_cmd_register("ftsyncstate", foton_shell_syncstatus, "sync lock state");
-            ret |= shell_cmd_register("ftsetbarke", foton_shell_setbrake, "set brake");
-            ret |= shell_cmd_register("ftsetacc", foton_shell_setacc, "set acc");
-            ret |= shell_cmd_register("ftsetunlockflag", foton_shell_setunlockflag, "set unlock flag");
-            ret |= shell_cmd_register("ftsetruntime", foton_shell_setruntime, "set run time yuzhi");
-            ret |= shell_cmd_register("ftemtest", ft_emergency_lock_test, "set emergency 0 unlock/ 1 lock");
-        break;
-        default:
-        break;
-    }
-    return ret;
-}
-
 void foton_emergency_unlock_creatkey(int data)
 {
-    
     uint32_t key;
-    
     key = ((uint32_t)data * 71 + 2387) % 10000;  //取10进制后四位
-    
     passwd = ( key/1000%5 ? key/1000%5 : 5 ) * 1000  +
                 (key%1000/100%5 ? key%1000/100%5 : 5) * 100 +
                 (key%100/10%5 ? key%100/10%5 : 5) * 10 +
                 (key%10%5 ? key%10%5 : 5 ) ;
-    
     log_o(LOG_FOTON,"Generated password : %d",passwd);
-    
     if(cfg_set_para(CFG_ITEM_KEY, &passwd, sizeof(passwd)))
     {
         log_e(LOG_FOTON,"Failed to write password");
@@ -813,14 +696,12 @@ void foton_emergency_unlock_datesync(foton_lc_sync_msg *data)
                     foton_eyunlock_stamp = tm_get_time();  //本地下发紧急解锁成功，时间记录，标志置起来
                 }
             }
-            
         }
         break;
         default:
         break;
     }
 }
-
 
 uint8_t foton_emergency_unlock_state(void)
 {
@@ -845,3 +726,103 @@ void foton_set_emergency_time(unsigned short time)
 {
     ey_running_time_max = time;
 }
+
+int ft_emergency_unlock_init(int phase)
+{
+    int ret = 0;
+    uint32_t cfglen;
+
+    switch (phase)
+    {
+        case INIT_PHASE_INSIDE:
+        break;
+        case INIT_PHASE_RESTORE:
+        break;
+        case INIT_PHASE_OUTSIDE:
+            cfglen = sizeof(lockcarstate);
+            ret |= cfg_get_para(CFG_ITEM_LOCKCARSTATU, &lockcarstate, &cfglen);
+            ret |= cfg_get_para(CFG_ITEM_EYUNLOCKGLAG, &foton_eyunlockflag, &cfglen);
+            if(lockcarstate == 1) //已经锁车
+            {
+                cfglen = sizeof(passwd);
+                ret |= cfg_get_para(CFG_ITEM_KEY, &passwd, &cfglen); //如果已经锁车获取密码
+            }
+            log_o(LOG_FOTON,"lockcarstate = %d",lockcarstate);
+            if(foton_eyunlockflag == 1) //已经处于紧急解锁
+            {
+                cfglen = sizeof(ey_running_time);
+                ret |= cfg_get_para(CFG_ITEM_RUNNINGTIME, &ey_running_time, &cfglen); //如果已经锁车获取密码
+            }
+            cfglen = 2;
+            cfg_get_para(CFG_ITEM_EVENT_LCKTIME, &ey_running_time_max, &cfglen); 
+        break;
+        default:
+        break;
+    }
+    return ret;
+}
+
+
+/*      shell list      */
+
+//Set lock state
+static int shcmd_ftsetlockstate(unsigned argc , const char **argv)
+{
+    unsigned int state;
+    if (argc != 1)
+    {
+        shellprintf(" usage:ftsetlockstate <0/1>\r\n");
+        return -1;
+    }
+    sscanf(argv[0], "%u", &state);
+    lockcarstate = (uint8_t)state ? 1:0;
+    if(cfg_set_para(CFG_ITEM_LOCKCARSTATU, &lockcarstate, sizeof(lockcarstate)))
+    {
+        log_e(LOG_FOTON,"Failed to write lockcarstate");
+    }
+    sh_leave(0);
+    return 0;
+}
+DECLARE_SHCMD(ftsetlockstate,
+    "set CFG_ITEM_LOCKCARSTATU status",
+    "Usage: ftsetlockstate 0/1\n");
+
+//Set eyunlock flag
+static int shcmd_ftsetunlflag(unsigned argc , const const char **argv)
+{
+    unsigned int state;
+    if (argc != 1)
+    {
+        shellprintf(" usage:ftsetunlflag <random>\r\n");
+        return -1;
+    }
+    sscanf(argv[0], "%u", &state);
+    foton_eyunlockflag = (uint8_t)state ? 1:0;
+    if(cfg_set_para(CFG_ITEM_EYUNLOCKGLAG, &foton_eyunlockflag, sizeof(foton_eyunlockflag)))
+    {
+        log_e(LOG_FOTON,"Failed to write lockcarstate");
+    }
+    sh_leave(0);
+    return 0;
+}
+DECLARE_SHCMD(ftsetunlflag,
+    "set CFG_ITEM_EYUNLOCKGLAG status",
+    "Usage: ftsetunlflag 0/1\n");
+
+static int shcmd_ftcreatemkey(unsigned argc , const const char **argv)
+{
+    unsigned int random;
+    if (argc != 1)
+    {
+        shellprintf(" usage:ftcreatemkey <random>\r\n");
+        return -1;
+    }
+    sscanf(argv[0], "%u", &random);
+    foton_emergency_unlock_creatkey(random);
+    sh_leave(0);
+    return 0;
+}
+DECLARE_SHCMD(ftcreatemkey,
+    "set CFG_ITEM_KEY by input flowid",
+    "Usage: ftcreatemkey 0/1\n");
+/*      shell list end      */

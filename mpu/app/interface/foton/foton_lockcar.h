@@ -281,4 +281,6 @@ extern void scom_locktypecmd_receive(unsigned char * data,unsigned int len);
 extern void ft_lock_car_report(ft_stat_t *state);
 void ft_lock_car_event_poll(ft_stat_t *state);
 int foton_lc_init(int phase);
+int ft_lock_emergency_unlock_cmd();
+int ft_lock_emergency_lock_cmd();
 #endif
