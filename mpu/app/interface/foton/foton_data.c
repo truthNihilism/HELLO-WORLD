@@ -117,7 +117,7 @@ static uint32_t g_uptime;
 #ifdef FOTON_DRIVE_BEHAVIOR
 extern void drb_tick(void);
 extern void drb_set_onstate(uint32_t state);
-static uint32_t g_drb_uptime;
+static uint64_t g_drb_uptime;
 #endif
 
 #ifdef FUNC_CAR_38
@@ -4386,7 +4386,12 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                 ft_can_tag = cur_time;
                 
                 //printf(" canact:%u, s_time:%llu!", L5_cancat, s_time);
-                
+
+#ifdef FOTON_DRIVE_BEHAVIOR
+                g_drb_uptime = cur_time;
+                drb_tick();
+#endif
+
                 if (L5_cancat && ft_inf && ((cur_time - s_time) >= 1000)) //1S
                 {
                     s_time = cur_time;
@@ -4410,7 +4415,11 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
 
 				    st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
                     //ERROR(" uptime:%llu, on:%u ", s_time, onvalue);
-                    
+
+#ifdef FOTON_DRIVE_BEHAVIOR
+                    drb_set_onstate(onvalue);
+#endif
+
                     if(onvalue)
                     {
                         //foton_dynainfo_switchON();
@@ -6107,7 +6116,7 @@ uint32_t ft_get_cantag_uptime(void)
 #endif
 
 #if defined(FOTON_DRIVE_BEHAVIOR)
-uint32_t ft_drb_get_cantag_uptime(void)
+uint64_t ft_drb_get_cantag_uptime(void)
 {
     return g_drb_uptime;
 }

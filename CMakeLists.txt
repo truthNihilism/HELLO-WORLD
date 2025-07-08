@@ -115,6 +115,7 @@ AUX_SOURCE_DIRECTORY(mpu/mid/file                     DIR_SRCS15)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/pki            DIR_SRCS16)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/g5             DIR_SRCS17)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/ftp     	      DIR_SRCS18)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/drivebehavior  DIR_SRCS19)
 
 SET(SRC
 ${DIR_SRCS0}
@@ -148,6 +149,7 @@ target_compile_options(${PROJECT_NAME} PUBLIC
     -DFOTON_AUTO_REG
     -DFOTON_POWERON_DIAG
     -DFOTON_BIGDATA
+    -DFOTON_DRIVE_BEHAVIOR
 )
 
 #   -DFOTON_BIGDATA
@@ -156,7 +158,6 @@ target_compile_options(${PROJECT_NAME} PUBLIC
 #   -DFOTON_AUTO_OFF_REMOTELOG
 #   -DFOTON_ZONED_DATA
 #   -DFOTON_FULLDATA_ACQ
-#   -DFOTON_DRIVE_BEHAVIOR
 #   -DFOTON_UPG_MCUBTL
 #   -DFOTON_CCS
 #   -DFOTON_EMC_CHECK //commit [-DFOTON_AUTO_REG]
