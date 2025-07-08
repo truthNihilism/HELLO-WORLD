@@ -92,6 +92,7 @@ EX_DECLARE_SHCMD(fotagetiface);
 
 EX_DECLARE_SHCMD(gbsuspend);
 EX_DECLARE_SHCMD(ftlogset);
+EX_DECLARE_SHCMD(drb);
 
 static int init_shcmd(void)
 {
@@ -131,6 +132,10 @@ static int init_shcmd(void)
     sh_regcmd((shcmd_t *)SHCMD_NODE(fotagetsigst),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(fotagetiface),1);
     
+#ifdef FOTON_DRIVE_BEHAVIOR
+    sh_regcmd((shcmd_t *)SHCMD_NODE(drb),1);
+#endif
+
 #ifdef FOTON_POWERON_DIAG    
     sh_regcmd((shcmd_t *)SHCMD_NODE(rmtdiag),1);
 #endif
