@@ -2454,7 +2454,6 @@ static int gb_0_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 
                         //gb_0_data_periodic(gb_inf, gb_datintv, msg->uptime);
                     }
-					foton_engine_msg_check(msg);
                     msg++;
                 }
 

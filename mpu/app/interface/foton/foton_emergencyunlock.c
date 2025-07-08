@@ -5,8 +5,11 @@
 #endif
 #include "scom_api.h"
 #include "math.h"
+#include "shell.h"
 
-unsigned char lockcarstate = 0;
+//extern ft_info_t * ft_inf;
+
+unsigned char lockcarstate = 0;         //ÈîÅËΩ¶Áä∂ÊÄÅ
 unsigned char bindstate = 0;
 static uint8_t foton_eyunlockflag = 0;
 static uint8_t foton_ey_timeout = 0;
@@ -21,165 +24,36 @@ static uint8_t acc_value = 0;
 static uint8_t foton_eyunlock_cmd_flag = 0;
 static uint8_t foton_emergency_unlock_stage = FOTON_EMERGENCY_UNLOCK_INIT;
 static int passwd_stage = FOTON_INPUTPASSWD_INIT;
+static uint64_t on_time = 0;
 
 extern bool nm_diag_chk_ota_link(void);
 
-extern int gb_get_accpad(double *data);
+// extern int gb_get_accpad(double *data);
+// extern int gb_get_brkpad(double *data);
+// extern int gb_get_speed(double *data);
+// extern int gb_get_motor_speed(double *data);
 
-extern int gb_get_brkpad(double *data);
-
-extern int gb_get_speed(double *data);
-
-extern int gb_get_motor_speed(double *data);
+extern int ft_get_accpad(double *data);
+extern int ft_get_brkpad(double *data);
+extern int ft_get_VCU_speed(double *data);
+extern int ft_get_motor_speed(double *data);
 
 extern unsigned long long get_on_changed_time(void);
 
-
-/****Enter a random number to generate a password********/
-static int foton_shell_creatpassword(int argc , const const char **argv)
-{
-	unsigned int random;
-	if (argc != 1)
-    {
-        shellprintf(" usage:ftcreatpasswd <random>\r\n");
-        return -1;
-    }
-   sscanf(argv[0], "%u", &random);
-   foton_emergency_unlock_creatkey(random);
-   return 0;
-}
-
-static int foton_shell_setruntime(int argc , const const char **argv)
-{
-	unsigned int time;
-	if (argc != 1)
-    {
-        shellprintf(" usage:ftcreatpasswd <random>\r\n");
-        return -1;
-    }
-   sscanf(argv[0], "%u", &time);
-   ey_running_time = (uint16_t)time;
-   if(cfg_set_para(CFG_ITEM_RUNNINGTIME, &ey_running_time, sizeof(ey_running_time)))
-   {
-		log_e(LOG_FOTON,"Failed to write ey_running_time");
-   }
-   return 0;
-}
-
-
-/***************Issue emergency unlock*************************/
-static int foton_shell_unlockcommand(int argc , const const char **argv)
-{
-	foton_eyunlock_cmd_flag = 1;
-	foton_lc_spi_cmd cmd;
-	cmd.msgid = 0x05;
-    cmd._05_pfm_type = 1;  //œ¬∑¢«Î«ÛΩ‚À¯
-    cmd._05_limit_max = 0xfffe;
-    cmd._05_limit_type = 0;
-	memset(cmd._05_flowid_time,0x00,6);
-    cmd.usrlen = 11;   // 
-	scom_tl_send_frame(SCOM_TL_CMD_LC_CMD, SCOM_TL_SINGLE_FRAME, 0, (unsigned char*) &cmd, 4 + cmd.usrlen);
-    return 0;
-}
-
-/***************Issue emergency unlock*************************/
-static int foton_shell_lockcommand(int argc , const const char **argv)
-{
-	foton_lc_spi_cmd cmd;
-	cmd.msgid = 0x05;
-    cmd._05_pfm_type = 0;  //œ¬∑¢«Î«ÛÀ¯≥µ
-    cmd._05_limit_max = 0;
-    cmd._05_limit_type = 0;
-	memset(cmd._05_flowid_time,0x00,6);
-    cmd.usrlen = 11;   // 
-	scom_tl_send_frame(SCOM_TL_CMD_LC_CMD, SCOM_TL_SINGLE_FRAME, 0, (unsigned char*) &cmd, 4 + cmd.usrlen);
-    return 0;
-}
-
-/*******************Set lock state*********************/
-static int foton_shell_setlockstate(int argc , const const char **argv)
-{
-	unsigned int state;
-	uint8_t lockstate;
-	if (argc != 1)
-    {
-        shellprintf(" usage:ftcreatpasswd <random>\r\n");
-        return -1;
-    }
-   	sscanf(argv[0], "%u", &state);
-	lockstate = (uint8_t)state;
-   	if(cfg_set_para(CFG_ITEM_LOCKCARSTATU, &lockstate, sizeof(lockstate)))
-	{
-		log_e(LOG_FOTON,"Failed to write lockcarstate");
-	}	
-   	return 0;
-}
-
-/*******************Set unlock flag*********************/
-static int foton_shell_setunlockflag(int argc , const const char **argv)
-{
-	unsigned int state;
-	if (argc != 1)
-    {
-        shellprintf(" usage:ftcreatpasswd <random>\r\n");
-        return -1;
-    }
-   	sscanf(argv[0], "%u", &state);
-	foton_eyunlockflag = (uint8_t)state;
-   	if(cfg_set_para(CFG_ITEM_EYUNLOCKGLAG, &foton_eyunlockflag, sizeof(foton_eyunlockflag)))
-	{
-		log_e(LOG_FOTON,"Failed to write lockcarstate");
-	}	
-   	return 0;
-}
-
 static int foton_shell_syncstatus(int argc , const const char **argv)
 {
-	foton_lc_sync_msg data;
-	data.cmd.msgid = 0x01;
-	data.cmd._F1_pfm_type = 2;
-	data.cmd._F1_pfm_rst = 0;
-	foton_emergency_unlock_datesync(&data);
-	return 0;
-}
-
-
-static int foton_shell_setbrake(int argc , const const char **argv)
-{
-	unsigned int state;
-	if (argc != 1)
-    {
-        shellprintf(" usage:ftcreatpasswd <random>\r\n");
-        return -1;
-    }
-   	sscanf(argv[0], "%u", &state);
-	brake_value = (uint8_t)state;
-	return 0;
-}
-
-static int foton_shell_setacc(int argc , const const char **argv)
-{
-	unsigned int state;
-	if (argc != 1)
-    {
-        shellprintf(" usage:ftcreatpasswd <random>\r\n");
-        return -1;
-    }
-   	sscanf(argv[0], "%u", &state);
-	acc_value = (uint8_t)state;
-
-
-	return 0;
+    foton_lc_sync_msg data;
+    data.cmd.msgid = 0x01;
+    data.cmd._F1_pfm_type = 2;
+    data.cmd._F1_pfm_rst = 0;
+    foton_emergency_unlock_datesync(&data);
+    return 0;
 }
 
 /**********Get IGN ON timestamp***************************/
 unsigned long long foton_emergency_unlock_ontime(void)
 {
-#ifdef FUNC_CAR_38
-	return get_on_changed_time();
-#else
-	return 0;
-#endif
+    return on_time;
 }
 
 /******************Get IGN status***********************/
@@ -191,84 +65,84 @@ uint8_t foton_emergency_unlock_KL15signal(void)
 /****************Get speed**************/
 double foton_emergency_unlock_getspeed(void)
 {
-	double speed;
-	if(gb_get_speed(&speed) != 0) //ªÒ»°≥µÀŸ≥…π¶
-	{
-		speed = 0;
-	}
+    double speed;
+    if(ft_get_VCU_speed(&speed) != 0) //Ëé∑ÂèñËΩ¶ÈÄüÊàêÂäü
+    {
+        speed = 0;
+    }
     return  speed;
 }
 
 /************Get engine speed**************/
 double foton_emergency_unlock_getRotate(void)
 {
-	double engin_speed ;
-	if(gb_get_motor_speed(&engin_speed) != 0)
-	{
-		engin_speed = 0;
-	}
+    double engin_speed ;
+    if(ft_get_motor_speed(&engin_speed) != 0)
+    {
+        engin_speed = 0;
+    }
     return  engin_speed;
 }
 
 /***************Get throttle opening*******************/
 double foton_emergency_unlock_getaccelerator(void)
 {
-	double acc;
-	if(gb_get_accpad(&acc) != 0)
-	{
-		acc = 0;
-	}
+    double acc;
+    if(ft_get_accpad(&acc) != 0)
+    {
+        acc = 0;
+    }
     return  acc;
 }
 
 /****************Get brake signal*****************/
 double foton_emergency_unlock_getbrake(void)
 {
-	double brake;
-	if(gb_get_brkpad(&brake) != 0)
-	{
-		brake = 0;
-	}
+    double brake;
+    if(ft_get_brkpad(&brake) != 0)
+    {
+        brake = 0;
+    }
     return  brake;
 }
 
 int foton_emergency_unlock_brake(void)
 {
-	static uint8_t brake_last;
-	uint8_t brake_current;
-	brake_current = foton_emergency_unlock_getbrake();
-	if((brake_last == 0) && (brake_current != 0))   //≤»œ¬ 
-	{
-		brake_last = brake_current;   
-		log_o(LOG_FOTON,"Brake pedal down");
-	}
-	else if((brake_current == 0) && (brake_last != 0)) //À…ø™
-	{
-		brake_last = brake_current;
-		log_o(LOG_FOTON,"Brake pedal up");
-		return 1; 
-	}
-	return 0;
+    static uint8_t brake_last;
+    uint8_t brake_current;
+    brake_current = foton_emergency_unlock_getbrake();
+    if((brake_last == 0) && (brake_current != 0))   //Ë∏©‰∏ã 
+    {
+        brake_last = brake_current;   
+        log_o(LOG_FOTON,"Brake pedal down");
+    }
+    else if((brake_current == 0) && (brake_last != 0)) //ÊùæÂºÄ
+    {
+        brake_last = brake_current;
+        log_o(LOG_FOTON,"Brake pedal up");
+        return 1; 
+    }
+    return 0;
 }
 
 int foton_emergency_unlock_accelerator(void)
 {
-	static uint8_t acc_last;
-	uint8_t acc_current;
-	acc_current = foton_emergency_unlock_getaccelerator();
-	if((acc_last == 0) && ((acc_current > 40) && (acc_current <= 100)))   //≤»œ¬ 
-	{
-		acc_last = acc_current;
-		log_o(LOG_FOTON,"Accelerator pedal down");
-		
-	}
-	else if((acc_current == 0) && (acc_last > 40)) //À…ø™
-	{
-		acc_last = acc_current;
-		log_o(LOG_FOTON,"Accelerator pedal up");
-		return 1;    
-	}
-	return 0;
+    static uint8_t acc_last;
+    uint8_t acc_current;
+    acc_current = foton_emergency_unlock_getaccelerator();
+    if((acc_last == 0) && ((acc_current > 40) && (acc_current <= 100)))   //Ë∏©‰∏ã 
+    {
+        acc_last = acc_current;
+        log_o(LOG_FOTON,"Accelerator pedal down");
+        
+    }
+    else if((acc_current == 0) && (acc_last > 40)) //ÊùæÂºÄ
+    {
+        acc_last = acc_current;
+        log_o(LOG_FOTON,"Accelerator pedal up");
+        return 1;    
+    }
+    return 0;
 }
 uint16_t foton_get_flowid_id(void)
 {
@@ -282,15 +156,15 @@ uint16_t foton_get_flowid_id(void)
 /***********Check the scene***************/
 int foton_emergency_unlock_checkscenes(ft_stat_t *state)
 {
-	int ret = 0;
-	//…œÀ¯&&ŒﬁÕ¯¬Á&&≤ª‘⁄ΩÙº±Ω‚À¯◊¥Ã¨œ¬
-	//log_o(LOG_FOTON,"lockcarstate = %d,state->network = %d,foton_eyunlockflag = %d",lockcarstate,state->network,foton_eyunlockflag);
-	//if((lockcarstate == 1) && (state->network  == 0) && (foton_eyunlockflag == 0))  //≈–∂œ «∑Ò¬˙◊„ΩÙº±À¯≥µµƒ≥°æ∞
-	if((lockcarstate == 1) && (foton_eyunlockflag == 0))
-	{
-		ret = 1;
-	}
-	return ret;
+    int ret = 0;
+    //‰∏äÈîÅ&&Êó†ÁΩëÁªú&&‰∏çÂú®Á¥ßÊÄ•Ëß£ÈîÅÁä∂ÊÄÅ‰∏ã
+    //log_o(LOG_FOTON,"lockcarstate = %d,state->network = %d,foton_eyunlockflag = %d",lockcarstate,state->network,foton_eyunlockflag);
+    //if((lockcarstate == 1) && (state->network  == 0) && (foton_eyunlockflag == 0))  //Âà§Êñ≠ÊòØÂê¶Êª°Ë∂≥Á¥ßÊÄ•ÈîÅËΩ¶ÁöÑÂú∫ÊôØ
+    if((lockcarstate == 1) && (foton_eyunlockflag == 0))
+    {
+        ret = 1;
+    }
+    return ret;
 }
 
 static int brake_cnt = 0;
@@ -304,220 +178,208 @@ static int acc_10_flag = 0;
 /**************input password***************/
 int foton_emergency_unlock_inputpassword(uint16_t *data)
 {
-	int ret = 0; 
-	
-	switch(passwd_stage)
-	{
-		case FOTON_INPUTPASSWD_INIT:
-		{
-			if(foton_emergency_unlock_KL15signal() && foton_emergency_unlock_getspeed() == 0)
-			{
-				if(tm_get_time() - foton_emergency_unlock_ontime() < ONTIMEOUT)
-				{
-					if(acc_start_flag == 0)  //‘⁄…œµÁ1∑÷÷”“‘ƒ⁄º«¬ºº«¬º”Õ√≈ø™∂»Œ™40µƒ ±º‰¥¡
-					{
-						if(foton_emergency_unlock_getaccelerator() > 40)   //”Õ√≈ø™∂»¥Û”⁄40
-						{
-							acc_time = tm_get_time();
-							acc_start_flag = 1;  //º«¬º…œµÁ÷Æ∫Û£¨”Õ√≈ø™∂»¥ÔµΩ40µƒ ±º‰¥¡£¨≤¢÷√±Í÷æŒª
-							log_o(LOG_FOTON,"acc_start_flag == 1");
-						}
-						else
-						{
-							if(tm_get_time() - pirnt_time > 5000)
-							{
-								log_o(LOG_FOTON,"Throttle opening is less than 40");
-								pirnt_time = tm_get_time();
-							}
-						}
-					}
-					if(acc_start_flag == 1)   //ø™ ººÏ≤‚”Õ√≈ø™∂»¥ÔµΩ40£¨≤¢«“≥÷–¯10s
-					{
-						if(foton_emergency_unlock_getaccelerator() > 40)
-						{
-							if(tm_get_time() - acc_time > 10000)
-							{
-								acc_10_flag = 1; //”Õ√≈ø™∂»“—æ≠≥÷–¯10s£¨Ω”œ¬¿¥ºÏ≤‚ «∑ÒÀ…ø™
-								acc_start_flag = 0;
-								log_o(LOG_FOTON,"acc_10_flag == 1");
-							}
-						}
-						else   //»Áπ˚”Õ√≈ø™∂»40£¨√ª”–≥÷–¯10s£¨‘Ú≤ªΩ¯»Î ‰»Î√‹◊¥Ã¨
-						{
-							acc_start_flag = 0;
-							if(tm_get_time() - pirnt_time  > 5000)
-							{
-								log_o(LOG_FOTON,"Depressing the accelerator did not last for 10 seconds");
-								pirnt_time = tm_get_time();
-							}
-						}
-					}
-				}
-				else
-				{	//…œµÁ“ª∑÷÷”÷Æƒ⁄√ª”–ºÏ≤‚µΩ”Õ√≈ø™∂»¥Û”⁄40£¨«“≥÷–¯10S
-					acc_start_flag = 0;
-					acc_10_flag = 0;
-					if(tm_get_time() - pirnt_time > 180000)   //√ø»˝∑÷÷”¥Ú”°“ª¥Œ
-					{
-						log_o(LOG_FOTON,"Did not step on the accelerator within 1 minute, please re-power on and off to enter the password");
-						pirnt_time = tm_get_time();
-					}
-				}
-				if(acc_10_flag == 1)   
-				{
-					if((foton_emergency_unlock_getaccelerator() == 0))
-					{	
-						brake_cnt = 0;
-						accel_cnt = 0;
-						password = 0;
-						acc_start_flag = 0;
-						acc_10_flag = 0;
-						log_o(LOG_FOTON,"Wait for user to enter password");
-						passwd_stage = FOTON_INPUTPASSWD_BRAKE;
-					}
-					else
-					{
-						if(tm_get_time() - pirnt_time > 5000)
-						{
-							log_o(LOG_FOTON,"Release the accelerator and brake");
-							pirnt_time = tm_get_time();
-						}
-					}
-				}
-			}
-			else
-			{
-				//≤ª¬˙◊„ONµµ£¨ÀŸ∂»Œ™0£¨◊™ÀŸŒ™0
-				if(tm_get_time() - pirnt_time > 180000)
-				{
-					log_o(LOG_FOTON,"foton_emergency_unlock_KL15signal() = %d",foton_emergency_unlock_KL15signal());
-					log_o(LOG_FOTON,"foton_emergency_unlock_getspeed() = %d",foton_emergency_unlock_getspeed());
-					log_o(LOG_FOTON,"foton_emergency_unlock_getRotate = %d",foton_emergency_unlock_getRotate());
-					pirnt_time = tm_get_time();
-				}
-			}
-		}
-		break;
-		case FOTON_INPUTPASSWD_BRAKE:
-		{
-			if(foton_emergency_unlock_brake() == 1)  //º«¬º…≤≥µ≤»µƒ¥Œ ˝
-			{
-				brake_cnt++;
-				log_o(LOG_FOTON,"brake_cnt = %d ",brake_cnt);
-			}
-			if(foton_emergency_unlock_accelerator() == 1)
-			{
-				accel_cnt++;
-				log_o(LOG_FOTON,"index = %d,value = %d",accel_cnt,brake_cnt);
-				passwd_stage = FOTON_INPUTPASSWD_CONFIRM;
-			}
-			if(foton_emergency_unlock_getspeed() != 0)
-			{
-
-				log_o(LOG_FOTON,"Rotation speed or speed during password input");
-				passwd_stage = FOTON_INPUTPASSWD_INIT;
-			}
-		}
-		break;
-		case FOTON_INPUTPASSWD_CONFIRM:
-		{
-			password += brake_cnt * (uint16_t)pow(10,(PASSWD_LENGTH - accel_cnt));
-			brake_cnt = 0;
-			passwd_stage = FOTON_INPUTPASSWD_BRAKE;
-			if(accel_cnt == PASSWD_LENGTH)
-			{
-				*data = password ;
-				log_o(LOG_FOTON,"Password entered by the driver %d",password);
-				ret = FOTON_EMERGENCY_UNLOCK_FINISH;  //4Œª√‹¬Î ‰»ÎÕÍ≥…
-				passwd_stage = FOTON_INPUTPASSWD_INIT;
-				break;
-			}
-		}
-		break;
-		default:
-		break;
-	}
-	return ret;
+    int ret = 0; 
+    
+    switch(passwd_stage)
+    {
+        case FOTON_INPUTPASSWD_INIT:
+        {
+            if(foton_emergency_unlock_KL15signal() && foton_emergency_unlock_getspeed() == 0)
+            {
+                if(tm_get_time() - foton_emergency_unlock_ontime() < ONTIMEOUT)
+                {
+                    if(acc_start_flag == 0)  //Âú®‰∏äÁîµ1ÂàÜÈíü‰ª•ÂÜÖËÆ∞ÂΩïËÆ∞ÂΩïÊ≤πÈó®ÂºÄÂ∫¶‰∏∫40ÁöÑÊó∂Èó¥Êà≥
+                    {
+                        if(foton_emergency_unlock_getaccelerator() > 40)   //Ê≤πÈó®ÂºÄÂ∫¶Â§ß‰∫é40
+                        {
+                            acc_time = tm_get_time();
+                            acc_start_flag = 1;  //ËÆ∞ÂΩï‰∏äÁîµ‰πãÂêéÔºåÊ≤πÈó®ÂºÄÂ∫¶ËææÂà∞40ÁöÑÊó∂Èó¥Êà≥ÔºåÂπ∂ÁΩÆÊ†áÂøó‰Ωç
+                            log_o(LOG_FOTON,"acc_start_flag == 1");
+                        }
+                        else
+                        {
+                            if(tm_get_time() - pirnt_time > 5000)
+                            {
+                                log_o(LOG_FOTON,"Throttle opening is less than 40");
+                                pirnt_time = tm_get_time();
+                            }
+                        }
+                    }
+                    if(acc_start_flag == 1)   //ÂºÄÂßãÊ£ÄÊµãÊ≤πÈó®ÂºÄÂ∫¶ËææÂà∞40ÔºåÂπ∂‰∏îÊåÅÁª≠10s
+                    {
+                        if(foton_emergency_unlock_getaccelerator() > 40)
+                        {
+                            if(tm_get_time() - acc_time > 10000)
+                            {
+                                acc_10_flag = 1; //Ê≤πÈó®ÂºÄÂ∫¶Â∑≤ÁªèÊåÅÁª≠10sÔºåÊé•‰∏ãÊù•Ê£ÄÊµãÊòØÂê¶ÊùæÂºÄ
+                                acc_start_flag = 0;
+                                log_o(LOG_FOTON,"acc_10_flag == 1");
+                            }
+                        }
+                        else   //Â¶ÇÊûúÊ≤πÈó®ÂºÄÂ∫¶40ÔºåÊ≤°ÊúâÊåÅÁª≠10sÔºåÂàô‰∏çËøõÂÖ•ËæìÂÖ•ÂØÜÁä∂ÊÄÅ
+                        {
+                            acc_start_flag = 0;
+                            if(tm_get_time() - pirnt_time  > 5000)
+                            {
+                                log_o(LOG_FOTON,"Depressing the accelerator did not last for 10 seconds");
+                                pirnt_time = tm_get_time();
+                            }
+                        }
+                    }
+                }
+                else
+                {   //‰∏äÁîµ‰∏ÄÂàÜÈíü‰πãÂÜÖÊ≤°ÊúâÊ£ÄÊµãÂà∞Ê≤πÈó®ÂºÄÂ∫¶Â§ß‰∫é40Ôºå‰∏îÊåÅÁª≠10S
+                    acc_start_flag = 0;
+                    acc_10_flag = 0;
+                    if(tm_get_time() - pirnt_time > 180000)   //ÊØè‰∏âÂàÜÈíüÊâìÂç∞‰∏ÄÊ¨°
+                    {
+                        log_o(LOG_FOTON,"Did not step on the accelerator within 1 minute, please re-power on and off to enter the password");
+                        pirnt_time = tm_get_time();
+                    }
+                }
+                if(acc_10_flag == 1)   
+                {
+                    if((foton_emergency_unlock_getaccelerator() == 0))
+                    {	
+                        brake_cnt = 0;
+                        accel_cnt = 0;
+                        password = 0;
+                        acc_start_flag = 0;
+                        acc_10_flag = 0;
+                        log_o(LOG_FOTON,"Wait for user to enter password");
+                        passwd_stage = FOTON_INPUTPASSWD_BRAKE;
+                    }
+                    else
+                    {
+                        if(tm_get_time() - pirnt_time > 5000)
+                        {
+                            log_o(LOG_FOTON,"Release the accelerator and brake");
+                            pirnt_time = tm_get_time();
+                        }
+                    }
+                }
+            }
+            else
+            {
+                //‰∏çÊª°Ë∂≥ONÊ°£ÔºåÈÄüÂ∫¶‰∏∫0ÔºåËΩ¨ÈÄü‰∏∫0
+                if(tm_get_time() - pirnt_time > 180000)
+                {
+                    log_o(LOG_FOTON,"foton_emergency_unlock_KL15signal() = %d",foton_emergency_unlock_KL15signal());
+                    log_o(LOG_FOTON,"foton_emergency_unlock_getspeed() = %d",foton_emergency_unlock_getspeed());
+                    log_o(LOG_FOTON,"foton_emergency_unlock_getRotate = %d",foton_emergency_unlock_getRotate());
+                    pirnt_time = tm_get_time();
+                }
+            }
+        }
+        break;
+        case FOTON_INPUTPASSWD_BRAKE:
+        {
+            if(foton_emergency_unlock_brake() == 1)  //ËÆ∞ÂΩïÂàπËΩ¶Ë∏©ÁöÑÊ¨°Êï∞
+            {
+                brake_cnt++;
+                log_o(LOG_FOTON,"brake_cnt = %d ",brake_cnt);
+            }
+            if(foton_emergency_unlock_accelerator() == 1)
+            {
+                accel_cnt++;
+                log_e(LOG_FOTON,"index = %d,value = %d",accel_cnt,brake_cnt);
+                passwd_stage = FOTON_INPUTPASSWD_CONFIRM;
+            }
+            if(foton_emergency_unlock_getspeed() != 0)
+            {
+                log_e(LOG_FOTON,"Rotation speed or speed during password input");
+                passwd_stage = FOTON_INPUTPASSWD_INIT;
+            }
+        }
+        break;
+        case FOTON_INPUTPASSWD_CONFIRM:
+        {
+            password += brake_cnt * (uint16_t)pow(10,(PASSWD_LENGTH - accel_cnt));
+            brake_cnt = 0;
+            passwd_stage = FOTON_INPUTPASSWD_BRAKE;
+            if(accel_cnt == PASSWD_LENGTH)
+            {
+                *data = password ;
+                log_e(LOG_FOTON,"Password entered by the driver %d",password);
+                ret = FOTON_EMERGENCY_UNLOCK_FINISH;  //4‰ΩçÂØÜÁ†ÅËæìÂÖ•ÂÆåÊàê
+                passwd_stage = FOTON_INPUTPASSWD_INIT;
+                break;
+            }
+        }
+        break;
+        default:
+        break;
+    }
+    return ret;
 }
-
 
 /**************Check password***************/
 int foton_emergency_unlock_checkpassword(uint8_t *flag)
 {
-	int ret = 0;
-	uint16_t temp_passwd = FOTON_EMERGENCY_UNLOCK_RUNNING;
-	if(foton_emergency_unlock_inputpassword(&temp_passwd))
-	{
-		if(temp_passwd == passwd)   //”√ªß ‰»Î√‹¬Î’˝»∑
-		{
-			*flag = FOTON_EMERGENCY_UNLOCK_SUCCESS;
-			ret = FOTON_EMERGENCY_UNLOCK_FINISH;
-		}
-		else  //”√ªß ‰»Î√‹¬Î¥ÌŒÛ
-		{
-			*flag = FOTON_EMERGENCY_UNLOCK_FAIL; 
-			ret = FOTON_EMERGENCY_UNLOCK_FINISH;   
-		}
-	}
-	return ret;
+    int ret = 0;
+    uint16_t temp_passwd = FOTON_EMERGENCY_UNLOCK_RUNNING;
+    if(foton_emergency_unlock_inputpassword(&temp_passwd))
+    {
+        if(temp_passwd == passwd)   //Áî®Êà∑ËæìÂÖ•ÂØÜÁ†ÅÊ≠£Á°Æ
+        {
+            *flag = FOTON_EMERGENCY_UNLOCK_SUCCESS;
+            ret = FOTON_EMERGENCY_UNLOCK_FINISH;
+        }
+        else  //Áî®Êà∑ËæìÂÖ•ÂØÜÁ†ÅÈîôËØØ
+        {
+            *flag = FOTON_EMERGENCY_UNLOCK_FAIL; 
+            ret = FOTON_EMERGENCY_UNLOCK_FINISH;   
+        }
+    }
+    return ret;
 }
 
 static uint8_t Rotat_speed_flag = 0;
 
 void foton_emergency_unlock_runtime(void)
 {
-	
-	if((foton_eyunlockflag == 1) && (foton_ey_timeout == 0))  //±æµÿΩÙº±“—Ω‚À¯≤¢«“‘À–– ±º‰√ª”–µΩ
-	{
-		if(foton_emergency_unlock_KL15signal() == 1)  //”–◊™ÀŸ
-		{
-			if(Rotat_speed_flag == 0)
-			{  
-				foton_eyunlock_stamp = tm_get_time(); //º«¬º”–◊™ÀŸ ±∫Úµƒ ±º‰¥¡
-				Rotat_speed_flag = 1; 
-			}
+    
+    if((foton_eyunlockflag == 1) && (foton_ey_timeout == 0))  //Êú¨Âú∞Á¥ßÊÄ•Â∑≤Ëß£ÈîÅÂπ∂‰∏îËøêË°åÊó∂Èó¥Ê≤°ÊúâÂà∞
+    {
+        if(foton_emergency_unlock_KL15signal() == 1)  //ÊúâËΩ¨ÈÄü
+        {
+            if(Rotat_speed_flag == 0)
+            {  
+                foton_eyunlock_stamp = tm_get_time(); //ËÆ∞ÂΩïÊúâËΩ¨ÈÄüÊó∂ÂÄôÁöÑÊó∂Èó¥Êà≥
+                Rotat_speed_flag = 1; 
+            }
 
-			if(tm_get_time() - foton_eyunlock_stamp > 60000) 
-			{	
-				// ±º‰√ø¿€º∆‘ˆº”“ª∑÷÷”£¨±£¥Ê“ª¥Œ
-				ey_running_time +=(uint16_t) (tm_get_time() - foton_eyunlock_stamp)/60000; //µ•Œª∑÷÷”
+            if(tm_get_time() - foton_eyunlock_stamp > 60000) 
+            {	
+                //Êó∂Èó¥ÊØèÁ¥ØËÆ°Â¢ûÂä†‰∏ÄÂàÜÈíüÔºå‰øùÂ≠ò‰∏ÄÊ¨°
+                ey_running_time +=(uint16_t) (tm_get_time() - foton_eyunlock_stamp)/60000; //Âçï‰ΩçÂàÜÈíü
 
-				foton_eyunlock_stamp = tm_get_time();
+                foton_eyunlock_stamp = tm_get_time();
 
-				if(cfg_set_para(CFG_ITEM_RUNNINGTIME, &ey_running_time, sizeof(ey_running_time)))
-				{
-					log_e(LOG_FOTON,"Failed to write ey_running_time");
-				}
+                if(cfg_set_para(CFG_ITEM_RUNNINGTIME, &ey_running_time, sizeof(ey_running_time)))
+                {
+                    log_e(LOG_FOTON,"Failed to write ey_running_time");
+                }
                 log_e(LOG_FOTON,"ey_running_time -------------> %u",ey_running_time);
-			}
-			
-			if(ey_running_time > ey_running_time_max * 60)  //ΩÙº±Ω‚À¯ ß–ß
-			{  
-				log_o(LOG_FOTON,"The emergency unlocking transition has been running for %d hours",ey_running_time_max);
-				foton_ey_timeout = 1;
-				ey_running_time = 0;       //ΩÙº±Ω‚À¯‘À–– ±º‰«Â0
-				if(cfg_set_para(CFG_ITEM_RUNNINGTIME, &ey_running_time, sizeof(ey_running_time)))
-				{
-					log_e(LOG_FOTON,"Failed to write ey_running_time");
-				}
-
-				foton_lc_spi_cmd cmd;
-				cmd.msgid = 0x05;
-        		cmd._05_pfm_type = 0xF0;  //œ¬∑¢«Î«ÛÀ¯≥µ
-        		cmd._05_limit_max = 0;
-        		cmd._05_limit_type = 0;
-				memset(cmd._05_flowid_time,0x00,6);
-        		cmd.usrlen = 11;   // 
-				scom_tl_send_frame(SCOM_TL_CMD_LC_CMD, SCOM_TL_SINGLE_FRAME, 0, (unsigned char*) &cmd, 4 + cmd.usrlen);
-			}
-		}
-		else
-		{
-			Rotat_speed_flag = 0;
-		
-}	
-	}
-	
+            }
+            
+            if(ey_running_time > ey_running_time_max * 60)  //Á¥ßÊÄ•Ëß£ÈîÅÂ§±Êïà
+            {  
+                log_o(LOG_FOTON,"The emergency unlocking transition has been running for %d hours",ey_running_time_max);
+                foton_ey_timeout = 1;
+                ey_running_time = 0;       //Á¥ßÊÄ•Ëß£ÈîÅËøêË°åÊó∂Èó¥Ê∏Ö0
+                if(cfg_set_para(CFG_ITEM_RUNNINGTIME, &ey_running_time, sizeof(ey_running_time)))
+                {
+                    log_e(LOG_FOTON,"Failed to write ey_running_time");
+                }
+                ft_lock_emergency_lock_cmd();
+            }
+        }
+        else
+        {
+            Rotat_speed_flag = 0;
+        }
+    }
 }
 
 
@@ -535,16 +397,16 @@ static int ft_emergency_lock_test(int argc , char* argv[])
     {
         shellprintf("input: %d,emergency lock happen",para);
         foton_ey_timeout = 1;
-        ey_running_time = 0;       //ΩÙº±Ω‚À¯‘À–– ±º‰«Â0
+        ey_running_time = 0;       //Á¥ßÊÄ•Ëß£ÈîÅËøêË°åÊó∂Èó¥Ê∏Ö0
         if(cfg_set_para(CFG_ITEM_RUNNINGTIME, &ey_running_time, sizeof(ey_running_time)))
         {
             log_e(LOG_FOTON,"Failed to write ey_running_time");
         }
         cmd.msgid = 0x05;
-        cmd._05_pfm_type = 0xF0;  //œ¬∑¢«Î«ÛÀ¯≥µ
+        cmd._05_pfm_type = 0xF0;  //‰∏ãÂèëËØ∑Ê±ÇÈîÅËΩ¶
         cmd._05_limit_max = 0;
         cmd._05_limit_type = 0;
-		memset(cmd._05_flowid_time,0x00,6);
+        memset(cmd._05_flowid_time,0x00,6);
         cmd.usrlen = 11;   // 
         scom_tl_send_frame(SCOM_TL_CMD_LC_CMD, SCOM_TL_SINGLE_FRAME, 0, (unsigned char*) &cmd, 4 + cmd.usrlen);
 
@@ -554,13 +416,13 @@ static int ft_emergency_lock_test(int argc , char* argv[])
         shellprintf("input: %d,emergency unlock happen",para);
 
         cmd.msgid = 0x05;
-        cmd._05_pfm_type = 0xF1;  //œ¬∑¢«Î«ÛΩ‚À¯
+        cmd._05_pfm_type = 0xF1;  //‰∏ãÂèëËØ∑Ê±ÇËß£ÈîÅ
         cmd._05_limit_max = 0xfffe;
         cmd._05_limit_type = 0;
-		memset(cmd._05_flowid_time,0x00,6);
+        memset(cmd._05_flowid_time,0x00,6);
         cmd.usrlen = 11;   // 
         scom_tl_send_frame(SCOM_TL_CMD_LC_CMD, SCOM_TL_SINGLE_FRAME, 0, (unsigned char*) &cmd, 4 + cmd.usrlen);
-        foton_eyunlock_cmd_flag = 1;  //º«¬º±æµÿœ¬∑¢¡ÀΩÙº±Ω‚À¯µƒ±Í÷æ
+        foton_eyunlock_cmd_flag = 1;  //ËÆ∞ÂΩïÊú¨Âú∞‰∏ãÂèë‰∫ÜÁ¥ßÊÄ•Ëß£ÈîÅÁöÑÊ†áÂøó
         //foton_emergency_unlock_stage = FOTON_EMERGENCY_UNLOCK_WAITONCHANGE;
     }
     else
@@ -572,119 +434,215 @@ static int ft_emergency_lock_test(int argc , char* argv[])
 /************emergency_unlock_main*****************/
 void ft_emergency_unlock_main(ft_stat_t *state)
 {
-	unsigned char foton_powercurrent_status;
-	static uint64_t on_time = 0;
-	static unsigned char off_on_flag = 0;
-	
-	/***********************ºÏ≤‚…œœ¬¡˜≥Ã***************************/
-	foton_powercurrent_status = foton_emergency_unlock_KL15signal();//ªÒ»°◊¥Ã¨
-	if((foton_powercurrent_status == 1) && (foton_ON_status == 0))
-	{	//÷ÿ–¬…œœ¬µÁ£¨÷ÿ–¬◊ﬂΩÙº±Ω‚À¯¡˜≥Ã
-		log_o(LOG_FOTON, "EMERGENCY_UNLOCK off->on status");
-		foton_reset_lock_flag();
-		foton_emergency_unlock_stage = FOTON_EMERGENCY_UNLOCK_INIT;
-		passwd_stage = FOTON_INPUTPASSWD_INIT;
-		acc_start_flag = 0;
-		acc_10_flag = 0;
-		Rotat_speed_flag = 0;
-		foton_ON_status = foton_powercurrent_status ;
-		on_time = tm_get_time();
-		if(foton_ey_timeout == 1 || foton_eyunlock_cmd_flag == 1 )
-		{
-			off_on_flag = 1;
-		}
-	}
-	else if((foton_powercurrent_status == 0) && (foton_ON_status == 1))
-	{
-		log_o(LOG_FOTON,"The vehicle has been powered off");
-		foton_ON_status = foton_powercurrent_status ;
-	}
-	
-	/**********œ¬∑¢ΩÙº±Ω‚À¯ªÚ’ﬂ÷˜∂Ø…œÀ¯ ß∞‹÷Æ∫Û≥¨ ±¥¶¿Ì****************/
-	if((foton_ON_status == 1)&&(off_on_flag == 1)) //»Áπ˚‘⁄œ¬∑¢ΩÙº±Ω‚À¯ªÚ’ﬂ÷˜∂ØÀ¯≥µµƒ«Èøˆœ¬£¨off->on 1∑÷÷”÷Æ∫Û«Â≥˝œ‡”¶µƒ±Í÷æŒª
-	{
-		if(tm_get_time() - on_time > 60000)
-		{
-			if(foton_ey_timeout == 1) //ΩÙº±Ω‚À¯ ±º‰µΩ£¨œ¬∑¢÷˜∂Ø…œÀ¯÷∏¡Ó
-			{
-				foton_eyunlockflag = 0;
-				if(cfg_set_para(CFG_ITEM_EYUNLOCKGLAG, &foton_eyunlockflag, sizeof(foton_eyunlockflag)))
-				{
-					log_e(LOG_FOTON,"Failed to write lockcarstate");
-				}
-			}
-			
-			if(foton_eyunlock_cmd_flag == 1) //œ¬∑¢¡ÀΩÙº±Ω‚À¯µƒ±Í◊¢
-			{
-				foton_eyunlock_cmd_flag = 0;
-			}
-			off_on_flag = 0;
-		}
-	}
-	
-	foton_emergency_unlock_runtime(); //º∆À„ΩÙº±Ω‚À¯ ±–ß
-	
-	switch(foton_emergency_unlock_stage)
-	{
-		case FOTON_EMERGENCY_UNLOCK_INIT:
-		{
-			log_o(LOG_FOTON,"FOTON_EMERGENCY_UNLOCK_INIT");
-			foton_emergency_unlock_stage = FOTON_EMERGENCY_UNLOCK_CHECK;
-		}
-		break;
-		case FOTON_EMERGENCY_UNLOCK_CHECK:    // «∑Ò¬˙◊„ΩÙº±À¯≥µµƒ≥°æ∞
-		{
-			if(tm_get_time() - on_time > 1000)
-			{
-				if(foton_emergency_unlock_checkscenes(state))
-				{
-					log_o(LOG_FOTON,"FOTON_EMERGENCY_UNLOCK_CHECK");
-					foton_emergency_unlock_stage = FOTON_EMERGENCY_UNLOCK_WAITPASSWD;
-				}
-			}
-		}
-		break;
-		case FOTON_EMERGENCY_UNLOCK_WAITPASSWD:  //µ»¥˝”√ªß ‰»Î√‹¬Î
-		{
-			uint8_t success_flag = 0;
-			if(foton_emergency_unlock_checkpassword(&success_flag))
-			{
-				if(success_flag == FOTON_EMERGENCY_UNLOCK_SUCCESS)
-				{
-					log_o(LOG_FOTON,"The user entered the password successfully");
-					//‘⁄002÷–±Íº«÷√Œª
-					foton_emergency_unlock_stage = FOTON_EMERGENCY_UNLOCK_COMMAND;
-				}
-				else   //”√ªß ‰»Î√‹¬Î ß∞‹
-				{
-					log_o(LOG_FOTON,"User failed to enter password!!!!!!");
-					foton_emergency_unlock_stage = FOTON_EMERGENCY_UNLOCK_WAITONCHANGE;
-				}
-			}	
-		}
-		break;
-		case FOTON_EMERGENCY_UNLOCK_COMMAND:   //±æµÿœ¬∑¢ΩÙº±Ω‚À¯µƒ√¸¡Ó
-		{
-			foton_lc_spi_cmd cmd;
-			cmd.msgid = 0x05;
-            cmd._05_pfm_type = 0xF1;  //œ¬∑¢«Î«ÛΩ‚À¯
-            cmd._05_limit_max = 0xfffe;
-            cmd._05_limit_type = 0;
-			memset(cmd._05_flowid_time,0x00,6);
-            cmd.usrlen = 11;   // 
-			scom_tl_send_frame(SCOM_TL_CMD_LC_CMD, SCOM_TL_SINGLE_FRAME, 0, (unsigned char*) &cmd, 4 + cmd.usrlen);
-			foton_eyunlock_cmd_flag = 1;  //º«¬º±æµÿœ¬∑¢¡ÀΩÙº±Ω‚À¯µƒ±Í÷æ
-			foton_emergency_unlock_stage = FOTON_EMERGENCY_UNLOCK_WAITONCHANGE;
-		}
-		break;
-		case FOTON_EMERGENCY_UNLOCK_WAITONCHANGE:
-		{  //√‹¬Î ‰»Î¥ÌŒÛ£¨Ã¯µΩ¥À¥¶µ»¥˝£¨µ»¥˝œ¬“ª∏ˆ…œµÁ∆⁄¥˝
-			
-		}
-		break;
-		default:
+    unsigned char foton_powercurrent_status;
+    static unsigned char off_on_flag = 0;
+    
+    /***********************Ê£ÄÊµã‰∏ä‰∏ãÊµÅÁ®ã***************************/
+    foton_powercurrent_status = foton_emergency_unlock_KL15signal();//Ëé∑ÂèñÁä∂ÊÄÅ
+    if((foton_powercurrent_status == 1) && (foton_ON_status == 0))
+    {   //ÈáçÊñ∞‰∏ä‰∏ãÁîµÔºåÈáçÊñ∞Ëµ∞Á¥ßÊÄ•Ëß£ÈîÅÊµÅÁ®ã
+        log_e(LOG_FOTON, "EMERGENCY_UNLOCK off->on status");
+        foton_reset_lock_flag();
+        foton_emergency_unlock_stage = FOTON_EMERGENCY_UNLOCK_INIT;
+        passwd_stage = FOTON_INPUTPASSWD_INIT;
+        acc_start_flag = 0;
+        acc_10_flag = 0;
+        Rotat_speed_flag = 0;
+        foton_ON_status = foton_powercurrent_status ;
+        on_time = tm_get_time();
+        if(foton_ey_timeout == 1 || foton_eyunlock_cmd_flag == 1 )
+        {
+            off_on_flag = 1;
+        }
+    }
+    else if((foton_powercurrent_status == 0) && (foton_ON_status == 1))
+    {
+        log_e(LOG_FOTON,"EMERGENCY_UNLOCK on->off status");
+        foton_ON_status = foton_powercurrent_status ;
+    }
+    
+    /**********‰∏ãÂèëÁ¥ßÊÄ•Ëß£ÈîÅÊàñËÄÖ‰∏ªÂä®‰∏äÈîÅÂ§±Ë¥•‰πãÂêéË∂ÖÊó∂Â§ÑÁêÜ****************/
+    if((foton_ON_status == 1)&&(off_on_flag == 1)) //Â¶ÇÊûúÂú®‰∏ãÂèëÁ¥ßÊÄ•Ëß£ÈîÅÊàñËÄÖ‰∏ªÂä®ÈîÅËΩ¶ÁöÑÊÉÖÂÜµ‰∏ãÔºåoff->on 1ÂàÜÈíü‰πãÂêéÊ∏ÖÈô§Áõ∏Â∫îÁöÑÊ†áÂøó‰Ωç
+    {
+        if(tm_get_time() - on_time > 60000)
+        {
+            if(foton_ey_timeout == 1) //Á¥ßÊÄ•Ëß£ÈîÅÊó∂Èó¥Âà∞Ôºå‰∏ãÂèë‰∏ªÂä®‰∏äÈîÅÊåá‰ª§
+            {
+                foton_eyunlockflag = 0;
+                if(cfg_set_para(CFG_ITEM_EYUNLOCKGLAG, &foton_eyunlockflag, sizeof(foton_eyunlockflag)))
+                {
+                    log_e(LOG_FOTON,"Failed to write lockcarstate");
+                }
+            }
+            
+            if(foton_eyunlock_cmd_flag == 1) //‰∏ãÂèë‰∫ÜÁ¥ßÊÄ•Ëß£ÈîÅÁöÑÊ†áÊ≥®
+            {
+                foton_eyunlock_cmd_flag = 0;
+            }
+            off_on_flag = 0;
+        }
+    }
+    
+    foton_emergency_unlock_runtime(); //ËÆ°ÁÆóÁ¥ßÊÄ•Ëß£ÈîÅÊó∂Êïà
+    
+    switch(foton_emergency_unlock_stage)
+    {
+        case FOTON_EMERGENCY_UNLOCK_INIT:
+        {
+            log_o(LOG_FOTON,"FOTON_EMERGENCY_UNLOCK_INIT");
+            foton_emergency_unlock_stage = FOTON_EMERGENCY_UNLOCK_CHECK;
+        }
         break;
-	}
+        case FOTON_EMERGENCY_UNLOCK_CHECK:    //ÊòØÂê¶Êª°Ë∂≥Á¥ßÊÄ•ÈîÅËΩ¶ÁöÑÂú∫ÊôØ
+        {
+            if ( tm_get_time() - on_time > 1000 )
+            {
+                if(foton_emergency_unlock_checkscenes(state))
+                {
+                    log_o(LOG_FOTON,"changed state to WAITPASSWD");
+                    foton_emergency_unlock_stage = FOTON_EMERGENCY_UNLOCK_WAITPASSWD;
+                }
+            }
+        }
+        break;
+        case FOTON_EMERGENCY_UNLOCK_WAITPASSWD:  //Á≠âÂæÖÁî®Êà∑ËæìÂÖ•ÂØÜÁ†Å
+        {
+            uint8_t success_flag = 0;
+            if(foton_emergency_unlock_checkpassword(&success_flag))
+            {
+                if(success_flag == FOTON_EMERGENCY_UNLOCK_SUCCESS)
+                {
+                    log_o(LOG_FOTON,"The user entered the password successfully");
+                    //Âú®002‰∏≠Ê†áËÆ∞ÁΩÆ‰Ωç
+                    foton_emergency_unlock_stage = FOTON_EMERGENCY_UNLOCK_COMMAND;
+                }
+                else   //Áî®Êà∑ËæìÂÖ•ÂØÜÁ†ÅÂ§±Ë¥•
+                {
+                    log_o(LOG_FOTON,"User failed to enter password!!!!!!");
+                    foton_emergency_unlock_stage = FOTON_EMERGENCY_UNLOCK_WAITONCHANGE;
+                }
+            }	
+        }
+        break;
+        case FOTON_EMERGENCY_UNLOCK_COMMAND:   //Êú¨Âú∞‰∏ãÂèëÁ¥ßÊÄ•Ëß£ÈîÅÁöÑÂëΩ‰ª§
+        {
+            if(ft_lock_emergency_unlock_cmd())   ERROR("cmd download fail!");
+            foton_eyunlock_cmd_flag = 1;  //ËÆ∞ÂΩïÊú¨Âú∞‰∏ãÂèë‰∫ÜÁ¥ßÊÄ•Ëß£ÈîÅÁöÑÊ†áÂøó
+            foton_emergency_unlock_stage = FOTON_EMERGENCY_UNLOCK_WAITONCHANGE;
+        }
+        break;
+        case FOTON_EMERGENCY_UNLOCK_WAITONCHANGE:
+        {  //ÂØÜÁ†ÅËæìÂÖ•ÈîôËØØÔºåË∑≥Âà∞Ê≠§Â§ÑÁ≠âÂæÖÔºåÁ≠âÂæÖ‰∏ã‰∏Ä‰∏™‰∏äÁîµÊúüÂæÖ
+
+        }
+        break;
+        default:
+        break;
+    }
+}
+
+void foton_emergency_unlock_creatkey(int data)
+{
+    uint32_t key;
+    key = ((uint32_t)data * 71 + 2387) % 10000;  //Âèñ10ËøõÂà∂ÂêéÂõõ‰Ωç
+    passwd = ( key/1000%5 ? key/1000%5 : 5 ) * 1000  +
+                (key%1000/100%5 ? key%1000/100%5 : 5) * 100 +
+                (key%100/10%5 ? key%100/10%5 : 5) * 10 +
+                (key%10%5 ? key%10%5 : 5 ) ;
+    log_o(LOG_FOTON,"Generated password : %d",passwd);
+    if(cfg_set_para(CFG_ITEM_KEY, &passwd, sizeof(passwd)))
+    {
+        log_e(LOG_FOTON,"Failed to write password");
+    }
+}
+
+void foton_emergency_unlock_datesync(foton_lc_sync_msg *data)
+{
+    if(data == NULL)
+    {
+        return;
+    }
+    switch(data->cmd.msgid)
+    {
+        case 0xF1:
+        case 0xF4:
+        {
+            if((data->cmd._F1_pfm_type == 2 || data->cmd._F1_pfm_type == 5) && (data->cmd._F1_pfm_rst == 0))
+            {
+                //Ê∂àÊÅØIDÔºö0x01ÔºåÊìç‰ΩúÁ±ªÂûãÔºöÈîÅËΩ¶/Â∞±Âú∞ÈîÅËΩ¶ÔºåÊìç‰ΩúÁä∂ÊÄÅÔºöÊàêÂäü
+                log_o(LOG_FOTON,"MPU received the message of successful lock Emergency");
+                lockcarstate = 1;
+                if(cfg_set_para(CFG_ITEM_LOCKCARSTATU, &lockcarstate, sizeof(lockcarstate)))
+                {
+                    log_e(LOG_FOTON,"Failed to write lockcarstate");
+                }
+
+                foton_emergency_unlock_creatkey(data->flowid);//ÁîüÊàêÂØÜÁ†Å,‰∏äÊä•Âπ≥Âè∞ Ôºü‰∏äÊä•Âπ≥Âè∞ÂæÖÁ°ÆÂÆö
+                
+                foton_ey_timeout = 0;
+        
+                foton_eyunlockflag = 0;  //Á¥ßÊÄ•Ëß£ÈîÅÊ†áÂøóÊ∏Ö0
+                if(cfg_set_para(CFG_ITEM_EYUNLOCKGLAG, &foton_eyunlockflag, sizeof(foton_eyunlockflag)))
+                {
+                    log_e(LOG_FOTON,"Failed to write lockcarstate");
+                }
+                
+                //Â∑≤Á°ÆÂÆöÂπ≥Âè∞ÊúâÁ™óÂè£ÂèØ‰ª•Ê†πÊçÆÊµÅÊ∞¥Âè∑ÁÆóÂá∫ÂØÜÁ†Å
+            }
+
+            else if((data->cmd._F1_pfm_type == 3 || data->cmd._F1_pfm_type == 6)  \
+            && (data->cmd._F1_pfm_rst == 0 ))
+            {
+                //Ëß£ÈîÅÊàêÂäü
+                log_o(LOG_FOTON,"MPU received the message of successful unlock Emergency");
+                foton_emergency_unlock_creatkey(foton_get_flowid_id());
+                foton_set_flowid();
+                lockcarstate = 0;
+                if(cfg_set_para(CFG_ITEM_LOCKCARSTATU, &lockcarstate, sizeof(lockcarstate)))
+                {
+                    log_e(LOG_FOTON,"Failed to write lockcarstate");
+                }
+                
+                if(foton_eyunlock_cmd_flag == 1)  //Êú¨Âú∞‰∏ãÂèëËß£ÈîÅÔºåÂπ∂‰∏îËß£ÈîÅÊàêÂäü
+                {
+                    foton_eyunlockflag = 1;
+                    if(cfg_set_para(CFG_ITEM_EYUNLOCKGLAG, &foton_eyunlockflag, sizeof(foton_eyunlockflag)))
+                    {
+                        log_e(LOG_FOTON,"Failed to write foton_eyunlockflag");
+                    }
+                    foton_eyunlock_cmd_flag = 0; 
+                    foton_eyunlock_stamp = tm_get_time();  //Êú¨Âú∞‰∏ãÂèëÁ¥ßÊÄ•Ëß£ÈîÅÊàêÂäüÔºåÊó∂Èó¥ËÆ∞ÂΩïÔºåÊ†áÂøóÁΩÆËµ∑Êù•
+                }
+            }
+        }
+        break;
+        default:
+        break;
+    }
+}
+
+uint8_t foton_emergency_unlock_state(void)
+{
+    return foton_eyunlockflag || foton_eyunlock_cmd_flag;
+}
+
+void foton_reset_emergency_unlock(void)
+{
+    foton_ey_timeout = 1;
+    ey_running_time = 0;       //Á¥ßÊÄ•Ëß£ÈîÅËøêË°åÊó∂Èó¥Ê∏Ö0
+    if(cfg_set_para(CFG_ITEM_RUNNINGTIME, &ey_running_time, sizeof(ey_running_time)))
+    {
+        log_e(LOG_FOTON,"Failed to write ey_running_time");
+    }
+    foton_eyunlockflag = 0;  //Á¥ßÊÄ•Ëß£ÈîÅÊ†áÂøóÊ∏Ö0
+    if(cfg_set_para(CFG_ITEM_EYUNLOCKGLAG, &foton_eyunlockflag, sizeof(foton_eyunlockflag)))
+    {
+        log_e(LOG_FOTON,"Failed to write lockcarstate");
+    }
+}
+void foton_set_emergency_time(unsigned short time)
+{
+    ey_running_time_max = time;
 }
 
 int ft_emergency_unlock_init(int phase)
@@ -694,155 +652,170 @@ int ft_emergency_unlock_init(int phase)
 
     switch (phase)
     {
-    	case INIT_PHASE_INSIDE:
+        case INIT_PHASE_INSIDE:
         break;
-    	case INIT_PHASE_RESTORE:
+        case INIT_PHASE_RESTORE:
         break;
-    	case INIT_PHASE_OUTSIDE:
-			cfglen = sizeof(lockcarstate);
-        	ret |= cfg_get_para(CFG_ITEM_LOCKCARSTATU, &lockcarstate, &cfglen);
-			ret |= cfg_get_para(CFG_ITEM_EYUNLOCKGLAG, &foton_eyunlockflag, &cfglen);
-			if(lockcarstate == 1) //“—æ≠À¯≥µ
-			{
-				cfglen = sizeof(passwd);
-        		ret |= cfg_get_para(CFG_ITEM_KEY, &passwd, &cfglen); //»Áπ˚“—æ≠À¯≥µªÒ»°√‹¬Î
-			}
-			log_o(LOG_FOTON,"lockcarstate = %d",lockcarstate);
-			if(foton_eyunlockflag == 1) //“—æ≠¥¶”⁄ΩÙº±Ω‚À¯
-			{
-				cfglen = sizeof(ey_running_time);
-        		ret |= cfg_get_para(CFG_ITEM_RUNNINGTIME, &ey_running_time, &cfglen); //»Áπ˚“—æ≠À¯≥µªÒ»°√‹¬Î
-			}
-
-			cfglen = 2;
-	
-			cfg_get_para(CFG_ITEM_EVENT_LCKTIME, &ey_running_time_max, &cfglen); 
-			
-			ret |= shell_cmd_register("ftcreatpasswd", foton_shell_creatpassword, "Generate password");
-			ret |= shell_cmd_register("ftunlockcar", foton_shell_unlockcommand, "Emergency unlock");
-			ret |= shell_cmd_register("ftlockcar", foton_shell_lockcommand, "lock after emergrny unlock");
-			ret |= shell_cmd_register("ftsetlockstate", foton_shell_setlockstate, "Emergency lock state");
-			ret |= shell_cmd_register("ftsyncstate", foton_shell_syncstatus, "sync lock state");
-			ret |= shell_cmd_register("ftsetbarke", foton_shell_setbrake, "set brake");
-			ret |= shell_cmd_register("ftsetacc", foton_shell_setacc, "set acc");
-			ret |= shell_cmd_register("ftsetunlockflag", foton_shell_setunlockflag, "set unlock flag");
-			ret |= shell_cmd_register("ftsetruntime", foton_shell_setruntime, "set run time yuzhi");
-            ret |= shell_cmd_register("ftemtest", ft_emergency_lock_test, "set emergency 0 unlock/ 1 lock");
-		break;
-		default:
+        case INIT_PHASE_OUTSIDE:
+            cfglen = sizeof(lockcarstate);
+            ret |= cfg_get_para(CFG_ITEM_LOCKCARSTATU, &lockcarstate, &cfglen);
+            ret |= cfg_get_para(CFG_ITEM_EYUNLOCKGLAG, &foton_eyunlockflag, &cfglen);
+            if(lockcarstate == 1) //Â∑≤ÁªèÈîÅËΩ¶
+            {
+                cfglen = sizeof(passwd);
+                ret |= cfg_get_para(CFG_ITEM_KEY, &passwd, &cfglen); //Â¶ÇÊûúÂ∑≤ÁªèÈîÅËΩ¶Ëé∑ÂèñÂØÜÁ†Å
+            }
+            log_o(LOG_FOTON,"lockcarstate = %d",lockcarstate);
+            if(foton_eyunlockflag == 1) //Â∑≤ÁªèÂ§Ñ‰∫éÁ¥ßÊÄ•Ëß£ÈîÅ
+            {
+                cfglen = sizeof(ey_running_time);
+                ret |= cfg_get_para(CFG_ITEM_RUNNINGTIME, &ey_running_time, &cfglen); //Â¶ÇÊûúÂ∑≤ÁªèÈîÅËΩ¶Ëé∑ÂèñÂØÜÁ†Å
+            }
+            cfglen = 2;
+            cfg_get_para(CFG_ITEM_EVENT_LCKTIME, &ey_running_time_max, &cfglen); 
+        break;
+        default:
         break;
     }
     return ret;
 }
 
-void foton_emergency_unlock_creatkey(int data)
-{
-	
-	uint32_t key;
-	
-	key = ((uint32_t)data * 71 + 2387) % 10000;  //»°10Ω¯÷∆∫ÛÀƒŒª
-	
-	passwd = ( key/1000%5 ? key/1000%5 : 5 ) * 1000  +
-				(key%1000/100%5 ? key%1000/100%5 : 5) * 100 +
-				(key%100/10%5 ? key%100/10%5 : 5) * 10 +
-				(key%10%5 ? key%10%5 : 5 ) ;
-	
-	log_o(LOG_FOTON,"Generated password : %d",passwd);
-	
-	if(cfg_set_para(CFG_ITEM_KEY, &passwd, sizeof(passwd)))
-	{
-		log_e(LOG_FOTON,"Failed to write password");
-	}
-}
 
-void foton_emergency_unlock_datesync(foton_lc_sync_msg *data)
+/*      shell list      */
+
+//Set lock state
+static int shcmd_ftsetlockstate(unsigned argc , const char **argv)
 {
-    if(data == NULL)
+    unsigned int state;
+    if (argc != 1)
     {
-        return;
+        shellprintf(" usage:ftsetlockstate <0/1>\r\n");
+        return -1;
     }
-	switch(data->cmd.msgid)
-	{
-		case 0xF1:
-        case 0xF4:
-		{
-			if((data->cmd._F1_pfm_type == 2 || data->cmd._F1_pfm_type == 5) && (data->cmd._F1_pfm_rst == 0))
-			{
-				//œ˚œ¢ID£∫0x01£¨≤Ÿ◊˜¿‡–Õ£∫À¯≥µ/æÕµÿÀ¯≥µ£¨≤Ÿ◊˜◊¥Ã¨£∫≥…π¶
-				log_o(LOG_FOTON,"MPU received the message of successful lock Emergency");
-				lockcarstate = 1;
-				if(cfg_set_para(CFG_ITEM_LOCKCARSTATU, &lockcarstate, sizeof(lockcarstate)))
-				{
-					log_e(LOG_FOTON,"Failed to write lockcarstate");
-				}
-
-				foton_emergency_unlock_creatkey(data->flowid);//…˙≥…√‹¬Î,…œ±®∆ΩÃ® £ø…œ±®∆ΩÃ®¥˝»∑∂®
-				
-				foton_ey_timeout = 0;
-		
-				foton_eyunlockflag = 0;  //ΩÙº±Ω‚À¯±Í÷æ«Â0
-				if(cfg_set_para(CFG_ITEM_EYUNLOCKGLAG, &foton_eyunlockflag, sizeof(foton_eyunlockflag)))
-				{
-					log_e(LOG_FOTON,"Failed to write lockcarstate");
-				}
-				
-				//“—»∑∂®∆ΩÃ®”–¥∞ø⁄ø…“‘∏˘æ›¡˜ÀÆ∫≈À„≥ˆ√‹¬Î
-			}
-
-			else if((data->cmd._F1_pfm_type == 3 || data->cmd._F1_pfm_type == 6)  \
-			&& (data->cmd._F1_pfm_rst == 0 ))
-			{
-				//Ω‚À¯≥…π¶
-				log_o(LOG_FOTON,"MPU received the message of successful unlock Emergency");
-				foton_emergency_unlock_creatkey(foton_get_flowid_id());
-				foton_set_flowid();
-				lockcarstate = 0;
-				if(cfg_set_para(CFG_ITEM_LOCKCARSTATU, &lockcarstate, sizeof(lockcarstate)))
-				{
-					log_e(LOG_FOTON,"Failed to write lockcarstate");
-				}
-				
-				if(foton_eyunlock_cmd_flag == 1)  //±æµÿœ¬∑¢Ω‚À¯£¨≤¢«“Ω‚À¯≥…π¶
-				{
-					foton_eyunlockflag = 1;
-					if(cfg_set_para(CFG_ITEM_EYUNLOCKGLAG, &foton_eyunlockflag, sizeof(foton_eyunlockflag)))
-					{
-						log_e(LOG_FOTON,"Failed to write foton_eyunlockflag");
-					}
-					foton_eyunlock_cmd_flag = 0; 
-					foton_eyunlock_stamp = tm_get_time();  //±æµÿœ¬∑¢ΩÙº±Ω‚À¯≥…π¶£¨ ±º‰º«¬º£¨±Í÷æ÷√∆¿¥
-				}
-			}
-			
-		}
-		break;
-		default:
-		break;
-	}
+    sscanf(argv[0], "%u", &state);
+    lockcarstate = (uint8_t)state ? 1:0;
+    if(cfg_set_para(CFG_ITEM_LOCKCARSTATU, &lockcarstate, sizeof(lockcarstate)))
+    {
+        log_e(LOG_FOTON,"Failed to write lockcarstate");
+    }
+    sh_leave(0);
+    return 0;
 }
+DECLARE_SHCMD(ftsetlockstate,
+    "set CFG_ITEM_LOCKCARSTATU status",
+    "Usage: ftsetlockstate 0/1\n");
 
-
-uint8_t foton_emergency_unlock_state(void)
+//Set eyunlock flag
+static int shcmd_ftsetunlflag(unsigned argc , const char **argv)
 {
-	return foton_eyunlockflag || foton_eyunlock_cmd_flag;
+    unsigned int state;
+    if (argc != 1)
+    {
+        shellprintf(" usage:ftsetunlflag <random>\r\n");
+        return -1;
+    }
+    sscanf(argv[0], "%u", &state);
+    foton_eyunlockflag = (uint8_t)state ? 1:0;
+    if(cfg_set_para(CFG_ITEM_EYUNLOCKGLAG, &foton_eyunlockflag, sizeof(foton_eyunlockflag)))
+    {
+        log_e(LOG_FOTON,"Failed to write lockcarstate");
+    }
+    sh_leave(0);
+    return 0;
 }
+DECLARE_SHCMD(ftsetunlflag,
+    "set CFG_ITEM_EYUNLOCKGLAG status",
+    "Usage: ftsetunlflag 0/1\n");
 
-void foton_reset_emergency_unlock(void)
+//set key buy flowid
+static int shcmd_ftcreatemkey(unsigned argc , const char **argv)
 {
-	foton_ey_timeout = 1;
-	ey_running_time = 0;       //ΩÙº±Ω‚À¯‘À–– ±º‰«Â0
-	if(cfg_set_para(CFG_ITEM_RUNNINGTIME, &ey_running_time, sizeof(ey_running_time)))
-	{
-		log_e(LOG_FOTON,"Failed to write ey_running_time");
-	}
-	foton_eyunlockflag = 0;  //ΩÙº±Ω‚À¯±Í÷æ«Â0
-	if(cfg_set_para(CFG_ITEM_EYUNLOCKGLAG, &foton_eyunlockflag, sizeof(foton_eyunlockflag)))
-	{
-		log_e(LOG_FOTON,"Failed to write lockcarstate");
-	}
+    unsigned int random;
+    if (argc != 1)
+    {
+        shellprintf(" usage:ftcreatemkey <random>\r\n");
+        return -1;
+    }
+    sscanf(argv[0], "%u", &random);
+    foton_emergency_unlock_creatkey(random);
+    sh_leave(0);
+    return 0;
 }
-void foton_set_emergency_time(unsigned short time)
-{
-	ey_running_time_max = time;
-}
+DECLARE_SHCMD(ftcreatemkey,
+    "set CFG_ITEM_KEY by input flowid",
+    "Usage: ftcreatemkey 0/1\n");
 
+//Enter a random number to generate a password
+static int shcmd_ftsetemrtm(unsigned argc , const char **argv)
+{
+    unsigned int time;
+    if (argc != 1)
+    {
+        shellprintf(" usage:ftsetemrtm <random>\r\n");
+        return -1;
+    }
+    sscanf(argv[0], "%u", &time);
+    ey_running_time = (uint16_t)time;
+    if(cfg_set_para(CFG_ITEM_RUNNINGTIME, &ey_running_time, sizeof(ey_running_time)))
+    {
+        log_e(LOG_FOTON,"Failed to write ey_running_time");
+    }
+    sh_leave(0);
+    return 0;
+}
+DECLARE_SHCMD(ftsetemrtm,
+    "set CFG_ITEM_RUNNINGTIME ",
+    "Usage: ftsetemrtm  <tm>\n");
+
+//Issue emergency unlock/lock test
+static int shcmd_ftemlocktest(unsigned argc , const char **argv)
+{
+    unsigned int lock = 0;
+    sscanf(argv[0], "%u", &lock);
+    if( lock )
+    {
+        foton_eyunlock_cmd_flag = 1;
+        ft_lock_emergency_unlock_cmd();
+    }
+    else
+    {
+        ft_lock_emergency_lock_cmd();
+    }
+    return 0;
+}
+DECLARE_SHCMD(ftemlocktest,
+    "set CFG_ITEM_RUNNINGTIME ",
+    "Usage: emlocktest  <tm>\n");
+
+static int shcmd_ftemsetbrake(unsigned argc , const char **argv)
+{
+    unsigned int state;
+    if (argc != 1)
+    {
+        shellprintf(" usage:ftemsetbrake <value>\r\n");
+        return -1;
+    }
+    sscanf(argv[0], "%u", &state);
+    brake_value = (uint8_t)state;
+    return 0;
+}
+DECLARE_SHCMD(ftemsetbrake,
+    "set em brake value ",
+    "Usage: ftemsetbrake  <value>\n");
+
+static int shcmd_ftemsetacc(unsigned argc , const char **argv)
+{
+    unsigned int state;
+    if (argc != 1)
+    {
+        shellprintf(" usage:ftemsetacc <value>\r\n");
+        return -1;
+    }
+    sscanf(argv[0], "%u", &state);
+    acc_value = (uint8_t)state;
+    return 0;
+}
+DECLARE_SHCMD(ftemsetacc,
+    "set em acc value ",
+    "Usage: ftemsetacc  <value>\n");
+/*      shell list end      */

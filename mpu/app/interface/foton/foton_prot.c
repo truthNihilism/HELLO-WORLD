@@ -8803,15 +8803,11 @@ int ft_init(INIT_PHASE phase)
 	ret |= foton_remotediag_init(phase);
 	ret |= ft_extend_init(phase);
     #endif
+    ret |= ft_emergency_unlock_init(phase);
 #ifdef FUNC_CAR_38
-
-	ret |= ft_emergency_unlock_init(phase);
-    
     ret |= ft_lcctrl_init(phase);
-
     ret |= ft_hfdata_init(phase);
     ret |= ft_specific_event_init(phase);
-    
     ret |= ft_dyn_event_init(phase);    //FOTON_DYNAMIC_EVENT
 #endif //end of FUNC_CAR_38
 

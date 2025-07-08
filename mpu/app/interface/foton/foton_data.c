@@ -6569,3 +6569,45 @@ double get_OTA_ParkingBrake(void)//手刹状态
 
     return dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_OTA_ParkingBrakeSwitch]);
 }
+
+int ft_get_accpad(double *data)//加速踏板行程值
+{
+    *data = 0;
+    if (ft_inf && ft_inf->vehi.info[FT_VINF_ACCPAD])
+    {
+        *data = dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ACCPAD]);
+        return 0;
+    }
+    return 1;
+}
+int ft_get_brkpad(double *data)//制动踏板状态
+{
+    *data = 0;
+    if (ft_inf && ft_inf->vehi.info[FT_VINF_BRKPAD])
+    {
+        *data = dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BRKPAD]);
+        return 0;
+    }
+    return 1;
+}
+int ft_get_VCU_speed(double *data)//0x214车速C101
+{
+    *data = 0;
+    if (ft_inf && ft_inf->bigdata_warn[0][FT_BWINF_MCUSPEED])
+    {
+        *data = dbc_get_signal_curr_value(ft_inf->bigdata_warn[0][FT_BWINF_MCUSPEED]);
+        return 0;
+    }
+    return 1;
+}
+
+int ft_get_motor_speed(double *data)//0x220 G2002
+{
+    *data = 0;
+    if (ft_inf && ft_inf->motor[0].info[FT_MINF_SPEED])
+    {
+        *data = dbc_get_signal_curr_value( ft_inf->motor[0].info[FT_MINF_SPEED] );
+        return 0;
+    }
+    return 1;
+}

@@ -94,6 +94,16 @@ EX_DECLARE_SHCMD(gbsuspend);
 EX_DECLARE_SHCMD(ftlogset);
 EX_DECLARE_SHCMD(drb);
 
+/* carlock function shell list*/
+EX_DECLARE_SHCMD(ftsetlockstate);
+EX_DECLARE_SHCMD(ftsetunlflag);
+EX_DECLARE_SHCMD(ftcreatemkey);
+EX_DECLARE_SHCMD(ftsetemrtm);
+EX_DECLARE_SHCMD(ftemlocktest);
+EX_DECLARE_SHCMD(ftemsetbrake);
+EX_DECLARE_SHCMD(ftemsetacc);
+/* carlock function shell end*/
+
 static int init_shcmd(void)
 {
     /* sys */
@@ -132,6 +142,16 @@ static int init_shcmd(void)
     sh_regcmd((shcmd_t *)SHCMD_NODE(fotagetsigst),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(fotagetiface),1);
     
+    /* carlock function shell list*/
+    sh_regcmd((shcmd_t *)SHCMD_NODE(ftsetlockstate),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(ftsetunlflag),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(ftcreatemkey),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(ftsetemrtm),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(ftemlocktest),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(ftemsetbrake),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(ftemsetacc),1);
+    /* carlock function shell end*/
+
 #ifdef FOTON_DRIVE_BEHAVIOR
     sh_regcmd((shcmd_t *)SHCMD_NODE(drb),1);
 #endif
