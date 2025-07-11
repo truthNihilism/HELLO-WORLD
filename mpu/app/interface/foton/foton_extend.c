@@ -16,6 +16,53 @@
 #include "file.h"
 #include "foton_api.h"
 
+/* tire pressure monitor typedef */
+typedef enum
+{
+    FT_TIRE_LCN_FST_LEFT_OUT = 0x0,     //第一轴左外轮
+    FT_TIRE_LCN_FST_LEFT_IN,            //第一轴左内轮
+    FT_TIRE_LCN_FST_RIGHT_IN,           //第一轴右内轮
+    FT_TIRE_LCN_FST_RIGHT_OUT,          //第一轴右外轮
+
+    FT_TIRE_LCN_SED_LEFT_OUT = 0x10,    //第二轴左外伦
+    FT_TIRE_LCN_SED_LEFT_IN,            //第二轴左内轮
+    FT_TIRE_LCN_SED_RIGHT_IN,           //第二轴右内轮
+    FT_TIRE_LCN_SED_RIGHT_OUT,          //第二轴右外轮
+
+    FT_TIRE_LCN_THD_LEFT_OUT = 0x20,    //第三轴左外伦
+    FT_TIRE_LCN_THD_LEFT_IN,            //第三轴左内轮
+    FT_TIRE_LCN_THD_RIGHT_IN,           //第三轴右内轮
+    FT_TIRE_LCN_THD_RIGHT_OUT,          //第三轴右外轮
+
+    FT_TIRE_LCN_FUR_LEFT_OUT = 0x30,    //第四轴左外伦
+    FT_TIRE_LCN_FUR_LEFT_IN,            //第四轴左内轮
+    FT_TIRE_LCN_FUR_RIGHT_IN,           //第四轴右内轮
+    FT_TIRE_LCN_FUR_RIGHT_OUT,          //第四轴右外轮34
+}FT_TIRE_LOCATION_ST;
+typedef struct
+{
+    uint8_t TireLocation;
+    uint8_t TirePressure;
+    uint16_t TireTemperature;
+    uint32_t resever;
+}__attribute__ ((packed)) FT_TIRE_TPMS1_CANMSG;
+
+typedef struct
+{
+    uint8_t Press;  //压力
+    uint16_t Temp;  //温度
+}FT_TIRE_SIGLE_INFO;
+
+#define FT_TIRE_INFOR_CANID                 0x18FEF433
+#define FT_TIRE_INDEX_CALC(index)           (index&0x0F + ( (index&0xF0) >> 4 )*4)
+#define FT_TIRE_LOCATION_MAX                ( FT_TIRE_INDEX_CALC(FT_TIRE_LCN_FUR_RIGHT_OUT) + 1)
+#define FT_TIRE_LOCATION_INVLID(index)      do{ if( (index&0x0F) > 3 || ( ( ( index&0xF0 ) >> 4 ) > 3 ) ) ERROR("index error %d",index);return -1; }while(0)
+#define FT_TIRE_PRESS_BUS_TO_PHY(bus)       (bus * 6 )      //精度为6
+#define FT_TIRE_TEMP_BUS_TO_PHY(bus)        (bus * 0.03125) //精度为0.03125  偏置为-273
+
+static FT_TIRE_SIGLE_INFO tire_info[FT_TIRE_LOCATION_MAX];
+/* tire pressure monitor typedef end */
+
 static timer_t ft_self_check_timer;
 static timer_t ft_remotediag_msg_send_timer;
 static char ft_self_check_status = SELF_CHECK_INIT;
@@ -841,7 +888,7 @@ unsigned char ft_self_check_warn_info()
     unsigned int length;
     int gps_ant = 0,canstatus1 = 0,canstatus2 = 0,gps_status = 0;
 
-    gps_ant = dev_diag_get_ant_status(ANT_GNSS);//1������ 2����· 3����·
+    gps_ant = dev_diag_get_ant_status(ANT_GNSS);//1£ºÕý³£ 2£º¶ÌÂ· 3£º¿ªÂ·
     gps_status = flt_get_by_id(GPS);
     canstatus1 = dev_diag_get_can_status(CAN_BUS1);
     canstatus2 = dev_diag_get_can_status(CAN_BUS2);
@@ -1012,7 +1059,7 @@ int ft_self_check_period(ft_stat_t *state)
 	return 0;
 }
 
-int ft_self_check_wakesrc_report_det() //定时唤醒限制补发
+int ft_self_check_wakesrc_report_det() //å®šæ—¶å”¤é†’é™åˆ¶è¡¥å‘
 {
     // IG-ON not to detction
     if( dev_get_KL15_signal())
@@ -1071,7 +1118,7 @@ void ft_do_self_check(ft_stat_t *state)
 			
             if (wakesrc == FT_RTC_WAKEUP_SELF_CHECK)
             {
-            	//����on������
+            	//ÐéÄâonÏßÖÃÆð
                 //pm_set_vir_on(PM_VIRON_RSON_WAKEUP);
                 //st_set_vir_on(VIRON_WAKEUP);
                 //log_i(LOG_FOTON, "set virtual-line on");
@@ -1112,7 +1159,7 @@ void ft_do_self_check(ft_stat_t *state)
 
                 ft_self_check_allow_login = 0;
 
-				//�������ON��
+				//Çå³ýÐéÄâONÏß
 				//st_clean_vir_on(VIRON_WAKEUP);
                 //pm_clear_vir_on(PM_VIRON_RSON_WAKEUP);
                 //log_i(LOG_FOTON, "set virtual-line off");
@@ -1322,3 +1369,47 @@ int ft_extend_ctrl_do_send(unsigned char* data , int length , unsigned short eve
 
     return ret;
 }
+
+/* tire pressure monitor port */
+uint32_t ft_extend_tire_info_block_pack( uint8_t* buf ,uint32_t buf_size )
+{
+    if( buf_size < FT_TIRE_LOCATION_MAX*2 || !buf )return -1;
+
+    uint32_t pack_len = 0,index=0;
+    for( index = 0 ; index < FT_TIRE_LOCATION_MAX ; index++ )
+    {
+        buf[pack_len++] = tire_info[index].Press;
+        buf[pack_len++] = tire_info[index].Temp >> 8;
+        buf[pack_len++] = tire_info[index].Temp;
+    }
+    INFOR("pack len %d", pack_len );
+    return pack_len;
+}
+
+uint32_t ft_extend_tire_press_data_pack( uint8_t* buf ,uint32_t buf_size)
+{
+    uint8_t temp_buff[1024]={0};
+    uint32_t uslen = 0;
+    temp_buff[uslen++] = 0x09;
+
+    uslen += ft_extend_tire_info_block_pack(temp_buff ,  1024 - uslen );
+}
+
+//解析CAN报文，存储数据
+uint32_t ft_extend_tire_canmsg_analysis( uint32_t canid , uint8_t* msg)
+{
+    if( canid != FT_TIRE_INFOR_CANID || !msg ) return -1;
+    FT_TIRE_TPMS1_CANMSG* tire_data = (FT_TIRE_TPMS1_CANMSG*)msg;
+
+    FT_TIRE_LOCATION_INVLID( tire_data->TireLocation );
+    int tire_cur_index = FT_TIRE_INDEX_CALC( tire_data->TireLocation );
+
+    tire_info[tire_cur_index].Press = tire_data->TirePressure;
+    tire_info[tire_cur_index].Temp  = tire_data->TireTemperature;
+}
+
+void ft_extend_tire_init()
+{
+    memset( tire_info , 0xFF , sizeof(tire_info));
+}
+/* tire pressure monitor port end */
