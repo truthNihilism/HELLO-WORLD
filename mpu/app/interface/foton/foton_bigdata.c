@@ -25,7 +25,7 @@
 #include "foton_data.h"
 #include "foton_queue.h"
 #include "../../../include/udef_cfg_api.h"
-
+#include "can.h"
 
 extern ft_info_t *ft_inf;
 
@@ -530,7 +530,7 @@ static int ft_bigdata_get_dbc_data_tm_diff(int id,uint32_t time)
 {
     if( id > 0)
   	{
-		if (tm_get_time() <= time)
+		if (ft_get_cantag_uptime_by_mcu() <= time)
 		{
 			if (dbc_get_signal_last_uptime(id) > 0)
 				return 0;
@@ -539,7 +539,7 @@ static int ft_bigdata_get_dbc_data_tm_diff(int id,uint32_t time)
 		}
 		else
 		{
-			if ((tm_get_time() - dbc_get_signal_last_uptime(id)) > time)
+			if (ft_get_cantag_uptime_by_mcu() > dbc_get_signal_last_uptime(id) + time)
 			{
 		        return 1;			//超时，没收到报文
 		    }
@@ -2461,11 +2461,11 @@ static int ft_bigdata_charge()
                 
                 ft_bigdata_chargeoff_datafinish = 0;
                 
-				uptimep1 = ((ft_inf->vehi.info[FT_VINF_POWER_BAT_CHARING_REQ] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_POWER_BAT_CHARING_REQ]) : 0)  > (ft_inf->vehi.info[FT_VINF_CURRENT] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_CURRENT]):0)) ? \
-					(ft_inf->vehi.info[FT_VINF_POWER_BAT_CHARING_REQ] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_POWER_BAT_CHARING_REQ]):0):(ft_inf->vehi.info[FT_VINF_CURRENT] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_CURRENT]) : 0);
+				uptimep1 = ((ft_inf->vehi.info[FT_VINF_POWER_BAT_CHARING_REQ] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_POWER_BAT_CHARING_REQ]) : 0)  > (ft_inf->vehi.info[FT_VINF_CURRENT] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_CURRENT]):0)) ? \
+					(ft_inf->vehi.info[FT_VINF_POWER_BAT_CHARING_REQ] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_POWER_BAT_CHARING_REQ]):0):(ft_inf->vehi.info[FT_VINF_CURRENT] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_CURRENT]) : 0);
 					
-				uptimep2 = (uptimep1 >(ft_inf->vehi.info[FT_VINF_CURRENT] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_CURRENT]) : 0)) ? \
-					uptimep1: (ft_inf->vehi.info[FT_VINF_CURRENT] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_CURRENT]):0);
+				uptimep2 = (uptimep1 >(ft_inf->vehi.info[FT_VINF_CURRENT] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_CURRENT]) : 0)) ? \
+					uptimep1: (ft_inf->vehi.info[FT_VINF_CURRENT] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_CURRENT]):0);
                                     
 				can_get_time(uptimep2, &timep);
                 
@@ -2694,7 +2694,7 @@ static int ft_bigdata_charge()
 		struct timeval  nowtime;
 		gettimeofday(&nowtime, NULL);
 
-		uptimep = ft_inf->vehi.info[FT_VINF_POWER_BAT_CHARING_REQ] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_POWER_BAT_CHARING_REQ]) : 0;
+		uptimep = ft_inf->vehi.info[FT_VINF_POWER_BAT_CHARING_REQ] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_POWER_BAT_CHARING_REQ]) : 0;
         can_get_time(uptimep, &timep);
 
         
@@ -2873,16 +2873,31 @@ unsigned int bigdata_carspeed_type(void)
     if (0 == cfg_get_para(CFG_ITEM_DBC_PATH, (void *)dbcpath, &length))
 #endif
     {
+#if 0
         if((strstr(dbcpath, "[0]") != 0) || (strstr(dbcpath, "[3]") != 0)) 
+        {
+            return 1;
+        }
+        else if(strstr(dbcpath, "[6]") != 0) 
+        {
+            return 2;
+        }
+        else
+        {
+            return 3;
+        }
+#else
+        if((strstr(dbcpath, "0X32") != 0)) 
         {
             return 1;
         }
         else
         {
-            return 0;
+            return 2;
         }
+#endif
     }
-    return 1;
+    return 0;
 }
 #endif
 
@@ -3195,7 +3210,7 @@ static int ft_bigdata_trip()
 			memset(&distrib_mile,0,sizeof(ft_distrib_mile_t));
 			memset(bdctriptourno,0,3);
 			
-			tripstarttime = ft_inf->vehi.info[FT_VINF_READY] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_READY]) : 0;
+			tripstarttime = ft_inf->vehi.info[FT_VINF_READY] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_READY]) : 0;
 			tripcurstarttime = nowtime.tv_sec;
             
 			cfglen = sizeof(uint32_t);
@@ -4346,7 +4361,7 @@ static int ft_bigdata_trip()
             if (triptimecnt > 1)
             {
 
-    			uptimep = ft_inf->vehi.info[FT_VINF_READY] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_READY]) : 0;
+    			uptimep = ft_inf->vehi.info[FT_VINF_READY] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_READY]) : 0;
     	
     			can_get_time(uptimep, &timep);	
     			bigdata_get_time(&trip_halfhour_time,timep);
@@ -4539,7 +4554,7 @@ static int ft_bigdata_trip()
 		struct timeval  nowtime;
 		gettimeofday(&nowtime, NULL);
 
-		uptimep = ft_inf->vehi.info[FT_VINF_READY] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_READY]) : 0;
+		uptimep = ft_inf->vehi.info[FT_VINF_READY] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_READY]) : 0;
 
 		cfglen = sizeof(uint32_t);
 		cfg_set_para(CFG_ITEM_FTBIGDATA_TRIP_ENDTIME, &nowtime.tv_sec, cfglen);
@@ -4939,7 +4954,7 @@ normal_time = %d\nnormal_energy = %d\nnormal_mile = %d\nnormal_hundred_km_energy
                  ft_bigdata_info.hundred_km_energy_info.heat_hundred_km_energy = ((heatmile>0)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.heat_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.heat_mile : 0xfffe;
 			 }
 	 
-	         uptimep = ft_inf->vehi.info[FT_VINF_READY] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_READY]) : 0;
+	         uptimep = ft_inf->vehi.info[FT_VINF_READY] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_READY]) : 0;
              
              ft_bigdata_info.hundred_km_energy_info.normal_time = (((float)(uptimep - tripstarttime)/100.0 -heattime -coldtime)>0) ? ((float)(uptimep - tripstarttime)/100.0 -heattime -coldtime) :0x0;
              ft_bigdata_info.hundred_km_energy_info.normal_energy = ((abs((int)(sum_energy)) > abs((int)(coldenergy + heatenergy )))&&(ft_bigdata_info.hundred_km_energy_info.cold_energy != 0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy != 0xfffe))? (abs((int)((sum_energy - coldenergy - heatenergy )/36000))) : 0x0;
@@ -5233,7 +5248,7 @@ static int ft_bigdata_frequency()
 			ft_bigdata_info.frequency_info[i].id = FT_ST_HIGH_BEAM;
 			ft_bigdata_info.frequency_info[i].data = high_beam;
 
-			uptimep = ft_inf->vehi.info[FT_VINF_HIGHBEAM] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_HIGHBEAM]) :0;
+			uptimep = ft_inf->vehi.info[FT_VINF_HIGHBEAM] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_HIGHBEAM]) :0;
 			can_get_time(uptimep, &timep);
 			bigdata_get_time(&ft_bigdata_info.frequency_info[i].start_time,timep);
 
@@ -5249,7 +5264,7 @@ static int ft_bigdata_frequency()
 			ft_bigdata_info.frequency_info[i].id = FT_ST_LOW_BEAM;
 			ft_bigdata_info.frequency_info[i].data = low_beam;
 
-			uptimep = ft_inf->vehi.info[FT_VINF_LOWBEAM] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_LOWBEAM]) : 0;
+			uptimep = ft_inf->vehi.info[FT_VINF_LOWBEAM] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_LOWBEAM]) : 0;
 			can_get_time(uptimep, &timep);
 			bigdata_get_time(&ft_bigdata_info.frequency_info[i].start_time,timep);
 			id++;
@@ -5277,7 +5292,7 @@ static int ft_bigdata_frequency()
                 ft_bigdata_info.frequency_info[i].data = seat_belt;
             }
 
-			uptimep =  ft_inf->vehi.info[FT_VINF_SEATBELT] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_SEATBELT]) : 0;
+			uptimep =  ft_inf->vehi.info[FT_VINF_SEATBELT] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_SEATBELT]) : 0;
 			can_get_time(uptimep, &timep);
 			bigdata_get_time(&ft_bigdata_info.frequency_info[i].start_time,timep);
 			id++;
@@ -5292,7 +5307,7 @@ static int ft_bigdata_frequency()
 			ft_bigdata_info.frequency_info[i].id = FT_ST_BRAK;
 			ft_bigdata_info.frequency_info[i].data = brak;
 
-			uptimep = ft_inf->vehi.info[FT_VINF_BRKPAD] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_BRKPAD]) : 0;
+			uptimep = ft_inf->vehi.info[FT_VINF_BRKPAD] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_BRKPAD]) : 0;
 			can_get_time(uptimep, &timep);
 			bigdata_get_time(&ft_bigdata_info.frequency_info[i].start_time,timep);
 			id++;
@@ -5307,7 +5322,7 @@ static int ft_bigdata_frequency()
 			ft_bigdata_info.frequency_info[i].id = FT_ST_L_GLASS_LIFTER;
 			ft_bigdata_info.frequency_info[i].data = l_glass_lifter;
 
-			uptimep = ft_inf->vehi.info[FT_VINF_L_GLASSLIFT] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_L_GLASSLIFT]) : 0;
+			uptimep = ft_inf->vehi.info[FT_VINF_L_GLASSLIFT] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_L_GLASSLIFT]) : 0;
 			can_get_time(uptimep, &timep);
 			bigdata_get_time(&ft_bigdata_info.frequency_info[i].start_time,timep);
 			id++;
@@ -5322,7 +5337,7 @@ static int ft_bigdata_frequency()
 			ft_bigdata_info.frequency_info[i].id = FT_ST_R_GLASS_LIFTER;
 			ft_bigdata_info.frequency_info[i].data = r_glass_lifter;
 
-			uptimep = ft_inf->vehi.info[FT_VINF_R_GLASSLIFT] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_R_GLASSLIFT]) : 0;
+			uptimep = ft_inf->vehi.info[FT_VINF_R_GLASSLIFT] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_R_GLASSLIFT]) : 0;
 			can_get_time(uptimep, &timep);
 			bigdata_get_time(&ft_bigdata_info.frequency_info[i].start_time,timep);
 			id++;
@@ -5337,7 +5352,7 @@ static int ft_bigdata_frequency()
 			ft_bigdata_info.frequency_info[i].id = FT_ST_DRV_SIDE_DOOR;
 			ft_bigdata_info.frequency_info[i].data = drv_side_door;
 
-			uptimep = ft_inf->vehi.info[FT_VINF_DRVDOORST] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_DRVDOORST]) : 0;
+			uptimep = ft_inf->vehi.info[FT_VINF_DRVDOORST] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_DRVDOORST]) : 0;
 			can_get_time(uptimep, &timep);
 			bigdata_get_time(&ft_bigdata_info.frequency_info[i].start_time,timep);
 			id++;
@@ -5352,7 +5367,7 @@ static int ft_bigdata_frequency()
 			ft_bigdata_info.frequency_info[i].id = FT_ST_PASS_SIDE_DOOR;
 			ft_bigdata_info.frequency_info[i].data = pass_side_door;
 
-			uptimep = ft_inf->vehi.info[FT_VINF_DRVDOORST] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_DRVDOORST]) : 0;
+			uptimep = ft_inf->vehi.info[FT_VINF_DRVDOORST] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_DRVDOORST]) : 0;
 			can_get_time(uptimep, &timep);
 			bigdata_get_time(&ft_bigdata_info.frequency_info[i].start_time,timep);
 			id++;
@@ -5367,7 +5382,7 @@ static int ft_bigdata_frequency()
 			ft_bigdata_info.frequency_info[i].id = FT_ST_SPEAK;
 			ft_bigdata_info.frequency_info[i].data = speak;
 
-			uptimep = ft_inf->vehi.info[FT_VINF_HORNST] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_HORNST]) : 0;
+			uptimep = ft_inf->vehi.info[FT_VINF_HORNST] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_HORNST]) : 0;
 			can_get_time(uptimep, &timep);
 			bigdata_get_time(&ft_bigdata_info.frequency_info[i].start_time,timep);
 			id++;
@@ -5382,7 +5397,7 @@ static int ft_bigdata_frequency()
 			ft_bigdata_info.frequency_info[i].id = FT_ST_WIPER;
 			ft_bigdata_info.frequency_info[i].data = wiper;
 
-			uptimep = ft_inf->vehi.info[FT_VINF_WIPER] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_WIPER]) : 0;
+			uptimep = ft_inf->vehi.info[FT_VINF_WIPER] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_WIPER]) : 0;
 			can_get_time(uptimep, &timep);
 			bigdata_get_time(&ft_bigdata_info.frequency_info[i].start_time,timep);
 			id++;
@@ -5417,7 +5432,7 @@ static int ft_bigdata_frequency()
 		//	log_i(LOG_FOTON,"gear = %d,last_gear =%d,ft_bigdata_info.frequency_info[%d].data = %d",gear,last_gear,i,ft_bigdata_info.frequency_info[i].data);
 		//	log_i(LOG_FOTON,"(gear&0x000F) = %d, last_gear&0x000F = %d",gear&0x000F,last_gear&0x000F);		
 
-			uptimep = ft_inf->vehi.info[FT_VINF_SHIFT] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_SHIFT]) : 0;
+			uptimep = ft_inf->vehi.info[FT_VINF_SHIFT] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_SHIFT]) : 0;
 			can_get_time(uptimep, &timep);
 			bigdata_get_time(&ft_bigdata_info.frequency_info[i].start_time,timep);
 			id++;
@@ -5663,6 +5678,7 @@ int ft_do_bigdata_collect(ft_stat_t *state)
 	return 0;
 }
 
+#if 0
 static int ft_big_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 {
 	if ((CAN_EVENT_DATAIN == event)&&(ft_inf))
@@ -5732,12 +5748,12 @@ static int ft_big_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
                 if(carType)
                 {
 				    speed = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_SPEED]) :0;
-                    canmsgtime = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_SPEED])  : 0;
+                    canmsgtime = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_SPEED])  : 0;
                 }
                 else
                 {
                     speed = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_MSSPEED]) :0;
-                    canmsgtime = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_can_uptime(ft_inf->vehi.info[FT_VINF_MSSPEED])  : 0;
+                    canmsgtime = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_MSSPEED])  : 0;
                 }
 
 				printcnt ++;	
@@ -6444,6 +6460,772 @@ DECPADEND:		if (deccnt)  //急减速结束
 	}
 	return 0;
 }
+#endif
+unsigned int carType  = 0;
+uint8_t  barkpad = 0;
+float  accpad = 0;
+float acceleration = 0;
+float  speed = 0;
+static float last_speed = 0;
+static uint32_t last_speed_time = 0;
+static uint32_t braktime = 0;		    //制动判断需要的标志	 
+static uint32_t brak_start_time = 0;	//制动开始时间 	
+static float brak_end_speed = 0;	    //制动结束速度
+static int barkcnt = 0;
+static float sum_barkdec = 0;
+static float aver_barkdec = 0;
+static float  brak_startspeed = 0;
+static uint32_t accpadtime = 0;		    //急加速判断需要的标志
+
+static uint32_t acc_start_time = 0;	    //急加速开始时间
+static float acc_aver_acceleration = 0; //急加速平均加速度    
+static float acc_start_speed = 0;		//急加速开始速度	 
+static uint64_t acccnt = 0;
+static uint64_t accnt_no_start = 0;
+static float dec_aver_deceleration = 0;   	 
+static float dec_start_speed = 0;			 
+static uint64_t deccnt = 0;
+static float sum_deceleration = 0;
+
+static int longitudeBak = 0;
+static int latitudeBak  = 0;
+static uint16_t altitudeBak  = 0;
+
+static int printcnt = 0;
+
+static ft_aver_amb_temper_t  aver_amb_temper[20] = {{0}};	
+
+static uint64_t canmsgtime = 0;		static float sum_acceleration = 0;
+
+static uint32_t deceletime = 0;				 
+						
+static uint32_t dec_start_time = 0;			
+static int brakflag = 0;
+static int accpadflag = 0;			    //急加速开始标志
+static int deceleflag = 0;
+
+// 位置信息结构体
+typedef struct {
+    int longitude;
+    int latitude;
+    uint16_t altitude;
+} PositionData;
+
+// 获取位置信息
+static PositionData get_position_data() {
+    PositionData pos = {0xfffffffe, 0xfffffffe, 0xfffe};
+    if (gps_get_fix_status() == 2) {
+        GPS_DATA gpsdata;
+        gps_get_snap(&gpsdata);
+        pos.longitude = gpsdata.is_east ? ft_data_gpsconv(gpsdata.longitude) : 
+                                        (0 - ft_data_gpsconv(gpsdata.longitude));
+        pos.latitude = gpsdata.is_north ? ft_data_gpsconv(gpsdata.latitude) : 
+                                         (0 - ft_data_gpsconv(gpsdata.latitude));
+        pos.altitude = gpsdata.altitude;
+    }
+    return pos;
+}
+
+static void bark_end()
+{
+	RTCTIME timep;				
+	can_get_time(canmsgtime, &timep);
+	bigdata_get_time(&ft_bigdata_info.brak_info.end_time,timep);
+
+	log_o(LOG_FOTON, "braking end!!!");
+	log_o(LOG_FOTON, "brak end at %d-%d-%d,%d:%d:%d",ft_bigdata_info.brak_info.end_time.year,ft_bigdata_info.brak_info.end_time.mon,ft_bigdata_info.brak_info.end_time.mday,\
+		ft_bigdata_info.brak_info.end_time.hour,ft_bigdata_info.brak_info.end_time.min,ft_bigdata_info.brak_info.end_time.sec);
+
+	longitudeBak = get_position_data().longitude;	
+	latitudeBak = get_position_data().latitude;	
+	altitudeBak = get_position_data().altitude;	
+	
+	ft_bigdata_info.brak_info.end_longitude = longitudeBak;
+	ft_bigdata_info.brak_info.end_latitude = latitudeBak;
+	ft_bigdata_info.brak_info.end_speed = brak_end_speed*10;
+
+	//加速度
+	//aver_barkdec = (brak_startspeed - brak_end_speed) / (((float)canmsgtime - (float)brak_start_time)/100*3.6) ;//?
+	//log_i(LOG_FOTON, "1 brak_startspeed = %f,brak_end_speed = %f,aver_barkdec = %f time %d ",brak_startspeed,brak_end_speed,aver_barkdec,(canmsgtime -brak_start_time)/100);
+	aver_barkdec = (brak_startspeed - brak_end_speed) / ((canmsgtime -brak_start_time)/100);//km/h/s
+	log_o(LOG_FOTON, "2 brak_startspeed = %f,brak_end_speed = %f,aver_barkdec = %f time %d ",brak_startspeed,brak_end_speed,aver_barkdec,(canmsgtime -brak_start_time)/100);
+
+	//里程
+	//ft_bigdata_info.brak_info.odo = ((float)canmsgtime - (float)brak_start_time)/100.0*((float)brak_startspeed/3.6 - 0.5*aver_barkdec*((float)canmsgtime - (float)brak_start_time)/100.0);
+	//log_i(LOG_FOTON,"odo calc 1 : %d",ft_bigdata_info.brak_info.odo);
+	ft_bigdata_info.brak_info.odo = (unsigned short)((((brak_startspeed + brak_end_speed) * (float)((canmsgtime -brak_start_time)/100))/(3600*2))*1000);//unit : 0.001km
+	log_o(LOG_FOTON,"odo calc 2 : %d",ft_bigdata_info.brak_info.odo);
+	
+	//ft_bigdata_info.brak_info.aver_deceleration = abs((int)(aver_barkdec * 3.6 * 10.0));
+	//平均减速度
+	ft_bigdata_info.brak_info.aver_deceleration = abs((int)(aver_barkdec * 10.0));
+
+	//log_i(LOG_FOTON, "%f,%f,%f,%f",(((float)canmsgtime - (float)brak_start_time)/100),(float)brak_startspeed/3.6,0.5*aver_barkdec*((float)canmsgtime - (float)brak_start_time)/100.0,((float)brak_startspeed/3.6 + 0.5*aver_barkdec*((float)canmsgtime - (float)brak_start_time)/100.0));
+
+	log_o(LOG_FOTON,"brak end  canmsgtime = %d,brak_start_time =%d,start_speed = %d,aver_deceleration = %d,aver_barkdec=%f", canmsgtime,
+		brak_start_time, ft_bigdata_info.brak_info.start_speed, ft_bigdata_info.brak_info.aver_deceleration, aver_barkdec);
+
+	log_o(LOG_FOTON, "brak end end_longitude = %d,end_latitude = %d,end_speed = %d,odo = %d",ft_bigdata_info.brak_info.end_longitude,ft_bigdata_info.brak_info.end_latitude,
+										ft_bigdata_info.brak_info.end_speed,ft_bigdata_info.brak_info.odo);
+		
+	//bugfix:chensk  若结束制动时的结束速度大于或等于初始速度，则舍弃，不进行上报；
+	if (ft_bigdata_info.brak_info.end_speed < ft_bigdata_info.brak_info.start_speed)
+	{
+		log_o(LOG_FOTON, "up data");
+		ft_bigdata_save_brake(&ft_bigdata_info.brak_info, canmsgtime);  //上报制动数据
+	}
+	
+	brakflag = 0;
+	sum_barkdec = 0;
+	braktime = 0;
+	brak_start_time = 0;
+	brak_end_speed = 0;	
+	barkcnt = 0;
+	aver_barkdec = 0;
+	brak_startspeed = 0;
+}
+
+static void bark_event(float last_speed_bk)
+{
+	//判断制动上报条件
+	if (barkpad == 0x65)
+	{		
+		//log_o(LOG_FOTON, "speed(%f) acceleration(%f) %d %d",speed,acceleration,speed >= 10,acceleration <= -0.5); 					
+		if (speed >= 10)
+		{
+			if(acceleration <= -0.5)
+			{
+				if(braktime == 0)
+				{       
+					log_o(LOG_FOTON, "OK!!!");                
+					braktime = canmsgtime;          //记录时间
+					brak_startspeed = last_speed_bk;//speed; 
+
+					longitudeBak = get_position_data().longitude;	
+					latitudeBak = get_position_data().latitude;	
+					altitudeBak = get_position_data().altitude;			
+				}
+			}
+			else
+			{
+				braktime = 0;
+			}
+			
+		}
+		else if (speed <= 3)
+		{
+			braktime = 0;
+		}
+	}
+	else
+	{
+		braktime = 0;
+	}
+
+	if (((canmsgtime - braktime)>= 400)&&(braktime !=0))	   //制动开始	
+	{
+		RTCTIME timep;	
+				
+		barkcnt++;
+		
+		if (barkcnt == 1)
+		{
+			log_o(LOG_FOTON, "braking start!!!");
+			//buffix:chensk 上报平台的‘开始时间’为判断为有效制动的时间向前推1秒（即上报的开始时间比判断为有效制动的时间提前1s）；
+			can_get_time(canmsgtime - 1000, &timep);
+			memset(&ft_bigdata_info.brak_info,0,sizeof(ft_brak_t));
+			bigdata_get_time(&ft_bigdata_info.brak_info.start_time,timep);
+			brak_start_time = canmsgtime - 1000;
+
+			log_o(LOG_FOTON, "brak start at %d-%d-%d,%d:%d:%d", ft_bigdata_info.brak_info.start_time.year,
+				ft_bigdata_info.brak_info.start_time.mon, ft_bigdata_info.brak_info.start_time.mday, \
+				ft_bigdata_info.brak_info.start_time.hour, ft_bigdata_info.brak_info.start_time.min,
+				ft_bigdata_info.brak_info.start_time.sec);
+						
+			brakflag = 1;						
+			
+			ft_bigdata_info.brak_info.start_longitude = longitudeBak;
+			ft_bigdata_info.brak_info.start_latitude = latitudeBak;
+			ft_bigdata_info.brak_info.altitude = altitudeBak;
+			//		brak_startspeed = speed;
+			ft_bigdata_info.brak_info.start_speed = brak_startspeed * 10;
+			log_o(LOG_FOTON, "start_longitude = %d,start_latitudeeed = %d,altitude = %d,start_speed = %d",ft_bigdata_info.brak_info.start_longitude,ft_bigdata_info.brak_info.start_latitude,
+							ft_bigdata_info.brak_info.altitude,ft_bigdata_info.brak_info.start_speed);
+
+			
+		}
+		sum_barkdec += acceleration;
+		brak_end_speed = speed;		
+			
+	}
+	else if (barkcnt)	//制动结束
+	{
+		bark_end();
+	}
+}
+
+static void Rapid_acceleration_end()
+{
+	RTCTIME timep;				
+	can_get_time(canmsgtime, &timep);
+	bigdata_get_time(&ft_bigdata_info.acc_decele_info.end_time,timep);
+	log_o(LOG_FOTON, "acc end at %d-%d-%d,%d:%d:%d",ft_bigdata_info.acc_decele_info.end_time.year,ft_bigdata_info.acc_decele_info.end_time.mon,ft_bigdata_info.acc_decele_info.end_time.mday,\
+		ft_bigdata_info.acc_decele_info.end_time.hour,ft_bigdata_info.acc_decele_info.end_time.min,ft_bigdata_info.acc_decele_info.end_time.sec);
+	
+	ft_bigdata_info.acc_decele_info.end_latitude = get_position_data().latitude;
+	ft_bigdata_info.acc_decele_info.end_longitude = get_position_data().longitude;
+	ft_bigdata_info.acc_decele_info.max_speed *=10;
+	ft_bigdata_info.acc_decele_info.min_speed *=10;
+
+	if (((float)canmsgtime - (float)acc_start_time) >0)
+		ft_bigdata_info.acc_decele_info.odo = (float)((canmsgtime - acc_start_time)/100)*((float)acc_start_speed/3.6 + 0.5* acc_aver_acceleration *(float)((canmsgtime - acc_start_time)/100));
+	else
+		ft_bigdata_info.acc_decele_info.odo = 0xfe;
+
+	log_o(LOG_FOTON, "canmsgtime = %d,acc_start_time = %d, acc_start_speed = %f,acc_aver_acceleration = %f",canmsgtime,acc_start_time,acc_start_speed,acc_aver_acceleration);
+
+	//log_i(LOG_FOTON,"odo1 %f",(((float)canmsgtime - (float)acc_start_time)/100*((float)acc_start_speed/3.6 + 0.5*acc_aver_acceleration*((float)canmsgtime - (float)acc_start_time)/100)));
+	//log_i(LOG_FOTON,"odo2 %f",((float)((canmsgtime - acc_start_time)/100)*((float)acc_start_speed/3.6 + 0.5*acc_aver_acceleration*((float)((canmsgtime - acc_start_time)/100)))));
+	log_o(LOG_FOTON, "acc evt = %d,start_longitude = %d,start_latitude = %d, end_longitude =%d,end_latitude = %d,min_speed = %d,max_speed = %d,odo = %d",ft_bigdata_info.acc_decele_info.evt,ft_bigdata_info.acc_decele_info.start_longitude,ft_bigdata_info.acc_decele_info.start_latitude,\
+						ft_bigdata_info.acc_decele_info.end_longitude,ft_bigdata_info.acc_decele_info.end_latitude,ft_bigdata_info.acc_decele_info.min_speed,ft_bigdata_info.acc_decele_info.max_speed,ft_bigdata_info.acc_decele_info.odo);
+
+	ft_bigdata_save_acc_decele(&ft_bigdata_info.acc_decele_info,canmsgtime);
+	
+	accpadflag = 0;
+	acccnt = 0;
+	sum_acceleration = 0;
+	acc_aver_acceleration = 0;
+	accpadtime = 0;
+	foton_clear_queue(&acc_queue);
+	acc_start_speed = 0;
+	acc_start_time = 0;
+	
+	accnt_no_start = 0;
+}
+
+static void Rapid_acceleration_event()
+{
+	//判断急加速条件(加速踏板开度>=30%时)
+	if (accpad>=30)
+	{
+		acc_dec_cache_data_t  acc_dec_cache_data;	
+		
+		memset(&acc_dec_cache_data,0,sizeof(acc_dec_cache_data_t));
+
+		if(carType)
+			acc_dec_cache_data.speed = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_SPEED]) :0;
+		else
+			acc_dec_cache_data.speed = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_MSSPEED]) :0;		      
+
+		acc_dec_cache_data.start_latitude = get_position_data().latitude;
+		acc_dec_cache_data.start_longitude = get_position_data().longitude;
+			
+		foton_enqueue(&acc_queue,&acc_dec_cache_data,1);
+
+		
+		if ((canmsgtime - accpadtime)< 2000 )
+		{
+			sum_acceleration += acceleration;
+			accnt_no_start++;//增加计数
+			log_e(LOG_FOTON,"sum_acceleration %f accnt_no_start %d",sum_acceleration,accnt_no_start);
+		}
+		if(accpadtime == 0)
+		{
+				accpadtime = canmsgtime;
+
+				log_e(LOG_FOTON,"accpadtime %f  ",accpadtime);
+		}
+
+	}
+	else
+	{
+		accpadtime = 0;
+		accpadflag = 0;
+		
+		if( (canmsgtime - accpadtime)< 2000 )
+		{
+			accnt_no_start = 0;
+			sum_acceleration = 0;
+		}
+		
+		foton_clear_queue(&acc_queue);
+	}
+
+
+	if (((canmsgtime - accpadtime)>= 2000)&&(accpadtime !=0))
+	{		
+		acc_dec_cache_data_t  acc_dec_cache_data;	
+		float speed_tmp2 = 0;
+
+		if(carType)
+			speed_tmp2 = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_SPEED]) :0;
+		else
+			speed_tmp2 = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_MSSPEED]) :0;
+		
+		memset(&acc_dec_cache_data,0,sizeof(acc_dec_cache_data_t));
+		
+		foton_dequeue(&acc_queue,&acc_dec_cache_data,1);
+		//log_o(LOG_FOTON, "222 acc_dec_cache_data.start_longitude = %d,acc_dec_cache_data.start_longitude = %d,acc_dec_cache_data.speed = %f",acc_dec_cache_data.start_latitude,acc_dec_cache_data.start_longitude,acc_dec_cache_data.speed);
+
+		
+		//log_o(LOG_FOTON, "speed_tmp1 = %f,speed_tmp2 = %f,acc = %f",acc_dec_cache_data.speed,speed_tmp2,((speed_tmp2 - acc_dec_cache_data.speed))/2.0);
+		if ((((speed_tmp2 - acc_dec_cache_data.speed))/2.0 >= 4)&&(speed_tmp2))
+		{
+			accpadflag = 1;
+			acccnt++;
+			if (acccnt == 1)
+			{
+				RTCTIME timep;
+				log_o(LOG_FOTON, "acc start!!!");
+				memset(&ft_bigdata_info.acc_decele_info,0,sizeof(ft_acc_decele_t));
+				can_get_time(canmsgtime -2000, &timep);				
+				bigdata_get_time(&ft_bigdata_info.acc_decele_info.start_time,timep);
+				acc_start_time = canmsgtime -2000;
+				
+				log_o(LOG_FOTON, "acc start at %d-%d-%d,%d:%d:%d",ft_bigdata_info.acc_decele_info.start_time.year,ft_bigdata_info.acc_decele_info.start_time.mon,ft_bigdata_info.acc_decele_info.start_time.mday,\
+				ft_bigdata_info.acc_decele_info.start_time.hour,ft_bigdata_info.acc_decele_info.start_time.min,ft_bigdata_info.acc_decele_info.start_time.sec);
+			
+								
+				ft_bigdata_info.acc_decele_info.evt = 0x01; 
+		
+				ft_bigdata_info.acc_decele_info.start_latitude = acc_dec_cache_data.start_latitude;
+				ft_bigdata_info.acc_decele_info.start_longitude = acc_dec_cache_data.start_longitude;
+				acc_start_speed = acc_dec_cache_data.speed;
+			
+				ft_bigdata_info.acc_decele_info.max_speed = (ft_bigdata_info.acc_decele_info.max_speed > acc_start_speed) ? ft_bigdata_info.acc_decele_info.max_speed : acc_start_speed;
+												
+				ft_bigdata_info.acc_decele_info.min_speed = ((ft_bigdata_info.acc_decele_info.min_speed < acc_start_speed)&&(ft_bigdata_info.acc_decele_info.min_speed != 0)) ? ft_bigdata_info.acc_decele_info.min_speed : acc_start_speed;
+			
+			}
+			
+		}
+		else
+		{
+			log_e(LOG_FOTON, "speed_tmp1 = %f,speed_tmp2 = %f,acc = %f",acc_dec_cache_data.speed,speed_tmp2,((speed_tmp2 - acc_dec_cache_data.speed))/2.0);
+			accpadflag = 0;
+			accnt_no_start = 0;
+			sum_acceleration = 0;
+		}
+		
+		if (printcnt == 10)
+			log_o(LOG_FOTON, "speed_tmp1 = %f,speed_tmp2 = %f,acc = %f",acc_dec_cache_data.speed,speed_tmp2,((speed_tmp2 - acc_dec_cache_data.speed)/3.6/2));
+	}
+
+	if (accpadflag == 1)			//急加速开始 加速持续时间t≥2s，
+	{
+		
+		ft_bigdata_info.acc_decele_info.max_speed = (ft_bigdata_info.acc_decele_info.max_speed > speed) ? ft_bigdata_info.acc_decele_info.max_speed : speed;
+		
+		ft_bigdata_info.acc_decele_info.min_speed = ((ft_bigdata_info.acc_decele_info.min_speed < speed)&&(ft_bigdata_info.acc_decele_info.min_speed != 0)) ? ft_bigdata_info.acc_decele_info.min_speed : speed;               
+
+		sum_acceleration += acceleration;
+		acc_aver_acceleration = (acccnt+accnt_no_start) ? sum_acceleration/( acccnt + accnt_no_start ) : 0;
+		
+		log_i(LOG_FOTON, "acceleration = %f,sum_acceleration = %f, acc_start_speed = %f,acc_aver_acceleration = %f",acceleration,sum_acceleration,acc_start_speed,acc_aver_acceleration);
+		log_o(LOG_FOTON, "accnt %d accnt_no_start %d ",acccnt,accnt_no_start);
+	}
+	else if (acccnt) 		 //急加速结束
+	{
+		Rapid_acceleration_end();
+	}
+
+}
+
+static void  Rapid_deceleration_end()
+{
+	RTCTIME timep;				
+	can_get_time(canmsgtime, &timep);
+	bigdata_get_time(&ft_bigdata_info.acc_decele_info.end_time,timep);
+	log_o(LOG_FOTON, "decele end!!!");
+
+	log_o(LOG_FOTON, "decele end at %d-%d-%d,%d:%d:%d",ft_bigdata_info.acc_decele_info.end_time.year,ft_bigdata_info.acc_decele_info.end_time.mon,ft_bigdata_info.acc_decele_info.end_time.mday,\
+		ft_bigdata_info.acc_decele_info.end_time.hour,ft_bigdata_info.acc_decele_info.end_time.min,ft_bigdata_info.acc_decele_info.end_time.sec);
+		
+	ft_bigdata_info.acc_decele_info.end_latitude = get_position_data().latitude;
+	ft_bigdata_info.acc_decele_info.end_longitude = get_position_data().longitude;
+	ft_bigdata_info.acc_decele_info.max_speed*=10;
+	ft_bigdata_info.acc_decele_info.min_speed*=10;
+
+	if (((float)canmsgtime - (float)dec_start_time) >0)
+		ft_bigdata_info.acc_decele_info.odo = ((float)canmsgtime - (float)dec_start_time)/100*(dec_start_speed/3.6 + 0.5*dec_aver_deceleration*((float)canmsgtime - (float)dec_start_time)/100);
+	else
+		
+	log_o(LOG_FOTON, "canmsgtime = %d,dec_start_time = %d, dec_start_speed = %f,dec_aver_deceleration = %f",canmsgtime,dec_start_time,dec_start_speed,dec_aver_deceleration);
+
+	log_o(LOG_FOTON, "decele evt = %d,start_longitude = %d,start_latitude = %d, end_longitude =%d,end_latitude = %d,min_speed = %d,max_speed = %d,odo = %d",ft_bigdata_info.acc_decele_info.evt,ft_bigdata_info.acc_decele_info.start_longitude,ft_bigdata_info.acc_decele_info.start_latitude,\
+						ft_bigdata_info.acc_decele_info.end_longitude,ft_bigdata_info.acc_decele_info.end_latitude,ft_bigdata_info.acc_decele_info.min_speed,ft_bigdata_info.acc_decele_info.max_speed,ft_bigdata_info.acc_decele_info.odo);
+
+	ft_bigdata_save_acc_decele(&ft_bigdata_info.acc_decele_info,canmsgtime);
+		
+	deceleflag = 0;
+	deccnt = 0;
+	sum_deceleration = 0;
+	dec_aver_deceleration = 0;
+	foton_clear_queue(&dec_queue);
+	deceletime = 0;
+	dec_start_time = 0;
+	dec_start_speed = 0;
+		
+}
+
+static void  Rapid_deceleration_event()
+{
+	//判断急减速条件(制动状态为1)
+	if (barkpad == 0x65)
+	{
+		acc_dec_cache_data_t  acc_dec_cache_data;
+
+		memset(&acc_dec_cache_data,0,sizeof(acc_dec_cache_data_t));
+
+		if(carType)
+			acc_dec_cache_data.speed = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_SPEED]) :0;
+		else
+			acc_dec_cache_data.speed = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_MSSPEED]) :0;
+		
+		acc_dec_cache_data.start_latitude = get_position_data().latitude;
+		acc_dec_cache_data.start_longitude = get_position_data().longitude;
+
+		foton_enqueue(&dec_queue,&acc_dec_cache_data,1);
+		
+		log_i(LOG_FOTON, "longitude = %d,longitude = %d,acc_dec_cache_data.speed = %f",acc_dec_cache_data.start_latitude,acc_dec_cache_data.start_longitude,acc_dec_cache_data.speed);                               
+
+		if(deceletime == 0)
+				deceletime = canmsgtime;
+	}
+	else
+	{
+		deceletime = 0;
+		deceleflag = 0;
+		foton_clear_queue(&dec_queue);
+	}
+
+	if (((canmsgtime - deceletime)>= 2000)&&(deceletime !=0))
+	{		
+		acc_dec_cache_data_t  acc_dec_cache_data;	
+		float speed_tmp2 = 0;
+
+		if(carType)
+			speed_tmp2 = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_SPEED]) :0;
+		else
+			speed_tmp2 = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_MSSPEED]) :0;
+		
+		memset(&acc_dec_cache_data,0,sizeof(acc_dec_cache_data_t));
+	
+		foton_dequeue(&dec_queue,&acc_dec_cache_data,1);
+		
+		if ((((speed_tmp2 - acc_dec_cache_data.speed))/2.0 <= -6)&&(speed_tmp2))
+		{
+			deceleflag = 1;
+			deccnt++;
+			if (deccnt == 1)
+			{
+				RTCTIME timep;
+				memset(&ft_bigdata_info.acc_decele_info,0,sizeof(ft_acc_decele_t));
+				can_get_time(canmsgtime -2000, &timep);				
+				bigdata_get_time(&ft_bigdata_info.acc_decele_info.start_time,timep);
+				dec_start_time = canmsgtime -2000;
+				log_o(LOG_FOTON, "decele start!!!");
+
+				log_o(LOG_FOTON, "decele start at %d-%d-%d,%d:%d:%d",ft_bigdata_info.acc_decele_info.start_time.year,ft_bigdata_info.acc_decele_info.start_time.mon,ft_bigdata_info.acc_decele_info.start_time.mday,\
+				ft_bigdata_info.acc_decele_info.start_time.hour,ft_bigdata_info.acc_decele_info.start_time.min,ft_bigdata_info.acc_decele_info.start_time.sec);
+			
+				ft_bigdata_info.acc_decele_info.evt = 0x02; 
+				
+				ft_bigdata_info.acc_decele_info.start_latitude = acc_dec_cache_data.start_latitude;
+				ft_bigdata_info.acc_decele_info.start_longitude = acc_dec_cache_data.start_longitude;
+				dec_start_speed = acc_dec_cache_data.speed;
+			
+				ft_bigdata_info.acc_decele_info.max_speed = (ft_bigdata_info.acc_decele_info.max_speed > dec_start_speed) ? ft_bigdata_info.acc_decele_info.max_speed : dec_start_speed;
+												
+				ft_bigdata_info.acc_decele_info.min_speed = ((ft_bigdata_info.acc_decele_info.min_speed < dec_start_speed)&&(ft_bigdata_info.acc_decele_info.min_speed != 0)) ? ft_bigdata_info.acc_decele_info.min_speed : dec_start_speed;
+
+				
+			}
+			
+		}
+		else
+		{
+			deceleflag = 0;
+		}
+	}
+	
+	if (deceleflag == 1)			//急减速开始
+	{					
+		
+		ft_bigdata_info.acc_decele_info.max_speed = (ft_bigdata_info.acc_decele_info.max_speed > speed) ? ft_bigdata_info.acc_decele_info.max_speed : speed;
+		
+		ft_bigdata_info.acc_decele_info.min_speed = ((ft_bigdata_info.acc_decele_info.min_speed < speed)&&(ft_bigdata_info.acc_decele_info.min_speed != 0)) ? ft_bigdata_info.acc_decele_info.min_speed : speed;
+
+		sum_deceleration += acceleration;
+		dec_aver_deceleration = deccnt ? sum_deceleration/deccnt : 0;
+
+		
+		log_o(LOG_FOTON, "acceleration = %f,sum_deceleration = %f, dec_start_speed = %f,dec_aver_deceleration = %f",acceleration,sum_deceleration,dec_start_speed,dec_aver_deceleration);
+	}
+	else if (deccnt)  //急减速结束
+	{
+		Rapid_deceleration_end();
+	}
+}
+
+static void motor_temperature_event()
+{
+	static int j = 0;
+	uint32_t flash_aver_amb_temp = 0;
+
+	if ((charge_heat_amb_flag == 1)||(trip_amb_flag == 1)) 	//如果充电加热或者行程开始距离上次行程结束时间并且加热充电结束大于等于5小时
+	{
+		log_o(LOG_FOTON, "Recalculate aver_ami_temper now,charge_heat_amb_flag = %d,trip_amb_flag = %d",charge_heat_amb_flag,trip_amb_flag);
+		if (j<20)
+		{
+			aver_amb_temper[j].motor_temper = ft_inf->motor[0].info[FT_MINF_MOTTMP] ? dbc_get_signal_curr_value(ft_inf->motor[0].info[FT_MINF_MOTTMP]): 0xffff;	
+			aver_amb_temper[j].motor_ctrl_temper = ft_inf->motor[0].info[FT_MINF_MCUTMP] ? dbc_get_signal_curr_value(ft_inf->motor[0].info[FT_MINF_MCUTMP]): 0xffff;
+			log_i(LOG_FOTON, " aver_amb_temper[%d].motor_temper = %d,motor_ctrl_temper = %d",j,aver_amb_temper[j].motor_temper,aver_amb_temper[j].motor_ctrl_temper);
+						
+			j++;
+		}
+		else
+		{
+			int m, n = 0;		
+			for (m =0;m<16;m++)
+			{
+				log_i(LOG_FOTON, " aver_amb_temper[%d].motor_temper = %d,motor_ctrl_temper = %d",m,aver_amb_temper[m].motor_temper,aver_amb_temper[m].motor_ctrl_temper);
+			
+				for (n=m; n<m+5; n++)
+				{
+					if ((abs(aver_amb_temper[n+1].motor_temper - aver_amb_temper[n].motor_temper) > 2)||(abs(aver_amb_temper[n+1].motor_ctrl_temper - aver_amb_temper[n].motor_ctrl_temper) > 2))
+					{
+
+						log_o(LOG_FOTON, " aver_amb_temper[%d].motor_temper = %d,aver_amb_temper[%d].motor_temper = %d",n+1,aver_amb_temper[n+1].motor_temper,n,aver_amb_temper[n].motor_temper);
+						log_o(LOG_FOTON, " aver_amb_temper[%d].motor_ctrl_temper = %d,aver_amb_temper[%d].motor_ctrl_temper = %d",n+1,aver_amb_temper[n+1].motor_ctrl_temper,n,aver_amb_temper[n].motor_ctrl_temper);
+						log_o(LOG_FOTON, "The temperature difference between 5 consecutive frames  exceed 2 du,continue to the next stitch detection");
+						
+						break;
+					}
+					
+					if (n == m + 4)
+					{
+						struct timeval  nowtime;
+
+						gettimeofday(&nowtime, NULL);
+						
+						log_o(LOG_FOTON, "The temperature difference between 5 consecutive frames does not exceed 2 du");
+																
+						flash_aver_amb_temp = (aver_amb_temper[m].motor_temper + aver_amb_temper[m].motor_ctrl_temper)/2 +40;
+
+						log_o(LOG_FOTON, "flash_aver_amb_temp = %d,aver_amb_temper[%d].motor_ctrl_temper = %d,motor_ctrl_temper = %d",flash_aver_amb_temp,m,aver_amb_temper[m].motor_temper,aver_amb_temper[m].motor_ctrl_temper);
+						
+						cfg_set_para(CFG_ITEM_FTBIGDATA_AVER_AMB_TEMPER_TIME, &nowtime.tv_sec, sizeof(uint32_t));
+						cfg_set_para(CFG_ITEM_FTBIGDATA_AVER_AMB_TEMPER, &flash_aver_amb_temp, sizeof(uint32_t));
+
+						if (trip_amb_flag == 1)
+						{
+							BIGDATA_AMB_LOCK2();
+							trip_amb_calc_fail_flag = 0;	
+							BIGDATA_AMB_UNLOCK2();
+						}
+						else if (charge_heat_amb_flag == 1)
+						{
+							BIGDATA_AMB_LOCK1();
+							charge_heat_amb_calc_fail_flag = 0;
+							BIGDATA_AMB_UNLOCK1();
+						}
+
+						goto end;
+					}
+				}
+
+			}
+
+			if (m == 16)
+			{
+				if (trip_amb_flag == 1)
+				{
+					BIGDATA_AMB_LOCK2();
+					trip_amb_calc_fail_flag = 1;								
+					BIGDATA_AMB_UNLOCK2();
+				}
+				else if (charge_heat_amb_flag == 1)
+				{
+					BIGDATA_AMB_LOCK1();
+					charge_heat_amb_calc_fail_flag = 1;
+					BIGDATA_AMB_UNLOCK1();
+				}
+			}
+				
+				
+			end:
+			memset(aver_amb_temper,0,sizeof(ft_aver_amb_temper_t)*20);
+			j = 0;
+			BIGDATA_AMB_LOCK1();
+			charge_heat_amb_flag = 0;
+					
+			BIGDATA_AMB_UNLOCK1();
+
+			BIGDATA_AMB_LOCK2();
+			trip_amb_flag = 0;	
+		
+			BIGDATA_AMB_UNLOCK2();
+
+		}
+
+	}
+	else
+	{
+		memset(aver_amb_temper,0,sizeof(ft_aver_amb_temper_t)*20);
+		j = 0;
+	}
+}
+
+static int dbccb_ft_big_data_dbc_cb(int event, long arg1, long arg2)
+{
+    int ret = 0;
+    switch (event)
+    {
+        case DBC_EVENT_RELOAD:
+		{
+
+		}
+			break;
+
+        case DBC_EVENT_FINISHED:
+		{
+
+		}
+            break;
+
+        case DBC_EVENT_DEFINE:
+		{
+
+		}
+            break;
+
+        case DBC_EVENT_SURFIX:
+		{
+
+		}
+            break;
+        case DBC_EVENT_CANTAG:
+            {
+                static uint64_t s_time = 0;
+                uint64_t cur_time;
+				int speed_timeout_flag = 0;
+
+                cur_time = *((uint64_t *)arg1);
+                if (0 == s_time)
+                {
+                    s_time = cur_time;
+                    INFOR("s_time is 0,get uptime:%" PRIu64, s_time);
+                }
+
+				if (((cur_time - s_time) >= 100)) //100ms
+                {
+                    s_time = cur_time;
+
+					if(bigdata_carspeed_type())
+						speed_timeout_flag = ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_SPEED],FT_BIGDATA_SPEED_TMOUT);
+					else
+						speed_timeout_flag = ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_MSSPEED],FT_BIGDATA_SPEED_TMOUT);
+					
+					if(speed_timeout_flag)    //如果发车速报文超时
+					{
+						//if (printcnt == 100)
+						//	log_i(LOG_FOTON, "speed msg recv timeout");
+					
+						if (brakflag == 1)
+							bark_end();
+						
+						if (accpadflag == 1)
+							Rapid_acceleration_end();
+						
+						if (deceleflag == 1)
+							Rapid_deceleration_end();
+					}
+                }
+
+ 
+            }
+            break;
+
+
+        case DBC_EVENT_UPDATE:
+        {
+			//int i = 0;					
+			const dbcsig_t *canmsg;
+            canmsg = dbc_getsig((int)arg1);
+
+			carType = bigdata_carspeed_type();
+			log_i(LOG_FOTON, "dbc_car_type:carType(%u)", carType);
+
+			//log_o(LOG_FOTON, "id(%X) carType(%d) arg2(%lld)", canmsg->message->can_id, carType, arg2);
+			//arg2代表can报文总数
+			// for(i=0; i<arg2; i++)
+			// {
+				if(((canmsg->message->can_id == 0x98FF12EF) && (carType == 1)) || ( (canmsg->message->can_id == 0x520) && (carType == 0)))
+				{
+					barkpad = ft_inf->vehi.info[FT_VINF_BRKPAD] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_BRKPAD],FT_BIGDATA_SPEED_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BRKPAD]) :0x0): 0x0;
+
+					accpad = ft_inf->vehi.info[FT_VINF_ACCPAD] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ACCPAD],FT_BIGDATA_SPEED_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ACCPAD]) :0x0): 0x0;
+
+					if(carType)
+					{
+						speed = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_SPEED]) :0;
+						canmsgtime = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_SPEED])  : 0;
+					}
+					else
+					{
+						speed = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_MSSPEED]) :0;
+						canmsgtime = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_MSSPEED])  : 0;
+					}
+
+					if ((last_speed_time !=0)&&(last_speed !=0))
+						acceleration = ((float)canmsgtime-(float)last_speed_time) ? ((speed - last_speed)/3.6)/(canmsgtime-last_speed_time) *1000.0 : 0;
+					else
+						acceleration = 0;
+
+					//log_o(LOG_FOTON, " D(%f) time_D(%d)", ((speed - last_speed)/3.6),(canmsgtime-last_speed_time)  );
+					printcnt ++;
+
+					if(printcnt == 5)	
+					{
+						printcnt = 0;
+						log_o(LOG_FOTON, "accpad(%f) speed(%f) acceleration(%f) canmsgtime(%d) uptime(%d)", 
+						accpad,
+						speed,
+						acceleration,
+						canmsgtime,
+						dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_SPEED]));
+					}
+
+					float last_speed_bk = last_speed;
+					last_speed = speed;	
+					last_speed_time = canmsgtime;
+
+					bark_event(last_speed_bk);
+					Rapid_acceleration_event();
+					Rapid_deceleration_event();
+					
+					if (printcnt == 10)
+						printcnt = 0;				
+				}
+					
+				if(canmsg->message->can_id == 0x223)//电机温度报文
+				{
+					motor_temperature_event();			
+				}	
+
+			//}	
+			
+        }
+			break;
+        default:
+            break;
+    }
+
+    return ret;
+}
+DECLARE_DBCCB(ft_big_data_dbc_cb);
+
 
 static int ft_bigdata_shell_setaverambtemper(int argc, const const char **argv)
 {
