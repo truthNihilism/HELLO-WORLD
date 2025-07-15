@@ -1457,7 +1457,6 @@ uint32_t ft_ext_tire_info_block_pack( uint8_t* buf ,uint32_t buf_size )
         buf[pack_len++] = tire_info[index].Temp >> 8;
         buf[pack_len++] = tire_info[index].Temp;
     }
-    INFOR("pack len %d", pack_len );
     return pack_len;
 }
 
@@ -1482,7 +1481,6 @@ uint32_t ft_ext_tire_press_data_pack( uint8_t* buf ,uint32_t buf_size)
     }
     memcpy( buf , (uint8_t*)&pack_head , head_len);
     memcpy( buf + head_len , temp_buff , tire_info);
-    IDUMP("tire pack infor",buf,tire_info + head_len);
     return tire_info + head_len;
 }
 
@@ -1533,14 +1531,10 @@ uint32_t ft_ext_tire_press_upload()
 //解析CAN报文，存储数据
 uint32_t ft_ext_tire_canmsg_analysis( uint32_t canid , uint8_t* msg)
 {
-    INFOR( "canid 0x%x (%d)",canid,msg==NULL?1:0);
     if( canid != FT_TIRE_INFOR_CANID || !msg ) return -1;
     FT_TIRE_TPMS1_CANMSG* tire_data = (FT_TIRE_TPMS1_CANMSG*)msg;
-    
-    INFOR("locd %x , press %x temp %x",tire_data->TireLocation,tire_data->TirePressure,tire_data->TireTemperature);
     FT_TIRE_LOCATION_INVLID( tire_data->TireLocation );
     uint32_t tire_cur_index = FT_TIRE_INDEX_CALC( tire_data->TireLocation );
-    INFOR("tire_cur_index %d",tire_cur_index);
 
     tire_info[tire_cur_index].Press = tire_data->TirePressure;
     tire_info[tire_cur_index].Temp  = (uint16_t)FT_TIRE_TEMP_BUS_TO_PHY(tire_data->TireTemperature);
@@ -1557,13 +1551,11 @@ int ft_ext_tire_press_canevtag( uint64_t cur_time )
     {
         if( on_cur )//off -> on
         {
-            ERROR("IG_OFF -> IG_ON");
             ft_ext_set_tire_immly_report_st(0);
             last_time = cur_time;
         }
         else// on -> off
         {
-            ERROR("IG_ON -> IG_OFF");
             TCOM_MSG_HEADER msg;
             msg.sender   = MPU_MID_FOTON;
             msg.receiver = MPU_MID_FOTON;
@@ -1575,7 +1567,6 @@ int ft_ext_tire_press_canevtag( uint64_t cur_time )
     on_last = on_cur;
     if( on_cur && (cur_time - last_time) >= FT_TIRE_REPORT_CYCLE_MAX )
     {
-        ERROR("cur_time %llu -> last time %llu",cur_time,last_time);
         ft_ext_tire_press_upload();
         last_time = cur_time;
     }
