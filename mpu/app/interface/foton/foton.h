@@ -44,6 +44,7 @@ typedef enum
     FT_MSG_LCCTRL_CHARGE_KEEPWARM_RESULT,     //充电保温结果
     FT_MSG_LCCTRL_BLUETOOTH_KEY_RESULT,       //蓝牙钥匙唤醒整车结果
     AT_MSG_WAKETIMER_RESET,                   //收到mcu端信息重置唤醒实车
+    FT_MSG_TIRE_PRESS_IMMLY_REPORT,
 } FT_MSG_TYPE;
 
 typedef enum

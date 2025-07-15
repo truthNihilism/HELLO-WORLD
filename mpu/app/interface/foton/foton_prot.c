@@ -7803,6 +7803,13 @@ static void *ft_main(void)
                         break;
                 }
                 break;
+                case FT_MSG_TIRE_PRESS_IMMLY_REPORT:
+                {
+                    INFOR("tire press immly report");
+                    ft_ext_tire_info_immly_report(&state);
+                    ft_ext_set_tire_immly_report_st(1);
+                }
+                break;
         }
         #ifdef FOTON_BIGDATA
         ft_do_bigdata_collect(&state);
@@ -7834,8 +7841,9 @@ static void *ft_main(void)
               #endif
 #ifdef FUNC_CAR_38_PKI
 			  ft_extend_do_timeout_chk(&state) ||
-			  ft_do_ext_data_send(&state)||
+			  
 #endif
+              ft_do_ext_data_send(&state)||
               #ifdef FOTON_AEBS_DWARN
               ft_aebs_dwarn_check_wait(&state) ||
               ft_do_aebs_dwarn_send(&state) ||
