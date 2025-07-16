@@ -47,7 +47,7 @@ call_back(int paramid, paramer_struct *arg1, long arg2)
 {
     int res = 0;
     paramcb_t *callback;
-   // INFOR("paramid:%d",paramid);
+    // INFOR("paramid:%d",paramid);
     // for (res = 0, callback = PARAMCB_HEAD; callback < PARAMCB_TAIL; callback++)
     FOR_EACH_NODE(callback,paramcb_t,paramcbl_,paramcbn_)
         res += callback->call(paramid, arg1, arg2);
@@ -123,6 +123,7 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_NET_APN3_IFACE,
     PARA_NET_APN4_IFACE,
     PARA_CFG_ITEM_EVENT_LOCKKEY,
+    PARA_DID_SYSTEM_NAME, 
     PARA_DID_ENGINE_TYPE,   //------------------------------- C_LONGLONG_UINT start
     PARA_EOL_CFG_ITEM_FT_PORT,
     PARA_EOL_CFG_ITEM_FOTON_REGSTAT,
@@ -276,7 +277,6 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_Veh_PowerMode,     
     PARA_FOTON_ONLINE,
 	//FOTA FMS need  
-    PARA_DID_SYSTEM_NAME, 
     PARA_OTA_WAKE_TIMEOUT,  
     PARA_OTA_START_TIME,       
     //DTC 
@@ -596,8 +596,8 @@ void moduleParamer_ParamerChange_subscribe_cb(const uint8_t *data, uint32_t *dat
         
         for(i = 0 ; i < sizeof(paramer_info)/sizeof(paramer_struct);i++)
         {
-            //WARNN("_paramer name:%s,paramer_info[%d].path:%s",_paramer->path,i,paramer_info[i].path);
-            //WARNN("_paramer->val_s:%s,paramer_info[%d].val_s:%s",_paramer->val_s,i,paramer_info[i].val_s);
+            // WARNN("_paramer name:%s,paramer_info[%d].path:%s",_paramer->path,i,paramer_info[i].path);
+            // WARNN("_paramer->val_s:%s,paramer_info[%d].val_s:%s",_paramer->val_s,i,paramer_info[i].val_s);
             if (strlen((char*)paramer_info[i].path)&&( 0 == memcmp(_paramer->path,paramer_info[i].path,strlen((char*)paramer_info[i].path))))
             //&&(( memcmp(_paramer->val_s,paramer_info[i].val_s,sizeof(paramer_info[i].val_s) )))
             {

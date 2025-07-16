@@ -136,6 +136,7 @@ int gl20_can_fitter(uint32_t id)
     if(id == auth_msgid) return 0;
     if(id == pmslockinfor_msgid) return 0;
     if(id == carlock_on_msgid) return 0;
+    if(!fota_can_fitter(id))return 0;
 
     return -1;
 }

@@ -89,6 +89,9 @@ include_directories(
   mpu/app/interface/pki
   mpu/app/interface/g5
   mpu/app/interface/ftp
+  mpu/mid/aes_e
+  mpu/mid/aes
+  mpu/app/base/minizip
 )
 
 link_directories(
@@ -115,6 +118,9 @@ AUX_SOURCE_DIRECTORY(mpu/mid/file                     DIR_SRCS15)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/pki            DIR_SRCS16)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/g5             DIR_SRCS17)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/ftp     	      DIR_SRCS18)
+AUX_SOURCE_DIRECTORY(mpu/mid/aes_e          	        DIR_SRCS19)
+AUX_SOURCE_DIRECTORY(mpu/mid/aes            	        DIR_SRCS20)
+AUX_SOURCE_DIRECTORY(mpu/app/base/minizip            	DIR_SRCS21)
 
 SET(SRC
 ${DIR_SRCS0}
@@ -137,6 +143,9 @@ ${DIR_SRCS16}
 ${DIR_SRCS17}
 ${DIR_SRCS18}
 ${DIR_SRCS19}
+${DIR_SRCS20}
+${DIR_SRCS21}
+${DIR_SRCS22}
 )
 
 ADD_EXECUTABLE(${PROJECT_NAME}  ${SRC})
@@ -145,7 +154,7 @@ target_compile_options(${PROJECT_NAME} PUBLIC
     -DFOTON_L5_MERGE
     -DFOTON_FIRMWARE_INTB
     -DFOTON_AEBS_DWARN
-     #-DFOTON_AUTO_REG
+    -DFOTON_AUTO_REG
     -DFOTON_POWERON_DIAG
 )
 

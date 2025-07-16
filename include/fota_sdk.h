@@ -30,7 +30,7 @@ typedef enum
 typedef struct
 {
     FOTA_TRIGGER_TYPE_E type; // 触发类型
-    uint8_t  arg[1024];       // 触发参数
+    uint8_t  arg[4096];       // 触发参数
     uint32_t arg_len;         // 触发参数长度
 } FOTA_TRIGGER_T;
 
@@ -64,8 +64,8 @@ typedef struct
 
 typedef enum
 {
-    FOTA_CAR_TYPE_L5 = 0x32,       // L5车型
-    FOTA_CAR_TYPE_UNKNOWN = 0xFF,  // 未知类型
+    FOTA_CAR_TYPE_L5 = 0x32,      // L5车型
+    FOTA_CAR_TYPE_UNKNOWN = 0xFF, // 未知类型
 } FOTA_CAR_TYPE_E;
 
 typedef struct
@@ -73,8 +73,8 @@ typedef struct
     char name[64];         // 名称
     char partno[64];       // 图号
     char supplier[64];     // 供应商代码
-    char oem_hwver[64];    // 主机厂硬件版本号
-    char oem_swver[64];    // 主机厂软件版本号
+    char system_hwver[64]; // 主机厂硬件版本号
+    char system_swver[64]; // 主机厂软件版本号
     char vendor_hwver[64]; // 供应商硬件版本号
     char vendor_swver[64]; // 供应商软件版本号
 } FOTA_TBOX_INFO_T;
@@ -95,7 +95,7 @@ typedef enum
 typedef struct
 {
     uint16_t id;         // OTA自定义消息ID
-    uint8_t  data[1024]; // OTA消息数据
+    uint8_t  data[4096]; // OTA消息数据
     uint32_t data_len;   // OTA消息数据长度
 } FOTA_OTA_STATE_T;
 
@@ -179,6 +179,27 @@ typedef struct
 
 typedef struct
 {
+    char cipher_flie[256];    // 加密文件路径
+    unsigned char key[64];    // 加密密钥
+    char plain_flie[256 + 4]; // 解密文件路径
+} FOTA_INV_CIPHER_FILE_T;
+
+typedef struct
+{
+    char path[256]; // 验签路径
+    char fpkg[256]; // 验签包路径
+} FOTA_PKG_PKI_VERIFY_T;
+
+typedef struct
+{
+    uint8_t key_par[16]; // 密钥参数
+    uint8_t seed[64];    // 种子
+    uint8_t seed_size;   // 种子长度
+    uint8_t key[16];     // 密钥
+} FOTA_AES_128_CMAC_T;
+
+typedef struct
+{
     FOTA_ECODE_E (*fota_tbox_get_car_vin)(FOTA_CAR_VIN_T *vin_info);                             // 获取车辆VIN
     FOTA_ECODE_E (*fota_tbox_get_car_sn)(FOTA_CAR_SN_T *sn_info);                                // 获取车辆SN
     FOTA_ECODE_E (*fota_tbox_get_car_type)(FOTA_CAR_TYPE_E *car_type);                           // 获取车型
@@ -199,6 +220,9 @@ typedef struct
     FOTA_ECODE_E (*fota_tbox_get_tbox_mode)(FOTA_TBOX_MODE_E *mode);                             // 获取TBOX当前工作模式
     FOTA_ECODE_E (*fota_tbox_set_ota_tmout)(uint32_t tmout);                                     // 更新TBOX端OTA状态维持时间
     FOTA_ECODE_E (*fota_tbox_get_net_intf_name)(FOTA_TBOX_NET_INTF_T *net_intf);                 // 获取TBOX公网/私网名称
+    FOTA_ECODE_E (*fota_tbox_inv_cipher_file)(FOTA_INV_CIPHER_FILE_T *inv_cipher);               // 升级包解密
+    FOTA_ECODE_E (*fota_tbox_pkg_pki_verify)(FOTA_PKG_PKI_VERIFY_T *pki_verify);                 // 升级包验签
+    FOTA_ECODE_E (*fota_tbox_aes_128_cmac)(FOTA_AES_128_CMAC_T *cmac);                           // AES128算法
 } FOTA_FUNC_T;
 
 /*************************************************************************

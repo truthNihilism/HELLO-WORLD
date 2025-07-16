@@ -26,7 +26,7 @@ typedef struct {
 
 typedef struct {
     upgrade_header_struct m_header;
-    char m_msgBody[128];
+    char m_msgBody[512];
 } Upgrade_struct;
 
 

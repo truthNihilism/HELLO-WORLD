@@ -89,6 +89,7 @@ EX_DECLARE_SHCMD(fotasetmode);
 EX_DECLARE_SHCMD(fotasettmout);
 EX_DECLARE_SHCMD(fotagetsigst);
 EX_DECLARE_SHCMD(fotagetiface);
+EX_DECLARE_SHCMD(fotacmac);
 
 EX_DECLARE_SHCMD(gbsuspend);
 EX_DECLARE_SHCMD(ftlogset);
@@ -130,6 +131,7 @@ static int init_shcmd(void)
     sh_regcmd((shcmd_t *)SHCMD_NODE(fotasettmout),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(fotagetsigst),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(fotagetiface),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(fotacmac),1);
     
 #ifdef FOTON_POWERON_DIAG    
     sh_regcmd((shcmd_t *)SHCMD_NODE(rmtdiag),1);

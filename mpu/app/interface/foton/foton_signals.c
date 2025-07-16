@@ -113,8 +113,8 @@ unsigned int foton_dynainfo_getSwitch(void)
 
 void foton_dynainfo_chk(ft_info_t *ftinf)
 {
-    // if(switchON && !determined)
-    if(!determined)
+    if(switchON && !determined)
+    // if(!determined)
     {
         if(!lastUpTime || lastUpTime > tm_get_time())
         {
