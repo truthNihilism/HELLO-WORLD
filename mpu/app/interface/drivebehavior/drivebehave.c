@@ -1775,7 +1775,7 @@ void drb_tick(void)
 
     if((ticks++ % 10) == 0)
     {
-        printf(" spd %lf \n", drb_get_speed(NULL));
+        // printf(" spd %lf \n", drb_get_speed(NULL));
     }
     
     /* drive all the op logic */

@@ -1254,25 +1254,27 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     return len;
 }
 
-#ifdef FUNC_CAR_38
 uint32_t ft_gps_st_data_save(uint8_t* buf)
 {
-    uint32_t tmp = 0,len = 0;
-    tmp = dev_diag_get_ant_status(ANT_GNSS);
+    uint32_t tmp = 0,len = 0;  
+    param_get_by_id_u32(PARA_CFG_GPS_ANT_ST, &tmp);
 
     buf[len++] = 0x83;
+    buf[len++] = 0x00;
+    buf[len++] = 0x01;
+	buf[len++] = REAL_TIME_INFO_UPDATE_PRO_VER;
     switch (tmp)
     {
-        case ANT_UNKNOW://uknow
+        case GPSANT_UNKNOW://uknow
             tmp = 3;
             break;
-        case ANT_OK://OK
+        case GPSANT_OK://OK
             tmp = 0;
             break;
-        case ANT_SHORT://short
+        case GPSANT_SHORT://short
             tmp = 2;
             break;
-        case ANT_OPEN://open
+        case GPSANT_OPEN://open
             tmp = 1;
             break;
         default:
@@ -1283,7 +1285,6 @@ uint32_t ft_gps_st_data_save(uint8_t* buf)
 
     return len;
 }
-#endif
 
 uint32_t ft_odo_data_save(uint8_t* buf)
 {
@@ -3067,14 +3068,45 @@ static uint32_t ft_data_fuelcell_data(ft_info_t *ftinf, uint8_t *buf)
     return len;
 }
 
+unsigned int gps_pack_signal_strength_data(unsigned char* buf)
+{
+    unsigned int len = 0,i=0;
+    unsigned char gps_stateusd = 0;
+    GPS_DATA gps_snp;
+    gps_get_snap(&gps_snp);
+
+    if( !gps_snp.stateUsed ) // if statUsed == 0
+        gps_stateusd = ( gps_snp.visisatellitenum < 4 )?(gps_snp.visisatellitenum):(4);
+    else
+        gps_stateusd = gps_snp.stateUsed;
+
+    buf[len++] = gps_snp.visisatellitenum;
+
+    buf[len++] = gps_stateusd;//( gps_snp.stateUsed == 0)? 4 : gps_snp.stateUsed ;
+    for( i=0; i < GNSS_UPLOAD_SATELLITE_NUM_MAX ;i++)
+    {
+        buf[len++] = gps_snp.slte_list[i].slte_num;
+        buf[len++] = gps_snp.slte_list[i].cn_val;
+    }
+    return len;
+}
+
 uint32_t ft_data_gps_signal_strength( uint8_t *buf )
 {
-    uint32_t len = 0;
-    buf[len++] = FT_DATA_GNSS_SIGN_STR;
-#ifdef FUNC_CAR_38
-    len += gps_pack_signal_strength_data( buf+1 );
-#endif
-    return len;
+    uint32_t buf_len = 0,sig_data_len = 0,len_offset = 0;
+
+    buf[buf_len++] = FT_DATA_GNSS_SIGN_STR;
+    len_offset = buf_len;
+
+    buf_len += 2;
+    buf[buf_len++] = REAL_TIME_INFO_UPDATE_PRO_VER;//defualt version 8
+    sig_data_len = gps_pack_signal_strength_data( buf + buf_len);
+
+    buf[len_offset++] = (sig_data_len & 0xF0) >> 8;
+    buf[len_offset++] = sig_data_len & 0x0F;
+    buf_len += sig_data_len;
+
+    return buf_len;
 }
 
 static uint32_t ft_data_save_all(ft_info_t *ftinf, uint8_t *buf, uint32_t uptime,uint8_t* gb_data,uint32_t* gb_len,uint32_t gb_flag)
@@ -3127,8 +3159,8 @@ static uint32_t ft_data_save_all(ft_info_t *ftinf, uint8_t *buf, uint32_t uptime
         len +=ft_data_fuelcell_data(ftinf, buf + len);//30
     }
 
-    //len += ft_gps_st_data_save(buf + len);//0x83
-    //len += ft_data_gps_signal_strength( buf + len );//0xED
+    len += ft_gps_st_data_save(buf + len);//0x83
+    len += ft_data_gps_signal_strength( buf + len );//0xED
 
     if(gb_flag && gb_data != NULL && gb_len != NULL)
     {
