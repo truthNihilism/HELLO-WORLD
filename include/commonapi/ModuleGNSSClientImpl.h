@@ -9,6 +9,14 @@ extern "C" {
 
 typedef struct
 {
+    unsigned char slte_num;
+    unsigned char cn_val;
+}GspSatelliteInfo;
+
+#define  GNSS_UPLOAD_SATELLITE_NUM_MAX      4
+
+typedef struct
+{
     unsigned int isValid;
     unsigned int date;
     double time;
@@ -24,6 +32,8 @@ typedef struct
     double hdop;
     double vdop;
     float acc;
+    unsigned int visisatellitenum;		//可视卫星总数
+    GspSatelliteInfo slte_list[GNSS_UPLOAD_SATELLITE_NUM_MAX];  //记录4个卫星的cn值用于实时数据上报
 } GNSS_DATA;
 
 typedef void (*moduleGNSS_Gnss_state_subscribe_cb_f)(const uint8_t *data, uint32_t *data_len);

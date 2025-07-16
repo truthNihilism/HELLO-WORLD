@@ -15,6 +15,7 @@
 #include "poweron_ecu_diag.h"
 #include "file.h"
 #include "foton_api.h"
+#include "internal_signals.h"
 
 static timer_t ft_self_check_timer;
 static timer_t ft_remotediag_msg_send_timer;
@@ -841,7 +842,7 @@ unsigned char ft_self_check_warn_info()
     unsigned int length;
     int gps_ant = 0,canstatus1 = 0,canstatus2 = 0,gps_status = 0;
 
-    gps_ant = dev_diag_get_ant_status(ANT_GNSS);//1£ºÕý³£ 2£º¶ÌÂ· 3£º¿ªÂ·
+    gps_ant = dev_diag_get_ant_status(ANT_GNSS);//1ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 2ï¿½ï¿½ï¿½ï¿½Â· 3ï¿½ï¿½ï¿½ï¿½Â·
     gps_status = flt_get_by_id(GPS);
     canstatus1 = dev_diag_get_can_status(CAN_BUS1);
     canstatus2 = dev_diag_get_can_status(CAN_BUS2);
@@ -1071,7 +1072,7 @@ void ft_do_self_check(ft_stat_t *state)
 			
             if (wakesrc == FT_RTC_WAKEUP_SELF_CHECK)
             {
-            	//ÐéÄâonÏßÖÃÆð
+            	//ï¿½ï¿½ï¿½ï¿½onï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
                 //pm_set_vir_on(PM_VIRON_RSON_WAKEUP);
                 //st_set_vir_on(VIRON_WAKEUP);
                 //log_i(LOG_FOTON, "set virtual-line on");
@@ -1092,7 +1093,7 @@ void ft_do_self_check(ft_stat_t *state)
                 ft_self_check_allow_login = 1;
                 memset(&self_check_data, 0, sizeof(SELF_CHECK_DATA_STRUCT));
                 self_check_data.length = ft_self_check_data_get(&self_check_data.buff[0]);
-                log_i(LOG_FOTON,"time: %d,  gps status: %d", time, gps_get_fix_status());
+                log_o(LOG_FOTON,"time: %d,  gps status: %d", time, gps_get_fix_status());
                 ft_self_check_status = SELF_CHECK_LOGIN_STATUS;
 
             }
@@ -1111,8 +1112,9 @@ void ft_do_self_check(ft_stat_t *state)
                 }
 
                 ft_self_check_allow_login = 0;
+                log_o(LOG_FOTON, "set allow-login 0");
 
-				//Çå³ýÐéÄâONÏß
+				//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ONï¿½ï¿½
 				//st_clean_vir_on(VIRON_WAKEUP);
                 //pm_clear_vir_on(PM_VIRON_RSON_WAKEUP);
                 //log_i(LOG_FOTON, "set virtual-line off");
@@ -1123,12 +1125,13 @@ void ft_do_self_check(ft_stat_t *state)
         case SELF_CHECK_IGNON:
         {
             unsigned short power_voltage = 0;
-            unsigned int length = sizeof(power_voltage);
-            st_get(ST_ITEM_POW_VOLTAGE,(unsigned char*)&power_voltage,&length);
+            // unsigned int length = sizeof(power_voltage);
+            // st_get(ST_ITEM_POW_VOLTAGE,(unsigned char*)&power_voltage,&length);
+            power_voltage = internal_sig_get_workvolt();
             if ( ( state->online ) && ( dev_get_KL15_signal() == 1 || ft_self_check_allow_login == 1) && ( time >= 60 ) )
             {
                 ft_self_check_period(state);
-                log_i(LOG_FOTON,"report self-check data, for IGNON");
+                log_o(LOG_FOTON,"report self-check data, for IGNON");
                 time = 0;//keep ft_self_check_status = SELF_CHECK_IGNON
                 if(ft_self_check_allow_login == 1)
                 {
@@ -1138,6 +1141,7 @@ void ft_do_self_check(ft_stat_t *state)
             else if(power_voltage <= 5*1000)
             {
                 ft_self_check_allow_login = 1;
+                log_o(LOG_FOTON,"power vol low(%d),set allow-login 0",power_voltage);
             }
             break;
         }

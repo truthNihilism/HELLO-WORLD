@@ -23,10 +23,11 @@ typedef enum  ANT_TYPE
 /* GNSS Ant status */
 enum
 {
-    ANT_UNKNOW = 0,
-    ANT_OK,
-    ANT_SHORT,
-    ANT_OPEN,
+    GPSANT_OK = 0,
+    GPSANT_UNKNOW,
+    GPSANT_SHORT,   //GPSANT_SHORT_GND
+    GPSANT_OPEN,
+    GPSANT_MAX,
 };
 
 typedef enum  DEV_FLT

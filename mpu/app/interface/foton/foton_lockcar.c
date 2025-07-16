@@ -43,7 +43,6 @@ extern double foton_emergency_unlock_getspeed(void);
 static int ft_bind_cmd_execresult_response(ft_stat_t *state , foton_lc_spi_cmd * data);
 static int ft_lock_cmd_execresult_response(ft_stat_t *state , foton_lc_spi_cmd * data);
 
-static int foton_engine_msg = 0;
 static int lckey_in_prog = 0;
 static int startup_flag = 0;
 
@@ -221,6 +220,30 @@ static int ft_lockcarcmd_msg_send(unsigned char * data,unsigned int len)//同步
             break;
     }
     return retv;
+}
+
+int ft_lock_emergency_unlock_cmd()
+{
+    foton_lc_spi_cmd cmd;
+    cmd.msgid = 0x05;
+    cmd._05_pfm_type = 0xF1;
+    cmd._05_limit_max = 0xfffe;
+    cmd._05_limit_type = 0;
+    memset(cmd._05_flowid_time,0x00,6);
+    cmd.usrlen = 11;
+    return ft_lockcarcmd_msg_send((unsigned char*) &cmd, 4 + cmd.usrlen);
+}
+
+int ft_lock_emergency_lock_cmd()
+{
+    foton_lc_spi_cmd cmd;
+    cmd.msgid = 0x05;
+    cmd._05_pfm_type = 0xF0;
+    cmd._05_limit_max = 0;
+    cmd._05_limit_type = 0;
+    memset(cmd._05_flowid_time,0x00,6);
+    cmd.usrlen = 11;
+    return ft_lockcarcmd_msg_send((unsigned char*) &cmd, 4 + cmd.usrlen);
 }
 
 static int foton_lc_rpt_get_report(ft_stat_t *state)// 获取链表中的锁车相关事件进行上报
@@ -697,25 +720,6 @@ static int ft_bind_cmd_execresult_response(ft_stat_t *state , foton_lc_spi_cmd *
     }
     pthread_mutex_unlock(&send_mutex);
     return 0;
-}
-
-void foton_engine_msg_check(CAN_MSG * pMsg)
-{
-    static unsigned long long timeout = 0;
-
-    if (pMsg &&  ((pMsg->MsgID == 0x18FF12EF) || (pMsg->MsgID == 0x214)))
-    {
-        if (!foton_engine_msg)
-            log_e(LOG_FOTON, "....The VCU did not shut off");
-        foton_engine_msg = 1;
-        timeout = tm_get_time();
-    }
-    else if (tm_get_time() > timeout + 3000)
-    {
-        if(foton_engine_msg)
-            log_e(LOG_FOTON,"....The VCU did shut off");
-        foton_engine_msg = 0;
-    }
 }
 
 // 下行数据 0x05 VCU 锁车控制
@@ -1554,8 +1558,6 @@ int foton_scom_msg_proc(unsigned char *msg, unsigned int len)
 }
 
 
-
-
 static int scom_locktypecmd_send(unsigned char * data,unsigned int len)
 {
     struct timespec time;
@@ -1654,7 +1656,7 @@ int cl_mcu_get_result()
                 msg.flowid = lock_flowid;
                 memcpy(&msg.cmd, data, sizeof(foton_lc_spi_cmd));
                 //同步给紧急解锁模块
-                //foton_emergency_unlock_datesync(&msg);
+                foton_emergency_unlock_datesync(&msg);
             }
 
             LC_LOCK();
@@ -1781,6 +1783,7 @@ void ft_lock_car_event_poll(ft_stat_t *state)
     foton_lockcar_result_st_check();
     ft_lock_car_report(state);
     ft_lock_car_para_sync_form_mcu();
+    ft_emergency_unlock_main(state);
 }
 
 /* foton carlock parameter init */
@@ -1835,24 +1838,23 @@ DECLARE_SHCMD(locktest,
     //test lockcar bind/unbind command
 int foton_lc_04(int argc, const char **argv)
 {
-	unsigned int Req;
-	foton_lc_spi_cmd cmd;
-	
+    unsigned int Req;
+    foton_lc_spi_cmd cmd;
+
     if (argc != 1)
     {
         shellprintf(" usage: HOZON_PP_Setsuspend <xcall req> para 0 bind 1 unbind\r\n");
         return -1;
     }
-	
-	sscanf(argv[0], "%u", &Req);
-	
-	cmd.msgid = 0x04;
-	cmd.usrlen = 1;
-	cmd._04_pfm_type = Req;
 
-	ft_lockcarcmd_msg_send((unsigned char*) &cmd, 4 + cmd.usrlen);
-	return 0;
+    sscanf(argv[0], "%u", &Req);
 
+    cmd.msgid = 0x04;
+    cmd.usrlen = 1;
+    cmd._04_pfm_type = Req;
+
+    ft_lockcarcmd_msg_send((unsigned char*) &cmd, 4 + cmd.usrlen);
+    return 0;
 }
 
 //test lockcar lock/unlock/就地锁车

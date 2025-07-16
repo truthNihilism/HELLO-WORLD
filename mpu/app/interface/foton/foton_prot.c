@@ -78,6 +78,7 @@
 
 int sock_tmp;
 int ft_pki_flag = 0;    //0:none pki 1:use pki
+//uint32_t g_resp_pending;
 
 #define PROT_LOGIN        0x01
 #define PROT_REPORT       0x02
@@ -6933,15 +6934,17 @@ int g_shell_fatigue_drv_test1;
 int g_shell_fatigue_drv_test2;
 int g_shell_fatigue_drv_cfg = 1;
 
-int shell_drb(int argc, const char **argv)
+static int shcmd_drb(unsigned argc, const char** argv)
 {
     uint32_t param;
     char subfunc[256];
 
+    INFOR(" getting from url0: (%s)", argv[0]);
+    INFOR(" getting from url1: (%s)", argv[1]);
+    
     if (argc != 2)
     {
-        shellprintf(" usage: drb <subfunc> <param>\r\n");
-        return -1;
+        sh_leave(-1, " usage: drb <subfunc> <param>\n");
     }
 
     memset(subfunc,0,sizeof(subfunc));
@@ -6952,7 +6955,7 @@ int shell_drb(int argc, const char **argv)
             if (sscanf(argv[1], "%u", &param) == 1)
             {
                 g_tsp_read = param;
-                shellprintf(" g_tsp_read %u \r\n", g_tsp_read);
+                sh_print(" g_tsp_read %u \r\n", g_tsp_read);
             }
         }
         else if(!strcmp(subfunc, "dump_all_bufs"))
@@ -6960,7 +6963,7 @@ int shell_drb(int argc, const char **argv)
             if (sscanf(argv[1], "%u", &param) == 1)
             {
                 g_dump_all_bufs = param;
-                shellprintf(" g_dump_all_bufs %u \r\n", g_dump_all_bufs);
+                sh_print(" g_dump_all_bufs %u \r\n", g_dump_all_bufs);
             }
         }
         else if(!strcmp(subfunc, "set_print"))
@@ -6968,7 +6971,7 @@ int shell_drb(int argc, const char **argv)
             if (sscanf(argv[1], "%x", &param) == 1)
             {
                 g_print_switches = param;
-                shellprintf(" g_print_switches 0x%08x \r\n", g_print_switches);
+                sh_print(" g_print_switches 0x%08x \r\n", g_print_switches);
             }
         }
         else if(!strcmp(subfunc, "urge_a_report"))
@@ -6976,7 +6979,7 @@ int shell_drb(int argc, const char **argv)
             if (sscanf(argv[1], "%u", &param) == 1)
             {
                 g_urge_a_report = param;
-                shellprintf(" g_urge_a_report %u \r\n", g_urge_a_report);
+                sh_print(" g_urge_a_report %u \r\n", g_urge_a_report);
             }
         }
         else if(!strcmp(subfunc, "normalspd_entry"))
@@ -6984,7 +6987,7 @@ int shell_drb(int argc, const char **argv)
             if (sscanf(argv[1], "%u", &param) == 1)
             {
                 g_shell_test1 = param;
-                shellprintf(" g_shell_test1 %u \r\n", g_shell_test1);
+                sh_print(" g_shell_test1 %u \r\n", g_shell_test1);
             }
         }
         else if(!strcmp(subfunc, "normalspd_exit"))
@@ -6992,7 +6995,7 @@ int shell_drb(int argc, const char **argv)
             if (sscanf(argv[1], "%u", &param) == 1)
             {
                 g_shell_test2 = param;
-                shellprintf(" g_shell_test2 %u \r\n", g_shell_test2);
+                sh_print(" g_shell_test2 %u \r\n", g_shell_test2);
             }
         }
         else if(!strcmp(subfunc, "extspd_entry"))
@@ -7000,7 +7003,7 @@ int shell_drb(int argc, const char **argv)
             if (sscanf(argv[1], "%u", &param) == 1)
             {
                 g_shell_ext_overspd_test1 = param;
-                shellprintf(" g_shell_ext_overspd_test1 %u \r\n", g_shell_ext_overspd_test1);
+                sh_print(" g_shell_ext_overspd_test1 %u \r\n", g_shell_ext_overspd_test1);
             }
         }
         else if(!strcmp(subfunc, "extspd_exit"))
@@ -7008,7 +7011,7 @@ int shell_drb(int argc, const char **argv)
             if (sscanf(argv[1], "%u", &param) == 1)
             {
                 g_shell_ext_overspd_test2 = param;
-                shellprintf(" g_shell_ext_overspd_test2 %u \r\n", g_shell_ext_overspd_test2);
+                sh_print(" g_shell_ext_overspd_test2 %u \r\n", g_shell_ext_overspd_test2);
             }
         }
         else if(!strcmp(subfunc, "untie_seatbelt_entry"))
@@ -7016,7 +7019,7 @@ int shell_drb(int argc, const char **argv)
             if (sscanf(argv[1], "%u", &param) == 1)
             {
                 g_shell_untied_seatbelt_1 = param;
-                shellprintf(" g_shell_untied_seatbelt_1 %u \r\n", g_shell_untied_seatbelt_1);
+                sh_print(" g_shell_untied_seatbelt_1 %u \r\n", g_shell_untied_seatbelt_1);
             }
         }
         else if(!strcmp(subfunc, "untie_seatbelt_exit"))
@@ -7024,7 +7027,7 @@ int shell_drb(int argc, const char **argv)
             if (sscanf(argv[1], "%u", &param) == 1)
             {
                 g_shell_untied_seatbelt_2 = param;
-                shellprintf(" g_shell_untied_seatbelt_2 %u \r\n", g_shell_untied_seatbelt_2);
+                sh_print(" g_shell_untied_seatbelt_2 %u \r\n", g_shell_untied_seatbelt_2);
             }
         }
         else if(!strcmp(subfunc, "fatigue_drv_entry"))
@@ -7032,7 +7035,7 @@ int shell_drb(int argc, const char **argv)
             if (sscanf(argv[1], "%u", &param) == 1)
             {
                 g_shell_fatigue_drv_test1 = param;
-                shellprintf(" g_shell_fatigue_drv_test1 %u \r\n", g_shell_fatigue_drv_test1);
+                sh_print(" g_shell_fatigue_drv_test1 %u \r\n", g_shell_fatigue_drv_test1);
             }
         }
         else if(!strcmp(subfunc, "fatigue_drv_exit"))
@@ -7040,7 +7043,7 @@ int shell_drb(int argc, const char **argv)
             if (sscanf(argv[1], "%u", &param) == 1)
             {
                 g_shell_fatigue_drv_test2 = param;
-                shellprintf(" g_shell_fatigue_drv_test2 %u \r\n", g_shell_fatigue_drv_test2);
+                sh_print(" g_shell_fatigue_drv_test2 %u \r\n", g_shell_fatigue_drv_test2);
             }
         }
         else if(!strcmp(subfunc, "fatigue_drv_cfg"))
@@ -7052,7 +7055,7 @@ int shell_drb(int argc, const char **argv)
                 {
                     g_shell_fatigue_drv_cfg = 1;
                 }
-                shellprintf(" g_shell_fatigue_drv_cfg %u \r\n", g_shell_fatigue_drv_cfg);
+                sh_print(" g_shell_fatigue_drv_cfg %u \r\n", g_shell_fatigue_drv_cfg);
             }
         }
         else
@@ -7061,8 +7064,9 @@ int shell_drb(int argc, const char **argv)
         }
     }
     
-    return 0;
+    sh_leave(0, 0);
 }
+DECLARE_SHCMD(drb, "drb", "Usage:drb <subfunc> <param>\n");
 #endif
 
 static int ft_shell_status(int argc, const const char **argv)
@@ -8799,15 +8803,11 @@ int ft_init(INIT_PHASE phase)
 	ret |= foton_remotediag_init(phase);
 	ret |= ft_extend_init(phase);
     #endif
+    ret |= ft_emergency_unlock_init(phase);
 #ifdef FUNC_CAR_38
-
-	ret |= ft_emergency_unlock_init(phase);
-    
     ret |= ft_lcctrl_init(phase);
-
     ret |= ft_hfdata_init(phase);
     ret |= ft_specific_event_init(phase);
-    
     ret |= ft_dyn_event_init(phase);    //FOTON_DYNAMIC_EVENT
 #endif //end of FUNC_CAR_38
 
@@ -9053,9 +9053,6 @@ int ft_init(INIT_PHASE phase)
             ret |= shell_cmd_register("ftsetplat", ft_shell_set_platform, "set platform config word");
         #endif
 
-        #ifdef FOTON_DRIVE_BEHAVIOR
-            ret |= shell_cmd_register ( "drb", shell_drb, "drive behavior tests" );
-        #endif
         #ifdef FOTON_CCS
             ret |= shell_cmd_register ( "ccs", shell_ccs, "configurable can sample tests" );
         #endif
