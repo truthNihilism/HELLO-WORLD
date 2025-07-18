@@ -7413,12 +7413,10 @@ void ft_peripheral_state_chk(void)
 
 void fota_upgxmlst_pack_gen_put(uint16_t state, uint8_t prog)
 {   //[CARXML_STEP5.2:ack_ftp_result type]
-#ifdef FUNC_CAR_38
     fota_upg_xml.filetype = FOTA_UP_FILE_TYPE_XML;
     fota_upg_xml.otast = state; 
     fota_upg_xml.totalprog = prog;
     fota_xmlst_pack_gen_put(&fota_upg_xml, __FUNCTION__);
-#endif
 }
 
 void ft_data_do_save()

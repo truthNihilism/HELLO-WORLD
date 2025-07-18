@@ -492,7 +492,7 @@ FOTA_ECODE_E fota_tbox_post_ota_state(FOTA_OTA_STATE_T *ota_state) // 向 TSP �
                 ERROR("otast len error");
                 return FOTA_ECODE_PARAERROR;
             }
-            protocol_dump(LOG_FOTA, "fota upgst data recv", ota_state->data, ota_state->data_len, 1);
+            IDUMP("fota 0x8788 data recv", ota_state->data, ota_state->data_len);
             fota_upgst_data_put((fota_upgst_t *)ota_state->data, fota_fms_upgst_ack, ota_state->data_len);
         }
         break;
@@ -508,7 +508,7 @@ FOTA_ECODE_E fota_tbox_post_ota_state(FOTA_OTA_STATE_T *ota_state) // 向 TSP �
             {
                 fota_ecuinfo_num = 0;
             }
-            protocol_dump(LOG_FOTA, "fota ecuver data recv", ota_state->data, ota_state->data_len, 1);
+            IDUMP("fota 0x879f data recv", ota_state->data, ota_state->data_len);
             memcpy(fota_ecuinfo_list[fota_ecuinfo_num].data,ota_state->data,ota_state->data_len);
             fota_ecuinfo_list[fota_ecuinfo_num].len = ota_state->data_len;
             fota_ecuinfo_list[fota_ecuinfo_num].used = 1;
@@ -561,7 +561,7 @@ FOTA_ECODE_E fota_tbox_self_upg(FOTA_TBOX_PKG_PATH_T *file_path) // TBOX 自升�
     INFOR("Send upg msg to tb_upg: %s",req.m_msgBody);
     int ret = moduleUpgrade_UpgradeGet_call((uint8_t *)&req, sizeof(req), (uint8_t *)&rsp);
     INFOR("moduleUpgrade_UpgradeGet_call ret :%d, rsp.m_msgBody[0] = %d",ret,rsp.m_msgBody[0]);
-    if (rsp.m_msgBody[0] != 1) { /* 1 -- succ */
+    if (rsp.m_msgBody[0] != 1) { /*0 -- fail  1 -- succ */
         WARNN("Trigger failed, reply %d", rsp.m_msgBody[0]);
         return FOTA_ECODE_FAILED;
     }
@@ -1034,6 +1034,10 @@ int tbox_sync_upg_progress(void) //TBOX 升级进度推送
         ERROR("moduleUpgrade_UpgradeGet_call fail,ret:%d,retry:%d",ret,retry_num);
         retry_num++;
         usleep(100*1000);//100ms
+        if (retry_num == 3)
+        {
+            return -1;
+        }
     } while (retry_num < 3);
 
     memcpy(&state,&upg_rsp.m_msgBody,sizeof(update_info));
@@ -1060,6 +1064,8 @@ int tbox_sync_upg_progress(void) //TBOX 升级进度推送
             fota_update_flag = 0;
         }break;
         default:
+            fota_update_flag = 0;
+            fota_prog_info.type = 2;
             ERROR("upgrade unknown st");
         break;
     }
@@ -1258,7 +1264,8 @@ static void check_kl15_trigger(uint8_t kl15_st) //检查KL15变化,通知OTA状�
     }
 }
 
-static uint32_t FOTA_msgid[] = {0x3A5, 0x3A2, 0x5A5, 0x18FF3197, 0x3A7, 0x18FFDF97, 0x5A7, 0x18FF0917, 0x18FFDE4A, 0x18FFDF17};
+// static uint32_t FOTA_msgid[] = {0x3A5, 0x3A2, 0x5A5, 0x18FF3197, 0x3A7, 0x18FFDF97, 0x5A7, 0x18FF0917, 0x18FFDE4A, 0x18FFDF17};
+static uint32_t FOTA_msgid[] = {0x18FF1BEE,0x18FFDE4A};
 
 int fota_can_fitter(uint32_t id)
 {

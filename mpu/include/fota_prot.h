@@ -14,9 +14,9 @@
 // #include "fota_upgst_dat.h"
 #include "com_app_def.h"
 
-#define XML_CFG_BUS_FILE       "/usrapp/current/data/image/cfg_bus_info.xml"
-#define XML_BACK_CFG_BUS_FILE  "/usrdata/current/data/image/cfg_bus_info.xml"
-#define XML_CFG_BUS_DOWN       "/usrdata/current/data/image/cfg_bus_info_down.xml" //下载路径
+#define XML_CFG_BUS_FILE       "/usrdata/ota/cfg_bus_info.xml" //xml文件存储路径
+#define XML_BACK_CFG_BUS_FILE  "/mnt/sdcard/ota/cfg_bus_info.xml"
+#define XML_CFG_BUS_DOWN       "/usrdata/current/data/image/cfg_bus_info_down.xml" //xml文件下载路径
 
 #define FOTA_CUST_FLOWID_MAX          (0xFFFFFF)
 #define FOTA_CUST_FLOWID_MASK         (0xF000000)
