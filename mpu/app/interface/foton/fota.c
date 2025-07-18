@@ -1042,18 +1042,21 @@ int tbox_sync_upg_progress(void) //TBOX 升级进度推送
 
     memcpy(&state,&upg_rsp.m_msgBody,sizeof(update_info));
     switch (state.cur_state)
-    {
+    {   
+        case UPDATE_REBOOT:
         case UPDATE_ING: {
             fota_prog_info.type = 1;
             // fota_prog_info.progress = ((tm_get_time() - fota_st.ota_starttime)/OTA_UPG_TIME);
             fota_prog_info.progress = state.progress;
-            INFOR("upgrade ing");
+            INFOR("upgrade ing(%d)",state.cur_state);
         }break;
         case UPDATE_FAIL: {
             INFOR("upgrade faild,reason:%s",state.mesg);
             fota_prog_info.type = 2;
             fota_prog_info.result = state.ecode;
             fota_update_flag = 0;
+            fota_st.ota_starttime = 0;
+            param_set_by_id_u64(PARA_CFG_OTA_START_TIME,fota_st.ota_starttime,1);
 
         }break;
         case UPDATE_SUCC: {
@@ -1062,11 +1065,16 @@ int tbox_sync_upg_progress(void) //TBOX 升级进度推送
             fota_prog_info.result = 0;
             fota_prog_info.progress = 100;
             fota_update_flag = 0;
+            fota_st.ota_starttime = 0;
+            param_set_by_id_u64(PARA_CFG_OTA_START_TIME,fota_st.ota_starttime,1);
         }break;
         default:
             fota_update_flag = 0;
             fota_prog_info.type = 2;
-            ERROR("upgrade unknown st");
+            fota_prog_info.result = 0xff;
+            fota_st.ota_starttime = 0;
+            param_set_by_id_u64(PARA_CFG_OTA_START_TIME,fota_st.ota_starttime,1);
+            ERROR("upgrade unknown st(%d)",state.cur_state);
         break;
     }
 
@@ -1433,7 +1441,7 @@ static void task_FOTA(void)
     INFOR("OTA start time: %d, ret:%d", fota_st.ota_starttime, ret4);
     int ret5 = param_get_by_id_u8(PARAM_OTA_MODE,&fota_st.otamode);
     INFOR("OTA mode: %d, ret:%d", fota_st.otamode, ret5);
-    if (fota_st.otamode == TBOX_MODE_OTA_BRUSH)
+    if (fota_st.ota_starttime)
     {
         fota_update_flag = 1;
     }
