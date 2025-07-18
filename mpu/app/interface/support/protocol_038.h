@@ -51,10 +51,11 @@ do{\
         else \
             DDUMP(title "\t  [c <- s] ", buf, len); \
     } else { \
-        if(dir == 1) \
-            IDUMP(title "\t  [c -> s] ", buf, len); \
-        else \
-            IDUMP(title "\t  [c <- s] ", buf, len); \
+        if(dir == 1){ \
+            IDUMP(title "\t  [c -> s] ", buf, len); /* GREEN COLORED TEXT */ \
+        }else{ \
+            EDUMP(title "\t  [c <- s] ", buf, len); /* RED COLORED TEXT */ \
+        } \
     } \
 }while(0);
 #else

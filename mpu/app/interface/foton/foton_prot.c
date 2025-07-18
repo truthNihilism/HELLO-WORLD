@@ -9808,14 +9808,27 @@ static int shcmd_ftlogset(unsigned argc, const char **argv)
 {
     if (!argc) sh_leave(-1, "Missing <task>\n");
     if (argc > 2) sh_leave(-1, "Invalid argument '%s'\n", argv[2]);
-    if (argv[0][1]) sh_leave(-1, "Invalid argument '%s'\n", argv[1]);
-    
-    switch (argv[0][0]) {
-    case 'e': set_ftdbg_loglv(LOGLV_ERROR); break;
-    case 'w': set_ftdbg_loglv(LOGLV_WARNN); break;
-    case 'i': set_ftdbg_loglv(LOGLV_INFOR); break;
-    case 'd': set_ftdbg_loglv(LOGLV_DEBUG); break;
-    default : sh_leave(-1, "Invalid argument '%s'\n", argv[1]);
+
+    if(strlen(argv[0]) == 1){
+        switch (argv[0][0]) {
+            case 'e': set_ftdbg_loglv(LOGLV_ERROR); break;
+            case 'w': set_ftdbg_loglv(LOGLV_WARNN); break;
+            case 'i': set_ftdbg_loglv(LOGLV_INFOR); break;
+            case 'd': set_ftdbg_loglv(LOGLV_DEBUG); break;
+            default : sh_leave(-1, "Invalid argument '%s'\n", argv[1]);
+        }
+    }else{
+        if(strstr(argv[0], "ee")){
+            set_dbg_level(LOGLV_ERROR);
+        }else if(strstr(argv[0], "ww")){
+            set_dbg_level(LOGLV_WARNN);
+        }else if(strstr(argv[0], "ii")){
+            set_dbg_level(LOGLV_INFOR);
+        }else if(strstr(argv[0], "dd")){
+            set_dbg_level(LOGLV_DEBUG);
+        }else{
+            set_dbg_level(LOGLV_INFOR);
+        }
     }
     shellprintf("cmd execute completed\r\n");
     return 0;
