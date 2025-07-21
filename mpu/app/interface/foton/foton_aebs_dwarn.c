@@ -29,8 +29,8 @@
 #include "foton_spe_event.h"
 #ifdef FUNC_CAR_38
 #include "../fota/fota.h"
-#include "../fota/fota_prot.h"
 #endif
+#include "fota_prot.h"
 #include "dev.h"
 #include "bcd.h"
 #include "poweron_ecu_diag.h"
@@ -47,7 +47,6 @@ extern ft_info_t *ft_inf;
 #define FT_AEBS_DWARN_VERSION           CUSTOM_EXTENSION_MAJOR_VER     //Э�����汾��
 #define FT_AEBS_DWARN_MAJOR_REVERSION   CUSTOM_EXTENSION_MINOR_VER     //Э���޶��汾��
 
-#define XML_CFG_BUS_FILE                "/usrapp/current/data/image/cfg_bus_info.xml"
 #define FT_AEBS_DWARN_CACHE_PATH        COM_SDCARD_DIR"/foton/"
 #define FT_AEBS_DWARN_CACHE_SIZE        (1 << 16)
 #define FT_AEBS_DWARN_CACHE_MASK        (FT_AEBS_DWARN_CACHE_SIZE - 1)
@@ -4610,7 +4609,7 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     rpt->data[len++] = 1;
     rpt->data[len++] = ccs_switch & 0x01;
     data_len += 4;
-    log_o(LOG_FOTON," 8401 reporting ccs_switch %u", ccs_switch);
+    log_o(LOG_FOTON," 8401 reporting ccs_switch %u ,flowid %d", ccs_switch, flowid);
 	
     //0xF00B
     param_count++;

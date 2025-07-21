@@ -247,7 +247,8 @@ int fota_ftpxml_check_result(void)
                 memset(filenamebuf,0,sizeof(filenamebuf));
                 memcpy(filenamebuf,filename,strlen(filename));
                 log_o(LOG_FOTA, "cfg set xml ver=%s",filenamebuf);   
-                if(cfg_set_by_id(CFG_ITEM_XML_FILE_VERSION, filenamebuf, sizeof(filenamebuf), 0))
+                // if(cfg_set_by_id(CFG_ITEM_XML_FILE_VERSION, filenamebuf, sizeof(filenamebuf), 0))
+                if(cfg_set_para(CFG_ITEM_XML_FILE_VERSION,filenamebuf,sizeof(filenamebuf)))
                 {
                     rs = -1;
                     log_e(LOG_FOTA, "cfg set xml version failed");
@@ -273,19 +274,17 @@ int fota_ftpxml_check_result(void)
         }
         log_o(LOG_FOTA, "cfg set xml rs=%d",rs);
         if(rs == 0){
-            // item_info_t info[FOTA_MAX_ECU];
             fota_upgxmlst_pack_gen_put(OTA_ST_DOWN_SUC,100);
-            #ifdef FOTA_CODE  //这里直接通知OTA xml文件下载完成
-            rs = fota_load_fota_bus_file(XML_BUS_FILE_INTER, XML_CFG_BUS_DOWN, info);
+
+            // rs = fota_load_fota_bus_file(XML_BUS_FILE_INTER, XML_CFG_BUS_DOWN, info);
             
-            if(rs == 0){
+            if(rs == 0){//暂无法获取ota解析结果，默认回复解析成功
                 fota_upgxmlst_pack_gen_put(OTA_ST_PKG_VRFY_SUC,100);
-                ecu_upgrade_finish_report_ecu_info_flag = FOTA_DOWN_FILE_TYPE_XML;
             }else{
                 fota_upgxmlst_pack_gen_put(OTA_ST_FTP_FILE_ERR,100);
             }
-            log_o(LOG_FOTA, "report ecu info again by upgrade xml flag=%d rs=%d",ecu_upgrade_finish_report_ecu_info_flag,rs);
-            #endif // DEBUG 
+            log_o(LOG_FOTA, "report ecu info again by upgrade xml flag=%d rs=%d",rs);
+
         }else{
             fota_upgxmlst_pack_gen_put(OTA_ST_FTP_FILE_ERR,100);
         }
@@ -848,7 +847,7 @@ int fota_upgrade_report(ft_stat_t *state)
         if (tm_get_systick() >= tick + 3000)
         {
             tick = tm_get_systick();
-            log_o(LOG_FOTA, "fota upgrade error:%d, %d", ret[0], ret[2]);
+            log_o(LOG_FOTA, "fota upgrade error:%d, %d, %d", ret[0], ret[1], ret[2]);
         }
     }
 
@@ -1134,7 +1133,8 @@ static int shcmd_ftpxmltest(unsigned argc, const char** argv)
         if (argv[0][0] == '0')
         {
             filenamebuf[0] = '0';
-            cfg_set_by_id(CFG_ITEM_XML_FILE_VERSION, filenamebuf, sizeof(filenamebuf), 0);
+            cfg_set_para(CFG_ITEM_XML_FILE_VERSION,filenamebuf,sizeof(filenamebuf));
+            // cfg_set_by_id(CFG_ITEM_XML_FILE_VERSION, filenamebuf, sizeof(filenamebuf), 0);
             shellprintf("XML_FILE_VERSION clear\r\n");
         }
         else if (argv[0][0] == '1')
@@ -1145,7 +1145,8 @@ static int shcmd_ftpxmltest(unsigned argc, const char** argv)
      }else if(2 == argc){
         if((argv[0][0] == '1')&&(strlen(argv[1]) < sizeof(filenamebuf))){
             strcpy(filenamebuf,argv[1]);
-            cfg_set_by_id(CFG_ITEM_XML_FILE_VERSION, filenamebuf, sizeof(filenamebuf), 0);
+            cfg_set_para(CFG_ITEM_XML_FILE_VERSION,filenamebuf,sizeof(filenamebuf));
+            // cfg_set_by_id(CFG_ITEM_XML_FILE_VERSION, filenamebuf, sizeof(filenamebuf), 0);
             shellprintf("XML_FILE_VERSION set\r\n");
         }
     }

@@ -808,7 +808,7 @@ int snd_upgrade_common(void)
     INFOR("Send upg msg to tb_upg!");
     int ret = moduleUpgrade_UpgradeGet_call((uint8_t *)&req, sizeof(req), (uint8_t *)&rsp);
     INFOR("moduleUpgrade_UpgradeGet_call ret :%d, rsp.m_msgBody[0] = %d",ret,rsp.m_msgBody[0]);
-    if (rsp.m_msgBody[0] != 3) { /* 1 -- upgrading, 2 -- syncing, 3 -- succ */
+    if (rsp.m_msgBody[0] != 1) { /*0 -- fail  1 -- succ */
         WARNN("Trigger failed, reply %d", rsp.m_msgBody[0]);
         return -1;
     }

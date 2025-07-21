@@ -63,6 +63,9 @@ author        liuzhongwen
 #endif
 
 #endif
+
+#define REAL_TIME_INFO_UPDATE_PRO_VER           8
+
 #define COM_APP_SYS_VER            (COM_APP_MAIN_VER "\\" __DATE__ "\\" __TIME__)
 
 

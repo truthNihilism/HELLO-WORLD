@@ -29,7 +29,7 @@ typedef enum FILE_ERROR_CODE
     FILE_READ_FAILED,
 } FILE_ERROR_CODE;
 
-extern int file_copy(const char *dst, const char *src);
+extern int file_copy(const char *src_path, const char *dst_path);
 extern int file_getmd5(const char *path, uint8_t *md5);
 extern int bigfile_getmd5(const char *path, uint8_t *md5);
 extern int file_write_atomic(const char *path, unsigned char *data, unsigned int len, mode_t mode);

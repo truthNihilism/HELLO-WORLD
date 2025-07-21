@@ -70,11 +70,11 @@ enum
     GPS_EVENT_GPGSA,
 };
 
-typedef struct
-{
-    unsigned char slte_num;
-    unsigned char cn_val;
-}GspSatelliteInfo;
+// typedef struct
+// {
+//     unsigned char slte_num;
+//     unsigned char cn_val;
+// }GspSatelliteInfo;
 
 typedef struct
 {
