@@ -21,6 +21,8 @@
 #include "pm_api.h"
 #include "at.h"
 
+#ifdef FOTON_G5_CHECK
+
 #ifdef __GB32960_H__
     #error "include tainted"
 #endif
@@ -1637,3 +1639,4 @@ static int shcmd_dumpg5cfg(unsigned argc, const char **argv)
 }
 DECLARE_SHCMD(dumpg5cfg, "get foton cfg", "Usage: dumpg5cfg\n");
 
+#endif //end of FOTON_G5_CHECK
