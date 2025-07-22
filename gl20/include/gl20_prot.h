@@ -121,7 +121,7 @@ typedef struct
     char sn[9];
     char part_number[11];
 } gl20_prot_t;
-
+#define SOCK_MAX_IFRNLEN 32
 typedef struct
 {
     /* protocol status */

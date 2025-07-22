@@ -5635,7 +5635,7 @@ void can_sample_data_pack(uint8_t i, int pack_num, int file_pack_num, int file_p
                 if(can_sock_check(state->socket) == 0)
                 {
                     pthread_mutex_lock(&send_mutex);
-                    res = sock_send(state->socket, buf, len, NULL);
+                    res = sock_send_ext(state->socket, buf, len, NULL);
 
                     if (res < 0)
                     {

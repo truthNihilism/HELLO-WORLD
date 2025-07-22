@@ -743,7 +743,7 @@ int foton_msg_remotediag_data(ft_stat_t *state,unsigned char *data)
 	
 	REMOTEDIAG_LOCK();
 		
-	res = sock_send(state->socket, sdata, slen, NULL);
+	res = sock_send_ext(state->socket, sdata, slen, NULL);
 
 	protocol_dump(LOG_FOTON, "FOTON REMOTEDIAG", sdata, slen, 1);
 	
@@ -823,7 +823,7 @@ int foton_msg_remotediag_busy_data(ft_stat_t *state)
 
     REMOTEDIAG_LOCK();
 
-    res = sock_send(state->socket, sdata, slen, NULL);
+    res = sock_send_ext(state->socket, sdata, slen, NULL);
 
     protocol_dump(LOG_FOTON, "FOTON", sdata, slen, 1);
 
@@ -1232,7 +1232,7 @@ int foton_msg_remotediag_data_2(ft_stat_t *state,unsigned char *data,unsigned ch
 	
 	REMOTEDIAG_LOCK();
 		
-	res = sock_send(state->socket, sdata, slen, NULL);
+	res = sock_send_ext(state->socket, sdata, slen, NULL);
 
 	protocol_dump(LOG_FOTON, "FOTON REMOTEDIAG", sdata, slen, 1);
 	
@@ -1433,7 +1433,7 @@ int foton_msg_remotediag_data_3(ft_stat_t *state,unsigned char *data,unsigned ch
  
  REMOTEDIAG_LOCK();
  
- res = sock_send(state->socket, sdata, slen, NULL);
+ res = sock_send_ext(state->socket, sdata, slen, NULL);
 
  protocol_dump(LOG_FOTON, "FOTON", sdata, slen, 1);
  
@@ -3876,7 +3876,7 @@ int ft_hand_remotediag_request_ack(ft_stat_t *state,uint8_t *data,int len,int fl
  
     REMOTEDIAG_LOCK();
  
-    res = sock_send(state->socket, sdata, slen, NULL);
+    res = sock_send_ext(state->socket, sdata, slen, NULL);
   
     protocol_dump(LOG_FOTON, "FOTON REMOTEDIAG", sdata, slen, 1);
  

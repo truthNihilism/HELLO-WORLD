@@ -77,7 +77,7 @@ void hu_reset(hu_stat_t *state)
 //    state->wait = NULL;
     state->hbtime = 0;
 	hu_data_init_list();
-    sock_close(state->socket);	//关闭的是接受套接字
+    sock_close_ext(state->socket);	//关闭的是接受套接字
     gps_fd = -1;
 }
 
@@ -112,7 +112,7 @@ int hu_timer_msg_proc(int sid)
 
 	if (tcp_fd < 0)
 	{
-		sock_close(sid);
+		sock_close_ext(sid);
 
 		log_e(LOG_TSPHU,"tbox_hu_create_tcp_socket failed!!!");
 
@@ -215,7 +215,7 @@ int hu_do_send(hu_stat_t *state, hu_pack_t *pack,hu_data_t *rpt)
     protocol_dump(LOG_TSPHU, HU_DUMP_TITLE, pack->raw, date_len + 9, 1);
 //	log_i(LOG_TSPHU, "date_len = %d",date_len);
     printf_hu_fota_data(pack->cmd,date_len,pack->raw);
-	len = sock_send(state->socket, pack->raw, date_len + 9, 0);
+	len = sock_send_ext(state->socket, pack->raw, date_len + 9, 0);
 	if(len < 0)
 	{
         log_e(LOG_TSPHU, "socket send error, reset protocol");
@@ -280,7 +280,7 @@ int hu_do_GPS_send(hu_stat_t *state, hu_pack_GPS_t *pack)
     protocol_dump(LOG_TSPHU, HU_DUMP_TITLE, pack->raw, date_len + 9, 1);
 
     printf_hu_fota_data(pack->cmd,date_len,pack->raw);
-	len = sock_send(state->socket, pack->raw, date_len + 9, 0);
+	len = sock_send_ext(state->socket, pack->raw, date_len + 9, 0);
 	if(len < 0)
 	{
         log_e(LOG_TSPHU, "socket GPS send error, reset protocol");
@@ -498,7 +498,7 @@ static int hu_check_recv(hu_stat_t *state,int* fp)
 
 	do
     {
-        rlen = sock_recv(state->socket, state->rpos, state->glen);
+        rlen = sock_recv_ext(state->socket, state->rpos, state->glen);
         
         if (rlen < 0)
         {
@@ -604,7 +604,7 @@ static int hu_check_recv(hu_stat_t *state)
         {
             ipos = vpos = 0;
 			
-            if ((retv = sock_recv(state->socket, ibuf + vpos, HU_MAX_SEND_LEN - vpos)) < 0)
+            if ((retv = sock_recv_ext(state->socket, ibuf + vpos, HU_MAX_SEND_LEN - vpos)) < 0)
             {
 				opos = step = 0;
             }
@@ -615,7 +615,7 @@ static int hu_check_recv(hu_stat_t *state)
         }     
     } while (!rpak && ipos < vpos);
   /*single pack*/
-    if ((rxlen = sock_recv(state->socket, obuf, HU_MAX_SEND_LEN)) > 0)
+    if ((rxlen = sock_recv_ext(state->socket, obuf, HU_MAX_SEND_LEN)) > 0)
     {
         protocol_dump(LOG_TSPHU, HU_DUMP_TITLE, obuf, rxlen, 0);
         *pack = (hu_pack_t *)obuf;
@@ -726,7 +726,7 @@ static int hu_handle_recv(hu_stat_t *state,int* fp)
 	else			//可能有问题
 	{
 	//	log_e(LOG_TSPHU, "hu_handle_recv bbbbbbb state->socket =%d",state->socket);
-		//sock_close(state->socket);
+		//sock_close_ext(state->socket);
       //  *fp = -1;		
 	}
 
@@ -1406,7 +1406,7 @@ static void *hu_main(void)
 
 	if (tcp_fd < 0)
 	{
-		sock_close(state.socket);
+		sock_close_ext(state.socket);
 
 		log_e(LOG_TSPHU,"tbox_hu_create_tcp_socket failed!!!");
 
