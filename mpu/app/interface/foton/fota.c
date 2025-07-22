@@ -805,6 +805,7 @@ FOTA_ECODE_E fota_tbox_set_sleep(FOTA_SLEEP_CMD_E cmd) // 设置 TBOX 休眠状�
     else if (SLEEP_CMD_ALLOW == cmd)
     {
         fota_st.fota_allow_sleep = SLEEP_CMD_ALLOW;//允许休眠
+        fota_st.timeout = 0;
     }
     
     INFOR("set sleep cmd: %d", cmd);
