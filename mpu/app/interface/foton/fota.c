@@ -43,7 +43,7 @@ static uint8_t kl15_last_st = 0xff;//上一次获取kl15状态
 
 int fota_allow_sleep_st(PM_EVT_ID id)
 {
-    INFOR("fota_allow_sleep:%d", fota_st.fota_allow_sleep);
+    // INFOR("fota_allow_sleep:%d", fota_st.fota_allow_sleep);
     return fota_st.fota_allow_sleep;
 }
 
