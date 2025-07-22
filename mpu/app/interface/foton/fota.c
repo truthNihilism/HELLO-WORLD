@@ -30,7 +30,8 @@ fota_status_t  fota_st = {
     .wakecar_mode = WAKE_CAR_CMD_POST,
     .otamode = TBOX_MODE_IDLE,
     .timeout = 0,
-    .ota_starttime = 0
+    .ota_starttime = 0,
+    .reqfail_porg_num = 0,
 };
 
 fota_ecuinfo_rpt_t fota_ecuinfo_list[FOTA_ECUINFO_LIST_SIZE];//版本信息缓冲区
@@ -566,6 +567,7 @@ FOTA_ECODE_E fota_tbox_self_upg(FOTA_TBOX_PKG_PATH_T *file_path) // TBOX 自升�
         return FOTA_ECODE_FAILED;
     }
     fota_update_flag = 1;
+    fota_st.reqfail_porg_num = 0;
     fota_st.ota_starttime = tm_get_time();
     INFOR("fota start upgrade, time:%u\n", fota_st.ota_starttime);
     param_set_by_id_u64(PARA_CFG_OTA_START_TIME,fota_st.ota_starttime,1);
@@ -1069,12 +1071,19 @@ int tbox_sync_upg_progress(void) //TBOX 升级进度推送
             param_set_by_id_u64(PARA_CFG_OTA_START_TIME,fota_st.ota_starttime,1);
         }break;
         default:
-            fota_update_flag = 0;
-            fota_prog_info.type = 2;
-            fota_prog_info.result = 0xff;
-            fota_st.ota_starttime = 0;
-            param_set_by_id_u64(PARA_CFG_OTA_START_TIME,fota_st.ota_starttime,1);
             ERROR("upgrade unknown st(%d)",state.cur_state);
+            if (++fota_st.reqfail_porg_num > 10)
+            {
+                fota_update_flag = 0;
+                fota_prog_info.type = 2;
+                fota_prog_info.result = 0xff;
+                fota_st.ota_starttime = 0;
+                param_set_by_id_u64(PARA_CFG_OTA_START_TIME,fota_st.ota_starttime,1);
+            }
+            else
+            {
+                return -1;//跳过本次同步升级进度
+            }
         break;
     }
 
@@ -1155,6 +1164,7 @@ static void fota_check_istimeout(void) //OTA 超时处理
             fota_st.fota_allow_sleep = SLEEP_CMD_ALLOW;
             ringout_waketime = 0;
             fota_st.timeout = 0;
+            param_set_by_id_u64(PARA_CFG_OTA_WAKE_TIMEOUT,(uint32_t)fota_st.timeout,1); 
             do {
                 ret = fota_set_wake(0,fota_st.timeout);
                 if (ret == 0) {//success
@@ -1178,6 +1188,7 @@ static void fota_check_istimeout(void) //OTA 超时处理
             fota_st.fota_allow_sleep = SLEEP_CMD_ALLOW;
             ringout_waketime = 0;
             fota_st.timeout = 0;
+            param_set_by_id_u64(PARA_CFG_OTA_WAKE_TIMEOUT,(uint32_t)fota_st.timeout,1);
             do {
                 ret = fota_set_wake(0,fota_st.timeout);
                 if (ret == 0) {//success
@@ -1188,7 +1199,7 @@ static void fota_check_istimeout(void) //OTA 超时处理
                 usleep(100*1000);//100ms
             } while (retry_num < 3);
             fota_st.otamode = TBOX_MODE_IDLE;
-            param_set_by_id_u64(PARAM_OTA_MODE,(uint8_t)fota_st.otamode,1);
+            param_set_by_id_u64(PARAM_OTA_MODE,(uint8_t)fota_st.otamode,1);       
             INFOR("fota set timeout is 0,set status is idle");
             last_timeout = 0;
         }
@@ -1273,14 +1284,15 @@ static void check_kl15_trigger(uint8_t kl15_st) //检查KL15变化,通知OTA状�
 }
 
 // static uint32_t FOTA_msgid[] = {0x3A5, 0x3A2, 0x5A5, 0x18FF3197, 0x3A7, 0x18FFDF97, 0x5A7, 0x18FF0917, 0x18FFDE4A, 0x18FFDF17};
-static uint32_t FOTA_msgid[] = {0x18FF1BEE,0x18FFDE4A};
+static uint32_t FOTA_msgid[] = {0x98FF1BEE,0x98FFDE4A};//原扩展ID第31位置1即为代码中ID
 
 int fota_can_fitter(uint32_t id)
 {
     int i;
     for ( i= 0;  i < (sizeof(FOTA_msgid) / sizeof(uint32_t));  i++)
     {
-        if ((id & 0x1FFFFFFF) == FOTA_msgid[i])
+        // if ((id & 0x1FFFFFFF) == FOTA_msgid[i])
+        if (id == FOTA_msgid[i])//不做位计算,直接比对原值
         {
             return 0;
         }
