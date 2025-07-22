@@ -110,7 +110,7 @@ static int        gb_allow_login;/* 0:not allow login , 1:allow login*/
 
 static void gb_reset(gb_stat_t *state)
 {
-    sock_close(state->socket);
+    sock_close_ext(state->socket);
     state->wait     = 0;
     state->online   = 0;
     state->retry    = 0;
@@ -572,7 +572,7 @@ static int gb_do_checksock(gb_stat_t *state)
         return -1;
     }
 
-    if (sock_status(state->socket) == SOCK_STAT_CLOSED)
+    if (sock_status_ext(state->socket) == SOCK_STAT_CLOSED)
     {
         static uint64_t time = 0;
 
@@ -581,7 +581,7 @@ static int gb_do_checksock(gb_stat_t *state)
         {
             log_i(LOG_GB32960, "start to connect with server");
 
-            if (sock_open(NM_PUBLIC_NET,state->socket, gb_addr.url, gb_addr.port) != 0)
+            if (sock_open_ext(NM_PUBLIC_NET,state->socket, gb_addr.url, gb_addr.port) != 0)
             {
                 log_i(LOG_GB32960, "open socket failed, retry later");
             }
@@ -589,7 +589,7 @@ static int gb_do_checksock(gb_stat_t *state)
             time = tm_get_time();
         }
     }
-    else if (sock_status(state->socket) == SOCK_STAT_OPENED)
+    else if (sock_status_ext(state->socket) == SOCK_STAT_OPENED)
     {
         if (sock_error(state->socket) || sock_sync(state->socket))
         {
@@ -639,7 +639,7 @@ static int gb_do_wait(gb_stat_t *state)
             log_e(LOG_GB32960, "logout time out, retry [%d]", state->retry);
 
             len = gb_pack_logout(buf);
-            res = sock_send(state->socket, buf, len, NULL);
+            res = sock_send_ext(state->socket, buf, len, NULL);
             protocol_dump(LOG_GB32960, "GB32960", buf, len, 1);
 
             if (res < 0)
@@ -677,7 +677,7 @@ static int gb_do_login(gb_stat_t *state)
         log_e(LOG_GB32960, "start to log into server");
 
         len = gb_pack_login(buf);
-        res = sock_send(state->socket, buf, len, NULL);
+        res = sock_send_ext(state->socket, buf, len, NULL);
         protocol_dump(LOG_GB32960, "GB32960", buf, len, 1);
 
         if (res < 0)
@@ -721,7 +721,7 @@ static int gb_do_logout(gb_stat_t *state)
         log_i(LOG_GB32960, "start to log out from server");
 
         len = gb_pack_logout(buf);
-        res = sock_send(state->socket, buf, len, NULL);
+        res = sock_send_ext(state->socket, buf, len, NULL);
         protocol_dump(LOG_GB32960, "GB32960", buf, len, 1);
 
         if (res < 0)
@@ -765,7 +765,7 @@ static int gb_do_report(gb_stat_t *state)
             return -1;
         }
 
-        res = sock_send(state->socket, buf, len, gb_data_ack_pack);
+        res = sock_send_ext(state->socket, buf, len, gb_data_ack_pack);
         protocol_dump(LOG_GB32960, "GB32960", buf, len, 1);
 
         if (res < 0)
@@ -853,7 +853,7 @@ static int gb_do_receive(gb_stat_t *state)
     int ret = 0, rlen;
     uint8_t rcvbuf[1024], *input = rcvbuf;
 
-    if ((rlen = sock_recv(state->socket, rcvbuf, sizeof(rcvbuf))) < 0)
+    if ((rlen = sock_recv_ext(state->socket, rcvbuf, sizeof(rcvbuf))) < 0)
     {
         log_e(LOG_GB32960, "socket recv error: %s", strerror(errno));
         log_e(LOG_GB32960, "socket recv error, reset protocol");
@@ -1313,7 +1313,7 @@ static void gb_show_status(gb_stat_t *state)
     shellprintf(" GB32960 status\r\n");
     shellprintf("  can         : %s\r\n", state->can ? "active" : "inactive");
     shellprintf("  network     : %s\r\n", state->network ? "on" : "off");
-    shellprintf("  socket      : %s\r\n", sock_strstat(sock_status(state->socket)));
+    shellprintf("  socket      : %s\r\n", sock_strstat(sock_status_ext(state->socket)));
     shellprintf("  server      : %s\r\n", state->online ? "connected" : "unconnected");
     shellprintf("  suspend     : %s\r\n", state->suspend ? "yes" : "no");
     shellprintf("  log out     : %s\r\n", state->login ? "no" : "yes");

@@ -3,7 +3,7 @@
 #include "shell.h"
 #include "sock.h"
 #include "param.h"
-
+#include "stdio.h"
 EX_DECLARE_PARAMCB(FOTA_GETPARM);
 void paramcb_init(void)
 {
@@ -11,10 +11,10 @@ void paramcb_init(void)
 }
 
 
-EX_DECLARE_SOCK(GL20MQTT);
+//EX_DECLARE_SOCK(GL20MQTT);
 static void sockcb_init(void)
 {
-    sockcb_resigster((inst_sock_t *)SOCK(GL20MQTT),1);
+    //sockcb_resigster((inst_sock_t *)SOCK(GL20MQTT),1);
 }
 
 EX_DECLARE_INIT(candbccb);

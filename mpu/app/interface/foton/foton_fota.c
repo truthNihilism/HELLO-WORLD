@@ -195,7 +195,7 @@ int fota_tsp_general_reply(ft_stat_t *state, int dir, uint8_t *data, int len)
     sdata[slen] = ft_checksum(sdata + 2, slen - 2);
     slen++;
 
-    res = sock_send(state->socket, sdata, len, NULL);
+    res = sock_send_ext(state->socket, sdata, len, NULL);
 
     protocol_dump(LOG_FOTA, "fota general reply", sdata, slen, 1);
 
@@ -616,7 +616,7 @@ int fota_vehi_info_report(ft_stat_t *state)
     data[len] = ft_checksum(data + 2, len - 2);
     len++;
 
-    res = sock_send(state->socket, data, len, NULL);
+    res = sock_send_ext(state->socket, data, len, NULL);
 
     protocol_dump(LOG_FOTA, "FOTA vehi info", data, len, 1);
 
@@ -759,7 +759,7 @@ static int fota_upgst_rpt(ft_stat_t *state)
             data[len] = ft_checksum(data + 2, len - 2);
             len++;
 
-            ret = sock_send(state->socket, data, len, NULL);
+            ret = sock_send_ext(state->socket, data, len, NULL);
 
             protocol_dump(LOG_FOTA, "fota upgst data rpt", data, len, 1);
 

@@ -97,7 +97,7 @@ static int foton_hfdata_rpt_msg_get_report( ft_stat_t *state )
         {
             pthread_mutex_lock(&send_mutex);
 
-            res = sock_send(state->socket, rpt->data , rpt->data_length, NULL);
+            res = sock_send_ext(state->socket, rpt->data , rpt->data_length, NULL);
 
             protocol_dump(LOG_FOTON, "FOTON", rpt->data, rpt->data_length, 1);
 
