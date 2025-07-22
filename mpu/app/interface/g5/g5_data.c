@@ -18,6 +18,8 @@
 #include "dbc.h"
 #include "dev_api.h"
 
+#ifdef FOTON_G5_CHECK
+
 #ifdef __GB32960_H__
     #error "include tainted"
 #endif
@@ -2048,3 +2050,5 @@ void g5_data_set_pendflag(int flag)
 {
     gb_pendflag = flag;
 }
+
+#endif //end of FOTON_G5_CHECK

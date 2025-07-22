@@ -4519,7 +4519,7 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     int w_pos = 0,data_len = 0;
     ft_aebs_dwarn_pack_t *rpt;
 
-    char tmpbuffer[128] = {0};
+    char tmpbuffer[256] = {0};
     unsigned int length = 0;
     unsigned int i,j,k,m;
     unsigned char i_bcd[FT_PTF_CONFIG_WORD_LENGTH] = {0};
@@ -4649,7 +4649,11 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     rpt->data[len++] = 0xF0;
     rpt->data[len++] = 0x0C;  
     rpt->data[len++] = FT_PTF_CONFIG_WORD_LENGTH;     //platform length 80
-    cfg_get_eol_para ( EOL_CFG_ITEM_PLATFORM_CAHR , plat , &plat_len);
+    memset(tmpbuffer,0,sizeof(tmpbuffer));
+    plat_len = FT_PTF_CONFIG_WORD_LENGTH;
+    cfg_get_eol_para ( EOL_CFG_ITEM_PLATFORM_CAHR , tmpbuffer , &plat_len);
+    str2hex(tmpbuffer,plat_len*2,(unsigned char*)plat,FT_PTF_CONFIG_WORD_LENGTH);
+    log_o(LOG_FOTON, "L5_F003 [0]=%X [9]=%X [79]=%X",plat[0],plat[9],plat[79]);
     memcpy((rpt->data)+len , plat , FT_PTF_CONFIG_WORD_LENGTH );
     len+=FT_PTF_CONFIG_WORD_LENGTH; 
     data_len+=(3+FT_PTF_CONFIG_WORD_LENGTH);
