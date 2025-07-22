@@ -71,8 +71,9 @@ typedef struct
     int fota_allow_sleep;//是否允许休眠
     uint8_t wakecar_mode;//整车唤醒状态
     uint8_t otamode;//OTA模式
-    uint32_t  timeout;//OTA超时时间
-    uint64_t  ota_starttime;
+    uint32_t  timeout;//OTA超时时间(秒)
+    uint64_t  ota_starttime;//开始升级时间戳(ms)
+    uint16_t  reqfail_porg_num;//请求升级进度失败次数
 } fota_status_t;
 
 
