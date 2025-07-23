@@ -312,6 +312,8 @@ int ioTsecuSrv_file_compare(const char *path1, const char *path2) {
 
     if(size1 > 1024*1024 || size2 > 1024*1024){
         log_e(LOG_PKI, "Files is too lager. %ld--%ld\n", size1, size2);
+        fclose(file1);
+        fclose(file2);
         return -3;
     }
 
