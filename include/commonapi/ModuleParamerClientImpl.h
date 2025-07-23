@@ -75,6 +75,7 @@ typedef struct {
 #define PARA_DID_PLATFORM_CFG_CHAR              {"customer:dev/platform_cfg_char="C_STRING,             .val_s= "0000000000"                    }   //0xF1A1 80(hex2str)
 #define PARA_DID_SUPPLY_VOLTAGE                 {"cycle:diag/supply_voltage="C_LONGLONG_UINT,           .val_u= 0                               }   //0XA002 1
 #define PARA_DID_ODOMETER_DISTANCE              {"cycle:diag/odometer_distance="C_LONGLONG_UINT,        .val_u= 0                               }   //0XA003 3
+#define PARA_TBOX_DTC                           {"cycle:diag/tbox_dtc="C_STRING,                        .val_s={"00000000"}}   
 
 //TBD:
 #define  PARA_EOL_CFG_ITEM_FT_TID               {"tmp:/eol/FOTON_TerminalID="C_STRING,.val_s={""}}  
