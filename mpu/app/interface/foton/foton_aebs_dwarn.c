@@ -4699,13 +4699,8 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     rpt->data[len++] = 0xF0;
     rpt->data[len++] = 0x10;  
     rpt->data[len++] = 1; 
-    if (ft_get_cartype() == FT_M4_EV_VEHICLE || ft_get_cartype() == FT_M4_FUEL_VEHICLE )
-    {
-        rpt->data[len++] = 0x04;
-    }
-    else{
-        rpt->data[len++] = 0x00;
-    }
+    rpt->data[len++] = 0x09;
+
     data_len+=(3+1);
 
     //0xF011
@@ -4746,7 +4741,7 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     rpt->data[len++] = 0xF0;
     rpt->data[len++] = 0x17;
     rpt->data[len++] = 1;   //1 byte
-    rpt->data[len++] = ft_get_cartype();
+    rpt->data[len++] = 0x32; //ft_get_cartype();
 	data_len+=(3+1);
 
     rpt->data[param_cnt_offset] = param_count;  //renew

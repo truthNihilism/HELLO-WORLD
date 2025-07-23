@@ -31,7 +31,6 @@
 #include "gb32960_api.h"
 #include "bcd.h"
 #include "diag.h"
-#include "cfg_api.h"
 #include "gps_api.h"
 #include "foton_data.h"
 #include "foton_hf_data.h"
@@ -1861,9 +1860,7 @@ static int ft_pack_login(uint8_t *buf)
     buf[len++] = ft_regseq;
 
     /* iccid */
-    #ifdef FUNC_CAR_38_AT
     at_get_iccid(ft_iccid);
-    #endif
     memcpy(buf + len, ft_iccid, 20);
     len += 20;
     /* support only one battery  */
@@ -2043,7 +2040,7 @@ static int ft_handle_query(ft_stat_t *state, uint8_t *data, int len)
 					sdata[slen++] = 0;
                 case 0x0d:								
                 case 0x10:
-                    sdata[slen++] = 0;
+                    sdata[slen++] = 0xFF; //0;
                     break;
 
                 /* VIN */
@@ -2203,9 +2200,7 @@ static int ft_handle_query(ft_stat_t *state, uint8_t *data, int len)
 					{	
 						unsigned char bcd[10] = {0};
 						char       iccid[21] ={"0"};
-                        #ifdef FUNC_CAR_38_AT
 						at_get_iccid(iccid);
-                        #endif
 						str_to_bcd(bcd, iccid, 20);
 		          
 		                memcpy(sdata + slen, bcd, 10);
@@ -2656,7 +2651,13 @@ static int ft_check_setup(uint8_t *data, int len)
 
             /* normal report period */
             case 0x02:
-
+                tmpint = ((uint32_t)data[1] << 8) + data[2];
+                if (tmpint < 1 || tmpint > 30)
+                {
+                    return -1;
+                }
+                dlen = 3;
+                break;
             /* server timeout */
             case 0x0b:
                 tmpint = ((uint32_t)data[1] << 8) + data[2];
@@ -9304,7 +9305,10 @@ int ft_set_vin(const char *vin)
 extern char ap_vin[18];
 int ft_set_vin(const char *vin)
 {
-	char ftvin[18];
+    unsigned char ftvin[18],old_vin[18];
+    memset(old_vin, 0, sizeof(old_vin));
+    unsigned int vinlength = sizeof(old_vin);
+	cfg_get_eol_para(EOL_CFG_ITEM_FOTON_VIN, (unsigned char *)old_vin, &vinlength);
 	
 	if (strlen(vin) != 17)
     {
@@ -9334,6 +9338,7 @@ int ft_set_vin(const char *vin)
         log_e(LOG_FOTON, "save tspvin failed");
         return -1;
     }
+    ft_eol_vin_changed(EOL_CFG_ITEM_FOTON_VIN, old_vin, ftvin, sizeof(ftvin));
     //zuohao because of ap_vin undefined memcpy((char *)ap_vin, vin, 17);
 
     return 0;
