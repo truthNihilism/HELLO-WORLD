@@ -32,7 +32,7 @@ typedef struct {
 //foton:3.DID - Logistics
 #define PARA_DID_ECU_IDENTIFIER                 {"customer:L5/ecu_identifier="C_STRING,                 .val_s= {"00000000"}                    }   //0xF18C 8
 #define PARA_DID_ECU_CODE                       {"sys:dev/ecu_code="C_STRING,                           .val_s= {"00000000000000"}              }   //0xF1EE 14
-#define PARA_DID_ECU_NUMBER                     {"sys:dev/ecu_number="C_STRING,                         .val_s= "7F9T4G"                        }   //0xF1EF 10
+#define PARA_DID_ECU_NUMBER                     {"sys:dev/ecu_number="C_STRING,                         .val_s= "YLB04"                        }   //0xF1EF 10
 #define PARA_DID_SYSTEM_SUPPLIER_IDENTIFIER     {"sys:dev/system_supplier_identifier="C_STRING,         .val_s= "A6878"                         }   //0xF18A 5
 #define PARA_DID_REPAIR_SHOP_CODE               {"customer:dev/repair_shop_code="C_STRING,              .val_s= "0000000000"                    }   //0xF198 10
 #define PARA_PART_NUMBER                        {"sys:dev/vehicle_manufacturer="C_STRING,               .val_s= "L579400000001"                 }   //0xF187 13
