@@ -1716,7 +1716,7 @@ static void remoteDiag_uds_callback(UDS_T *uds, int msg_id, int can_id, uint8_t 
             }
             break;
         case MSG_ID_UDS_IND:            
-            sid = data[0] == SID_NegativeResponse ? data[1] : data[0] - POS_RESPOND_SID_MASK;
+            sid = data[0] == SID_NegativeResponse ? data[1] : data[0] - 0x40;//POS_RESPOND_SID_MASK;
             
             if (uds_state == UDS_STATE_WAIT_SERV && uds_srv_id == sid)
             {
@@ -3179,15 +3179,12 @@ int ft_remotediag_uds_hanle(void)
 				    {
                         if(5 == foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id)
                         {
-						#ifdef FUNC_CAR_38_POWERON
                             response_data_len = (int)Uds_Get_Dtc_data((unsigned char*)response_data);
                             log_o(LOG_FOTON,"read tbox dtc %d ",response_data_len);
                             //log_hex_dump(LOG_FOTON, response_data, response_data_len);
                             memcpy(foton_ecu_sev19h2_rsp[i].dtc_data,response_data+2,response_data_len-2);
                             foton_ecu_sev19h2_rsp[i].dtc_data_len = response_data_len-2;
 							foton_diag_rsp_data.diag_ecu_info[i].ok_or_not = SUCCESS;
-						#else //TODO
-						#endif
                             break;
                         }
                         

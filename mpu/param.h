@@ -74,6 +74,7 @@ typedef enum
     PARA_CFG_NET_APN4_IFACE,
     PARA_CFG_ID_EVENT_LOCKKEY,
     PARA_CFG_SYSTEM_NAME, 
+    PARA_CFG_TBOX_DTC,
     PARA_CFG_ID_FT_TYPE,        //------------------------------- C_LONGLONG_UINT
     PARA_CFG_ID_FT_PORT,
     PARA_CFG_ID_FOTON_REGSTAT,
