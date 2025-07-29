@@ -14,21 +14,45 @@
 #define    FOTA_ECU_VER_REPORT_MAX          (9216) //版本信息上报最大字节
 #define    FOTA_ECUINFO_LIST_SIZE           (3) //版本信息数据包缓存数量
 #define    SYNC_PROG_TIMES                    (2*1000) //2秒
+#define    START_SYNCPROG_TIMES               (3*1000) //3秒
 #define    OTA_UPG_TIME                     (30*60*1000)//30分钟 OTA预估时间
 
-typedef struct _upgradeState_t {
-    int status;
-    int progressBar;
-    int errCode;
-    char name[32];
-    char errInfo[64];
-} UPG_upgradeState_t;//获取升级进度使用
+// typedef struct _upgradeState_t {
+//     int status;
+//     int progressBar;
+//     int errCode;
+//     char name[32];
+//     char errInfo[64];
+// } UPG_upgradeState_t;//获取升级进度使用
+
+typedef unsigned int update_status;
+typedef unsigned int update_progress;
+typedef unsigned int update_errcode;
+typedef char update_name;
+typedef char update_errmesg;
+typedef struct {
+    update_status pre_state;
+    update_status cur_state;
+    update_progress progress;
+    update_errcode ecode;
+    update_name name[32];
+    update_errmesg mesg[128];
+} update_info;
+
+
+// typedef enum {
+//     UPG_SUCC,
+//     UPG_ING,
+//     UPG_ERR,
+// }UPG_ST;
 
 typedef enum {
-    UPG_SUCC,
-    UPG_ING,
-    UPG_ERR,
-}UPG_ST;
+    UPDATE_IDLE,
+    UPDATE_ING,
+    UPDATE_REBOOT,
+    UPDATE_FAIL,
+    UPDATE_SUCC,
+} update_status_e;
 
 typedef struct
 {
@@ -47,8 +71,9 @@ typedef struct
     int fota_allow_sleep;//是否允许休眠
     uint8_t wakecar_mode;//整车唤醒状态
     uint8_t otamode;//OTA模式
-    uint32_t  timeout;//OTA超时时间
-    uint64_t  ota_starttime;
+    uint32_t  timeout;//OTA超时时间(秒)
+    uint64_t  ota_starttime;//开始升级时间戳(ms)
+    uint16_t  reqfail_porg_num;//请求升级进度失败次数
 } fota_status_t;
 
 

@@ -2,13 +2,19 @@
 #include "task.h"
 #include "shell.h"
 #include "sock.h"
+#include "param.h"
+#include "stdio.h"
+EX_DECLARE_PARAMCB(FOTA_GETPARM);
+void paramcb_init(void)
+{
+    paramcb_resigster((paramcb_t*)PARAMCB_NODE(FOTA_GETPARM),1);
+}
 
 
-
-EX_DECLARE_SOCK(GL20MQTT);
+//EX_DECLARE_SOCK(GL20MQTT);
 static void sockcb_init(void)
 {
-    sockcb_resigster((inst_sock_t *)SOCK(GL20MQTT),1);
+    //sockcb_resigster((inst_sock_t *)SOCK(GL20MQTT),1);
 }
 
 EX_DECLARE_INIT(candbccb);
@@ -27,6 +33,7 @@ EX_DECLARE_INIT(ft_init);
 void sys_init(void)
 {
     //sockcb_init();
+    paramcb_init();
 
     printf(" [L5_STARTUP] sys_init in\n");
     initcb_resigster((init_t *)INIT_NODE(shcmd),1);

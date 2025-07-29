@@ -42,6 +42,7 @@ extern void protocol_dump(uint16_t logid, const char *title, const uint8_t *buf,
 void set_ftdbg_loglv(uint8_t loglv);
 uint8_t get_ftdbg_loglv(void);
 
+#if 1
 #define protocol_dump(logid, title, buf, len, dir) \
 do{\
     if (get_ftdbg_loglv() == LOGLV_DEBUG) { \
@@ -50,12 +51,28 @@ do{\
         else \
             DDUMP(title "\t  [c <- s] ", buf, len); \
     } else { \
-        if(dir == 1) \
-            IDUMP(title "\t  [c -> s] ", buf, len); \
-        else \
-            IDUMP(title "\t  [c <- s] ", buf, len); \
+        if(dir == 1){ \
+            IDUMP(title "\t  [c -> s] ", buf, len); /* GREEN COLORED TEXT */ \
+        }else{ \
+            EDUMP(title "\t  [c <- s] ", buf, len); /* RED COLORED TEXT */ \
+        } \
     } \
 }while(0);
+#else
+extern uint32_t g_resp_pending;
+#define protocol_dump(logid, title, buf, len, dir) \
+do{\
+    if ((strstr(title, "DRIVE_BEHAVIOR")) || (g_resp_pending && (dir != 1))) { \
+        if(dir == 1) {\
+            g_resp_pending = 1; \
+            IDUMP(title "\t  [c -> s] ", buf, len); \
+        }else{ \
+            g_resp_pending = 0; \
+            IDUMP(title "\t  [c <- s] ", buf, len); \
+        } \
+    } \
+}while(0);
+#endif
 
 #endif
 

@@ -27,6 +27,8 @@
 #include "dev.h"
 #include "ModuleUDSClientClientImpl.h"
 #include "diag_comm.h"
+#include "param.h"
+#include "cfg_api.h"
 
 #define MAX_SIZE 	3*1024
 enum
@@ -119,17 +121,51 @@ int Dtc_upload_do_send(unsigned char* data , unsigned int length)
     return 0;
 }
 
+unsigned int Uds_Get_Dtc_data(unsigned char* data)
+{
+    unsigned char buff[256];
+    unsigned int len = sizeof(buff);
+    unsigned int length = 0;
+    unsigned int j = 0;
+    unsigned char tmp = 0;
+    int ret = 0;
+    if(data == NULL)
+    {
+        log_e(LOG_UDS,"Input data NULL");
+        return 0;
+    }
+    memset(buff,0,sizeof(buff));
+    ret = cfg_get_para(PARA_CFG_TBOX_DTC, (void *)buff, &len);
+    log_o(LOG_POWERON_DIAG, "get tbox dtc ret=%d len=%d data=%X-%X-%X-%X",ret,len,buff[0],buff[1],buff[2],buff[3]);
+    data[length++] = 0x19 + 0x40;   //POS_RESPOND_SID_MASK
+    data[length++] = 0x02;
+    data[length++] =0x01 | 0x08;    //(statusOfDTC_testfail | statusOfDTC_ConfirmedDTC);
+
+    for (j = 0; j < 24; j++)
+    {
+        log_i(LOG_POWERON_DIAG, "get tbox dtc  data=%X-%X-%X-%X-%X-%X-%X-%X",buff[j*8],buff[j*8+1],buff[j*8]+2,buff[j*8+3],buff[j*8+4],buff[j*8+5],buff[j*8+6],buff[j*8+7]);
+        if(((j*8) < len) && (buff[j*8] == 0x39) && (buff[j*8+1] >= 0x30) && (buff[j*8+2] >= 0x30) && (buff[j*8+3] >= 0x30) && (buff[j*8+4] >= 0x30) && (buff[j*8+5] >= 0x30) && (buff[j*8+7] >= 0x30))
+        {
+            data[length++] = 0x9C;
+            tmp = ((buff[j*8+2]-0x30)<<4)|(buff[j*8+3]-0x30);
+            data[length++] = tmp;
+            tmp = ((buff[j*8+4]-0x30)<<4)|(buff[j*8+5]-0x30);
+            data[length++] = tmp;
+            data[length++] = buff[j*8+7] = 0x30;    //hex
+        }
+    }
+    log_o(LOG_POWERON_DIAG, "get tbox dtc length=%d",length);
+    return length;
+}
+
+
 void Dtc_upload_do_pkg()
 {
     unsigned char data[1024];
     unsigned char dtc[1000];
     unsigned int length = 0,dtc_len = 0;
     unsigned int can_id = TBOX_RX_CANID;
-#ifdef FUNC_CAR_38_POWERON
     dtc_len = Uds_Get_Dtc_data(dtc);
-#else
-    //TBOX_DTC TODO
-#endif
 
 	data[length++] = 0x01;      //开机上报
     data[length++] = 0x00;      //上报标志:诊断信息上报
@@ -231,10 +267,8 @@ void poweron_diag_check_ign(void)
         log_o(LOG_POWERON_DIAG, "The poweron diag start = %d",bt_stat_time);
         poweron_set_diag_state(POWERON_DIAG_NONE);
         memset(&poweron_diag_pack_iteam, 0, sizeof(POWERON_DIAG_PACK_INFO));
-    //#ifdef FUNC_CAR_38_POWERON
         tm_start(poweron_diag_timer, 500, TIMER_TIMEOUT_REL_PERIOD);
         Dtc_upload_do_pkg();    //DTC故障上报
-    //#endif
         bt_stat_time = tm_get_time();//start time record
     }
     else if( ign_stat && (!dev_get_KL15_signal()))      //KL15 ON  ---->  OFF

@@ -103,7 +103,7 @@ static int foton_ctrl_rpt_msg_get_report( ft_stat_t *state )
         {
             pthread_mutex_lock(&send_mutex);
 
-            res = sock_send(state->socket, rpt->data , rpt->data_length, NULL);
+            res = sock_send_ext(state->socket, rpt->data , rpt->data_length, NULL);
 
             protocol_dump(LOG_FOTON, "FOTON", rpt->data, rpt->data_length, 1);
 
@@ -599,7 +599,7 @@ int ft_lcctrl_do_send ( unsigned char type,unsigned char* data , int length , un
 #if 0
     pthread_mutex_lock(&send_mutex);
 
-    res = sock_send(state->socket, sdata, len, NULL);
+    res = sock_send_ext(state->socket, sdata, len, NULL);
 
     protocol_dump(LOG_FOTON, "FOTON", sdata, len, 1);
 
