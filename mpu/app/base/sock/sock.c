@@ -120,7 +120,7 @@ extern void nm_dial_add_pri_route(char *ip);
 
 extern int ft_pki_flag;
 
-int sock_status(int sid)
+int sock_status_ext(int sid)
 {
     sock_t *sock = sock_tbl + sid;
 
@@ -304,7 +304,7 @@ static int tls_send(SSL *ssl, uint8_t *buf, int len)
     return count;
 }
 
-int sock_send(int sid, uint8_t *buf, int len, void (*sync)(void))
+int sock_send_ext(int sid, uint8_t *buf, int len, void (*sync)(void))
 {
     int res, wrl = 0;
     sock_t *sock = sock_tbl + sid;
@@ -404,7 +404,7 @@ int tls_recv(SSL *ssl, uint8_t *buf, int len)
     return res;
 }
 
-int sock_recv(int sid, uint8_t *buf, int len)
+int sock_recv_ext(int sid, uint8_t *buf, int len)
 {
     int res = 0;
     sock_t *sock = sock_tbl + sid;
@@ -436,7 +436,7 @@ int sock_recv(int sid, uint8_t *buf, int len)
     return res;
 }
 
-int sock_recv_check(void)
+int sock_recv_check_ext(void)
 {
     int i, unread;
 
@@ -1613,7 +1613,7 @@ int sock_listen_port(int sid, uint16_t port)
     return 0;
 }
 
-int sock_open(int type, int sid, const char *url, uint16_t port)
+int sock_open_ext(int type, int sid, const char *url, uint16_t port)
 {
     sock_t *sock = sock_tbl + sid;
     int ret = -1;
@@ -1706,7 +1706,7 @@ exit_sock_open:
     return ret;
 }
 
-int sock_close(int sid)
+int sock_close_ext(int sid)
 {
     sock_t *sock = sock_tbl + sid;
 
@@ -1798,20 +1798,20 @@ static int sock_test(int argc, const char **argv)
     {
         shellprintf("  socket test <%d/%d>: %s %s %d\r\n", i + 1, cnt, type ? "TCP" : "UDP",
                     argv[0], port);
-        sock_open(NM_PUBLIC_NET, sock, argv[0], port);
+        sock_open_ext(NM_PUBLIC_NET, sock, argv[0], port);
 
-        while (sock_status(sock) == SOCK_STAT_INPROG)
+        while (sock_status_ext(sock) == SOCK_STAT_INPROG)
         {
             sleep(2);
         }
 
-        if (sock_status(sock) == SOCK_STAT_OPENED)
+        if (sock_status_ext(sock) == SOCK_STAT_OPENED)
         {
             shellprintf("  socket opened\r\n");
 
             while (1)
             {
-                res = sock_recv(sock, test_buf, 1024);
+                res = sock_recv_ext(sock, test_buf, 1024);
                 shellprintf("  >>>>>>recv l=%d, d=%.*s\n", res, res, test_buf);
 
                 if (res > 0 && test_buf[0] == '9')
@@ -1823,7 +1823,7 @@ static int sock_test(int argc, const char **argv)
                 sleep(3);
             }
 
-            sock_close(sock);
+            sock_close_ext(sock);
         }
     }
 
@@ -1855,22 +1855,22 @@ static int sock_testtls(int argc, const char **argv)
     {
         shellprintf("  socket test <%d/%d>: %s %s %d\r\n", i + 1, cnt, type ? "TCP" : "UDP",
                     argv[0], port);
-        sock_open(NM_PUBLIC_NET, sock, argv[0], port);
+        sock_open_ext(NM_PUBLIC_NET, sock, argv[0], port);
 
-        while (sock_status(sock) == SOCK_STAT_INPROG)
+        while (sock_status_ext(sock) == SOCK_STAT_INPROG)
         {
             sleep(2);
         }
 
-        if (sock_status(sock) == SOCK_STAT_OPENED)
+        if (sock_status_ext(sock) == SOCK_STAT_OPENED)
         {
             shellprintf("  socket opened\r\n");
             const char* send_buf = "hello world!!!"; 
-            res = sock_send(sock, (uint8_t*)send_buf, strlen(send_buf), NULL);
+            res = sock_send_ext(sock, (uint8_t*)send_buf, strlen(send_buf), NULL);
             shellprintf("  <<<>>>>>>>>>send l=%d, d=%.*s\n", res, res, send_buf);
             while (1)
             {
-                res = sock_recv(sock, test_buf, 1024);
+                res = sock_recv_ext(sock, test_buf, 1024);
                 shellprintf("  >>>>>>recv l=%d, d=%.*s\n", res, res, test_buf);
 
                 if (res > 0 && test_buf[0] == '9')
@@ -1882,7 +1882,7 @@ static int sock_testtls(int argc, const char **argv)
                 sleep(3);
             }
 
-            sock_close(sock);
+            sock_close_ext(sock);
         }
     }
 

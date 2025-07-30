@@ -74,7 +74,7 @@ void foton_dynainfo_reset(void)
     elasped = 0;
     switchON = 0;
     failed = 0;
-    log_o(LOG_FOTON, "switchON close by reset");
+    log_i(LOG_FOTON, "switchON close by reset");
 }
 
 int foton_dynainfo_determined(void)
@@ -113,8 +113,8 @@ unsigned int foton_dynainfo_getSwitch(void)
 
 void foton_dynainfo_chk(ft_info_t *ftinf)
 {
-    // if(switchON && !determined)
-    if(!determined)
+    if(switchON && !determined)
+    // if(!determined)
     {
         if(!lastUpTime || lastUpTime > tm_get_time())
         {

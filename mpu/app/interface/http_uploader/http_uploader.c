@@ -1057,7 +1057,7 @@ static void httpuploader_show_status(httpup_stat_t *state)
     #if 0
     shellprintf("  can         : %s\r\n", state->can ? "active" : "inactive");
     shellprintf("  network     : %s\r\n", state->network ? "on" : "off");
-    shellprintf("  socket      : %s\r\n", sock_strstat(sock_status(state->socket)));
+    shellprintf("  socket      : %s\r\n", sock_strstat(sock_status_ext(state->socket)));
     shellprintf("  server      : %s\r\n", state->online ? "connected" : "unconnected");
     shellprintf("  suspend     : %s\r\n", state->suspend ? "yes" : "no");
     shellprintf("  log out     : %s\r\n", state->login ? "no" : "yes");

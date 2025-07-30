@@ -24,6 +24,7 @@ int CipherFile(char *plainFile,unsigned char* key,char *cipherFile)
     }
     if((cipher = fopen(cipherFile,"wb")) == NULL)
     {
+        fclose(plain);
         return CIPHER_FILE_OPEN_ERROR;
     }
 	mbedtls_aes_init( &aes ); 
@@ -71,6 +72,7 @@ int InvCipherFile(char *cipherFile,unsigned char* key,char *plainFile)
     }
     if((cipher = fopen(cipherFile,"rb")) == NULL)
     {
+        fclose(plain);
         return CIPHER_FILE_OPEN_ERROR;
     }
     
@@ -78,6 +80,8 @@ int InvCipherFile(char *cipherFile,unsigned char* key,char *plainFile)
 	//mbedtls_aes_setkey_dec( &aes, key, 128 );
 	if(strlen((const char *)key) != 16)
 		{
+        fclose(plain);
+        fclose(cipher);
 		return -1;
 	}
 	KeyExpansion(key, w);

@@ -29,8 +29,8 @@
 #include "foton_spe_event.h"
 #ifdef FUNC_CAR_38
 #include "../fota/fota.h"
-#include "../fota/fota_prot.h"
 #endif
+#include "fota_prot.h"
 #include "dev.h"
 #include "bcd.h"
 #include "poweron_ecu_diag.h"
@@ -47,7 +47,6 @@ extern ft_info_t *ft_inf;
 #define FT_AEBS_DWARN_VERSION           CUSTOM_EXTENSION_MAJOR_VER     //Э�����汾��
 #define FT_AEBS_DWARN_MAJOR_REVERSION   CUSTOM_EXTENSION_MINOR_VER     //Э���޶��汾��
 
-#define XML_CFG_BUS_FILE                "/usrapp/current/data/image/cfg_bus_info.xml"
 #define FT_AEBS_DWARN_CACHE_PATH        COM_SDCARD_DIR"/foton/"
 #define FT_AEBS_DWARN_CACHE_SIZE        (1 << 16)
 #define FT_AEBS_DWARN_CACHE_MASK        (FT_AEBS_DWARN_CACHE_SIZE - 1)
@@ -4520,7 +4519,7 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     int w_pos = 0,data_len = 0;
     ft_aebs_dwarn_pack_t *rpt;
 
-    char tmpbuffer[128] = {0};
+    char tmpbuffer[256] = {0};
     unsigned int length = 0;
     unsigned int i,j,k,m;
     unsigned char i_bcd[FT_PTF_CONFIG_WORD_LENGTH] = {0};
@@ -4610,7 +4609,7 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     rpt->data[len++] = 1;
     rpt->data[len++] = ccs_switch & 0x01;
     data_len += 4;
-    log_o(LOG_FOTON," 8401 reporting ccs_switch %u", ccs_switch);
+    log_o(LOG_FOTON," 8401 reporting ccs_switch %u ,flowid %d", ccs_switch, flowid);
 	
     //0xF00B
     param_count++;
@@ -4650,7 +4649,11 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     rpt->data[len++] = 0xF0;
     rpt->data[len++] = 0x0C;  
     rpt->data[len++] = FT_PTF_CONFIG_WORD_LENGTH;     //platform length 80
-    cfg_get_eol_para ( EOL_CFG_ITEM_PLATFORM_CAHR , plat , &plat_len);
+    memset(tmpbuffer,0,sizeof(tmpbuffer));
+    plat_len = FT_PTF_CONFIG_WORD_LENGTH;
+    cfg_get_eol_para ( EOL_CFG_ITEM_PLATFORM_CAHR , tmpbuffer , &plat_len);
+    str2hex(tmpbuffer,plat_len*2,(unsigned char*)plat,FT_PTF_CONFIG_WORD_LENGTH);
+    log_o(LOG_FOTON, "L5_F003 [0]=%X [9]=%X [79]=%X",plat[0],plat[9],plat[79]);
     memcpy((rpt->data)+len , plat , FT_PTF_CONFIG_WORD_LENGTH );
     len+=FT_PTF_CONFIG_WORD_LENGTH; 
     data_len+=(3+FT_PTF_CONFIG_WORD_LENGTH);
@@ -4696,13 +4699,8 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     rpt->data[len++] = 0xF0;
     rpt->data[len++] = 0x10;  
     rpt->data[len++] = 1; 
-    if (ft_get_cartype() == FT_M4_EV_VEHICLE || ft_get_cartype() == FT_M4_FUEL_VEHICLE )
-    {
-        rpt->data[len++] = 0x04;
-    }
-    else{
-        rpt->data[len++] = 0x00;
-    }
+    rpt->data[len++] = 0x09;
+
     data_len+=(3+1);
 
     //0xF011
@@ -4743,7 +4741,7 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     rpt->data[len++] = 0xF0;
     rpt->data[len++] = 0x17;
     rpt->data[len++] = 1;   //1 byte
-    rpt->data[len++] = ft_get_cartype();
+    rpt->data[len++] = 0x32; //ft_get_cartype();
 	data_len+=(3+1);
 
     rpt->data[param_cnt_offset] = param_count;  //renew

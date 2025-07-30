@@ -133,6 +133,7 @@ void gl_data_update_gnss(GNSS_DATA *gnss_info_p)
 
     pthread_mutex_lock(&gps_info_mtx);
     memcpy((char *)&glDataPosition, (char *)gnss_info_p, sizeof(GNSS_DATA));
+    // INFOR("visnum:%d cn:%d slte:%d",glDataPosition.visisatellitenum,glDataPosition.slte_list[0].cn_val,glDataPosition.slte_list[0].slte_num);
     pthread_mutex_unlock(&gps_info_mtx);
     return;
 }
@@ -167,6 +168,8 @@ void gps_get_snap(GPS_DATA *gps_data)
         gps_data->altitude = 0;
         gps_data->knots = glDataPosition.knots;
         gps_data->direction = glDataPosition.direction;
+        gps_data->visisatellitenum = glDataPosition.visisatellitenum;
+        memcpy(gps_data->slte_list,glDataPosition.slte_list,sizeof(glDataPosition.slte_list));
     }
     pthread_mutex_unlock(&gps_info_mtx);
 }

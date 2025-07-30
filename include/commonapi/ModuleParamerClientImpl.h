@@ -32,7 +32,7 @@ typedef struct {
 //foton:3.DID - Logistics
 #define PARA_DID_ECU_IDENTIFIER                 {"customer:L5/ecu_identifier="C_STRING,                 .val_s= {"00000000"}                    }   //0xF18C 8
 #define PARA_DID_ECU_CODE                       {"sys:dev/ecu_code="C_STRING,                           .val_s= {"00000000000000"}              }   //0xF1EE 14
-#define PARA_DID_ECU_NUMBER                     {"sys:dev/ecu_number="C_STRING,                         .val_s= "7F9T4G"                        }   //0xF1EF 10
+#define PARA_DID_ECU_NUMBER                     {"sys:dev/ecu_number="C_STRING,                         .val_s= "YLB04"                        }   //0xF1EF 10
 #define PARA_DID_SYSTEM_SUPPLIER_IDENTIFIER     {"sys:dev/system_supplier_identifier="C_STRING,         .val_s= "A6878"                         }   //0xF18A 5
 #define PARA_DID_REPAIR_SHOP_CODE               {"customer:dev/repair_shop_code="C_STRING,              .val_s= "0000000000"                    }   //0xF198 10
 #define PARA_PART_NUMBER                        {"sys:dev/vehicle_manufacturer="C_STRING,               .val_s= "L579400000001"                 }   //0xF187 13
@@ -75,6 +75,7 @@ typedef struct {
 #define PARA_DID_PLATFORM_CFG_CHAR              {"customer:dev/platform_cfg_char="C_STRING,             .val_s= "0000000000"                    }   //0xF1A1 80(hex2str)
 #define PARA_DID_SUPPLY_VOLTAGE                 {"cycle:diag/supply_voltage="C_LONGLONG_UINT,           .val_u= 0                               }   //0XA002 1
 #define PARA_DID_ODOMETER_DISTANCE              {"cycle:diag/odometer_distance="C_LONGLONG_UINT,        .val_u= 0                               }   //0XA003 3
+#define PARA_TBOX_DTC                           {"cycle:diag/tbox_dtc="C_STRING,                        .val_s={"00000000"}}   
 
 //TBD:
 #define  PARA_EOL_CFG_ITEM_FT_TID               {"tmp:/eol/FOTON_TerminalID="C_STRING,.val_s={""}}  
@@ -442,9 +443,9 @@ typedef struct {
 #define PARA_TBOX_BLE_S1_RSSI   {"tmp:tbox/ble_s1_st="C_LONGLONG_UINT,                           .val_u=0             }
 #define PARA_TBOX_BLE_S2_RSSI   {"tmp:tbox/ble_s2_st="C_LONGLONG_UINT,                           .val_u=0             }
 #define PARA_POWER_MODE         {"tmp:tbox/power_mode="C_LONGLONG_UINT,                           .val_u=0 }
-#define PARA_OTA_MODE           {"tmp:tbox/ota_mode="C_LONGLONG_UINT,                             .val_u=0} //OTA模式 0:空闲 1:刷写 2:读版本 3:远控 4:远程诊断
-#define PARA_OTA_WAKE_TIMEOUT   {"tmp:tbox/ota_wake_timeout="C_LONGLONG_UINT,                             .val_u=0}
-#define PARA_OTA_START_TIME     {"tmp:tbox/ota_start_time="C_LONGLONG_UINT,                             .val_u=0}
+#define PARA_OTA_MODE           {"cycle:upg/ota_mode="C_LONGLONG_UINT,                             .val_u=0} //OTA模式 0:空闲 1:刷写 2:读版本 3:远控 4:远程诊断
+#define PARA_OTA_WAKE_TIMEOUT   {"cycle:upg/ota_wake_timeout="C_LONGLONG_UINT,                             .val_u=0}
+#define PARA_OTA_START_TIME     {"cycle:upg/ota_start_time="C_LONGLONG_UINT,                             .val_u=0}
 #define PARA_TBOX_THEFT_ST   {"tmp:tbox/theft_st="C_LONGLONG_UINT,                           .val_u=0             }
 
 #define PARA_TBOX_MCU_WAKESRC   {"tmp:tbox/mcu_wakesrc="C_LONGLONG_UINT,                           .val_u=0             }

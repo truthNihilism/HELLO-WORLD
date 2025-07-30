@@ -89,6 +89,9 @@ include_directories(
   mpu/app/interface/pki
   mpu/app/interface/g5
   mpu/app/interface/ftp
+  mpu/mid/aes_e
+  mpu/mid/aes
+  mpu/app/base/minizip
 )
 
 link_directories(
@@ -116,6 +119,9 @@ AUX_SOURCE_DIRECTORY(mpu/app/interface/pki            DIR_SRCS16)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/g5             DIR_SRCS17)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/ftp     	      DIR_SRCS18)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/drivebehavior  DIR_SRCS19)
+AUX_SOURCE_DIRECTORY(mpu/mid/aes_e          	        DIR_SRCS20)
+AUX_SOURCE_DIRECTORY(mpu/mid/aes            	        DIR_SRCS21)
+AUX_SOURCE_DIRECTORY(mpu/app/base/minizip            	DIR_SRCS22)
 
 SET(SRC
 ${DIR_SRCS0}
@@ -138,6 +144,12 @@ ${DIR_SRCS16}
 ${DIR_SRCS17}
 ${DIR_SRCS18}
 ${DIR_SRCS19}
+${DIR_SRCS20}
+${DIR_SRCS21}
+${DIR_SRCS22}
+${DIR_SRCS23}
+${DIR_SRCS24}
+${DIR_SRCS25}
 )
 
 ADD_EXECUTABLE(${PROJECT_NAME}  ${SRC})

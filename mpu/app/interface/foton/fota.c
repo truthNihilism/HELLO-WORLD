@@ -22,6 +22,7 @@
 #include "file.h"
 #include "pm_api.h"
 #include "internal_signals.h"
+#include "aes_e.h"
 
 
 fota_status_t  fota_st = {
@@ -29,7 +30,8 @@ fota_status_t  fota_st = {
     .wakecar_mode = WAKE_CAR_CMD_POST,
     .otamode = TBOX_MODE_IDLE,
     .timeout = 0,
-    .ota_starttime = 0
+    .ota_starttime = 0,
+    .reqfail_porg_num = 0,
 };
 
 fota_ecuinfo_rpt_t fota_ecuinfo_list[FOTA_ECUINFO_LIST_SIZE];//版本信息缓冲区
@@ -42,24 +44,9 @@ static uint8_t kl15_last_st = 0xff;//上一次获取kl15状态
 
 int fota_allow_sleep_st(PM_EVT_ID id)
 {
+    // INFOR("fota_allow_sleep:%d", fota_st.fota_allow_sleep);
     return fota_st.fota_allow_sleep;
 }
-
-
-// void check_tsp_allow_sleep(void)//判断TSP进程是否休眠
-// {
-//     if (PM_M_REQSLEEP == pm_pmst || pm_pmst == PM_M_REQPOWEROFF)//TSP
-//     {
-//         if(fota_allow_sleep_st() == 0)//判断FOTA
-//         {
-//             // INFOR("fota forbid sleep");
-//             PM_STRUCT info;
-//             strcpy((char *)info.pname,"FOTA");
-//             info.sleep_mode = PM_MS_WKUP;
-//             modulePM_set_pm_state_call((uint8_t *)&info,sizeof(PM_STRUCT));
-//         }
-//     }
-// }
 
 int fota_fms_upgst_ack(int ack)
 {
@@ -67,6 +54,284 @@ int fota_fms_upgst_ack(int ack)
     return 0;
 }
 
+// ==================== AES-128 核心实现 ====================
+
+// S盒（Substitution Box）
+static const uint8_t sbox[256] = {
+    0x63, 0x7C, 0x77, 0x7B, 0xF2, 0x6B, 0x6F, 0xC5, 0x30, 0x01, 0x67, 0x2B, 0xFE, 0xD7, 0xAB, 0x76,
+    0xCA, 0x82, 0xC9, 0x7D, 0xFA, 0x59, 0x47, 0xF0, 0xAD, 0xD4, 0xA2, 0xAF, 0x9C, 0xA4, 0x72, 0xC0,
+    0xB7, 0xFD, 0x93, 0x26, 0x36, 0x3F, 0xF7, 0xCC, 0x34, 0xA5, 0xE5, 0xF1, 0x71, 0xD8, 0x31, 0x15,
+    0x04, 0xC7, 0x23, 0xC3, 0x18, 0x96, 0x05, 0x9A, 0x07, 0x12, 0x80, 0xE2, 0xEB, 0x27, 0xB2, 0x75,
+    0x09, 0x83, 0x2C, 0x1A, 0x1B, 0x6E, 0x5A, 0xA0, 0x52, 0x3B, 0xD6, 0xB3, 0x29, 0xE3, 0x2F, 0x84,
+    0x53, 0xD1, 0x00, 0xED, 0x20, 0xFC, 0xB1, 0x5B, 0x6A, 0xCB, 0xBE, 0x39, 0x4A, 0x4C, 0x58, 0xCF,
+    0xD0, 0xEF, 0xAA, 0xFB, 0x43, 0x4D, 0x33, 0x85, 0x45, 0xF9, 0x02, 0x7F, 0x50, 0x3C, 0x9F, 0xA8,
+    0x51, 0xA3, 0x40, 0x8F, 0x92, 0x9D, 0x38, 0xF5, 0xBC, 0xB6, 0xDA, 0x21, 0x10, 0xFF, 0xF3, 0xD2,
+    0xCD, 0x0C, 0x13, 0xEC, 0x5F, 0x97, 0x44, 0x17, 0xC4, 0xA7, 0x7E, 0x3D, 0x64, 0x5D, 0x19, 0x73,
+    0x60, 0x81, 0x4F, 0xDC, 0x22, 0x2A, 0x90, 0x88, 0x46, 0xEE, 0xB8, 0x14, 0xDE, 0x5E, 0x0B, 0xDB,
+    0xE0, 0x32, 0x3A, 0x0A, 0x49, 0x06, 0x24, 0x5C, 0xC2, 0xD3, 0xAC, 0x62, 0x91, 0x95, 0xE4, 0x79,
+    0xE7, 0xC8, 0x37, 0x6D, 0x8D, 0xD5, 0x4E, 0xA9, 0x6C, 0x56, 0xF4, 0xEA, 0x65, 0x7A, 0xAE, 0x08,
+    0xBA, 0x78, 0x25, 0x2E, 0x1C, 0xA6, 0xB4, 0xC6, 0xE8, 0xDD, 0x74, 0x1F, 0x4B, 0xBD, 0x8B, 0x8A,
+    0x70, 0x3E, 0xB5, 0x66, 0x48, 0x03, 0xF6, 0x0E, 0x61, 0x35, 0x57, 0xB9, 0x86, 0xC1, 0x1D, 0x9E,
+    0xE1, 0xF8, 0x98, 0x11, 0x69, 0xD9, 0x8E, 0x94, 0x9B, 0x1E, 0x87, 0xE9, 0xCE, 0x55, 0x28, 0xDF,
+    0x8C, 0xA1, 0x89, 0x0D, 0xBF, 0xE6, 0x42, 0x68, 0x41, 0x99, 0x2D, 0x0F, 0xB0, 0x54, 0xBB, 0x16
+};
+
+// 轮常数（Rcon）
+static const uint8_t Rcon[11] = {
+    0x00, 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1b, 0x36
+};
+
+// 字节替换（SubBytes）
+static void SubBytes(uint8_t state[4][4]) {
+	int i = 0;
+	int j = 0;
+    for (i = 0; i < 4; i++) {
+        for (j = 0; j < 4; j++) {
+            state[i][j] = sbox[state[i][j]];
+        }
+    }
+}
+
+// 行移位（ShiftRows）
+static void ShiftRows(uint8_t state[4][4]) {
+    uint8_t temp;
+    
+    // 第1行左移1字节
+    temp = state[1][0];
+    state[1][0] = state[1][1];
+    state[1][1] = state[1][2];
+    state[1][2] = state[1][3];
+    state[1][3] = temp;
+    
+    // 第2行左移2字节
+    temp = state[2][0];
+    state[2][0] = state[2][2];
+    state[2][2] = temp;
+    temp = state[2][1];
+    state[2][1] = state[2][3];
+    state[2][3] = temp;
+    
+    // 第3行左移3字节（相当于右移1字节）
+    temp = state[3][3];
+    state[3][3] = state[3][2];
+    state[3][2] = state[3][1];
+    state[3][1] = state[3][0];
+    state[3][0] = temp;
+}
+
+// 伽罗瓦域乘法（GF(2^8)）
+static uint8_t gf_mul(uint8_t a, uint8_t b) {
+    uint8_t res = 0;
+	int i = 0;
+	uint8_t carry = 0;
+    for (i = 0; i < 8; i++) {
+        if (b & 1) res ^= a;
+        carry = a & 0x80;
+        a <<= 1;
+        if (carry) a ^= 0x1b; // x^8 + x^4 + x^3 + x + 1
+        b >>= 1;
+    }
+    return res;
+}
+
+// 列混合（MixColumns）
+static void MixColumns(uint8_t state[4][4]) {
+    uint8_t tmp[4];
+	int col = 0;
+	int i = 0;
+    for (col = 0; col < 4; col++) {
+        tmp[0] = gf_mul(0x02, state[0][col]) ^ gf_mul(0x03, state[1][col]) ^ state[2][col] ^ state[3][col];
+        tmp[1] = state[0][col] ^ gf_mul(0x02, state[1][col]) ^ gf_mul(0x03, state[2][col]) ^ state[3][col];
+        tmp[2] = state[0][col] ^ state[1][col] ^ gf_mul(0x02, state[2][col]) ^ gf_mul(0x03, state[3][col]);
+        tmp[3] = gf_mul(0x03, state[0][col]) ^ state[1][col] ^ state[2][col] ^ gf_mul(0x02, state[3][col]);
+        
+        for (i = 0; i < 4; i++) {
+            state[i][col] = tmp[i];
+        }
+    }
+}
+
+// 轮密钥加（AddRoundKey）
+static void AddRoundKey(uint8_t state[4][4], const uint8_t roundKey[4][4]) {
+	int i = 0;
+	int j = 0;
+    for (i = 0; i < 4; i++) {
+        for (j = 0; j < 4; j++) {
+            state[i][j] ^= roundKey[i][j];
+        }
+    }
+}
+
+// 密钥扩展（Key Expansion）
+static void KeyExpansion(const uint8_t *key, uint8_t roundKeys[11][4][4]) {
+    uint8_t temp[4];
+	int i = 0;
+	int j = 0;
+	int round = 1;
+	int col = 1;
+    // 初始轮密钥直接复制输入密钥
+    for (i = 0; i < 4; i++) {
+        for (j = 0; j < 4; j++) {
+            roundKeys[0][i][j] = key[i + j * 4];
+        }
+    }
+    
+    // 生成后续轮密钥
+    for (round = 1; round <= 10; round++) {
+        // 处理第一列（特殊处理）
+        for (i = 0; i < 4; i++) {
+            temp[i] = roundKeys[round-1][(i + 1) % 4][3];
+            temp[i] = sbox[temp[i]];
+        }
+        temp[0] ^= Rcon[round];
+        
+        for (i = 0; i < 4; i++) {
+            roundKeys[round][i][0] = roundKeys[round-1][i][0] ^ temp[i];
+        }
+        
+        // 处理剩余三列
+        for (col = 1; col < 4; col++) {
+            for (i = 0; i < 4; i++) {
+                roundKeys[round][i][col] = roundKeys[round][i][col-1] ^ roundKeys[round-1][i][col];
+            }
+        }
+    }
+}
+
+// AES-128 加密单块（16字节）
+static void AES128_Encrypt(const uint8_t *key, const uint8_t *input, uint8_t *output) {
+    uint8_t state[4][4];
+    uint8_t roundKeys[11][4][4];
+	int i = 0;
+	int j = 0;
+	int round = 1;
+    // 1. 密钥扩展
+    KeyExpansion(key, roundKeys);
+    
+    // 2. 初始化状态矩阵（按列填充）
+    for (i = 0; i < 4; i++) {
+        for (j = 0; j < 4; j++) {
+            state[j][i] = input[i * 4 + j];
+        }
+    }
+    
+    // 3. 初始轮密钥加
+    AddRoundKey(state, (const uint8_t (*)[4])roundKeys[0]);
+    
+    // 4. 主轮循环（10轮）
+    for (round = 1; round <= 10; round++) {
+        SubBytes(state);
+        ShiftRows(state);
+        if (round < 10) {
+            MixColumns(state);
+        }
+        AddRoundKey(state, (const uint8_t (*)[4])roundKeys[round]);
+    }
+    
+    // 5. 输出密文（按列提取）
+    for (i = 0; i < 4; i++) {
+        for (j = 0; j < 4; j++) {
+            output[i * 4 + j] = state[j][i];
+        }
+    }
+}
+
+// ==================== CMAC 实现 start====================
+
+// 左移1位并处理进位
+static void leftShiftOneBit(const uint8_t *input, uint8_t *output) {
+    uint8_t overflow = 0;
+	int i = 0;
+    for (i = 15; i >= 0; i--) {
+        output[i] = (input[i] << 1) | overflow;
+        overflow = (input[i] & 0x80) ? 1 : 0;
+    }
+}
+
+// 字节异或
+static void xorBytes(const uint8_t *a, const uint8_t *b, uint8_t *out, size_t len) {
+	size_t i = 0;
+    for (i = 0; i < len; i++) {
+        out[i] = a[i] ^ b[i];
+    }
+}
+
+// 计算 AES-128 CMAC
+void AES128_CMAC(
+    const uint8_t *key,       // 16字节密钥
+    const uint8_t *message,   // 输入消息
+    size_t msg_len,           // 消息长度（字节）
+    uint8_t *mac              // 输出16字节MAC
+) {
+    uint8_t K1[16], K2[16];
+    uint8_t X[16] = {0};      // 初始向量（全0）
+    uint8_t Y[16];
+    uint8_t M_last[16];
+    uint8_t L[16];
+    uint8_t zero[16] = {0};
+    const uint8_t Rb[16] = {0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
+                            0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x87};
+    int n = 0;
+    int flag = 0;
+	int i = 0;
+	
+    // 1. 生成子密钥 K1 和 K2
+    AES128_Encrypt(key, zero, L);  // L = AES128(key, 0)
+    
+    // 计算 K1
+    if ((L[0] & 0x80) == 0) {
+        leftShiftOneBit(L, K1);
+    } else {
+        leftShiftOneBit(L, K1);
+        xorBytes(K1, Rb, K1, 16);
+    }
+    
+    // 计算 K2
+    if ((K1[0] & 0x80) == 0) {
+        leftShiftOneBit(K1, K2);
+    } else {
+        leftShiftOneBit(K1, K2);
+        xorBytes(K2, Rb, K2, 16);
+    }
+    
+    // 2. 处理消息分组
+    n = (msg_len + 15) / 16;  // 计算分组数
+    flag = (msg_len == 0) ? 0 : ((msg_len % 16 == 0) ? 1 : 0);
+    
+    if (n == 0) {
+        n = 1;
+        flag = 0;
+    }
+    
+    // 处理最后一个分组
+    if (flag) {
+        // 完整分组: M_last = last_block ^ K1
+        xorBytes(&message[16*(n-1)], K1, M_last, 16);
+    } else {
+        if (msg_len == 0) {
+            // 空消息: M_last = K2 ^ (0x80...0)
+            memset(M_last, 0, 16);
+            M_last[0] = 0x80;
+            xorBytes(M_last, K2, M_last, 16);
+        } else {
+            // 不完整分组: 填充 100...0 后 ^ K2
+            size_t rem = msg_len % 16;
+            memcpy(M_last, &message[16*(n-1)], rem);
+            M_last[rem] = 0x80;
+            memset(M_last + rem + 1, 0, 16 - rem - 1);
+            xorBytes(M_last, K2, M_last, 16);
+        }
+    }
+    
+    // 3. CBC-MAC 计算
+    for (i = 0; i < n-1; i++) {
+        xorBytes(X, &message[16*i], Y, 16);
+        AES128_Encrypt(key, Y, X);
+    }
+    xorBytes(X, M_last, Y, 16);
+    AES128_Encrypt(key, Y, mac);
+}
+// ==================== CMAC 实现 End ====================
 
 FOTA_ECODE_E fota_tbox_get_car_vin(FOTA_CAR_VIN_T *vin_info)
 {
@@ -157,8 +422,8 @@ FOTA_ECODE_E fota_tbox_get_tbox_info(FOTA_TBOX_INFO_T *tbox_info) //获取 TBOX 
         ERROR("Fail to get PARA_CFG_DID_ECU_SW_VER from configfile");
         return FOTA_ECODE_FAILED;
     }
-    memset(tbox_info->oem_hwver,0,sizeof(tbox_info->oem_hwver));//暂无主机厂版本
-    memset(tbox_info->oem_swver,0,sizeof(tbox_info->oem_swver));//暂无主机厂版本
+    memset(tbox_info->system_hwver,0,sizeof(tbox_info->system_hwver));//暂无主机厂版本
+    memset(tbox_info->system_swver,0,sizeof(tbox_info->system_swver));//暂无主机厂版本
 
     INFOR("call fota_tbox_get_tbox_info(), name:%s, partno:%s, supplier:%s, hwver:%s, swver:%s\n", tbox_info->name, tbox_info->partno, 
         tbox_info->supplier, tbox_info->vendor_hwver, tbox_info->vendor_swver);
@@ -228,7 +493,7 @@ FOTA_ECODE_E fota_tbox_post_ota_state(FOTA_OTA_STATE_T *ota_state) // 向 TSP �
                 ERROR("otast len error");
                 return FOTA_ECODE_PARAERROR;
             }
-            protocol_dump(LOG_FOTA, "fota upgst data recv", ota_state->data, ota_state->data_len, 1);
+            IDUMP("fota 0x8788 data recv", ota_state->data, ota_state->data_len);
             fota_upgst_data_put((fota_upgst_t *)ota_state->data, fota_fms_upgst_ack, ota_state->data_len);
         }
         break;
@@ -244,7 +509,7 @@ FOTA_ECODE_E fota_tbox_post_ota_state(FOTA_OTA_STATE_T *ota_state) // 向 TSP �
             {
                 fota_ecuinfo_num = 0;
             }
-            protocol_dump(LOG_FOTA, "fota ecuver data recv", ota_state->data, ota_state->data_len, 1);
+            IDUMP("fota 0x879f data recv", ota_state->data, ota_state->data_len);
             memcpy(fota_ecuinfo_list[fota_ecuinfo_num].data,ota_state->data,ota_state->data_len);
             fota_ecuinfo_list[fota_ecuinfo_num].len = ota_state->data_len;
             fota_ecuinfo_list[fota_ecuinfo_num].used = 1;
@@ -275,12 +540,18 @@ FOTA_ECODE_E fota_tbox_self_upg(FOTA_TBOX_PKG_PATH_T *file_path) // TBOX 自升�
         return FOTA_ECODE_PARAERROR;
     }
 
-    int ret1;
-    if ((ret1 = file_copy(file_path->path,UPDATE_FILE_PATH))){
-        ERROR("copy update file not exist!!!: %s(%d)",UPDATE_FILE_PATH,ret1);
-        return	FOTA_ECODE_FAILED;
+    int ret1 = 0;
+    if (strcmp(file_path->path,UPDATE_FILE_PATH)){
+        ret1 = file_copy(file_path->path,UPDATE_FILE_PATH);
+        if (ret1)
+        {
+            ERROR("copy update file not exist!!!: %s(0x%x)",UPDATE_FILE_PATH,ret1);
+            return	FOTA_ECODE_FAILED;
+        }
+        sync();
+        ERROR("copy update file ok: %s",file_path->path);
     }
-    sync();
+
     
     Upgrade_struct req, rsp;
     memset(&req, 0, sizeof(req));
@@ -291,11 +562,12 @@ FOTA_ECODE_E fota_tbox_self_upg(FOTA_TBOX_PKG_PATH_T *file_path) // TBOX 自升�
     INFOR("Send upg msg to tb_upg: %s",req.m_msgBody);
     int ret = moduleUpgrade_UpgradeGet_call((uint8_t *)&req, sizeof(req), (uint8_t *)&rsp);
     INFOR("moduleUpgrade_UpgradeGet_call ret :%d, rsp.m_msgBody[0] = %d",ret,rsp.m_msgBody[0]);
-    if (rsp.m_msgBody[0] != 3) { /* 1 -- upgrading, 2 -- syncing, 3 -- succ */
+    if (rsp.m_msgBody[0] != 1) { /*0 -- fail  1 -- succ */
         WARNN("Trigger failed, reply %d", rsp.m_msgBody[0]);
         return FOTA_ECODE_FAILED;
     }
     fota_update_flag = 1;
+    fota_st.reqfail_porg_num = 0;
     fota_st.ota_starttime = tm_get_time();
     INFOR("fota start upgrade, time:%u\n", fota_st.ota_starttime);
     param_set_by_id_u64(PARA_CFG_OTA_START_TIME,fota_st.ota_starttime,1);
@@ -509,6 +781,7 @@ FOTA_ECODE_E fota_tbox_set_wake_car(FOTA_WAKE_CAR_CMD_E mode) // 唤醒整车
             ERROR("xpc_call ota_wake = %d : error :%d,retv = %d\n",code, errno, retv);
             return FOTA_ECODE_FAILED;
         }
+        fota_st.timeout = 0;
     }
 
     fota_st.wakecar_mode = mode;
@@ -532,6 +805,7 @@ FOTA_ECODE_E fota_tbox_set_sleep(FOTA_SLEEP_CMD_E cmd) // 设置 TBOX 休眠状�
     else if (SLEEP_CMD_ALLOW == cmd)
     {
         fota_st.fota_allow_sleep = SLEEP_CMD_ALLOW;//允许休眠
+        fota_st.timeout = 0;
     }
     
     INFOR("set sleep cmd: %d", cmd);
@@ -546,9 +820,9 @@ FOTA_ECODE_E fota_tbox_set_tbox_mode(FOTA_TBOX_MODE_E mode) // 设置 TBOX OTA �
         return FOTA_ECODE_PARAERROR;
     }
 
-    unsigned ota_mode = 0;
+    uint8_t ota_mode = 0;
     
-    if(param_get_by_id_u32(PARAM_OTA_MODE,&ota_mode))
+    if(param_get_by_id_u8(PARAM_OTA_MODE,&ota_mode))
     {
         ERROR("Fail to get PARAM_OTA_MODE from configfile");
         return FOTA_ECODE_FAILED;
@@ -572,17 +846,18 @@ FOTA_ECODE_E fota_tbox_set_tbox_mode(FOTA_TBOX_MODE_E mode) // 设置 TBOX OTA �
         }
     }
 
-    if(param_set_by_id_u64(PARAM_OTA_MODE,(uint32_t)mode,1))
+    fota_st.otamode = mode;
+    if(param_set_by_id_u64(PARAM_OTA_MODE,(uint8_t)fota_st.otamode,1))
     {
         ERROR("Fail to set PARAM_OTA_MODE from configfile");
+        fota_st.otamode = 0;
         return FOTA_ECODE_FAILED;
     }
-    if (mode == TBOX_MODE_OTA_BRUSH || mode == TBOX_MODE_OTA_ECU_VER)
+    if (mode == TBOX_MODE_OTA_BRUSH || mode == TBOX_MODE_OTA_ECU_VER)//非0值
     {
         fota_st.timeout = SET_TIMEOUT_TIMES;
     }
 
-    fota_st.otamode = mode;
     INFOR("set tbox ota mode: %d", mode);
     return FOTA_ECODE_OK;
 }
@@ -595,8 +870,8 @@ FOTA_ECODE_E fota_tbox_get_tbox_mode(FOTA_TBOX_MODE_E *mode) // 获取 TBOX 当�
         return FOTA_ECODE_PARAERROR;
     }
 
-    unsigned ota_mode = 0;
-    if(param_get_by_id_u32(PARAM_OTA_MODE,&ota_mode))
+    uint8_t ota_mode = 0;
+    if(param_get_by_id_u8(PARAM_OTA_MODE,&ota_mode))
     {
         ERROR("Fail to get PARAM_OTA_MODE from configfile");
         return FOTA_ECODE_FAILED;
@@ -609,7 +884,7 @@ FOTA_ECODE_E fota_tbox_get_tbox_mode(FOTA_TBOX_MODE_E *mode) // 获取 TBOX 当�
 
 FOTA_ECODE_E fota_tbox_set_ota_tmout(uint32_t tmout) // 更新 TBOX 端 OTA 状态维持时间
 {
-    if (tmout == 0 || tmout > 65000)
+    if (tmout > 65000)
     {
         ERROR("Invalid para: %d", tmout);
         return FOTA_ECODE_PARAERROR;
@@ -678,59 +953,152 @@ FOTA_ECODE_E fota_tbox_get_net_intf_name(FOTA_TBOX_NET_INTF_T *net_intf)        
     return FOTA_ECODE_OK;
 }
 
+FOTA_ECODE_E fota_tbox_inv_cipher_file(FOTA_INV_CIPHER_FILE_T *inv_cipher)                 // 升级包解密
+{
+    if(inv_cipher == NULL)
+    {
+        ERROR("Invalid inv cipher pointer");
+        return FOTA_ECODE_PARAERROR;
+    }
+    INFOR("file decrypt:\r\ncipher_flie:%s\r\nplain_flie:%s\r\nkey:%s",inv_cipher->cipher_flie,inv_cipher->plain_flie,inv_cipher->key);
+
+    if(1 != InvCipherFile(inv_cipher->cipher_flie, inv_cipher->key, inv_cipher->plain_flie))//解密接口
+    {
+        ERROR("file decrypt fail");
+        return FOTA_ECODE_FAILED;
+    }
+    else
+    {
+        ERROR("file decrypt succeed");
+        return FOTA_ECODE_OK;
+    }
+    
+}
+
+FOTA_ECODE_E fota_tbox_pkg_pki_verify(FOTA_PKG_PKI_VERIFY_T *pki_verify)                   // 升级包验签
+{
+    if(pki_verify == NULL)
+    {
+        ERROR("Invalid pki verify pointer");
+        return FOTA_ECODE_PARAERROR;
+    }
+    INFOR("fota pkg pki verify info,path:%s,fpkg:%s",pki_verify->path,pki_verify->fpkg);
+
+    char fpkg[256] = {0};
+    if (!fota_pkg_pki_verify(pki_verify->path, fpkg))//验签接口
+    {
+        strcpy(pki_verify->fpkg,fpkg);
+        ERROR("fota pkg pki verify succeed,fpkg:%s",fpkg);
+        return FOTA_ECODE_OK;
+    }
+    else
+    {
+        ERROR("fota pkg pki verify failed");
+        return FOTA_ECODE_FAILED;
+    }
+}
+
+FOTA_ECODE_E fota_tbox_aes_128_cmac(FOTA_AES_128_CMAC_T *cmac) // AES128算法
+{
+    if(cmac == NULL)
+    {
+        ERROR("Invalid cmac pointer");
+        return FOTA_ECODE_PARAERROR;
+    }
+    uint8_t par[16] = {0},seed[64] = {0},key[16] = {0};
+    memcpy(par,cmac->key_par,sizeof(cmac->key_par));
+    memcpy(seed,cmac->seed,cmac->seed_size);
+
+    AES128_CMAC(par, seed, cmac->seed_size, key);
+    // INFOR("par  :%02X, %02X, %02X, %02X, %02X, %02X, %02X, %02X, %02X, %02X, %02X, %02X, %02X, %02X, %02X, %02X", par[0], par[1], par[2], par[3], par[4], par[5], par[6], par[7], par[8], par[9], par[10], par[11], par[12], par[13], par[14], par[15]);
+    IDUMP("fota cmac key_par",par,sizeof(par));
+    IDUMP("fota cmac seed",seed,cmac->seed_size);
+    memcpy(cmac->key,key,sizeof(cmac->key));
+    IDUMP("fota cmac key",cmac->key,sizeof(cmac->key));
+    // INFOR("key  :%02X, %02X, %02X, %02X, %02X, %02X, %02X, %02X, %02X, %02X, %02X, %02X, %02X, %02X, %02X, %02X", key[0], key[1], key[2], key[3], key[4], key[5], key[6], key[7], key[8], key[9], key[10], key[11], key[12], key[13], key[14], key[15]);
+    return FOTA_ECODE_OK;
+}
+
 int tbox_sync_upg_progress(void) //TBOX 升级进度推送
 {
-    UPG_upgradeState_t state;
+    update_info state;
     int ret = 0;
     Upgrade_struct upg_req={0},upg_rsp={0};
     memset((uint8_t *)&upg_req,0,sizeof(upg_req));
     memset((uint8_t *)&upg_rsp,0,sizeof(upg_rsp));
     upg_req.m_header.m_type = UPG_REQ_MSG_TYPE_GET_PROC;
-
+    
     int retry_num = 0;
-    while ((ret = moduleUpgrade_UpgradeGet_call((uint8_t *)&upg_req,sizeof(upg_req),(uint8_t *)&upg_rsp)) && (retry_num++ < 3))
-    {
+    do {
+        ret = moduleUpgrade_UpgradeGet_call((uint8_t *)&upg_req,sizeof(upg_req),(uint8_t *)&upg_rsp);
+        if (ret == 0) {//success
+            break; 
+        }
         ERROR("moduleUpgrade_UpgradeGet_call fail,ret:%d,retry:%d",ret,retry_num);
-        if (retry_num > 3)
+        retry_num++;
+        usleep(100*1000);//100ms
+        if (retry_num == 3)
         {
-            ERROR("retry count exceed max");
             return -1;
         }
-    }
+    } while (retry_num < 3);
 
-    memcpy(&state,&upg_rsp.m_msgBody,sizeof(UPG_upgradeState_t));
-    switch (state.status)
-    {
-        case UPG_ING: {
+    memcpy(&state,&upg_rsp.m_msgBody,sizeof(update_info));
+    switch (state.cur_state)
+    {   
+        case UPDATE_REBOOT:
+        case UPDATE_ING: {
             fota_prog_info.type = 1;
             // fota_prog_info.progress = ((tm_get_time() - fota_st.ota_starttime)/OTA_UPG_TIME);
-            fota_prog_info.progress = state.progressBar;
-            INFOR("upgrade ing");
+            fota_prog_info.progress = state.progress;
+            INFOR("upgrade ing(%d)",state.cur_state);
         }break;
-        case UPG_ERR: {
-            INFOR("upgrade faild,reason:%s",state.errInfo);
+        case UPDATE_FAIL: {
+            INFOR("upgrade faild,reason:%s",state.mesg);
             fota_prog_info.type = 2;
-            fota_prog_info.result = state.errCode;
+            fota_prog_info.result = state.ecode;
             fota_update_flag = 0;
+            fota_st.ota_starttime = 0;
+            param_set_by_id_u64(PARA_CFG_OTA_START_TIME,fota_st.ota_starttime,1);
 
         }break;
-        case UPG_SUCC: {
+        case UPDATE_SUCC: {
             INFOR("upgrade success");
             fota_prog_info.type = 2;
             fota_prog_info.result = 0;
             fota_prog_info.progress = 100;
             fota_update_flag = 0;
+            fota_st.ota_starttime = 0;
+            param_set_by_id_u64(PARA_CFG_OTA_START_TIME,fota_st.ota_starttime,1);
         }break;
         default:
-            ERROR("upgrade unknown st");
+            ERROR("upgrade unknown st(%d)",state.cur_state);
+            if (++fota_st.reqfail_porg_num > 10)
+            {
+                fota_update_flag = 0;
+                fota_prog_info.type = 2;
+                fota_prog_info.result = 0xff;
+                fota_st.ota_starttime = 0;
+                param_set_by_id_u64(PARA_CFG_OTA_START_TIME,fota_st.ota_starttime,1);
+            }
+            else
+            {
+                return -1;//跳过本次同步升级进度
+            }
         break;
     }
 
     retry_num = 0;
-    while ((FOTA_ECODE_OK != (ret = fota_tbox_post_upg_progress(&fota_prog_info))) && (retry_num++ < 3))
-    {
+    do {
+        ret = fota_tbox_post_upg_progress(&fota_prog_info);
+        if (ret == FOTA_ECODE_OK) {
+            break; 
+        }
         ERROR("fota_tbox_post_upg_progress fail,ret:%d,retry:%d",ret,retry_num);
-    }
+        retry_num++;
+        usleep(100*1000);//100ms
+    } while (retry_num < 3);
+
     INFOR("upg progress sync, type:%d, progress:%d, result:%d\n", fota_prog_info.type, fota_prog_info.progress, fota_prog_info.result);
     return 0;
 }
@@ -766,20 +1134,27 @@ static int fota_set_wake(uint8_t wake_mode,uint32_t timeout) //FOTA 通过MCU唤
 static void fota_check_istimeout(void) //OTA 超时处理
 {
     static uint64_t ringout_waketime = 0;
+    static uint32_t last_timeout = 0;
+    int retry_num = 0, ret = 0;
 
     // if(fota_allow_sleep == SLEEP_CMD_FORBID){
     if(fota_st.timeout){
-        if(ringout_waketime == 0){
-            int retry_num = 0;
-            ringout_waketime = tm_get_time()+ fota_st.timeout;//计时TMOUT 时间到达时间戳
-            while (fota_set_wake(1,fota_st.timeout) && (retry_num++ < 3))//若重启 此处可重新维持唤醒
-            {
-                ERROR("xpc wake mcu fail,retry = %d\n",retry_num);
-            }
+        if(ringout_waketime == 0 || fota_st.timeout != last_timeout){//首次设置或时间更新
+            last_timeout = fota_st.timeout;
+            ringout_waketime = tm_get_time()+ (fota_st.timeout * 1000);//计时TMOUT 时间到达时间戳
+            do {
+                ret = fota_set_wake(1,fota_st.timeout);
+                if (ret == 0) {//success
+                    break; 
+                }
+                ERROR("fota_set_wake fail,ret:%d,retry:%d",ret,retry_num);
+                retry_num++;
+                usleep(100*1000);//100ms
+            } while (retry_num < 3);
             param_set_by_id_u64(PARA_CFG_OTA_WAKE_TIMEOUT,(uint32_t)fota_st.timeout,1);
             INFOR("fota set timeout cfg:%d",fota_st.timeout);
         }
-        if(tm_get_time() >= ringout_waketime)
+        if(tm_get_time() >= (ringout_waketime + 1000))
         {
             /*
             1、将车辆设置接口 FOTA_CAR_SIGNAL_SET_E 中的所有 CAN 信号设置为 0 (fota_tbox_set_car_state_by_singal)
@@ -787,21 +1162,48 @@ static void fota_check_istimeout(void) //OTA 超时处理
             3、若 TBOX 无其他业务需要，应允许 TBOX 进入休眠模式
             4、将 fota_tbox_set_tbox_mode 接口设置的 TBOX 工作模式设置为 0
             */
-            int retry_num = 0;
             fota_st.fota_allow_sleep = SLEEP_CMD_ALLOW;
             ringout_waketime = 0;
             fota_st.timeout = 0;
-            while (fota_set_wake(0,fota_st.timeout) && (retry_num++ < 3))
-            {
-                ERROR("xpc wake mcu fail,retry = %d\n",retry_num);
-            }
+            param_set_by_id_u64(PARA_CFG_OTA_WAKE_TIMEOUT,(uint32_t)fota_st.timeout,1); 
+            do {
+                ret = fota_set_wake(0,fota_st.timeout);
+                if (ret == 0) {//success
+                    break; 
+                }
+                ERROR("fota_set_wake fail,ret:%d,retry:%d",ret,retry_num);
+                retry_num++;
+                usleep(100*1000);//100ms
+            } while (retry_num < 3);
             fota_st.otamode = TBOX_MODE_IDLE;
-            param_set_by_id_u64(PARAM_OTA_MODE,(uint32_t)fota_st.otamode,1);
+            param_set_by_id_u64(PARAM_OTA_MODE,(uint8_t)fota_st.otamode,1);
             INFOR("fota timeout,set status is idle");
+            last_timeout = 0;
         }
     }
     else{
         ringout_waketime = 0;
+        if (last_timeout)
+        {
+            int retry_num = 0;
+            fota_st.fota_allow_sleep = SLEEP_CMD_ALLOW;
+            ringout_waketime = 0;
+            fota_st.timeout = 0;
+            param_set_by_id_u64(PARA_CFG_OTA_WAKE_TIMEOUT,(uint32_t)fota_st.timeout,1);
+            do {
+                ret = fota_set_wake(0,fota_st.timeout);
+                if (ret == 0) {//success
+                    break; 
+                }
+                ERROR("fota_set_wake fail,ret:%d,retry:%d",ret,retry_num);
+                retry_num++;
+                usleep(100*1000);//100ms
+            } while (retry_num < 3);
+            fota_st.otamode = TBOX_MODE_IDLE;
+            param_set_by_id_u64(PARAM_OTA_MODE,(uint8_t)fota_st.otamode,1);       
+            INFOR("fota set timeout is 0,set status is idle");
+            last_timeout = 0;
+        }
     }
 
     // if (sync_ota_arrive_flag){//重启后恢复闹钟(若mcu重启不丢失闹钟则删除此段)
@@ -829,7 +1231,7 @@ void manual_trigger(int type) //PM变化相关的事件触发传递到FOTA
         {
             .type = type,
             .arg = {0},
-            .arg_len = 0
+            .arg_len = 0,
         };
     fota_tbox_trigger(&trigger);
 }
@@ -843,15 +1245,15 @@ int fota_task_trigger(uint8_t *data, int len)
     trigger.arg_len = len;
     memcpy(trigger.arg,data,len);
 
-    while ((ret = fota_tbox_trigger(&trigger)) != FOTA_ECODE_OK)
-    {
-        ERROR("call fota_tbox_trigger() fail, ret:%d", ret);
-        usleep(100);
-        if (try_nums++ >= 3)
-        {
-            return -1;
+    do {
+        ret = fota_tbox_trigger(&trigger);
+        if (ret == FOTA_ECODE_OK) {//success
+            break; 
         }
-    }
+        ERROR("fota_tbox_trigger fail,ret:%d,retry:%d",ret,try_nums);
+        try_nums++;
+        usleep(100*1000);//100ms
+    } while (try_nums < 3);
 
     INFOR("call fota_tbox_trigger() success, len:%d", len);
     return 0;
@@ -882,34 +1284,16 @@ static void check_kl15_trigger(uint8_t kl15_st) //检查KL15变化,通知OTA状�
     }
 }
 
-static void check_VIN_change(void) //检查VIN变化时,通知OTA状态改变
-{
-    
-    char vin[32] = {0};    // 车辆VIN
-    static char last_vin[32] = {0};
-
-    if(param_get_by_id_string(PARA_CFG_ID_VIN, vin, sizeof(vin)))
-    {
-        ERROR("Fail to get PARA_CFG_ID_VIN from configfile");
-        return;
-    }
-
-    if (memcmp(vin,last_vin,strlen(vin)))
-    {
-        INFOR("VIN change,last vin(%s),new vin(%s)",last_vin,vin);
-        manual_trigger(FOTA_TRIGGER_HMI);//通知
-        memcpy(last_vin,vin,strlen(vin)+1);
-    }
-}
-
-static uint32_t FOTA_msgid[] = {0x3A5, 0x3A2, 0x5A5, 0x18FF3197, 0x3A7, 0x18FFDF97, 0x5A7, 0x18FF0917, 0x18FFDE4A, 0x18FFDF17};
+// static uint32_t FOTA_msgid[] = {0x3A5, 0x3A2, 0x5A5, 0x18FF3197, 0x3A7, 0x18FFDF97, 0x5A7, 0x18FF0917, 0x18FFDE4A, 0x18FFDF17};
+static uint32_t FOTA_msgid[] = {0x98FF1BEE,0x98FFDE4A};//原扩展ID第31位置1即为代码中ID
 
 int fota_can_fitter(uint32_t id)
 {
     int i;
     for ( i= 0;  i < (sizeof(FOTA_msgid) / sizeof(uint32_t));  i++)
     {
-        if (id == FOTA_msgid[i])
+        // if ((id & 0x1FFFFFFF) == FOTA_msgid[i])
+        if (id == FOTA_msgid[i])//不做位计算,直接比对原值
         {
             return 0;
         }
@@ -939,8 +1323,8 @@ static void cancb_fota_getcan(unsigned event, long arg1, long arg2)
         {
             nums = 1;
             memcpy(can_msg[0].data,pdu->da08,pdu->size);
-            can_msg[0].id = pdu->msid;
-            can_msg[0].port = pdu->port;
+            can_msg[0].id = pdu->msid & (0x1FFFFFFF);
+            can_msg[0].port = (pdu->port + 1);
             can_msg[0].brs = 0xff;
             can_msg[0].edl = 0xff;
             can_msg[0].dlc = pdu->size;
@@ -959,8 +1343,8 @@ static void cancb_fota_getcan(unsigned event, long arg1, long arg2)
                     if (!fota_can_fitter(pdu->msid))
                     {
                         memcpy(can_msg[j].data,pdu->da08,pdu->size);
-                        can_msg[j].id = pdu->msid;
-                        can_msg[j].port = pdu->port;
+                        can_msg[j].id = pdu->msid & (0x1FFFFFFF);
+                        can_msg[j].port = (pdu->port + 1);
                         can_msg[j].brs = 0xff;
                         can_msg[j].edl = 0xff;
                         can_msg[j].dlc = pdu->size;
@@ -988,13 +1372,39 @@ static void cancb_fota_getcan(unsigned event, long arg1, long arg2)
 }
 DECLARE_CANCB(fota_getcan);
 
+static int
+paramcb_FOTA_GETPARM(unsigned int paramid, paramer_struct *arg1, unsigned int arg2)
+{
+    if(!arg1)
+    {
+        ERROR("cfg paramer callback arg1 is null !");
+        return -1;
+    }
+
+    // paramer_struct *cfg_param = arg1;
+    // INFOR("paramcb_fota!paramid: %u,value:%llu",paramid,cfg_param->val_u);
+    switch(paramid)
+    {
+        case PARA_CFG_ID_VIN:
+        {
+            manual_trigger(FOTA_TRIGGER_HMI);//通知
+            break;
+        }
+        default:
+        break;
+    }
+    return 0;
+}
+DECLARE_PARAMCB(FOTA_GETPARM);
+
 static FOTA_FUNC_T fota_func;
 static void task_FOTA(void)
 {
-    static uint64_t readvin_time = 0, sync_time = 0;
+    static uint64_t sync_time = 0;
     int pmst = PM_INVALID,last_pmst = PM_INVALID;
     uint8_t kl15_st;
 	int retval = -1;
+    uint64_t sys_start_time = tm_get_time();
     INFOR("FOTA SDK therad running ");
 
     fota_func.fota_tbox_get_car_vin = fota_tbox_get_car_vin;
@@ -1017,6 +1427,9 @@ static void task_FOTA(void)
     fota_func.fota_tbox_get_tbox_mode = fota_tbox_get_tbox_mode;
     fota_func.fota_tbox_set_ota_tmout = fota_tbox_set_ota_tmout;
     fota_func.fota_tbox_get_net_intf_name = fota_tbox_get_net_intf_name;
+    fota_func.fota_tbox_inv_cipher_file = fota_tbox_inv_cipher_file;
+    fota_func.fota_tbox_pkg_pki_verify = fota_tbox_pkg_pki_verify;
+    fota_func.fota_tbox_aes_128_cmac = fota_tbox_aes_128_cmac;
 
     // 注册TBOX功能回调函数
     INFOR("Registering TBOX function callbacks...");
@@ -1041,7 +1454,7 @@ static void task_FOTA(void)
     INFOR("OTA start time: %d, ret:%d", fota_st.ota_starttime, ret4);
     int ret5 = param_get_by_id_u8(PARAM_OTA_MODE,&fota_st.otamode);
     INFOR("OTA mode: %d, ret:%d", fota_st.otamode, ret5);
-    if (fota_st.otamode == TBOX_MODE_OTA_BRUSH)
+    if (fota_st.ota_starttime)
     {
         fota_update_flag = 1;
     }
@@ -1064,13 +1477,7 @@ static void task_FOTA(void)
 
         fota_check_istimeout();
 
-        if (tm_get_time() - readvin_time > READVIN_TIMES)
-        {
-            readvin_time = tm_get_time();
-            check_VIN_change();
-        }
-        
-        if (tm_get_time() - sync_time > SYNC_PROG_TIMES)
+        if ((tm_get_time() - sys_start_time > START_SYNCPROG_TIMES) && (tm_get_time() - sync_time > SYNC_PROG_TIMES))
         {
             sync_time = tm_get_time();//
             sync_update_st();
@@ -1106,9 +1513,12 @@ static int shcmd_fotaupg(unsigned argc, const char** argv)
             {
                 memcpy(file_path.path,argv[0],len+1);
                 file_path.path_len = len;
-                fota_tbox_self_upg(&file_path);
-                fota_st.otamode = TBOX_MODE_OTA_BRUSH;
-                param_set_by_id_u64(PARAM_OTA_MODE,(uint32_t)fota_st.otamode,1);
+                if (FOTA_ECODE_OK == fota_tbox_self_upg(&file_path))
+                {
+                    shellprintf("set ota mode 1\r\n");
+                    fota_st.otamode = TBOX_MODE_OTA_BRUSH;
+                    param_set_by_id_u64(PARAM_OTA_MODE,(uint8_t)fota_st.otamode,1);
+                }
             }
             
         }
@@ -1168,7 +1578,7 @@ static int shcmd_fotagetinfo(unsigned argc, const char** argv)
                 FOTA_TBOX_INFO_T tbox_info = {0};
                 fota_func.fota_tbox_get_tbox_info(&tbox_info);
                 shellprintf("\r\n get tbox_info:\r\n{\n name:%s\n partno:%s\n supplier:%s\n hwver:%s\n swver:%s\n hwver(oem):%s\n swver(oem):%s\n}\r\n", tbox_info.name, 
-                 tbox_info.partno, tbox_info.supplier, tbox_info.vendor_hwver, tbox_info.vendor_swver, tbox_info.oem_hwver, tbox_info.oem_swver);
+                 tbox_info.partno, tbox_info.supplier, tbox_info.vendor_hwver, tbox_info.vendor_swver, tbox_info.system_hwver, tbox_info.system_swver);
             }
         }
         else if (argv[0][0] == '4'){
@@ -1337,6 +1747,8 @@ static int shcmd_fotasetmode(unsigned argc, const char** argv)
     }else if(1 == argc){
         if (argv[0][0] == '0'){
             fota_func.fota_tbox_set_tbox_mode(TBOX_MODE_IDLE);
+            fota_st.timeout = 0;
+            param_set_by_id_u64(PARA_CFG_OTA_WAKE_TIMEOUT,(uint32_t)fota_st.timeout,1);
         }else if (argv[0][0] == '1'){
             fota_func.fota_tbox_set_tbox_mode(TBOX_MODE_OTA_BRUSH);
         }else if (argv[0][0] == '2'){
@@ -1430,3 +1842,56 @@ static int shcmd_fotagetiface(unsigned argc, const char** argv)
     return 0;
 }
 DECLARE_SHCMD(fotagetiface, "fotagetiface", "Usage:fotagetiface <0/1>\n");
+
+static int shcmd_fotacmac(unsigned argc, const char** argv)
+{
+    if (0 == argc)
+    {
+        shellprintf(" error:fotacmac error!\r\n");
+        shellprintf(" usage: fotacmac <1/2/3/4>\r\n");
+        return SHELL_INVALID_PARAMETER;
+    }else if(1 == argc){
+        if (argv[0][0] == '1'){
+            FOTA_AES_128_CMAC_T cmac_info = {
+                .key_par = {0x2B,0x7E,0x15,0x16,0x28,0xAE,0xD2,0xA6,0xAB,0xF7,0x15,0x88,0x09,0xCF,0x4F,0x3C},
+                .seed = {0x0},
+                .seed_size = 0,
+                .key = {0x0},
+            };
+            shellprintf("Example #1\r\n");
+            fota_func.fota_tbox_aes_128_cmac(&cmac_info);
+        }else if (argv[0][0] == '2'){
+            FOTA_AES_128_CMAC_T cmac_info = {
+                .key_par = {0x2B,0x7E,0x15,0x16,0x28,0xAE,0xD2,0xA6,0xAB,0xF7,0x15,0x88,0x09,0xCF,0x4F,0x3C},
+                .seed    = {0x6B,0xC1,0xBE,0xE2,0x2E,0x40,0x9F,0x96,0xE9,0x3D,0x7E,0x11,0x73,0x93,0x17,0x2A},
+                .seed_size = 16,
+                .key = {0x0},
+            };
+            shellprintf("Example #2\r\n");
+            fota_func.fota_tbox_aes_128_cmac(&cmac_info);
+        }else if (argv[0][0] == '3'){
+            FOTA_AES_128_CMAC_T cmac_info = {
+                .key_par = {0x2B,0x7E,0x15,0x16,0x28,0xAE,0xD2,0xA6,0xAB,0xF7,0x15,0x88,0x09,0xCF,0x4F,0x3C},
+                .seed    = {0x6B,0xC1,0xBE,0xE2,0x2E,0x40,0x9F,0x96,0xE9,0x3D,0x7E,0x11,0x73,0x93,0x17,0x2A,0xAE,0x2D,0x8A,0x57},
+                .seed_size = 20,
+                .key = {0x0},
+            };
+            shellprintf("Example #3\r\n");
+            fota_func.fota_tbox_aes_128_cmac(&cmac_info);
+        }else if (argv[0][0] == '4'){
+            FOTA_AES_128_CMAC_T cmac_info = {
+                .key_par = {0x2B,0x7E,0x15,0x16,0x28,0xAE,0xD2,0xA6,0xAB,0xF7,0x15,0x88,0x09,0xCF,0x4F,0x3C},
+                .seed    = {0x6B,0xC1,0xBE,0xE2,0x2E,0x40,0x9F,0x96,0xE9,0x3D,0x7E,0x11,0x73,0x93,0x17,0x2A,0xAE,0x2D,0x8A,0x57,
+                    0x1E,0x03,0xAC,0x9C,0x9E,0xB7,0x6F,0xAC,0x45,0xAF,0x8E,0x51,0x30,0xC8,0x1C,0x46,0xA3,0x5C,0xE4,0x11,0xE5,0xFB,
+                    0xC1,0x19,0x1A,0x0A,0x52,0xEF,0xF6,0x9F,0x24,0x45,0xDF,0x4F,0x9B,0x17,0xAD,0x2B,0x41,0x7B,0xE6,0x6C,0x37,0x10},
+                .seed_size = 64,
+                .key = {0x0},
+            };
+            shellprintf("Example #4\r\n");
+            fota_func.fota_tbox_aes_128_cmac(&cmac_info);
+        }
+    }
+    shellprintf("cmd execute completed\r\n");
+    return 0;
+}
+DECLARE_SHCMD(fotacmac, "fotacmac", "Usage:fotacmac <1/2/3/4>\n");

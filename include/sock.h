@@ -4,6 +4,7 @@
 extern "C" {
 #endif
 
+#if 0
 #include "lock.h"
 #include "list.h"
 
@@ -86,14 +87,16 @@ extern inst_sock_t sock_ ## _name ## tbl[];
 extern int sockcb_resigster(inst_sock_t *sockcbl, unsigned cbn);
 
 
-extern int sock_open(inst_sock_t *sock, const char *url, int port);
-extern int sock_close(inst_sock_t *sock);
-extern int sock_send(inst_sock_t *sock, uint8_t *buf, int len, void (*sync)(void));
-extern int sock_recv(inst_sock_t *sock, uint8_t *buf, int len);
-extern int sock_status(inst_sock_t *sock);
-extern int sock_check(inst_sock_t *sock);
-extern int sock_fd(inst_sock_t *sock);
-extern int sock_recv_check(inst_sock_t *sock);
+// extern int sock_open(inst_sock_t *sock, const char *url, int port);
+// extern int sock_close(inst_sock_t *sock);
+// extern int sock_send(inst_sock_t *sock, uint8_t *buf, int len, void (*sync)(void));
+// extern int sock_recv(inst_sock_t *sock, uint8_t *buf, int len);
+// extern int sock_status(inst_sock_t *sock);
+// extern int sock_check(inst_sock_t *sock);
+// extern int sock_fd(inst_sock_t *sock);
+// extern int sock_recv_check(inst_sock_t *sock);
+
+#endif //end of if 0
 
 #ifdef __cplusplus
 }

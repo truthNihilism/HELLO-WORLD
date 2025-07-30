@@ -2,16 +2,16 @@
 #include "padding.h"
 
 
-void add_pkcs_padding( unsigned char *output, size_t output_len,
-        size_t data_len )
-{
-    size_t padding_len = output_len - data_len;
-    unsigned char i;
-    //printf( "\n [add_pkcs_padding]padding len:input_len:%u, %u \n", padding_len,data_len); 
+// void add_pkcs_padding( unsigned char *output, size_t output_len,
+//         size_t data_len )
+// {
+//     size_t padding_len = output_len - data_len;
+//     unsigned char i;
+//     //printf( "\n [add_pkcs_padding]padding len:input_len:%u, %u \n", padding_len,data_len); 
 
-    for( i = 0; i < padding_len; i++ )
-        output[data_len + i] = (unsigned char) padding_len;
-}
+//     for( i = 0; i < padding_len; i++ )
+//         output[data_len + i] = (unsigned char) padding_len;
+// }
 
 int get_pkcs_padding( unsigned char *input, size_t input_len,
         size_t *data_len )
