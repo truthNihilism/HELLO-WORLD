@@ -54,15 +54,9 @@ extern ft_info_t *ft_inf;
 
 #define FT_BITMAP_EXTRA_OFFSET          1
 
-#if FOTON_FIRMWARE_INTB
-    #define FT_GEN_INFO_BITMAP_MAX          5                       //bitmap length 3 byte
-    #define FT_GEN_INFO_BIT_NUM             35   //(0x3+0x3+0x6+0x6)       //protocol bitmap vaild number
-    #define FT_GEN_INTO_OFFSET              0
-#elif FOTON_FIRMWARE_AMT
-    #define FT_GEN_INFO_BITMAP_MAX          4                       //bitmap length 4 byte
-    #define FT_GEN_INFO_BIT_NUM             32                      //protocol bitmap vaild number
-    #define FT_GEN_INTO_OFFSET              1
-#endif
+#define FT_GEN_INFO_BITMAP_MAX          5   //bitmap length 3 byte
+#define FT_GEN_INFO_BIT_NUM             35  //(0x3+0x3+0x6+0x6)       //protocol bitmap vaild number
+#define FT_GEN_INTO_OFFSET              0
 
 #define FT_GEN_INFO_DATA_MIGRATION      ( 3 + FT_GEN_INFO_BITMAP_MAX)
 
@@ -4354,28 +4348,26 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
     }
     //log_buf_dump(LOG_FOTON ," >>>> ", sdata, slen;
 
-    #if FOTON_FIRMWARE_AMT
-    if( (cartype == 0) || (cartype == 3) )
-    {
-        if(ft_inf->vehi.info[FT_VINF_DRIVER_DOOR_LOCK_STATE] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_DRIVER_DOOR_LOCK_STATE],FT_INFOCOLLECT_TMOUT * 30)))
-        {
-            STBIT(bitmap4B, 3);
-            //log_o(LOG_FOTON ,"set 4bbit 4");
-            pInfo->mechLatch = (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_DRIVER_DOOR_LOCK_STATE]));
-            memcpy(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen, &pInfo->mechLatch, 1);
-            extLen += 1;
-        }
+    // if( (cartype == 0) || (cartype == 3) )
+    // {
+    //     if(ft_inf->vehi.info[FT_VINF_DRIVER_DOOR_LOCK_STATE] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_DRIVER_DOOR_LOCK_STATE],FT_INFOCOLLECT_TMOUT * 30)))
+    //     {
+    //         STBIT(bitmap4B, 3);
+    //         //log_o(LOG_FOTON ,"set 4bbit 4");
+    //         pInfo->mechLatch = (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_DRIVER_DOOR_LOCK_STATE]));
+    //         memcpy(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen, &pInfo->mechLatch, 1);
+    //         extLen += 1;
+    //     }
         
-        if(ft_inf->vehi.info[FT_VINF_DOOROPENSW] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_DOOROPENSW],FT_INFOCOLLECT_TMOUT * 30)))
-        {
-            STBIT(bitmap4B, 4);
-            //log_o(LOG_FOTON ,"set 4bbit 5");
-            pInfo->DoorTouch = (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_DOOROPENSW]));
-            memcpy(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen, &pInfo->DoorTouch, 1);
-            extLen += 1;
-        }
-    }
-    #endif
+    //     if(ft_inf->vehi.info[FT_VINF_DOOROPENSW] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_DOOROPENSW],FT_INFOCOLLECT_TMOUT * 30)))
+    //     {
+    //         STBIT(bitmap4B, 4);
+    //         //log_o(LOG_FOTON ,"set 4bbit 5");
+    //         pInfo->DoorTouch = (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_DOOROPENSW]));
+    //         memcpy(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen, &pInfo->DoorTouch, 1);
+    //         extLen += 1;
+    //     }
+    // }
 
     if( (cartype == 0) || (cartype == 3) )
     {
@@ -4547,7 +4539,6 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     param_count++;
     rpt->data[len++] = 0xF0;
     rpt->data[len++] = 0x02;  
-#if 1
     memset(tmpbuffer,0,sizeof(tmpbuffer));
     i = sizeof(tmpbuffer); 
     cfg_get_para(PARA_CFG_ID_FTZK_SW_VERSION, &tmpbuffer, &i);
@@ -4557,26 +4548,11 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     len += i;
     data_len += ( 3 + i);
     log_i(LOG_FOTON,"F002 i=%d data=%s",i,tmpbuffer);
-#else
-    rpt->data[len++] = strlen(FTZK_SW_VERSION); //固件
-    #if FOTON_FIRMWARE_INTB && defined(FUNC_CAR_38)
-    if(dev_get_part_no() == L179400000092)
-    {
-        strcpy((char *)(rpt->data+len), FTZK_SW_VERSION_92);
-    }else
-    #endif
-    {
-        strcpy((char *)(rpt->data+len), FTZK_SW_VERSION);
-    }
-    len+=strlen(FTZK_SW_VERSION);
-    data_len+=(3+strlen(FTZK_SW_VERSION));
-#endif
 
     //0xF003
     param_count++;
     rpt->data[len++] = 0xF0;
     rpt->data[len++] = 0x03;  
-#if 1
     memset(tmpbuffer,0,sizeof(tmpbuffer));
     i = sizeof(tmpbuffer); 
     cfg_get_para(PARA_CFG_ID_FTZK_HW_VERSION, &tmpbuffer, &i);
@@ -4586,20 +4562,6 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     len += i;
     data_len += ( 3 + i);
     log_i(LOG_FOTON,"F003 i=%d data=%s",i,tmpbuffer);
-#else
-    rpt->data[len++] = strlen(FTZK_HW_VERSION);     //�?�?
-    #ifdef FUNC_CAR_38
-    if(dev_get_part_no() == L179400000092)
-    {
-        strcpy((char *)(rpt->data+len), FTZK_HW_VERSION_92);
-    }else
-    #endif
-    {
-        strcpy((char *)(rpt->data+len), FTZK_HW_VERSION);
-    }
-    len+=strlen(FTZK_HW_VERSION); 
-    data_len+=(3+strlen(FTZK_HW_VERSION));
-#endif
 
     cfg_get_para(CFG_ITEM_CCS_FUNC_SWITCH, &ccs_switch, &cfglen);
     //0xF00A

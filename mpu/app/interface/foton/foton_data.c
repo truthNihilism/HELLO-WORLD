@@ -4829,7 +4829,6 @@ static int ft_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 //                          log_e(LOG_FOTON, "aaa try lock %d",i-1);
 						}
 
-                    #if FOTON_FIRMWARE_INTB
                         if (ft_isallow_triggerflag)
                         {
                             //远控变化数据上报
@@ -4850,7 +4849,6 @@ static int ft_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
                         {
                             ft_hfdata_ctrl_cycle_report(ft_inf);
                         }
-                    #endif
                     }
                     else
                     {

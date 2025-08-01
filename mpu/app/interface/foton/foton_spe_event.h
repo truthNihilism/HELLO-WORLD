@@ -10,6 +10,7 @@
 #define CARTYPE_NONE               0    //none
 #define CARTYPE_P038               1    //P179400000038 <<通讯协议企业标准_新能源（终端和平台）>>
 #define CARTYPE_P001               2    //P179400000001 <<4G_T-box（010D）通讯协议__P203_评审稿.xlsx>>
+#define CARTYPE_L5                 3    //L579400000001
 #define DBC_TYPE_UNKNOWN           0xFF              
 #define DBC_TYPE_0                 0               //dbc[0] P038轻卡
 #define DBC_TYPE_1                 1               //dbc[1] P038 V1
@@ -22,16 +23,11 @@
 #define DBC_TYPE_AUTO              255             //P038
 
 //图号(程序定义):
-#if FOTON_FIRMWARE_AMT
-#define FT_SPE_CFG_CARTYPE          CARTYPE_NONE   //config car type
-#elif FOTON_FIRMWARE_INTB
-#define FT_SPE_CFG_CARTYPE          CARTYPE_P038   //config car type
-#else
-#define FT_SPE_CFG_CARTYPE          CARTYPE_P001   //config car type
-#endif
+#define FT_SPE_CFG_CARTYPE          CARTYPE_L5   //config car type
 #define FT_SPE_CARTYPE_IS_P038      (FT_SPE_CFG_CARTYPE == CARTYPE_P038)
 #define FT_SPE_CARTYPE_IS_P001      (FT_SPE_CFG_CARTYPE == CARTYPE_P001)
-#define FT_SPE_CARTYPE_IS_VALID     (FT_SPE_CARTYPE_IS_P038||FT_SPE_CARTYPE_IS_P001)
+#define FT_SPE_CARTYPE_IS_L5        (FT_SPE_CFG_CARTYPE == CARTYPE_L5)
+#define FT_SPE_CARTYPE_IS_VALID     (FT_SPE_CARTYPE_IS_P038||FT_SPE_CARTYPE_IS_P001||FT_SPE_CARTYPE_IS_L5)
 
 //功能定义:
 #define FT_SPE_GZ_FORMAT            1       //gzFormat(gzwirte) or zipFormat 
@@ -101,7 +97,7 @@
     #define	FT_SPE_EVENT_ID_AEB			        15              //自动紧急制动
     #define FT_SPE_EVENT_ID_CFG1                16              //dynamic cfg
     #define FT_SPE_EVENT_ID_MAX                 26              //固定1+15个,动态配置10个
-#elif FT_SPE_CARTYPE_IS_P038
+#elif FT_SPE_CARTYPE_IS_P038 || FT_SPE_CARTYPE_IS_L5
     //dbctype[6] = 14个
     #define FT_SPE_EVENT_ID_REGULARDRIVING       0            //常规行驶数据
     #define	FT_SPE_EVENT_ID_HBB 				 1            //HBB（真空不足辅助）功能
@@ -144,7 +140,7 @@
     #define	FT_SPE_EVENT_ID_VIHIABNORMAL 		36            //设防状态下，车辆异常
     #define FT_SPE_EVENT_ID_CFG1                37            //dynamic cfg
     #define FT_SPE_EVENT_ID_MAX                 47            //固定1+14+22个,动态配置10个
-#endif //FT_SPE_CARTYPE_IS_P038
+#endif //FT_SPE_CARTYPE_IS_P038 || FT_SPE_CARTYPE_IS_L5
 
 //事件条件
 #if FT_SPE_CARTYPE_IS_P001
@@ -242,7 +238,7 @@
     #define FT_EVENT_JUDG31_13(MASK,FLAG)        if(MASK & (0x2000000000200000)) FLAG=1;//0/12
     #define FT_EVENT_JUDG31_14(MASK,FLAG)        if(MASK & (0x2080000000C00000)) FLAG=1;//0/13/14/15
     #define FT_EVENT_JUDG31_15(MASK,FLAG)        if(MASK & (0x2080000000800000)) FLAG=1;//0/14/15
-#elif FT_SPE_CARTYPE_IS_P038
+#elif FT_SPE_CARTYPE_IS_P038 || FT_SPE_CARTYPE_IS_L5
     //dbc[6]---------------------------------------------------------
     //CANID对应的事件
     #define CASE_ID_REGULARDRIVING_CAR6 case 0x125: case 0x131: case 0x436: case 0x470: case 0x21A: case 0x319: case 0x127: case 0x039: case 0x122:
@@ -377,8 +373,8 @@ typedef struct {
 //前30秒获取CAN数据缓冲(循环队列写入位置)   FT_SPE_EVENT_30S_BUF
 #if FT_SPE_CARTYPE_IS_P001
 #define FT_SPE_MAX_MSG_COUNT    (93000)    //save can msg count(3000/s) 
-#else //FT_SPE_CARTYPE_IS_P038
-#define FT_SPE_MAX_MSG_COUNT    (93000)    //save can msg count(3000/s) 
+#else //FT_SPE_CARTYPE_IS_P038 || FT_SPE_CARTYPE_IS_L5
+#define FT_SPE_MAX_MSG_COUNT    (124000)    //save can msg count(4000/s) 
 #endif
 //CAN_MSG (uptime unit:100HZ=10ms ) (miscUptime 16bit_tick for 100HZ=>1S)  (uptime + miscUptime/50000)*10/1000=>S 
 typedef struct
@@ -394,8 +390,8 @@ typedef struct
     };
     union
     {
-        uint64_t data64;
-        uint8_t  Data[8];
+        uint64_t data64[8];
+        uint8_t  Data[64];  //canfd
     };
 } __attribute__((packed)) CAN_sMSG;
 

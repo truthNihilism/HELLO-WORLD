@@ -183,7 +183,8 @@ int ioTsecuSrv_verify(char *pkcs_type, char *charset,
 	ioTSecuSrv_free(encoded);
 	return ret;
 }
-#if FOTON_FIRMWARE_AMT
+
+#if 0   //20250801
 /** "
  * @brief Copy source file to destination file
  * @file pki.c

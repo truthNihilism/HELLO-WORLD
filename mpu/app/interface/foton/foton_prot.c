@@ -41,9 +41,7 @@
 #include "fota.h"
 #include "foton_lockcar.h"
 //mpu/app/base/dev/upg/fwupg.h
-#if FOTON_FIRMWARE_AMT
-#include "../../base/dev/upg/fwupg.h"
-#endif
+//#include "../../base/dev/upg/fwupg.h"
 //#ifdef FOTON_AUTO_REG
 #include "udef_cfg_api.h"
 //#endif
@@ -4421,22 +4419,10 @@ static int ft_do_checksock(ft_stat_t *state)
                 return -1;//????????
             }
 
-            #if FOTON_FIRMWARE_INTB
-            if (sock_open_ext(NM_PUBLIC_NET, state->socket, ft_addr.url, ft_addr.port) != 0)//?????
-            {
-                log_i(LOG_FOTON, "open NM_PUBLIC_NET socket failed, retry later");
-            }
-            #elif FOTON_FIRMWARE_AMT
-            if (sock_open_ext(NM_PRIVATE_NET, state->socket, ft_addr.url, ft_addr.port) != 0)//?????
-            {
-                log_i(LOG_FOTON, "open NM_PRIVATE_NET socket failed, retry later");
-            }
-            #endif
-
             log_e(LOG_FOTON, "open NM_PRIVATE_NET socket ");
             if (sock_open_ext(NM_PRIVATE_NET, state->socket, ft_addr.url, ft_addr.port) != 0)
             {
-                log_e(LOG_FOTON, "open NM_PUBLIC_NET socket failed, retry later");
+                log_e(LOG_FOTON, "open NM_PRIVATE_NET socket failed, retry later");
             }
         }
         else
@@ -7503,9 +7489,7 @@ static void *ft_main(void)
 
     sock_tmp = state.socket;
 
-#if FOTON_FIRMWARE_AMT
-    tm_start( ft_doorlck_timer , 1000 ,TIMER_TIMEOUT_REL_PERIOD);//
-#endif
+    //tm_start( ft_doorlck_timer , 1000 ,TIMER_TIMEOUT_REL_PERIOD);//
 
     while (1)
     {
@@ -7546,13 +7530,8 @@ static void *ft_main(void)
                         }
                         else if (2 == state.upgtype)
                         {
-                        #ifdef FUNC_CAR_38
-                            #if FOTON_FIRMWARE_INTB
-                            log_e(LOG_FOTON, "try to upgrade firmware: %s", upg_fw_start(UPG_FW_FPATH)?"ERR" : "OK");
-                            #elif FOTON_FIRMWARE_AMT
-                            log_e(LOG_FOTON, "try to upgrade firmware: %s", fwupg_start_upgrade()?"ERR" : "OK");
-                            #endif
-                        #endif
+                            //log_e(LOG_FOTON, "try to upgrade firmware: %s", upg_fw_start(UPG_FW_FPATH)?"ERR" : "OK");
+                            //log_e(LOG_FOTON, "try to upgrade firmware: %s", fwupg_start_upgrade()?"ERR" : "OK");
                         }
                     }
                 }
@@ -8566,12 +8545,10 @@ int ft_shell_settermpara(int argc, const char **argv)
 //         shellprintf(" save ftzk_hw_ver failed\r\n");
 //         return -2;
 //     }
-// #if FOTON_FIRMWARE_INTB && defined(FUNC_CAR_38)
 //     if(dev_get_part_no() == L179400000092)
 //     {
 //         strcpy(ftzk_sw_ver, FTZK_SW_VERSION_92);
 //     }else
-// #endif
 //     {
 //         strcpy(ftzk_sw_ver, FTZK_SW_VERSION);
 //     }

@@ -18,32 +18,30 @@
 /*客户端的私钥(建议加密存储)，微服务申请证书时设置的路径—_enc后的路径名称*/
 #define CLIENT_CERKEY_ENC_PATH	"/usrdata/current/data/cert/clientCert_enc.key"
 
-#if FOTON_FIRMWARE_AMT
-#include "../foton//foton.h"
 
-/* 客户端的证书(需经CA签名)，微服务申请证书时设置的路径 */
-#define CLIENT_CERT_PATH		"/usrdata/pki/clientCert.crt"
-/*客户端的私钥(建议加密存储)，微服务申请证书时设置的路径*/
-#define CLIENT_CER_KEY_PATH		"/usrdata/pki/clientCert.key"
-/*CA 的证�*/
-#define CA_CERT_PATH			"/usrdata/pki/CA.crt"
-/*客户端的证书(需经CA签名)，微服务申请证书时设置的路径增加—_enc后的路径名称*/
-#define CLIENT_CER_ENC_PATH		"/usrdata/pki/clientCert_enc.crt"
-/*客户端的私钥(建议加密存储)，微服务申请证书时设置的路径—_enc后的路径名称*/
-#define CLIENT_CERKEY_ENC_PATH	"/usrdata/pki/clientCert_enc.key"
+// #include "../foton//foton.h"
+// /* 客户端的证书(需经CA签名)，微服务申请证书时设置的路径 */
+// #define CLIENT_CERT_PATH		"/usrdata/pki/clientCert.crt"
+// /*客户端的私钥(建议加密存储)，微服务申请证书时设置的路径*/
+// #define CLIENT_CER_KEY_PATH		"/usrdata/pki/clientCert.key"
+// /*CA 的证�*/
+// #define CA_CERT_PATH			"/usrdata/pki/CA.crt"
+// /*客户端的证书(需经CA签名)，微服务申请证书时设置的路径增加—_enc后的路径名称*/
+// #define CLIENT_CER_ENC_PATH		"/usrdata/pki/clientCert_enc.crt"
+// /*客户端的私钥(建议加密存储)，微服务申请证书时设置的路径—_enc后的路径名称*/
+// #define CLIENT_CERKEY_ENC_PATH	"/usrdata/pki/clientCert_enc.key"
 
-#define SYNC_PATH           "/mnt/sdcard/usrdata/pki"
-#define SYNC_CLIENT_CERT_PATH           "/mnt/sdcard/usrdata/pki/clientCert.crt"
-#define SYNC_CLIENT_CER_KEY_PATH        "/mnt/sdcard/usrdata/pki/clientCert.key"
-#define SYNC_CA_CERT_PATH			    "/mnt/sdcard/usrdata/pki/CA.crt"
-#define SYNC_CLIENT_CER_ENC_PATH		"/mnt/sdcard/usrdata/pki/clientCert_enc.crt"
-#define SYNC_CLIENT_CERKEY_ENC_PATH	    "/mnt/sdcard/usrdata/pki/clientCert_enc.key"
-//10s
-#define SYNC_TIME (10*1000)
-//30 min
-#define CompareTime (30*60*1000)
+// #define SYNC_PATH           "/mnt/sdcard/usrdata/pki"
+// #define SYNC_CLIENT_CERT_PATH           "/mnt/sdcard/usrdata/pki/clientCert.crt"
+// #define SYNC_CLIENT_CER_KEY_PATH        "/mnt/sdcard/usrdata/pki/clientCert.key"
+// #define SYNC_CA_CERT_PATH			    "/mnt/sdcard/usrdata/pki/CA.crt"
+// #define SYNC_CLIENT_CER_ENC_PATH		"/mnt/sdcard/usrdata/pki/clientCert_enc.crt"
+// #define SYNC_CLIENT_CERKEY_ENC_PATH	    "/mnt/sdcard/usrdata/pki/clientCert_enc.key"
+// //10s
+// #define SYNC_TIME (10*1000)
+// //30 min
+// #define CompareTime (30*60*1000)
 
-#endif
 
 
 /*用于解密PKCS12 或者私钥的口令密码 */
@@ -119,7 +117,7 @@ extern int ioTSecuSrv_get_cert_info(char* info);
 
 extern int pki_file_backup(char *srcpath, char *bakpath);
 
-#if FOTON_FIRMWARE_AMT
+#if 0
 int ioTsecuSrv_file_backup(ft_stat_t *state);
 #endif
 
