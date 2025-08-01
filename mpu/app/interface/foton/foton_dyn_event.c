@@ -1367,7 +1367,7 @@ int ft_dyn_check_event(CAN_sMSG * msg)
         //#ifdef FUNC_DEBUG_DYN
         if(DYN_TRACE)
         {
-            log_i(LOG_FOTON, "dyn find cnt=%d(%d) first=%d canid=%X data=%llX",cnt,ft_dyn_canid_count,firstindex,msg->msgid,msg->data64);
+            log_i(LOG_FOTON, "dyn find cnt=%d(%d) first=%d canid=%X data=%llX",cnt,ft_dyn_canid_count,firstindex,msg->msgid,msg->data64[0]);
         }
         //#endif
         if(cnt < 0){
@@ -1377,7 +1377,7 @@ int ft_dyn_check_event(CAN_sMSG * msg)
         }
         if((cnt >= 0)&&(firstindex >= 0))
         {
-            candata64 = msg->data64;
+            candata64 = msg->data64[0];
             i = firstindex;
             endindex = firstindex + cnt;
             #ifdef FUNC_DEBUG_DYN
