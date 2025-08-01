@@ -39,6 +39,12 @@
 #define FOTA_REQ_ROOT_PKI       "/mnt/sdcard/fota/fotareqpki"
 
 
+typedef enum
+{
+    XML_BUS_FILE_INTER = 0,
+    XML_BUS_FILE_CFG = 1,
+} FOTA_XML_BUS_FILE_TYPE;
+
 //big-endian
 typedef struct
 {

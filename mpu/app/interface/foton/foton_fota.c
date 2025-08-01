@@ -35,6 +35,7 @@
 #include "fota_api.h"
 #include "fota_prot.h"
 #include "fota.h"
+#include "xml.h"
 
 
 extern int ft_ftp_request(fota_ftp_param_t* ftpparam);
@@ -173,6 +174,169 @@ int fota_power_kl15_is_ok(void)
     }
 }
 
+int fota_load_fota_ecu_info(xml_node_t *node)
+{
+    char *p;
+
+    if ((p = xml_get_sub_value(node, "logicalAddress")) == NULL)
+    {
+        log_e(LOG_FOTA, "can't find logicalAddress of ECU");
+        return -1;
+    }
+
+    if ((p = xml_get_sub_value(node, "responseAddress")) == NULL)
+    {
+        log_e(LOG_FOTA, "can't find responseAddress of ECU");
+        return -1;
+    }
+
+    if ((p = xml_get_sub_value(node, "ecuNameId")) == NULL)
+    {
+        log_e(LOG_FOTA, "can't find ecuNameId of ECU");
+        return -1;
+    }
+    if ((p = xml_get_sub_value(node, "partNumberId")) == NULL)
+    {
+        log_e(LOG_FOTA, "can't find partNumberId of ECU");
+        return -1;
+    }
+    if ((p = xml_get_sub_value(node, "supplierId")) == NULL)
+    {
+        log_e(LOG_FOTA, "can't find supplierId of ECU");
+        return -1;
+    }
+    if ((p = xml_get_sub_value(node, "hardwareVersionId")) == NULL)
+    {
+        log_e(LOG_FOTA, "can't find hardwareVersionId of ECU");
+        return -1;
+    }
+    if ((p = xml_get_sub_value(node, "softwareVersionId")) == NULL)
+    {
+        log_e(LOG_FOTA, "can't find softwareVersionId of ECU");
+        return -1;
+    }
+    if ((p = xml_get_sub_value(node, "vendorHardwareId")) == NULL)
+    {
+        log_e(LOG_FOTA, "can't find vendorHardwareId of ECU");
+        return -1;
+    }
+    if ((p = xml_get_sub_value(node, "vendorSoftwareId")) == NULL)
+    {
+        log_e(LOG_FOTA, "can't find vendorSoftwareId of ECU");
+        return -1;
+    }
+
+    return 0;
+}
+
+int fota_load_fota_bus_file(unsigned int filetype, const char *fpath)
+{
+    xml_t *xml;
+    xml_node_t *data_node, *list_node, *node_list[FOTA_MAX_ECU];
+    int node_cnt, i, ret = 0;
+    char path[128];
+    memset(path, 0, sizeof(path));
+
+    if (filetype == XML_BUS_FILE_INTER)
+    {
+        strcpy(path, XML_CFG_BUS_FILE);   
+    }
+    else if (filetype == XML_BUS_FILE_CFG)
+    {
+        strcpy(path, XML_BACK_CFG_BUS_FILE);
+    }
+    else
+    {
+        log_e(LOG_FOTA, "file type error %d", filetype);
+        return -1;
+    }
+
+    if ((xml = xml_load(fpath)) == NULL)
+    {
+        log_e(LOG_FOTA, "load fota bus information file \"%s\" fail", fpath);
+        if (file_exists(path))
+        {
+            ret = file_copy(path, fpath);
+            log_o(LOG_FOTA, "copy fota backup bus information to current %s", ret ? "failed" : "succeed");
+            if ((xml = xml_load(fpath)) == NULL)
+            {
+                log_e(LOG_FOTA, "load fota bus information file \"%s\" fail", fpath);
+                if ((xml = xml_load(path)) == NULL)
+                {
+                    log_e(LOG_FOTA, "load fota backup bus information file \"%s\" fail", fpath);
+                    return -1;
+                }
+            }
+        }
+        else
+        {
+            return -1;
+        }
+    }
+    else
+    {
+        if (DIAG_EMMC_OK != get_emmc_status())
+        {
+            log_e(LOG_FOTA, "sdcard load failed!");
+        }
+        else
+        {
+            ret = file_copy(fpath, path);
+            log_o(LOG_FOTA, "fota bus info file backup %s", ret ? "failed" : "succeed");
+        }
+    }
+
+    if (fpath)
+    {
+        log_o(LOG_FOTA, "xml cfg bus information is %s", fpath);
+    }
+
+    if ((data_node = xml_get_node(xml, "DATA")) == NULL)
+    {
+        log_e(LOG_FOTA, "can't find DATA node in \"%s\"", fpath);
+        xml_free(xml);
+        return -1;
+    }
+    else
+    {
+        if ((list_node = xml_get_sub_node(data_node, "LIST")) == NULL)
+        {
+            log_e(LOG_FOTA, "can't find LIST node in \"%s\"", fpath);
+            xml_free(xml);
+            return -1;
+        }
+        else
+        {
+            node_cnt = xml_get_sub_node_lst(list_node, "ITEM", node_list, FOTA_MAX_ECU);
+            if (node_cnt <= 0)
+            {
+                log_e(LOG_FOTA, "can't find ITEM node in \"%s\"", fpath);
+                xml_free(xml);
+                return -1;
+            }
+
+            if (node_cnt > FOTA_MAX_ECU)
+            {
+                log_e(LOG_FOTA, "too many ITEM: %d(max: %d) in \"%s\"", node_cnt, FOTA_MAX_ECU, fpath);
+                xml_free(xml);
+                return -1;
+            }
+
+            for (i = 0; i < node_cnt; i++)
+            {
+                if (fota_load_fota_ecu_info(node_list[i]) != 0)
+                {
+                    log_e(LOG_FOTA, "load ITEM %d failed", i + 1);
+                    xml_free(xml);
+                    return -1;
+                }
+            }
+        }
+    }
+
+    xml_free(xml);
+    return 0;
+}
 
 int fota_tsp_general_reply(ft_stat_t *state, int dir, uint8_t *data, int len)
 {
@@ -276,14 +440,14 @@ int fota_ftpxml_check_result(void)
         if(rs == 0){
             fota_upgxmlst_pack_gen_put(OTA_ST_DOWN_SUC,100);
 
-            // rs = fota_load_fota_bus_file(XML_BUS_FILE_INTER, XML_CFG_BUS_DOWN, info);
+            rs = fota_load_fota_bus_file(XML_BUS_FILE_INTER, XML_CFG_BUS_DOWN);
             
             if(rs == 0){//暂无法获取ota解析结果，默认回复解析成功
                 fota_upgxmlst_pack_gen_put(OTA_ST_PKG_VRFY_SUC,100);
             }else{
                 fota_upgxmlst_pack_gen_put(OTA_ST_FTP_FILE_ERR,100);
             }
-            log_o(LOG_FOTA, "report ecu info again by upgrade xml flag=%d rs=%d",rs);
+            log_o(LOG_FOTA, "report ecu info again by upgrade xml rs=%d",rs);
 
         }else{
             fota_upgxmlst_pack_gen_put(OTA_ST_FTP_FILE_ERR,100);
@@ -705,11 +869,9 @@ static int fota_upgst_rpt(ft_stat_t *state)
             memcpy(data + len,pdata,data_len);
             len += data_len;
 
-            uint8_t taskno_len = pdata[7];
-            uint8_t *otast_ptr = pdata + 8 + taskno_len;
-            uint16_t otast_value;
-            memcpy(&otast_value, otast_ptr, sizeof(uint16_t));
-            log_o(LOG_FOTA, "8788 reporting, otast(%d), data len(%d)", otast_value, data_len);
+            // uint8_t taskno_len = pdata[7];
+            fota_upgst_t *otast_ptr = (fota_upgst_t *)pdata;
+            log_o(LOG_FOTA, "8788 reporting, otast(0x%02X), data len(%d)", otast_ptr->otast, data_len);
             // data[len++] = pdata->filetype;
             // data[len++] = pdata->time[0];
             // data[len++] = pdata->time[1];
