@@ -1954,18 +1954,20 @@ static int ft_handle_query(ft_stat_t *state, uint8_t *data, int len)
             {
                 /* local storage period */
                 case 0x01:
-
+                    tmpint = ft_data_get_intv();
                 /* warnning report period */
-                case 0x03:
-                    sdata[slen++] = 1000 >> 8;
-                    sdata[slen++] = 1000 & 0xff;
+                    sdata[slen++] = tmpint >> 8;
+                    sdata[slen++] = tmpint;
                     break;
 
                 /* normal report period */
                 case 0x02:
                     tmpint = ft_data_get_intv();
-                    sdata[slen++] = tmpint >> 8;
+                    //sdata[slen++] = tmpint >> 8;
                     sdata[slen++] = tmpint;
+                    break;
+                case 0x03://出现报警时,信息上报时间周期,有效值范围:0~1(表示0s~1s)
+                    sdata[slen++] = 1;
                     break;
 
                 /* server address length */
@@ -2040,7 +2042,7 @@ static int ft_handle_query(ft_stat_t *state, uint8_t *data, int len)
 					sdata[slen++] = 0;
                 case 0x0d:								
                 case 0x10:
-                    sdata[slen++] = 0xFF; //0;
+                    sdata[slen++] = 0;
                     break;
 
                 /* VIN */
@@ -2630,10 +2632,12 @@ static int ft_check_setup(uint8_t *data, int len)
         {
             /* local storage period */
             case 0x01:
-
+                dlen = 3;
+                break;
             /* warnning report period */
             case 0x03:
-
+                dlen = 2;
+                break;
             /* server port */
             case 0x06:
 
@@ -2651,12 +2655,13 @@ static int ft_check_setup(uint8_t *data, int len)
 
             /* normal report period */
             case 0x02:
-                tmpint = ((uint32_t)data[1] << 8) + data[2];
+                //tmpint = ((uint32_t)data[1] << 8) + data[2];
+                tmpint = data[1];
                 if (tmpint < 1 || tmpint > 30)
                 {
                     return -1;
                 }
-                dlen = 3;
+                dlen = 2;//3;
                 break;
             /* server timeout */
             case 0x0b:
@@ -2898,11 +2903,13 @@ static int ft_handle_setup(ft_stat_t *state, uint8_t *data, int len)
             switch (*data)
             {
                 /* local storage period */
-                case 0x01:
 
                 /* warnning report period */
                 case 0x03:
-
+                    sdata[slen++] = data[1];
+                    clen = 2;
+                    break;
+                case 0x01:
                 /* terminal timeout */
                 case 0x0a:
                     sdata[slen++] = data[1];
@@ -2912,10 +2919,11 @@ static int ft_handle_setup(ft_stat_t *state, uint8_t *data, int len)
 
                 /* normal report period */
                 case 0x02:
-                    ft_set_datintv(((uint16_t)data[1]<<8) + data[2]);
+                    ft_set_datintv(data[1]);
+                    //ft_set_datintv(((uint16_t)data[1]<<8) + data[2]);
                     sdata[slen++] = data[1];
-                    sdata[slen++] = data[2];
-                    clen = 3;
+                    //sdata[slen++] = data[2];
+                    clen = 2;//3;
                     break;
 
                 /* server address length */
