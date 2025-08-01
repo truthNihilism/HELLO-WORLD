@@ -78,12 +78,12 @@ typedef struct {
 #define PARA_TBOX_DTC                           {"cycle:diag/tbox_dtc="C_STRING,                        .val_s={"00000000"}}   
 
 //TBD:
-#define  PARA_EOL_CFG_ITEM_FT_TID               {"tmp:/eol/FOTON_TerminalID="C_STRING,.val_s={""}}  
+#define  PARA_EOL_CFG_ITEM_FT_TID               {"customer:/eol/FOTON_TerminalID="C_STRING,.val_s={""}}  
 #define  PARA_EOL_CFG_ITEM_FT_SIM               {"customer:sim/msisdn="C_STRING,.val_s={""}}
-#define  PARA_EOL_CFG_ITEM_FT_DTN               {"tmp:/eol/FOTON_DevicesTN="C_STRING,.val_s={""}}
-#define  PARA_EOL_CFG_ITEM_FT_PORT              {"tmp:/eol/FOTON_Port="C_LONGLONG_UINT, .val_u= 0}  //PARA_DID_TSP_IP_PORT_NUMBER
-#define  PARA_EOL_CFG_ITEM_FOTON_REGSTAT        {"tmp:/eol/FOTON_registation_status="C_LONGLONG_UINT, .val_u= 0}
-#define  PARA_EOL_CFG_ITEM_SN_NUM               {"tmp:/eol/Terminal Addr="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_EOL_CFG_ITEM_FT_DTN               {"customer:/eol/FOTON_DevicesTN="C_STRING,.val_s={""}}
+#define  PARA_EOL_CFG_ITEM_FT_PORT              {"customer:/eol/FOTON_Port="C_LONGLONG_UINT, .val_u= 0}  //PARA_DID_TSP_IP_PORT_NUMBER
+#define  PARA_EOL_CFG_ITEM_FOTON_REGSTAT        {"customer:/eol/FOTON_registation_status="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_EOL_CFG_ITEM_SN_NUM               {"customer:/eol/Terminal Addr="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_WHITE_LIST               {"customer:xcall/Call_white_list="C_STRING,.val_s={"95190737;95190738;01080287000;"}} 
 #define  PARA_CFG_ITEM_INTEST_HW                {"sys:dev/INTEST_HW="C_STRING,.val_s={"0"}}
 #define  PARA_CFG_ITEM_FT_HBINTV                {"sys:dev/FOTON_Heart_intv="C_LONGLONG_UINT, .val_u= 15}
