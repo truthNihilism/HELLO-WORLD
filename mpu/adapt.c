@@ -132,6 +132,10 @@ void gl_data_update_gnss(GNSS_DATA *gnss_info_p)
     if(!gnss_info_p)return;
 
     pthread_mutex_lock(&gps_info_mtx);
+    // for(int i=0; i < GNSS_UPLOAD_SATELLITE_NUM_MAX ;i++)
+    // {
+    //     INFOR("(%d),%d,%d",i,gnss_info_p->slte_list[i].slte_num,gnss_info_p->slte_list[i].cn_val);
+    // }
     memcpy((char *)&glDataPosition, (char *)gnss_info_p, sizeof(GNSS_DATA));
     // INFOR("visnum:%d cn:%d slte:%d",glDataPosition.visisatellitenum,glDataPosition.slte_list[0].cn_val,glDataPosition.slte_list[0].slte_num);
     pthread_mutex_unlock(&gps_info_mtx);
@@ -168,9 +172,16 @@ void gps_get_snap(GPS_DATA *gps_data)
         gps_data->altitude = 0;
         gps_data->knots = glDataPosition.knots;
         gps_data->direction = glDataPosition.direction;
-        gps_data->visisatellitenum = glDataPosition.visisatellitenum;
-        memcpy(gps_data->slte_list,glDataPosition.slte_list,sizeof(glDataPosition.slte_list));
     }
+        gps_data->visisatellitenum = glDataPosition.visisatellitenum;
+        // memcpy(gps_data->slte_list,glDataPosition.slte_list,sizeof(glDataPosition.slte_list));
+        for(int i=0; i < GNSS_UPLOAD_SATELLITE_NUM_MAX ;i++)
+        {
+            // INFOR("GNSS-1 (%d),%d,%d",i,glDataPosition.slte_list[i].slte_num,glDataPosition.slte_list[i].cn_val);
+            gps_data->slte_list[i].slte_num = glDataPosition.slte_list[i].slte_num;
+            gps_data->slte_list[i].cn_val = glDataPosition.slte_list[i].cn_val;
+        }
+        gps_data->stateUsed = glDataPosition.stateUsed;
     pthread_mutex_unlock(&gps_info_mtx);
 }
 
