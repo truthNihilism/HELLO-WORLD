@@ -223,6 +223,11 @@ extern int ft_lcctrl_do_send ( unsigned char type , unsigned char* data , int le
 
 int Inst_lcctrl_check_data_freq();
 
+uint64_t ft_get_cantag_uptime_by_mcu(void)
+{
+    return ft_can_tag;
+}
+
 #ifdef FUNC_CAR_38
 /* add platform start */
 platfrom_st ft_platform;
