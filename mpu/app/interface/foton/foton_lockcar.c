@@ -1629,6 +1629,7 @@ int cl_mcu_get_result()
     int retv = 0;
     char result_data[64]={0};
     int ret = 0;
+    int pack_time_st = 0;
     ret = xpc_call("cl_get_result", &retv, "%*po%u",(unsigned)sizeof(result_data),(void *)result_data,(unsigned)sizeof(result_data));
     if( ret || retv)
     {
@@ -1641,13 +1642,16 @@ int cl_mcu_get_result()
 
     switch( data->msgid )
     {
-        case 0xF1: // 终端主动上报 VCU 绑定及锁车控制状态
         case 0xF2: // 终端 远程 VCU 状态主动上报
-        case 0xF4: // 主动绑定及锁车控制状态上报
         case 0xF5: // 终端与 VCU 握手结果上报
         case 0xF6: // 终端及 VCU 锁车支持状态上报
         case 0xF7: // 远程 VCU 控制状态同步应答
         case 0xF9:  //下发终端初始密钥应答
+        {
+            pack_time_st = NEED_PACKAGE_TIMESTAMP;
+        }
+        case 0xF1: // 终端主动上报 VCU 绑定及锁车控制状态
+        case 0xF4: // 主动绑定及锁车控制状态上报
         {
             // 0B->01  或者 0B->04
             if(data->msgid == 0xF1 || data->msgid == 0xF4)
@@ -1660,14 +1664,7 @@ int cl_mcu_get_result()
             }
 
             LC_LOCK();
-            if(data->msgid == 0xF6)
-            {
-                foton_lc_rpt_put(data,NEED_PACKAGE_TIMESTAMP);
-            }
-            else
-            {
-                foton_lc_rpt_put(data,NO_PACKAGE_TIMESTAMP);
-            }
+            foton_lc_rpt_put(data,pack_time_st);
             LC_UNLOCK();
 
             if (log_rpt_info)
