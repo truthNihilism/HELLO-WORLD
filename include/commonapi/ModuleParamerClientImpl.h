@@ -59,7 +59,7 @@ typedef struct {
 #define PARA_DID_IMEI                           {"customer:sim/imei="C_STRING,                          .val_s= "000000000000000"               }   //0x460D 15
 #define PARA_DID_VEHICLE_TYPE                   {"customer:dev/vehicle_type="C_LONGLONG_UINT,           .val_u= 0                               }   //0x460E 1
 #define PARA_DID_TERMINAL_SN                    {"customer:dev/terminal_sn="C_STRING,                   .val_s= "0000000000"                    }   //0x460F 13
-#define PARA_DID_BRAND_PROT                     {"customer:dev/brand_prot="C_LONGLONG_UINT,             .val_u= 0                               }   //0xF105 1
+#define PARA_DID_BRAND_PORT                     {"customer:dev/brand_port="C_LONGLONG_UINT,             .val_u= 0                               }   //0xF105 1
 #define PARA_DID_ENGINE_TYPE                    {"customer:dev/engine_type="C_LONGLONG_UINT,            .val_u= 0                               }   //0xF101 1
 #define PARA_DID_PROCESS_ANALOG_CARS            {"customer:dev/process_analog_cars="C_LONGLONG_UINT,    .val_u= 0                               }   //0XFE16 1
 #define PARA_DID_LOCKED_STATUS                  {"customer:dev/locked_status="C_LONGLONG_UINT,          .val_u= 0                               }   //0XFE17 1
@@ -81,9 +81,8 @@ typedef struct {
 #define  PARA_EOL_CFG_ITEM_FT_TID               {"customer:/eol/FOTON_TerminalID="C_STRING,.val_s={""}}  
 #define  PARA_EOL_CFG_ITEM_FT_SIM               {"customer:sim/msisdn="C_STRING,.val_s={""}}
 #define  PARA_EOL_CFG_ITEM_FT_DTN               {"customer:/eol/FOTON_DevicesTN="C_STRING,.val_s={""}}
-#define  PARA_EOL_CFG_ITEM_FT_PORT              {"customer:/eol/FOTON_Port="C_LONGLONG_UINT, .val_u= 0}  //PARA_DID_TSP_IP_PORT_NUMBER
 #define  PARA_EOL_CFG_ITEM_FOTON_REGSTAT        {"customer:/eol/FOTON_registation_status="C_LONGLONG_UINT, .val_u= 0}
-#define  PARA_EOL_CFG_ITEM_SN_NUM               {"customer:/eol/Terminal Addr="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_EOL_CFG_ITEM_SN_NUM               {"customer:/eol/Terminal_Addr="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_WHITE_LIST               {"customer:xcall/Call_white_list="C_STRING,.val_s={"95190737;95190738;01080287000;"}} 
 #define  PARA_CFG_ITEM_INTEST_HW                {"sys:dev/INTEST_HW="C_STRING,.val_s={"0"}}
 #define  PARA_CFG_ITEM_FT_HBINTV                {"sys:dev/FOTON_Heart_intv="C_LONGLONG_UINT, .val_u= 15}
