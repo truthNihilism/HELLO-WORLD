@@ -125,7 +125,7 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_DID_SYSTEM_NAME, 
     PARA_TBOX_DTC,
     PARA_DID_ENGINE_TYPE,   //------------------------------- C_LONGLONG_UINT start
-    PARA_EOL_CFG_ITEM_FT_PORT,
+    PARA_DID_BRAND_PORT,
     PARA_EOL_CFG_ITEM_FOTON_REGSTAT,
     PARA_SYNCTIME_STATUS,
     PARA_DID_VEHICLE_TYPE,
