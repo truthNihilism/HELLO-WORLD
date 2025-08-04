@@ -155,6 +155,7 @@ typedef enum
     PARA_CFG_ID_CCS_FUNC_SWITCH,					
     PARA_CFG_ID_FT_CANACQ_FUNC_SWITCH,				        
     PARA_CFG_ID_BATTERY_HEART,				
+    PARA_CFG_ID_NET_SMS_WAKEUP,
     PARA_CFG_GL20_NETTYPE,                 //------------- TBD																				
     PARA_CFG_PKI_CERT_REQ,						                                                        
     PARA_CFG_GPS_MODLE_ST,                      
