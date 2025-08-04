@@ -1176,8 +1176,8 @@ __ReWait:
         pthread_mutex_unlock(&_cfgmtx);
         if(pending == DOIP_REQ_PENDING)
         {
-            /* 接收到78后的等待时间为P6*Client,规范中为7000ms, 考虑到通信延迟，暂时设置为8000ms */
-            tmo = (tmo < 8000) ? 8000: tmo; 
+            /* 接收到78后的等待时间规范中为5000ms */
+            tmo = (tmo < (5000-DIAG_CLIENT_RES_TIMEOUT)) ? (5000-DIAG_CLIENT_RES_TIMEOUT): tmo; //20250804
             log_e(LOG_FOTON, "diag doip response 78 , re-wait it...tmo=%u\n", tmo);
             goto __ReWait;
         }
