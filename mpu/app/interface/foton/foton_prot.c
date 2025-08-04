@@ -41,9 +41,7 @@
 #include "fota.h"
 #include "foton_lockcar.h"
 //mpu/app/base/dev/upg/fwupg.h
-#if FOTON_FIRMWARE_AMT
-#include "../../base/dev/upg/fwupg.h"
-#endif
+//#include "../../base/dev/upg/fwupg.h"
 //#ifdef FOTON_AUTO_REG
 #include "udef_cfg_api.h"
 //#endif
@@ -391,29 +389,26 @@ int ft_get_sms_allow_login(void)
 void ft_set_sms_allow_login(int stat)
 {
     ft_message_allow_login = stat;
-#ifdef FUNC_CAR_38
     if(stat == 0)
     {
-        st_clean_vir_on(VIRON_MESSAGE_WAKEUP);
+        //st_clean_vir_on(VIRON_MESSAGE_WAKEUP);
         tm_stop(ft_messagewake_timer);
     }
     else if(stat == 1)
     {
-        st_set_vir_on(VIRON_MESSAGE_WAKEUP);
+        //st_set_vir_on(VIRON_MESSAGE_WAKEUP);
         tm_stop(ft_messagewake_timer);
         tm_start(ft_messagewake_timer, 180*1000, TIMER_TIMEOUT_REL_ONCE);
     }
-#endif
 }
 
 void ft_sms_waketimer_reset()
 {
-#ifdef FUNC_CAR_38
-    st_set_vir_on(VIRON_MESSAGE_WAKEUP);
+    //st_set_vir_on(VIRON_MESSAGE_WAKEUP);
     tm_stop(ft_messagewake_timer);
     tm_start(ft_messagewake_timer, 180*1000, TIMER_TIMEOUT_REL_ONCE);
-#endif
 }
+
 unsigned char ft_get_login_stat(void)
 {
     return ft_login_stat;
@@ -1954,18 +1949,20 @@ static int ft_handle_query(ft_stat_t *state, uint8_t *data, int len)
             {
                 /* local storage period */
                 case 0x01:
-
+                    tmpint = ft_data_get_intv();
                 /* warnning report period */
-                case 0x03:
-                    sdata[slen++] = 1000 >> 8;
-                    sdata[slen++] = 1000 & 0xff;
+                    sdata[slen++] = tmpint >> 8;
+                    sdata[slen++] = tmpint;
                     break;
 
                 /* normal report period */
                 case 0x02:
                     tmpint = ft_data_get_intv();
-                    sdata[slen++] = tmpint >> 8;
+                    //sdata[slen++] = tmpint >> 8;
                     sdata[slen++] = tmpint;
+                    break;
+                case 0x03://出现报警时,信息上报时间周期,有效值范围:0~1(表示0s~1s)
+                    sdata[slen++] = 1;
                     break;
 
                 /* server address length */
@@ -2040,7 +2037,7 @@ static int ft_handle_query(ft_stat_t *state, uint8_t *data, int len)
 					sdata[slen++] = 0;
                 case 0x0d:								
                 case 0x10:
-                    sdata[slen++] = 0xFF; //0;
+                    sdata[slen++] = 0;
                     break;
 
                 /* VIN */
@@ -2630,10 +2627,12 @@ static int ft_check_setup(uint8_t *data, int len)
         {
             /* local storage period */
             case 0x01:
-
+                dlen = 3;
+                break;
             /* warnning report period */
             case 0x03:
-
+                dlen = 2;
+                break;
             /* server port */
             case 0x06:
 
@@ -2651,12 +2650,13 @@ static int ft_check_setup(uint8_t *data, int len)
 
             /* normal report period */
             case 0x02:
-                tmpint = ((uint32_t)data[1] << 8) + data[2];
+                //tmpint = ((uint32_t)data[1] << 8) + data[2];
+                tmpint = data[1];
                 if (tmpint < 1 || tmpint > 30)
                 {
                     return -1;
                 }
-                dlen = 3;
+                dlen = 2;//3;
                 break;
             /* server timeout */
             case 0x0b:
@@ -2898,11 +2898,13 @@ static int ft_handle_setup(ft_stat_t *state, uint8_t *data, int len)
             switch (*data)
             {
                 /* local storage period */
-                case 0x01:
 
                 /* warnning report period */
                 case 0x03:
-
+                    sdata[slen++] = data[1];
+                    clen = 2;
+                    break;
+                case 0x01:
                 /* terminal timeout */
                 case 0x0a:
                     sdata[slen++] = data[1];
@@ -2912,10 +2914,11 @@ static int ft_handle_setup(ft_stat_t *state, uint8_t *data, int len)
 
                 /* normal report period */
                 case 0x02:
-                    ft_set_datintv(((uint16_t)data[1]<<8) + data[2]);
+                    ft_set_datintv(data[1]);
+                    //ft_set_datintv(((uint16_t)data[1]<<8) + data[2]);
                     sdata[slen++] = data[1];
-                    sdata[slen++] = data[2];
-                    clen = 3;
+                    //sdata[slen++] = data[2];
+                    clen = 2;//3;
                     break;
 
                 /* server address length */
@@ -4413,22 +4416,10 @@ static int ft_do_checksock(ft_stat_t *state)
                 return -1;//????????
             }
 
-            #if FOTON_FIRMWARE_INTB
-            if (sock_open_ext(NM_PUBLIC_NET, state->socket, ft_addr.url, ft_addr.port) != 0)//?????
-            {
-                log_i(LOG_FOTON, "open NM_PUBLIC_NET socket failed, retry later");
-            }
-            #elif FOTON_FIRMWARE_AMT
-            if (sock_open_ext(NM_PRIVATE_NET, state->socket, ft_addr.url, ft_addr.port) != 0)//?????
-            {
-                log_i(LOG_FOTON, "open NM_PRIVATE_NET socket failed, retry later");
-            }
-            #endif
-
             log_e(LOG_FOTON, "open NM_PRIVATE_NET socket ");
             if (sock_open_ext(NM_PRIVATE_NET, state->socket, ft_addr.url, ft_addr.port) != 0)
             {
-                log_e(LOG_FOTON, "open NM_PUBLIC_NET socket failed, retry later");
+                log_e(LOG_FOTON, "open NM_PRIVATE_NET socket failed, retry later");
             }
         }
         else
@@ -4936,12 +4927,10 @@ static int ft_do_logout(ft_stat_t *state)
 
 static int ft_do_report(ft_stat_t *state)
 {
-#ifdef FUNC_CAR_38
     if(ft_get_sms_allow_login() == 1)
     {
         return 0;
     }
-#endif
     ft_pack_t *rpt;
     uint8_t buf[1280];
 
@@ -5614,16 +5603,18 @@ static int ft_do_receive(ft_stat_t *state)
                     ft_regseq = 1;
                 }
                 log_o(LOG_FOTON, "login is succeed");
-            #ifdef FUNC_CAR_38
-                {
-                    uint32_t reginf = (ft_regdate << 16) + ft_regseq;
-                    rds_update_once(RDS_FOTON_REGSEQ, (unsigned char *)&reginf, sizeof(reginf));
-                }
+
                 if(ft_get_sms_allow_login())
                 {
                     state->heartintv = tm_get_time();
                     log_o(LOG_FOTON,"message allow login %llu",state->heartintv);
                 }
+            #ifdef FUNC_CAR_38
+                {
+                    uint32_t reginf = (ft_regdate << 16) + ft_regseq;
+                    rds_update_once(RDS_FOTON_REGSEQ, (unsigned char *)&reginf, sizeof(reginf));
+                }
+
             #endif
                 break;
 
@@ -7495,9 +7486,7 @@ static void *ft_main(void)
 
     sock_tmp = state.socket;
 
-#if FOTON_FIRMWARE_AMT
-    tm_start( ft_doorlck_timer , 1000 ,TIMER_TIMEOUT_REL_PERIOD);//
-#endif
+    //tm_start( ft_doorlck_timer , 1000 ,TIMER_TIMEOUT_REL_PERIOD);//
 
     while (1)
     {
@@ -7538,13 +7527,8 @@ static void *ft_main(void)
                         }
                         else if (2 == state.upgtype)
                         {
-                        #ifdef FUNC_CAR_38
-                            #if FOTON_FIRMWARE_INTB
-                            log_e(LOG_FOTON, "try to upgrade firmware: %s", upg_fw_start(UPG_FW_FPATH)?"ERR" : "OK");
-                            #elif FOTON_FIRMWARE_AMT
-                            log_e(LOG_FOTON, "try to upgrade firmware: %s", fwupg_start_upgrade()?"ERR" : "OK");
-                            #endif
-                        #endif
+                            //log_e(LOG_FOTON, "try to upgrade firmware: %s", upg_fw_start(UPG_FW_FPATH)?"ERR" : "OK");
+                            //log_e(LOG_FOTON, "try to upgrade firmware: %s", fwupg_start_upgrade()?"ERR" : "OK");
                         }
                     }
                 }
@@ -8566,12 +8550,10 @@ int ft_shell_settermpara(int argc, const char **argv)
 //         shellprintf(" save ftzk_hw_ver failed\r\n");
 //         return -2;
 //     }
-// #if FOTON_FIRMWARE_INTB && defined(FUNC_CAR_38)
 //     if(dev_get_part_no() == L179400000092)
 //     {
 //         strcpy(ftzk_sw_ver, FTZK_SW_VERSION_92);
 //     }else
-// #endif
 //     {
 //         strcpy(ftzk_sw_ver, FTZK_SW_VERSION);
 //     }
@@ -8759,7 +8741,7 @@ int thr_get_pm_st(void)
 
 void modulePM_Pm_state_subscribe_cb_func(const uint8_t *data,uint32_t *data_len)
 {
-    static uint8_t last_mode = PM_MS_WKUP;
+    static uint8_t last_mode = PM_MS_WKUP,last_sms_wake=0xFF;
     PM_STRUCT info;
 
     memcpy((char *)&info, (char *)data, *data_len);
@@ -8775,16 +8757,25 @@ void modulePM_Pm_state_subscribe_cb_func(const uint8_t *data,uint32_t *data_len)
     pm_pmst = info.sleep_mode;
 #endif
 
+    uint64_t sms_wake = 0;
+    param_get_by_id_u64( PARA_CFG_ID_NET_SMS_WAKEUP , &sms_wake );
+
+    if( last_sms_wake != sms_wake && sms_wake == 1)// other --> 1
+    {
+        ft_allow_sleep = 0;         //sms wake up
+        ft_set_sms_allow_login(1);
+        sms_wake = 2 ;
+        param_set_by_id_u64( PARA_CFG_ID_NET_SMS_WAKEUP , sms_wake , 1 );
+    }
+    last_sms_wake = sms_wake;
+
     if(info.sleep_mode == last_mode)
     {
         return;
     }
-    
     WARNN("modulePM_Pm_state_subscribe_cb_func,sleep_mode:%d",info.sleep_mode);
-    
     last_mode = info.sleep_mode;
 }
-
 
 extern int ft_canacq_add_init( );
 int ft_init(INIT_PHASE phase)

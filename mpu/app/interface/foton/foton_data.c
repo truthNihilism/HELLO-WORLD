@@ -223,6 +223,11 @@ extern int ft_lcctrl_do_send ( unsigned char type , unsigned char* data , int le
 
 int Inst_lcctrl_check_data_freq();
 
+uint64_t ft_get_cantag_uptime_by_mcu(void)
+{
+    return ft_can_tag;
+}
+
 #ifdef FUNC_CAR_38
 /* add platform start */
 platfrom_st ft_platform;
@@ -4824,7 +4829,6 @@ static int ft_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 //                          log_e(LOG_FOTON, "aaa try lock %d",i-1);
 						}
 
-                    #if FOTON_FIRMWARE_INTB
                         if (ft_isallow_triggerflag)
                         {
                             //远控变化数据上报
@@ -4845,7 +4849,6 @@ static int ft_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
                         {
                             ft_hfdata_ctrl_cycle_report(ft_inf);
                         }
-                    #endif
                     }
                     else
                     {

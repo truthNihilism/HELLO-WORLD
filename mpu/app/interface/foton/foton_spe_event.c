@@ -30,7 +30,7 @@
 #include "foton_dyn_event.h"
 #include "foton_spe_event.h"
 #include "can_api.h"
-#if FT_SPE_CARTYPE_IS_P038
+#if FT_SPE_CARTYPE_IS_P038 || FT_SPE_CARTYPE_IS_L5
 #include "foton_data.h"
 #endif
 #include "cJSON.h"
@@ -154,7 +154,7 @@ const char ft_spe_event_name[FT_SPE_EVENT_ID_MAX][FT_SPE_EVENT_NAME_SIZE] = {//n
 const uint64_t ft_spe_event_id_map[FT_SPE_EVENT_ID_MAX] = { //mask seq bit
     0x2000000000000000,0x800,0x1000,0x04,0x2000,0x4000,0x8000,0x10000,0x20000,0x40000,0x80000,0x100000,0x200000,0x400000,0x800000,0x80000000000000,   //fix
     0x20000000000,0x40000000000,0x80000000000,0x100000000000,0x200000000000,0x800000000000,0x1000000000000,0x2000000000000,0x4000000000000,0x8000000000000};//dynamic:41-51(no-47)
-#elif FT_SPE_CARTYPE_IS_P038
+#elif FT_SPE_CARTYPE_IS_P038 || FT_SPE_CARTYPE_IS_L5
 const char ft_spe_event_name[FT_SPE_EVENT_ID_MAX][FT_SPE_EVENT_NAME_SIZE] = {//name [mask seq]
    //dbctype0/1/3/4/6 
    {"RegularDrivingData"},                      //[61]  常规行驶数据
@@ -209,7 +209,7 @@ const uint64_t ft_spe_event_id_map[FT_SPE_EVENT_ID_MAX] = { //mask seq bit
     0x800,0x2000,0x4000,0x8000,0x10000,0x20000,0x1000000,0x2000000,0x4000000,0x8000000000,0x100000000,0x200000000,0x400000000,0x80000000,//dbc[6]
     0x20000000,0x40000000,0x08,0x10,0x20,0x400000000000,0x40,0x01,0x1000000000,0x80,0x2000000000,0x4000000000,0x1000000,0x4000000,0x80000000,0x8000000000,0x100000000,0x200000000,0x10000000,0x800000000,0x100,0x200, //dbc[0]/[3]
     0x20000000000,0x40000000000,0x80000000000,0x100000000000,0x200000000000,0x800000000000,0x1000000000000,0x2000000000000,0x4000000000000,0x8000000000000};//dynamic:41-51(no-47)
-#endif  //FT_SPE_CARTYPE_IS_P038
+#endif  //FT_SPE_CARTYPE_IS_P038 || FT_SPE_CARTYPE_IS_L5
 
 #define FT_SPE_EVENT_DYN_MASK    0xFBE0000000000
 #define ft_event_change_up(ID)  ((ID >= FT_SPE_EVENT_ID_TPS) && (ID <= FT_SPE_EVENT_ID_RADARSYS)) //有变则传
@@ -224,7 +224,7 @@ const uint64_t ft_spe_event_id_map[FT_SPE_EVENT_ID_MAX] = { //mask seq bit
     extern uint64_t ft_get_event_cond_signal2_value(int id);
     extern double ft_spe_get_event_cond_signal_double_value(int id);
     extern double ft_spe_get_event_cond_signal2_double_value(int id);
-#elif FT_SPE_CARTYPE_IS_P038        //P038
+#elif FT_SPE_CARTYPE_IS_P038 || FT_SPE_CARTYPE_IS_L5        //P038
     extern ft_info_t *ft_inf;  
     #define ft_on_charge()          (ft_check_vinf_charge_status() > 0)             //V1.2
     #define map(_SID_)              ft_inf->aebs_dwarn[_SID_]
@@ -618,7 +618,7 @@ void ft_specific_set_cartype(unsigned char type)
 
 static int ft_get_car_type(void)
 {
-#if FT_SPE_CARTYPE_IS_P038
+#if FT_SPE_CARTYPE_IS_P038 || FT_SPE_CARTYPE_IS_L5
     char dbcpath[256 + 1] = {0};
     unsigned int length = 256;
 
@@ -655,7 +655,7 @@ static int ft_get_car_type(void)
     return -1;
 }
 
-#if FT_SPE_CARTYPE_IS_P038
+#if FT_SPE_CARTYPE_IS_P038 || FT_SPE_CARTYPE_IS_L5
 static uint64_t ft_spe_get_event_cond_signal_value(int id)
 {
     dbc_sig_t * sig;
@@ -1248,7 +1248,7 @@ static int ft_spe_event_can_fill( CAN_MSG *msg)
     }
     return 0;
 }
-#endif //FT_SPE_CARTYPE_IS_P038
+#endif //FT_SPE_CARTYPE_IS_P038 || FT_SPE_CARTYPE_IS_L5
 
 
 uint64_t ft_specific_event_get_switch(void)
@@ -1367,7 +1367,7 @@ static int ft_spe_event_canmsg_valid(uint64_t eventmask, uint32_t MsgID)
     if((ft_dbctype == DBC_TYPE_14)||(ft_dbctype == DBC_TYPE_27)||(ft_dbctype == DBC_TYPE_31)){
         flag = ft_spe_judge31_mask(eventmask,MsgID);
     }
-#elif FT_SPE_CARTYPE_IS_P038
+#elif FT_SPE_CARTYPE_IS_P038 || FT_SPE_CARTYPE_IS_L5
     if(ft_dbctype == DBC_TYPE_6){
         flag = ft_spe_judge6_mask(eventmask,MsgID);
     }else if((ft_dbctype == DBC_TYPE_0)||(ft_dbctype == DBC_TYPE_3)){
@@ -1719,7 +1719,7 @@ int ft_spe_set_statistics(unsigned int event_id, char* fileName, unsigned int fi
         ft_get_lnglati(&lng,&lati);
     #if FT_SPE_CARTYPE_IS_P001
         velSpdtmp = ft_spe_get_event_cond_signal_double_value(FT_EC_BR1_N_VehicleSpeed);
-    #elif FT_SPE_CARTYPE_IS_P038
+    #elif FT_SPE_CARTYPE_IS_P038 || FT_SPE_CARTYPE_IS_L5
         if(ft_dbctype == DBC_TYPE_6){
             velSpdtmp = ft_spe_get_event_cond_signal_double_value(map_520_MSSPD);
         }else if((ft_dbctype == DBC_TYPE_0)||(ft_dbctype == DBC_TYPE_3)){
@@ -3097,7 +3097,7 @@ static int ft_spe_switch(int argc, const char **argv)
         }else{
             shellprintf("P001 support dbc 14/27/31 or auto\r\n");
         }
-    #elif FT_SPE_CARTYPE_IS_P038
+    #elif FT_SPE_CARTYPE_IS_P038 || FT_SPE_CARTYPE_IS_L5
         if((dbctype <= DBC_TYPE_6)||(dbctype == DBC_TYPE_AUTO)){
             pcfg = ft_spe_event_mask_all;
         }else{
@@ -3151,7 +3151,7 @@ static int ft_spe_shell(int argc, const char **argv)
         case 0:
             break;
         case 1: //check event condition 
-        #if FT_SPE_CARTYPE_IS_P038
+        #if FT_SPE_CARTYPE_IS_P038 || FT_SPE_CARTYPE_IS_L5
             shellprintf("signal indx=0x%X,ID=%d,Value=%d\r\n",param,map(param),ft_spe_get_event_cond_signal_value(map(param)));
         #elif FT_SPE_CARTYPE_IS_P001
             if(param < FT_EC_MAX)
@@ -3180,7 +3180,7 @@ static int ft_spe_shell(int argc, const char **argv)
 #if FT_SPE_CARTYPE_IS_P001
         ft_specific_event_set_switch(ft_spe_event_mask_dbc31,FT_SPE_DOWN_SWITCH_SIZE);
         log_i(LOG_FOTON, "renew switch to dbc31");
-#elif FT_SPE_CARTYPE_IS_P038
+#elif FT_SPE_CARTYPE_IS_P038 || FT_SPE_CARTYPE_IS_L5
     if(ft_dbctype == DBC_TYPE_6){
         ft_specific_event_set_switch(ft_spe_event_mask_dbc6,FT_SPE_DOWN_SWITCH_SIZE);
         log_i(LOG_FOTON, "renew switch to dbc6");
@@ -3232,7 +3232,7 @@ int ft_specific_event_init(INIT_PHASE phase)
             ret |= can_register_callback(ft_spe_event_can_callback); 
             ret |= shell_cmd_register("speswitch", ft_spe_switch, "make spe switch");
             ret |= shell_cmd_register("speevent", ft_spe_shell, "make spe event");
-            //#if FT_SPE_CARTYPE_IS_P038
+            //#if FT_SPE_CARTYPE_IS_P038 || FT_SPE_CARTYPE_IS_L5
             ft_dbctype = ft_get_car_type();
             log_o(LOG_FOTON, "ft_dbctype = %d",ft_dbctype);
             //#endif
@@ -3421,7 +3421,7 @@ void ft_specific_event_deal_main(void)
     }
     for(i = 0; i < FT_SPE_EVENT_ID_MAX; i++)
     {
-        #if FT_SPE_CARTYPE_IS_P038
+        #if FT_SPE_CARTYPE_IS_P038 || FT_SPE_CARTYPE_IS_L5
         if((i < FT_SPE_EVENT_ID_CFG1)&&
             (((ft_dbctype == DBC_TYPE_6) && (i >= FT_SPE_EVENT_ID_STEERING) && (i <= FT_SPE_EVENT_ID_VIHIABNORMAL)) ||
             (((ft_dbctype == DBC_TYPE_1)||(ft_dbctype == DBC_TYPE_4)) && (i != FT_SPE_EVENT_ID_REGULARDRIVING))))

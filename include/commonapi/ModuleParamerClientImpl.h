@@ -59,7 +59,7 @@ typedef struct {
 #define PARA_DID_IMEI                           {"customer:sim/imei="C_STRING,                          .val_s= "000000000000000"               }   //0x460D 15
 #define PARA_DID_VEHICLE_TYPE                   {"customer:dev/vehicle_type="C_LONGLONG_UINT,           .val_u= 0                               }   //0x460E 1
 #define PARA_DID_TERMINAL_SN                    {"customer:dev/terminal_sn="C_STRING,                   .val_s= "0000000000"                    }   //0x460F 13
-#define PARA_DID_BRAND_PROT                     {"customer:dev/brand_prot="C_LONGLONG_UINT,             .val_u= 0                               }   //0xF105 1
+#define PARA_DID_BRAND_PORT                     {"customer:dev/brand_port="C_LONGLONG_UINT,             .val_u= 0                               }   //0xF105 1
 #define PARA_DID_ENGINE_TYPE                    {"customer:dev/engine_type="C_LONGLONG_UINT,            .val_u= 0                               }   //0xF101 1
 #define PARA_DID_PROCESS_ANALOG_CARS            {"customer:dev/process_analog_cars="C_LONGLONG_UINT,    .val_u= 0                               }   //0XFE16 1
 #define PARA_DID_LOCKED_STATUS                  {"customer:dev/locked_status="C_LONGLONG_UINT,          .val_u= 0                               }   //0XFE17 1
@@ -78,12 +78,11 @@ typedef struct {
 #define PARA_TBOX_DTC                           {"cycle:diag/tbox_dtc="C_STRING,                        .val_s={"00000000"}}   
 
 //TBD:
-#define  PARA_EOL_CFG_ITEM_FT_TID               {"tmp:/eol/FOTON_TerminalID="C_STRING,.val_s={""}}  
+#define  PARA_EOL_CFG_ITEM_FT_TID               {"customer:/eol/FOTON_TerminalID="C_STRING,.val_s={""}}  
 #define  PARA_EOL_CFG_ITEM_FT_SIM               {"customer:sim/msisdn="C_STRING,.val_s={""}}
-#define  PARA_EOL_CFG_ITEM_FT_DTN               {"tmp:/eol/FOTON_DevicesTN="C_STRING,.val_s={""}}
-#define  PARA_EOL_CFG_ITEM_FT_PORT              {"tmp:/eol/FOTON_Port="C_LONGLONG_UINT, .val_u= 0}  //PARA_DID_TSP_IP_PORT_NUMBER
-#define  PARA_EOL_CFG_ITEM_FOTON_REGSTAT        {"tmp:/eol/FOTON_registation_status="C_LONGLONG_UINT, .val_u= 0}
-#define  PARA_EOL_CFG_ITEM_SN_NUM               {"tmp:/eol/Terminal Addr="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_EOL_CFG_ITEM_FT_DTN               {"customer:/eol/FOTON_DevicesTN="C_STRING,.val_s={""}}
+#define  PARA_EOL_CFG_ITEM_FOTON_REGSTAT        {"customer:/eol/FOTON_registation_status="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_EOL_CFG_ITEM_SN_NUM               {"customer:/eol/Terminal_Addr="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_WHITE_LIST               {"customer:xcall/Call_white_list="C_STRING,.val_s={"95190737;95190738;01080287000;"}} 
 #define  PARA_CFG_ITEM_INTEST_HW                {"sys:dev/INTEST_HW="C_STRING,.val_s={"0"}}
 #define  PARA_CFG_ITEM_FT_HBINTV                {"sys:dev/FOTON_Heart_intv="C_LONGLONG_UINT, .val_u= 15}
@@ -160,6 +159,7 @@ typedef struct {
 #define  PARA_CFG_ITEM_FT_CANACQ_HTTP_SERVER            {"customer:canbus/FT_CANACQ_Http_report_server="C_STRING,.val_s={"http://gate.itink.com.cn:8280/v1/gate/canData"}}
 #define  PARA_CFG_ITEM_FT_CANACQ_FUNC_SWITCH            {"customer:canbus/ft_canacq_function_swtich="C_LONGLONG_UINT, .val_u= 1}
 #define  PARA_CFG_ITEM_BATTERY_HEART                    {"customer:canbus/battery_heart_info="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_NET_SMS_WAKEUP                   {"tmp:net/sms_wakeup="C_LONGLONG_UINT,                       .val_u=0}
 #define  PARA_CFG_ITEM_SPE_CFG_DYN_SERVER               {"customer:canbus/FOTON_Dynamicserver="C_STRING,.val_s={"http://gate.itink.com.cn:8280/v1/gate/configSpecialAlarmVersion"}}
 #define  PARA_CFG_ITEM_DYN_UPDATE_VERSION       		{"cycle:version/FOTON_Dynamicserver="C_STRING,.val_s={""}}
 #define  PARA_CFG_ITEM_DYN_UPDATE_TIME          		{"customer:canbus/FOTON_Dynamic_time="C_STRING,.val_s={""}}

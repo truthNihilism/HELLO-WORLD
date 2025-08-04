@@ -123,16 +123,11 @@ typedef enum
 #define HU_MAX_SEND_LEN         512
 #define HU_MAX_CMD_NUM          64
 
-#define MAX_HU_NUM               1
+#define MAX_HU_NUM              1
+#define HU_SERVER_PORT          28888
 
-#if FOTON_FIRMWARE_INTB
-#define HU_SERVER_PORT         2888
-#elif FOTON_FIRMWARE_AMT
-#define HU_SERVER_PORT         28888
-#endif
-
-#define HU_DATA_LEN            200//2048
-#define HU_GPS_SNED_DATA_LEN    8192//2048 6KB
+#define HU_DATA_LEN             200     //2048
+#define HU_GPS_SNED_DATA_LEN    8192    //2048 6KB
 
 #define HU_CHECK_INTERVAL 1000
 

@@ -420,13 +420,13 @@ static int config_ns_serveraddr(int32_t intval, char *stringval, int boolval)
         return -1;
     }
 
-    if(param_set_by_id_string(PARA_CFG_GB32960_URL, url, 1))
+    if(param_set_by_id_string(PARA_CFG_ID_GB32960_URL, url, 1))
     {
         ERROR("Fail to save GB32960 url to configfile\n");
         return -1;
     }
 
-    if(param_set_by_id_i64(PARA_CFG_GB32960_PORT, port, 1))
+    if(param_set_by_id_i64(PARA_CFG_ID_GB32960_PORT, port, 1))
     {
         ERROR("Fail to save GB32960 port to configfile\n");
         return -1;
@@ -442,13 +442,13 @@ static int get_config_ns_serveraddr(unsigned char *val, unsigned int *len)
     uint16_t port;
     char tmpbuf[256] = {0}; 
 
-    if(param_get_by_id_string(PARA_CFG_GB32960_URL, url, sizeof(url) - 1))
+    if(param_get_by_id_string(PARA_CFG_ID_GB32960_URL, url, sizeof(url) - 1))
     {
         ERROR("Fail to get GB32960 url from configfile "); 
         return -1;
     }
 
-    if(param_get_by_id_u16(PARA_CFG_GB32960_PORT, &port))
+    if(param_get_by_id_u16(PARA_CFG_ID_GB32960_PORT, &port))
     {
         ERROR("Fail to get GB32960 port from configfile "); 
         return -1;

@@ -1,11 +1,9 @@
 #ifndef __FOTON_DYNAMIC_EVENT_H__
 #define __FOTON_DYNAMIC_EVENT_H__
 
-#if FOTON_FIRMWARE_AMT
-#define FOTON_DYNAMIC_EVENT     0               //tsp dynamic down event cfg file
-#else
+
 #define FOTON_DYNAMIC_EVENT     1               //tsp dynamic down event cfg file
-#endif
+
 
 //#define FUNC_DEBUG_DYN  //j_test
 

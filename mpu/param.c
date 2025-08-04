@@ -106,7 +106,6 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_CFG_ITEM_DYN_UPDATE_TIME,
     PARA_CFG_ITEM_REMOTE_COLD,
     PARA_FUNC_CONFIG,
-    PARA_GB32960_URL,
     PARA_VERSION_MCU_APP,
     PARA_APN1,
     PARA_APN2,
@@ -126,7 +125,7 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_DID_SYSTEM_NAME, 
     PARA_TBOX_DTC,
     PARA_DID_ENGINE_TYPE,   //------------------------------- C_LONGLONG_UINT start
-    PARA_EOL_CFG_ITEM_FT_PORT,
+    PARA_DID_BRAND_PORT,
     PARA_EOL_CFG_ITEM_FOTON_REGSTAT,
     PARA_SYNCTIME_STATUS,
     PARA_DID_VEHICLE_TYPE,
@@ -206,8 +205,8 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_CFG_ITEM_CCS_FUNC_SWITCH,              
     PARA_CFG_ITEM_FT_CANACQ_FUNC_SWITCH,        
     PARA_CFG_ITEM_BATTERY_HEART,
-    PARA_NET_TYPE,  //------------- TBD							
-    PARA_GB32960_PORT,					
+    PARA_CFG_ITEM_NET_SMS_WAKEUP,
+    PARA_NET_TYPE,  //------------- TBD											
     PARA_PKI_CERT_REQ,														
     PARA_GPS_MODULE_STATE,			
     PARA_SIM_STATUS,							
