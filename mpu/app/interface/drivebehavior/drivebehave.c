@@ -916,7 +916,7 @@ DRB_RET n_gear_glide_entry(void * p)
     static uint32_t count;
     double spd = drb_get_speed(NULL);
     
-    if((drb_get_gear(NULL) == 'N') && (spd > 9.9))
+    if((drb_get_gear(NULL) == 'N') && (spd >= 10.0))
     {
         count++;
         if(count >= 50)
@@ -945,7 +945,7 @@ DRB_RET n_gear_glide_exit(void * p)
     DRB_OP * op = (DRB_OP *)p;
     double spd = drb_get_speed(NULL);
 
-    if(!((drb_get_gear(NULL) == 'N') && (spd > 9.9)))
+    if(!((drb_get_gear(NULL) == 'N') && (spd >= 10.0)))
     {
         if(op->blocks[0]){
             uint8_t * pData = op->blocks[0]->data;
