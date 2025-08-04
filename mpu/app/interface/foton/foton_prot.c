@@ -408,6 +408,7 @@ void ft_sms_waketimer_reset()
     tm_stop(ft_messagewake_timer);
     tm_start(ft_messagewake_timer, 180*1000, TIMER_TIMEOUT_REL_ONCE);
 }
+
 unsigned char ft_get_login_stat(void)
 {
     return ft_login_stat;
@@ -8749,24 +8750,22 @@ void modulePM_Pm_state_subscribe_cb_func(const uint8_t *data,uint32_t *data_len)
     uint64_t sms_wake = 0;
     param_get_by_id_u64( PARA_CFG_ID_NET_SMS_WAKEUP , &sms_wake );
 
-    if( last_sms_wake == 0 && sms_wake == 1)// 0 --> 1
+    if( last_sms_wake != sms_wake && sms_wake == 1)// other --> 1
     {
-        //sms wake up
-        ft_allow_sleep = 0;
+        ft_allow_sleep = 0;         //sms wake up
         ft_set_sms_allow_login(1);
-        WARNN("sms wakeup : %d",sms_wake);
+        sms_wake = 2 ;
+        param_set_by_id_u64( PARA_CFG_ID_NET_SMS_WAKEUP , sms_wake , 1 );
     }
     last_sms_wake = sms_wake;
+
     if(info.sleep_mode == last_mode)
     {
         return;
     }
-    
     WARNN("modulePM_Pm_state_subscribe_cb_func,sleep_mode:%d",info.sleep_mode);
-    
     last_mode = info.sleep_mode;
 }
-
 
 extern int ft_canacq_add_init( );
 int ft_init(INIT_PHASE phase)
