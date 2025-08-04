@@ -389,28 +389,24 @@ int ft_get_sms_allow_login(void)
 void ft_set_sms_allow_login(int stat)
 {
     ft_message_allow_login = stat;
-#ifdef FUNC_CAR_38
     if(stat == 0)
     {
-        st_clean_vir_on(VIRON_MESSAGE_WAKEUP);
+        //st_clean_vir_on(VIRON_MESSAGE_WAKEUP);
         tm_stop(ft_messagewake_timer);
     }
     else if(stat == 1)
     {
-        st_set_vir_on(VIRON_MESSAGE_WAKEUP);
+        //st_set_vir_on(VIRON_MESSAGE_WAKEUP);
         tm_stop(ft_messagewake_timer);
         tm_start(ft_messagewake_timer, 180*1000, TIMER_TIMEOUT_REL_ONCE);
     }
-#endif
 }
 
 void ft_sms_waketimer_reset()
 {
-#ifdef FUNC_CAR_38
-    st_set_vir_on(VIRON_MESSAGE_WAKEUP);
+    //st_set_vir_on(VIRON_MESSAGE_WAKEUP);
     tm_stop(ft_messagewake_timer);
     tm_start(ft_messagewake_timer, 180*1000, TIMER_TIMEOUT_REL_ONCE);
-#endif
 }
 unsigned char ft_get_login_stat(void)
 {
@@ -4930,12 +4926,10 @@ static int ft_do_logout(ft_stat_t *state)
 
 static int ft_do_report(ft_stat_t *state)
 {
-#ifdef FUNC_CAR_38
     if(ft_get_sms_allow_login() == 1)
     {
         return 0;
     }
-#endif
     ft_pack_t *rpt;
     uint8_t buf[1280];
 
@@ -8736,7 +8730,7 @@ int thr_get_pm_st(void)
 
 void modulePM_Pm_state_subscribe_cb_func(const uint8_t *data,uint32_t *data_len)
 {
-    static uint8_t last_mode = PM_MS_WKUP;
+    static uint8_t last_mode = PM_MS_WKUP,last_sms_wake=0xFF;
     PM_STRUCT info;
 
     memcpy((char *)&info, (char *)data, *data_len);
@@ -8752,6 +8746,17 @@ void modulePM_Pm_state_subscribe_cb_func(const uint8_t *data,uint32_t *data_len)
     pm_pmst = info.sleep_mode;
 #endif
 
+    uint64_t sms_wake = 0;
+    param_get_by_id_u64( PARA_CFG_ID_NET_SMS_WAKEUP , &sms_wake );
+
+    if( last_sms_wake == 0 && sms_wake == 1)// 0 --> 1
+    {
+        //sms wake up
+        ft_allow_sleep = 0;
+        ft_set_sms_allow_login(1);
+        WARNN("sms wakeup : %d",sms_wake);
+    }
+    last_sms_wake = sms_wake;
     if(info.sleep_mode == last_mode)
     {
         return;

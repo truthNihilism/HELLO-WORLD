@@ -205,6 +205,7 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_CFG_ITEM_CCS_FUNC_SWITCH,              
     PARA_CFG_ITEM_FT_CANACQ_FUNC_SWITCH,        
     PARA_CFG_ITEM_BATTERY_HEART,
+    PARA_CFG_ITEM_NET_SMS_WAKEUP,
     PARA_NET_TYPE,  //------------- TBD											
     PARA_PKI_CERT_REQ,														
     PARA_GPS_MODULE_STATE,			

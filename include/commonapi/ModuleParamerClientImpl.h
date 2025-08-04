@@ -159,6 +159,7 @@ typedef struct {
 #define  PARA_CFG_ITEM_FT_CANACQ_HTTP_SERVER            {"customer:canbus/FT_CANACQ_Http_report_server="C_STRING,.val_s={"http://gate.itink.com.cn:8280/v1/gate/canData"}}
 #define  PARA_CFG_ITEM_FT_CANACQ_FUNC_SWITCH            {"customer:canbus/ft_canacq_function_swtich="C_LONGLONG_UINT, .val_u= 1}
 #define  PARA_CFG_ITEM_BATTERY_HEART                    {"customer:canbus/battery_heart_info="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_NET_SMS_WAKEUP                   {"tmp:net/sms_wakeup="C_LONGLONG_UINT,                       .val_u=0}
 #define  PARA_CFG_ITEM_SPE_CFG_DYN_SERVER               {"customer:canbus/FOTON_Dynamicserver="C_STRING,.val_s={"http://gate.itink.com.cn:8280/v1/gate/configSpecialAlarmVersion"}}
 #define  PARA_CFG_ITEM_DYN_UPDATE_VERSION       		{"cycle:version/FOTON_Dynamicserver="C_STRING,.val_s={""}}
 #define  PARA_CFG_ITEM_DYN_UPDATE_TIME          		{"customer:canbus/FOTON_Dynamic_time="C_STRING,.val_s={""}}
