@@ -5603,16 +5603,18 @@ static int ft_do_receive(ft_stat_t *state)
                     ft_regseq = 1;
                 }
                 log_o(LOG_FOTON, "login is succeed");
-            #ifdef FUNC_CAR_38
-                {
-                    uint32_t reginf = (ft_regdate << 16) + ft_regseq;
-                    rds_update_once(RDS_FOTON_REGSEQ, (unsigned char *)&reginf, sizeof(reginf));
-                }
+
                 if(ft_get_sms_allow_login())
                 {
                     state->heartintv = tm_get_time();
                     log_o(LOG_FOTON,"message allow login %llu",state->heartintv);
                 }
+            #ifdef FUNC_CAR_38
+                {
+                    uint32_t reginf = (ft_regdate << 16) + ft_regseq;
+                    rds_update_once(RDS_FOTON_REGSEQ, (unsigned char *)&reginf, sizeof(reginf));
+                }
+
             #endif
                 break;
 
