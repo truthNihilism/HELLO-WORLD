@@ -39,6 +39,7 @@
 #include "dev.h"
 #include "foton_disp.h"
 #include "internal_signals.h"
+#include "../zoneddata/zd.h"
 
 /* vehicle type */
 /* vehicle information index */
@@ -4421,8 +4422,13 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                 }
 
                 ft_can_tag = cur_time;
+        
                 
                 //printf(" canact:%u, s_time:%llu!", L5_cancat, s_time);
+#ifdef FOTON_ZONED_DATA
+                g_uptime = cur_time;
+                zd_state_shift();
+#endif        
 
 #ifdef FOTON_DRIVE_BEHAVIOR
                 g_drb_uptime = cur_time;

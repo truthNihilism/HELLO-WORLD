@@ -5,7 +5,7 @@
 #include <pthread.h>
 #include "qep_port.h"
 
-#include "log.h"
+#include "log_038.h"
 #include "nm_api.h"
 #include "pm_api.h"
 #include "tcom_api.h"
@@ -24,8 +24,8 @@
 #endif
 
 #ifdef FOTON_ZONED_DATA
-#include "zd.h"
-unsigned int g_zd_sleep;
+#include "../zoneddata/zd.h"
+unsigned int g_zd_sleep = 0;
 extern unsigned int g_readyCnt;
 extern void zd_set_mode(int mode);
 #endif
@@ -153,7 +153,7 @@ static void uploader_evt_cb(HTTPUPLOADER_CB_EVT evt, void * arg)
             
             if(pRes->len)
             {
-                //log_o(LOG_HTTPUP, "http resp size %d (%s)", pRes->len, pRes->resp);
+                log_o(LOG_HTTPUP, "http resp size %d (%s)", pRes->len, pRes->resp);
                 json = cJSON_Parse(pRes->resp);
                 if(json)
                 {
@@ -162,12 +162,18 @@ static void uploader_evt_cb(HTTPUPLOADER_CB_EVT evt, void * arg)
                     unsigned int verTbl = 0;
                     unsigned int upTime = 0;
                     
-                    log_i(LOG_HTTPUP, "array size(%d) %s", cJSON_GetArraySize(json), cJSON_Print(json));
+                    char *json_str = cJSON_Print(json);
+                    if (json_str) {
+                                log_o(LOG_HTTPUP,"%s\n", json_str);
+                                free(json_str);
+                        }
+                    log_o(LOG_HTTPUP, "array size(%d) %s", cJSON_GetArraySize(json), cJSON_Print(json));
                     for(ii = 0; ii < cJSON_GetArraySize(json); ii++)
                     {
                         cJSON * tmpJson;
                         
                         tmpJson = cJSON_GetArrayItem(json, ii);
+                        log_o(LOG_HTTPUP, "tmpJson->string(%s)",tmpJson->string);
                         if((strncmp(tmpJson->string, "result", 6) == 0) && ((tmpJson->type == cJSON_String) || (tmpJson->type == cJSON_Number)))
                         {
                             if(tmpJson->type == cJSON_String)
@@ -620,6 +626,7 @@ static QState uploader_reqver(QHsmHttpUploader * const me, QEvt const * const e)
     QState status_ = Q_UNHANDLED();
 	if(e)
 	{
+        log_o(LOG_HTTPUP, " e->sig(%d)", e->sig);
 	    switch (e->sig) {
 	        case Q_ENTRY_SIG: {
 	            printf("[reqver] ENTRY;\r\n");
@@ -735,6 +742,7 @@ static QState uploader_reqver(QHsmHttpUploader * const me, QEvt const * const e)
             	else
             	{
 #ifdef FOTON_ZONED_DATA
+                    
                     zd_set_mode(3);
 #endif
                     status_ = Q_TRAN(&uploader_stopchk);
@@ -773,6 +781,7 @@ static QState uploader_reqver(QHsmHttpUploader * const me, QEvt const * const e)
 	            printf("[reqver] USR_EVT_HASTBL;\r\n");
 	            me->verTblReady = 1;
 	            me->hasTbl = 1;
+                log_o(LOG_HTTPUP, "hasTbl(%d)",me->hasTbl);
                 break;
 	        }
 
@@ -780,6 +789,7 @@ static QState uploader_reqver(QHsmHttpUploader * const me, QEvt const * const e)
 	            printf("[reqver] USR_EVT_HASNOTBL;\r\n");
 	            me->verTblReady = 1;
 	            me->hasTbl = 0;
+                log_o(LOG_HTTPUP, "USR_EVT_HASNOTBL");
                 break;
 	        }
 	        
@@ -1182,19 +1192,26 @@ static void *httpuploader_main(void)
                     static unsigned long long lastSentTime;
                     unsigned int criticalCnt;
 #endif
+                    int aaaa;
+                    unsigned int lenn = 4;
+                    cfg_get_para(CFG_ITEM_ZD_REPORT_MODE, &aaaa, &lenn);
+                    log_o(LOG_HTTPUP, "reg:(%d) timesyn(%d) zd_sleep(%d) aaaa(%d)",ft_getRegState(),dev_is_time_syn(),g_zd_sleep,aaaa);
                     if(!ft_getRegState())
                     {
+                        log_o(LOG_HTTPUP, "reg:%d",ft_getRegState());
                         break;
                     }
                     
                     // wait till time synced
                     if(!dev_is_time_syn())
                     {
+                        log_o(LOG_HTTPUP, "time_syn:%d",dev_is_time_syn());
                         break;
                     }
 
                     if(g_zd_sleep)
                     {
+                        log_o(LOG_HTTPUP, "g_zd_sleep:%d",g_zd_sleep);
                         break;
                     }
                     
@@ -1290,7 +1307,7 @@ static void *httpuploader_main(void)
     return NULL;
 }
 
-static int httpuploader_allow_sleep_handler(PM_EVT_ID id)
+int httpuploader_allow_sleep_handler(PM_EVT_ID id)
 {
 #ifdef FOTON_FULLDATA_ACQ
     return (http_uploader_allow_sleep && !fda_compressor_busy());
@@ -1462,10 +1479,10 @@ static int zd_options(int argc, const const char **argv)
     {
         case 0:
         {
-            cfg_set_para_im(CFG_ITEM_ZD_REPORT_MODE, (unsigned char *)&val, cfglen);
+            cfg_set_para(CFG_ITEM_ZD_REPORT_MODE, (unsigned char *)&val, cfglen);
             val = 0;
-            cfg_set_para_im(CFG_ITEM_ZD_REPORT_SETTIME, (unsigned char *)&val, cfglen);
-            cfg_set_para_im(CFG_ITEM_ZD_REPORT_LASTTIME, (unsigned char *)&val, cfglen);
+            cfg_set_para(CFG_ITEM_ZD_REPORT_SETTIME, (unsigned char *)&val, cfglen);
+            cfg_set_para(CFG_ITEM_ZD_REPORT_LASTTIME, (unsigned char *)&val, cfglen);
             g_startsplit = 1;
         }
         break;
@@ -1476,16 +1493,16 @@ static int zd_options(int argc, const const char **argv)
             
             if(!val)
                 val = zd_get_timesec();
-            cfg_set_para_im(CFG_ITEM_ZD_REPORT_SETTIME, (unsigned char *)&val, cfglen);
+            cfg_set_para(CFG_ITEM_ZD_REPORT_SETTIME, (unsigned char *)&val, cfglen);
 
             strcpy(eod0, zd_get_timestr(val));
-            shellprintf(" settime: %u, %s\r\n", val, eod0);
+            log_o(LOG_HTTPUP, " settime: %u, %s\r\n", val, eod0);
         }
         break;
 
         case 2:
         {
-            cfg_set_para_im(CFG_ITEM_ZD_REPORT_LASTTIME, (unsigned char *)&val, cfglen);
+            cfg_set_para(CFG_ITEM_ZD_REPORT_LASTTIME, (unsigned char *)&val, cfglen);
         }
         break;
 
@@ -1631,7 +1648,7 @@ int httpuploader_init(INIT_PHASE phase)
             fda_init();
 #endif
 
-            ret |= pm_reg_handler(MPU_MID_HTTP_UPLODER, httpuploader_allow_sleep_handler);
+            //ret |= pm_reg_handler(MPU_MID_HTTP_UPLODER, httpuploader_allow_sleep_handler);
             ret |= shell_cmd_register("upstat", httpuploader_shell_status,      "show httpuploader status");
             ret |= shell_cmd_register("hvs",    httpuploader_version_server,    "http version server");
             ret |= shell_cmd_register("hds",    httpuploader_data_server,       "http data server");

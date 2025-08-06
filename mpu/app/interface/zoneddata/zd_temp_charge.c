@@ -7,7 +7,7 @@
 #include <sys/types.h>
 #include <dirent.h>
 
-#include "log.h"
+#include "log_038.h"
 #include "zd.h"
 
 static ZONEDDATA    obj;

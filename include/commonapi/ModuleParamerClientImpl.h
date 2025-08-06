@@ -132,8 +132,8 @@ typedef struct {
 #define  PARA_CFG_ITEM_ZD_LASTCHG_MILEAGE               {"customer:zd/zoneddata_lastchg_mileage="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_ZD_LASTCHG_LAT                   {"customer:zd/zoneddata_lastchg_latitude="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_ZD_LASTCHG_LON                   {"customer:zd/zoneddata_lastchg_longitude="C_LONGLONG_UINT, .val_u= 0}
-#define  PARA_CFG_ITEM_ZD_HTTP_MAIN_SERVER              {"customer:zd/HttpPostTblVer="C_STRING,.val_s={"http://gate.itink.com.cn:8280/v1/gate/vehicleBehavior"}}
-#define  PARA_CFG_ITEM_ZD_HTTP_EVT_SERVER               {"customer:zd/HttpPostTblVer="C_STRING,.val_s={"http://gate.itink.com.cn:8280/v1/gate/event"}}
+#define  PARA_CFG_ITEM_ZD_HTTP_MAIN_SERVER              {"customer:zd/HttpPostTblVer_Main="C_STRING,.val_s={"http://gate.itink.com.cn:8280/v1/gate/vehicleBehavior"}}
+#define  PARA_CFG_ITEM_ZD_HTTP_EVT_SERVER               {"customer:zd/HttpPostEvtTblVer_Evt="C_STRING,.val_s={"http://gate.itink.com.cn:8280/v1/gate/event"}}
 #define  PARA_CFG_ITEM_ZD_REPORT_MODE                   {"customer:zd/zoneddata_report_mode="C_LONGLONG_UINT, .val_u= 1}
 #define  PARA_CFG_ITEM_ZD_REPORT_SETTIME                {"customer:zd/zoneddata_report_settime="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_ZD_REPORT_LASTTIME               {"customer:zd/zoneddata_report_lasttime="C_LONGLONG_UINT, .val_u= 0}

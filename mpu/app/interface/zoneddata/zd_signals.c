@@ -9,7 +9,7 @@
 #ifdef FUNC_CAR_38
     #define SIG_CAN_UPTIME(sig)  ((sig)->can_uptime)
 #else
-    #define SIG_CAN_UPTIME(sig)  ((sig)->message->cycle_time)
+    #define SIG_CAN_UPTIME(sig)  (sig->message->time64)
 #endif
 
 extern ft_info_t *ft_inf;
@@ -33,12 +33,14 @@ unsigned int zd_get_carspeed_type(void)
     if (0 == cfg_get_para(CFG_ITEM_DBC_PATH, (void *)dbcpath, &length))
 #endif
     {
-        if((strstr(dbcpath, "[0]") != 0) || (strstr(dbcpath, "[3]") != 0) || (strstr(dbcpath, "[6]") != 0)) 
+        if((strstr(dbcpath, "0X32") != 0)) 
         {
             return 1;
         }
         else
+        {
             return 2;
+        }
     }
     return 0;
 }
@@ -79,9 +81,13 @@ unsigned int zd_get_carReady_type(void)
     if (0 == cfg_get_para(CFG_ITEM_DBC_PATH, (void *)dbcpath, &length))
 #endif
     {
-        if((strstr(dbcpath, "[0]") != 0) || (strstr(dbcpath, "[3]") != 0)) 
+        if((strstr(dbcpath, "0X32") != 0)) 
         {
             return 1;
+        }
+        else
+        {
+            return 2;
         }
     }
     return 0;
@@ -94,16 +100,24 @@ double zd_get_speed(unsigned int * pTime)
     carType = zd_get_carspeed_type();
     if(carType == 1)
     {
+        log_o(LOG_ZONEDDATA, " FT_VINF_SPEED %d",ft_inf->vehi.info[FT_VINF_SPEED]);
         sig = (dbc_sig_t *)dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_SPEED]);
     }
     else
+    {
+        if(!ft_inf->vehi.info[FT_VINF_CAR_SPEED_BY_ABS])
+        {
+            //log_o(LOG_ZONEDDATA, " bigerror FT_VINF_CAR_SPEED_BY_ABS");
+            return 0;
+        }
         sig = (dbc_sig_t *)dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_CAR_SPEED_BY_ABS]);
+    }
+        
     
     if(sig == 0)
         return 0;
         
     if(pTime)
-    #ifdef FUNC_CAR_38
         *pTime = SIG_CAN_UPTIME(sig);
     
     return sig->curr_val;
@@ -236,6 +250,11 @@ double zd_get_fanGear(unsigned int * pTime)
 
 double zd_get_turnDirection(unsigned int * pTime)
 {
+    if(!ft_inf->vehi.info[FT_VINF_TURN_DIRECTION])
+    {
+        //log_o(LOG_ZONEDDATA, " bigerror FT_VINF_TURN_DIRECTION");
+        return 0;
+    }
     dbc_sig_t * sig = (dbc_sig_t *)dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_TURN_DIRECTION]);
     if(sig == 0)
         return 0;
@@ -263,18 +282,29 @@ double zd_get_readySig(unsigned int * pTime)
 {
     static int history = 0;
     dbc_sig_t * sig = 0;
-    short curBaud = can_get_auto_baud();
+//     short curBaud = can_get_auto_baud();
 
-    if(zd_get_carReady_type()){
-        if(curBaud == 500){
-            sig = (dbc_sig_t *) dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_READY_2]); /* ready signal: 0x520 */
-        }else{
-            sig = (dbc_sig_t *) dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_READY]);   /* ready signal: 0x18FF12EF */
-        }
-    }else{
-        sig = (dbc_sig_t *) dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_READY]);   /* ready signal: 0x18FF12EF */
+//     if(zd_get_carReady_type()){
+//         if(curBaud == 500){
+//             sig = (dbc_sig_t *) dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_READY_2]); /* ready signal: 0x520 */
+//         }else{
+//             sig = (dbc_sig_t *) dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_READY]);   /* ready signal: 0x18FF12EF */
+//         }
+//     }else{
+//         sig = (dbc_sig_t *) dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_READY]);   /* ready signal: 0x18FF12EF */
+//     }
+
+    if(zd_get_carReady_type())
+    {
+       sig = (dbc_sig_t *) dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_READY]);   /* ready signal: 0x18FF12EF */
     }
-    
+    else
+    {
+        sig = (dbc_sig_t *) dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_READY]);   /* ready signal: 0x18FF12EF */
+    }  
+
+    //log_o(LOG_ZONEDDATA, " sig->curr_val(%d)",sig->curr_val);
+
     if(sig == 0)
         return 0;
     
@@ -325,6 +355,7 @@ double zd_get_chgState(unsigned int * pTime)
             }
             else
             {
+                log_o(LOG_ZONEDDATA, " chgstate timed out 11");
                 return 1; /* return a forced 'charging state' */
             }
         }
@@ -340,6 +371,7 @@ double zd_get_chgState(unsigned int * pTime)
         {
             lastTime = SIG_CAN_UPTIME(sig);
             bLast = 1;
+            log_o(LOG_ZONEDDATA, " chgstate timed out");
             return 1; /* return a forced 'charging state' */
         }
         lastVal = sig->curr_val;
@@ -415,6 +447,12 @@ double zd_get_odo(unsigned int * pTime)
 
     carType = zd_get_carodo_type();
     
+    if(!ft_inf->vehi.info[FT_VINF_ODO_TWO]  || !ft_inf->vehi.info[FT_VINF_ODO_THREE])
+    {
+        log_o(LOG_ZONEDDATA, " bigerror FT_VINF_ODO_TWO,FT_VINF_ODO_THREE");
+        return 0;
+    }
+
     if(carType == 1)
     {
         sig = (dbc_sig_t *) dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_ODO]);

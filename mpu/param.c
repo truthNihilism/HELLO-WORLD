@@ -727,7 +727,7 @@ int udef_cfg_init(INIT_PHASE phase)
 }
 int cfg_set_eol_para(EOL_CFG_PARA_ITEM_ID id, void *data, unsigned int len)
 {
-    return 0;
+    return cfg_set_para(id,data,len);
 }
 int cfg_set_clbt_para(CLBT_CFG_PARA_ITEM_ID id, void *data, unsigned int len)
 {
