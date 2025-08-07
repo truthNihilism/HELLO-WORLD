@@ -76,6 +76,8 @@ typedef struct {
 #define PARA_DID_SUPPLY_VOLTAGE                 {"cycle:diag/supply_voltage="C_LONGLONG_UINT,           .val_u= 0                               }   //0XA002 1
 #define PARA_DID_ODOMETER_DISTANCE              {"cycle:diag/odometer_distance="C_LONGLONG_UINT,        .val_u= 0                               }   //0XA003 3
 #define PARA_TBOX_DTC                           {"cycle:diag/tbox_dtc="C_STRING,                        .val_s={"00000000"}}   
+#define PARA_GPS_HW_VERINFO                     {"sys:version/gps_hwverinfo="C_STRING,                        .val_s={"00"} }
+#define PARA_GPS_HW_SERIAL                      {"sys:version/gps_hwserial="C_STRING,                         .val_s={"00"} }
 
 //TBD:
 #define  PARA_EOL_CFG_ITEM_FT_TID               {"customer:/eol/FOTON_TerminalID="C_STRING,.val_s={""}}  

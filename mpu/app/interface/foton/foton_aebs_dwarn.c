@@ -4624,7 +4624,7 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     param_count++;
     rpt->data[len++] = 0xF0;
     rpt->data[len++] = 0x0D;
-    i = gps_atgm_get_hwinfo( plat, FT_PTF_CONFIG_WORD_LENGTH);
+    i = gps_atgm_get_hwinfo( plat, 20);
     rpt->data[len++] = i;
     memcpy( (rpt->data)+len , plat , i);
     len += i;
@@ -4634,7 +4634,7 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     param_count++;
     rpt->data[len++] = 0xF0;
     rpt->data[len++] = 0x0E;
-    i = gps_atgm_get_serial( plat, FT_PTF_CONFIG_WORD_LENGTH);
+    i = gps_atgm_get_serial( plat, 20);
 
     i_bcd_len = i/2+i%2;
     string2bcd( plat ,i , i_bcd , i_bcd_len);
