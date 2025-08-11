@@ -260,18 +260,49 @@ int can_get_time(uint32_t uptime, RTCTIME *time)
     return 0;
 }
 
-int gps_atgm_get_serial(char* buff,int buff_len)
-{
-    //TODO
-    return 0;
-}
-
 int gps_atgm_get_hwinfo( char* buff ,int buff_len )
 {
-    //TODO
-    return 0;
+    int info_len = 0;
+    if( buff == NULL)
+    {
+        return 0;
+    }
+    char gps_hwinfo[20];
+    memset(gps_hwinfo, 0, sizeof(gps_hwinfo));
+    if(param_get_by_id_string(PARA_CFG_ID_GPS_HW_VERINFO, gps_hwinfo, sizeof(gps_hwinfo) - 1))
+    {
+        WARNN("Fail to get gps_hwinfo from configfile");
+        return -1;
+    }
+    info_len = strlen( gps_hwinfo );
+
+    memcpy( buff , gps_hwinfo , info_len );
+
+    return info_len;
 }
 
+int gps_atgm_get_serial(char* buff,int buff_len)
+{
+    int info_len = 0;
+    char gps_hwserial[20];
+
+    if( buff == NULL)
+    {
+        return 0;
+    }
+
+    memset(gps_hwserial, 0, sizeof(gps_hwserial));
+    if(param_get_by_id_string(PARA_CFG_ID_GPS_HW_SERIAL, gps_hwserial, sizeof(gps_hwserial) - 1))
+    {
+        WARNN("Fail to get gps_hwserial from configfile");
+        return -1;
+    }
+    info_len = strlen( gps_hwserial );
+
+    memcpy( buff , gps_hwserial , info_len );
+
+    return info_len;
+}
 
 //贴片SIM卡号码，例如：BCD码“01 23 45 67 89 01 23”表示手机号码“1234567890123”
 int string2bcd(char *strDigitData, int strDigitDataLen, unsigned char *pcBCDBuf, int iBCDBufLen)
