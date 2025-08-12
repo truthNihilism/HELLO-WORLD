@@ -6,9 +6,9 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
-#include "qep_port.h"
+//#include "qep_port.h"
 
-#include "log.h"
+#include "log_038.h"
 #include "nm_api.h"
 #include "pm_api.h"
 #include "tcom_api.h"
@@ -318,7 +318,9 @@ int httpuploader_store_pushVerTable(void)
             {
                 /* send big str to can service */
                 //printf("------\r\n%s\r\n------\r\n", g_verTbl);
+#ifdef USE_RAWCAN
                 pushVerTable(g_verTbl, ver_variation());
+#endif
             }
             else
             {
@@ -337,16 +339,18 @@ int httpuploader_store_pushVerTable(void)
 int httpuploader_store_startCanCap(void)
 {
     log_o(LOG_HTTPUP, " start can cap");
+#ifdef USE_RAWCAN
     startCanCap();
-    
+#endif    
     return 0;
 }
 
 int httpuploader_store_stopCanCap(void)
 {
     log_o(LOG_HTTPUP, " stop can cap");
+#ifdef USE_RAWCAN
     stopCanCap();
-    
+#endif     
     return 0;
 }
 
@@ -359,12 +363,14 @@ int httpuploader_store_getCanData(void)
     
     if(!dataChunkId)
     {
+#ifdef USE_RAWCAN
         if(getOneShot(&outgoBuf, &dataChunkId) > 0)
         {
             dataChunkId++;
             log_o(LOG_HTTPUP, " >>> get one shot (%llu, buf:0x%x, datalen:%d)", dataChunkId - 1, outgoBuf, strlen(outgoBuf));
             return 0;
         }
+#endif 
     }
 
     return 1;
@@ -375,7 +381,9 @@ int httpuploader_store_confirmCanCap(void)
     if(dataChunkId)
     {
         log_o(LOG_HTTPUP, " <<< confirm one shot (%llu)", dataChunkId - 1);
+#ifdef USE_RAWCAN
         delOneShot(dataChunkId - 1);
+#endif 
     }
 
     dataChunkId = 0;

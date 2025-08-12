@@ -1,4 +1,3 @@
-
 #include "zd.h"
 #include "cfg_api.h"
 #include "diag.h"
@@ -10,7 +9,7 @@
 #define MAX_EVTFILE_NUM  (64)
 
 extern void zd_reset_lastfile(void);
-extern int cfg_save_para(void);
+//extern int cfg_save_para(void);
 
 static char namebuf[MAX_FILEBLOB_NUM * 32];
 static FILE_BLOB fbs[MAX_FILEBLOB_NUM];
@@ -123,7 +122,7 @@ static void delete_all_files(void)
 void zd_sync_para(void)
 {
     if(paraChanged){
-        cfg_save_para();
+        //cfg_save_para();
         paraChanged = 0;
     }
 }
@@ -138,105 +137,105 @@ CHECK_RET zd_save_para(void * val, ZD_PARA para)
     {
         case ZD_PARA_STARTMIL:
         {
-            cfg_set_para_im(CFG_ITEM_ZD_STARTMIL, (unsigned char *)val, cfglen);
+            cfg_set_para(CFG_ITEM_ZD_STARTMIL, (unsigned char *)val, cfglen);
         }
         break;
 
         case ZD_PARA_ENDMIL:
         {
-            cfg_set_para_im(CFG_ITEM_ZD_ENDMIL, (unsigned char *)val, cfglen);
+            cfg_set_para(CFG_ITEM_ZD_ENDMIL, (unsigned char *)val, cfglen);
         }
         break;
         
         case ZD_PARA_DISSUM:
         {
-            cfg_set_para_im(CFG_ITEM_ZD_DISSUM, (unsigned char *)val, cfglen);
+            cfg_set_para(CFG_ITEM_ZD_DISSUM, (unsigned char *)val, cfglen);
         }
         break;
 
         case ZD_PARA_DISCAP:
         {
-            cfg_set_para_im(CFG_ITEM_ZD_DISCAP, (unsigned char *)val, cfglen);
+            cfg_set_para(CFG_ITEM_ZD_DISCAP, (unsigned char *)val, cfglen);
         }
         break;
 
         case ZD_PARA_TRIPTIME:
         {
-            cfg_set_para_im(CFG_ITEM_ZD_TRIPTIME, (unsigned char *)val, cfglen);
+            cfg_set_para(CFG_ITEM_ZD_TRIPTIME, (unsigned char *)val, cfglen);
         }
         break;
 
         case ZD_PARA_IDLETIME:
         {
-            cfg_set_para_im(CFG_ITEM_ZD_IDLETIME, (unsigned char *)val, cfglen);
+            cfg_set_para(CFG_ITEM_ZD_IDLETIME, (unsigned char *)val, cfglen);
         }
         break;
 
         case ZD_PARA_LASTDAY:
         {
             cfglen = 4;
-            cfg_set_para_im(CFG_ITEM_ZD_LASTDAY, (unsigned char *)val, cfglen);
+            cfg_set_para(CFG_ITEM_ZD_LASTDAY, (unsigned char *)val, cfglen);
         }
         break;
 
         case ZD_PARA_LASTCHG_ENDTIME:
         {
             cfglen = 4;
-            cfg_set_para_im(CFG_ITEM_ZD_LASTCHG_ENDTIME, (unsigned char *)val, cfglen);
+            cfg_set_para(CFG_ITEM_ZD_LASTCHG_ENDTIME, (unsigned char *)val, cfglen);
         }
         break;
 
         case ZD_PARA_LASTCHG_ENDSOC:
         {
-            cfg_set_para_im(CFG_ITEM_ZD_LASTCHG_ENDSOC, (unsigned char *)val, cfglen);
+            cfg_set_para(CFG_ITEM_ZD_LASTCHG_ENDSOC, (unsigned char *)val, cfglen);
         }
         break;
 
         case ZD_PARA_LASTCHG_MILEAGE:
         {
-            cfg_set_para_im(CFG_ITEM_ZD_LASTCHG_MILEAGE, (unsigned char *)val, cfglen);
+            cfg_set_para(CFG_ITEM_ZD_LASTCHG_MILEAGE, (unsigned char *)val, cfglen);
         }
         break;
 
         case ZD_PARA_LASTCHG_LAT:
         {
             cfglen = 4;
-            cfg_set_para_im(CFG_ITEM_ZD_LASTCHG_LAT, (unsigned char *)val, cfglen);
+            cfg_set_para(CFG_ITEM_ZD_LASTCHG_LAT, (unsigned char *)val, cfglen);
         }
         break;
 
         case ZD_PARA_LASTCHG_LON:
         {
             cfglen = 4;
-            cfg_set_para_im(CFG_ITEM_ZD_LASTCHG_LON, (unsigned char *)val, cfglen);
+            cfg_set_para(CFG_ITEM_ZD_LASTCHG_LON, (unsigned char *)val, cfglen);
         }
         break;
 
         case ZD_PARA_REPORT_MODE:
         {
             cfglen = 4;
-            cfg_set_para_im(CFG_ITEM_ZD_REPORT_MODE, (unsigned char *)val, cfglen);
+            cfg_set_para(CFG_ITEM_ZD_REPORT_MODE, (unsigned char *)val, cfglen);
         }
         break;
 
         case ZD_PARA_REPORT_SETTIME:
         {
             cfglen = 4;
-            cfg_set_para_im(CFG_ITEM_ZD_REPORT_SETTIME, (unsigned char *)val, cfglen);
+            cfg_set_para(CFG_ITEM_ZD_REPORT_SETTIME, (unsigned char *)val, cfglen);
         }
         break;
 
         case ZD_PARA_REPORT_LASTTIME:
         {
             cfglen = 4;
-            cfg_set_para_im(CFG_ITEM_ZD_REPORT_LASTTIME, (unsigned char *)val, cfglen);
+            cfg_set_para(CFG_ITEM_ZD_REPORT_LASTTIME, (unsigned char *)val, cfglen);
         }
         break;
 
         case ZD_PARA_CRITICAL_CNT:
         {
             cfglen = 4;
-            cfg_set_para_im(CFG_ITEM_ZD_CRITICAL_CNT, (unsigned char *)val, cfglen);
+            cfg_set_para(CFG_ITEM_ZD_CRITICAL_CNT, (unsigned char *)val, cfglen);
         }
         break;
         

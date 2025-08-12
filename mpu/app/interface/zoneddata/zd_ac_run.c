@@ -7,11 +7,10 @@
 #include <sys/types.h>
 #include <dirent.h>
 
-#include "log.h"
 #include "zd.h"
 #include "cfg_api.h"
 #include "udef_cfg_api.h"
-
+#include "log_038.h"
 static ZONEDDATA  obj;
 static AC_RUN subobj10;
 static unsigned int tick;

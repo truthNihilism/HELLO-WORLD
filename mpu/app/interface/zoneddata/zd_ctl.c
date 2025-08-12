@@ -52,7 +52,7 @@ static int current;
 
 int g_zd_on = 1;
 
-extern int cfg_save_para(void);
+//extern int cfg_save_para(void);
 extern bool file_exists(const char *path);
 extern int dir_make_path(const char *path, mode_t mode, bool is_file);
 extern bool dev_is_time_syn(void);
@@ -326,6 +326,7 @@ static void split_per_move(void)
     unsigned int mode = 0;
     
     zd_load_para(&mode, ZD_PARA_REPORT_MODE);
+    log_o(LOG_ZONEDDATA, " MM mode (%u)", mode);
     if(mode > 2)
     {
         mode = 0;
@@ -476,11 +477,12 @@ void zd_set_mode(int mode)
     unsigned int timeVal = 0;
     
     cfg_get_para(CFG_ITEM_ZD_REPORT_MODE, (void *)&curval, &cfglen);
+    log_o(LOG_ZONEDDATA, "mode(%d) zd_detrans_mode(%d) val(%d) ", mode,zd_detrans_mode(curval), val);
     if(zd_detrans_mode(curval) != val)
     {
         val = zd_trans_mode(val);
         log_o(LOG_ZONEDDATA, "setting to %d (0:perday 1:perweek 2:permove 3:stop)", val);
-        cfg_set_para_im(CFG_ITEM_ZD_REPORT_MODE, (unsigned char *)&val, cfglen);
+        cfg_set_para(CFG_ITEM_ZD_REPORT_MODE, (unsigned char *)&val, cfglen);
         
         if(val == 3){
             g_zd_on = 0;
@@ -489,8 +491,8 @@ void zd_set_mode(int mode)
         }
         
         timeVal = 0;
-        cfg_set_para_im(CFG_ITEM_ZD_REPORT_SETTIME, (unsigned char *)&timeVal, cfglen);
-        cfg_set_para_im(CFG_ITEM_ZD_REPORT_LASTTIME, (unsigned char *)&timeVal, cfglen);
+        cfg_set_para(CFG_ITEM_ZD_REPORT_SETTIME, (unsigned char *)&timeVal, cfglen);
+        cfg_set_para(CFG_ITEM_ZD_REPORT_LASTTIME, (unsigned char *)&timeVal, cfglen);
         if(val == 1){
             int curTime = zd_get_timesec() + 1;
             zd_save_para(&curTime, ZD_PARA_REPORT_LASTTIME);
@@ -498,7 +500,7 @@ void zd_set_mode(int mode)
         
         g_startsplit = 1;
 
-        cfg_save_para();
+        //cfg_save_para();
     }
 }
 
@@ -1076,7 +1078,7 @@ void zd_state_shift(void)
     heatDemand = zd_get_heatDemand(0);
     current = zd_get_current(0);
     st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
-    
+    //log_o(LOG_ZONEDDATA, " readySig(%d) chgState(%d)  onvalue(%d)", readySig, chgState, onvalue);
     cond_ready    = zd_get_condition(VEHICLE_READY);
     cond_charging = zd_get_condition(VEHICLE_CHARGING);
     cond_heating  = zd_get_condition(VEHICLE_HEATING);
@@ -1170,11 +1172,13 @@ void zd_state_shift(void)
     }
 
     if(g_curState == VEHICLE_IDLE)
-    {
+    { 
         cond_ready    = zd_get_condition(VEHICLE_READY);
         cond_charging = zd_get_condition(VEHICLE_CHARGING);
         cond_heating  = zd_get_condition(VEHICLE_HEATING);
-        //log_o(LOG_ZONEDDATA, " cond_ready (%u) cond_charging (%u) cond_heating (%u)", cond_ready, cond_charging, cond_heating);
+        
+        if(cond_ready!=3 || cond_charging!=3 || cond_heating!=3)
+        log_o(LOG_ZONEDDATA, " cond_ready (%u) cond_charging (%u) cond_heating (%u)", cond_ready, cond_charging, cond_heating);
         
         if(cond_heating == RET_CONDMEET)
         {

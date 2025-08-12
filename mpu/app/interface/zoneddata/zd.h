@@ -776,4 +776,5 @@ int zd_http_json_post(char * str, unsigned int slen, unsigned int server);
 
 unsigned int zd_turn_car_type(void);
 
-
+void zd_init(void);
+void zd_state_shift(void);

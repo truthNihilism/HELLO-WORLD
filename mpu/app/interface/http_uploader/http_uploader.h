@@ -80,4 +80,6 @@ unsigned char * httpuploader_store_getUpTime(void);
 
 extern int cfg_set_by_id(CFG_PARA_ITEM_ID id, void *data, unsigned int len, unsigned char silent);
 
+int httpuploader_init(INIT_PHASE phase);
+
 #endif
