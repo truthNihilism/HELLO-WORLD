@@ -9150,6 +9150,10 @@ int init_ft_init(void)
     nevlink1_init(INIT_PHASE_RESTORE);
     nevlink1_init(INIT_PHASE_OUTSIDE);
 
+#ifdef FOTON_FULLDATA_ACQ
+    fda_init();
+#endif
+
     set_dbg_level(2);
 
     {

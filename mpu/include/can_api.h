@@ -2,8 +2,8 @@
 #define __CAN_API_H__
 #include <stdint.h>
 #include "com_app_def.h"
-#include "list.h"
-#include "init.h"
+#include "list_038.h"
+#include "init_038.h"
 #include "timer.h"
 
 

@@ -78,22 +78,22 @@ static int fda_parse_resultcode(char * pUri)
                 {
                     if(tmpJson->type == cJSON_String)
                     {
-                        log_o(LOG_FDA, "result(str): %s", tmpJson->valuestring);
+                        log_o(LOG_FDA, "[FDA] result(str): %s", tmpJson->valuestring);
                         if(sscanf(tmpJson->valuestring, "%d", &resCode) != 1){
-                            log_o(LOG_FDA, "result conversion failed");
+                            log_o(LOG_FDA, "[FDA] result conversion failed");
                         }
                     }
 
                     if(tmpJson->type == cJSON_Number)
                     {
-                        log_o(LOG_FDA, "result(int): %d", tmpJson->valueint);
+                        log_o(LOG_FDA, "[FDA] result(int): %d", tmpJson->valueint);
                         resCode = tmpJson->valueint;
                     }
                 }
 
                 if((strncmp(tmpJson->string, "uri", 6) == 0) && (tmpJson->type == cJSON_String))
                 {
-                    log_o(LOG_FDA, "uri(str): %s", tmpJson->valuestring);
+                    log_o(LOG_FDA, "[FDA] uri(str): %s", tmpJson->valuestring);
                     if(strlen(tmpJson->valuestring) > 0 && strlen(tmpJson->valuestring) < 64)
                     {
                         if(pUri){
@@ -114,7 +114,7 @@ static size_t fda_cb(void *data, size_t size, size_t nmemb, void *userp)
     size_t this_size = size * nmemb;
     HTTPUP_RESPONSE *mem = (HTTPUP_RESPONSE *)userp;
 
-    //log_o(LOG_HTTPUP, " fda upload resp cnt (%d)", this_size);
+    //log_o(LOG_HTTPUP, "[FDA] fda upload resp cnt (%d)", this_size);
     if( mem && ((mem->len + this_size) <= MAX_RESP_SIZE) )
     {
         memcpy(&(mem->resp[mem->len]), data, this_size);
@@ -123,7 +123,7 @@ static size_t fda_cb(void *data, size_t size, size_t nmemb, void *userp)
 
 #if 0
     if(respchunk.len)
-        printf("%s", respchunk.resp);
+        printf("[FDA] %s", respchunk.resp);
 #endif
 
     return this_size;
@@ -215,14 +215,14 @@ static int getbyte(int fd, int pos, char * data)
 
     if(lseek(fd, pos, SEEK_SET) < 0)
     {
-        log_e(LOG_FDA, " lseek failed");
+        log_e(LOG_FDA, "[FDA] lseek failed");
         return 0;
     }
 
     readlen = read(fd, data, 1);
     if(readlen < 0)
     {
-        log_e(LOG_FDA, " read fail");
+        log_e(LOG_FDA, "[FDA] read fail");
         return 0;
     }
 
@@ -285,14 +285,14 @@ static int copy_half_to_dst(char * path)
         /* creat a new file */
         if ((fd = open(path, O_RDWR | O_TRUNC | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
         {
-            log_e(LOG_FDA, " open %s fail (%s)", path, strerror(errno));
+            log_e(LOG_FDA, "[FDA] open %s fail (%s)", path, strerror(errno));
             return -1;
         }
 
         fileLen = getfilesize(pathnew);
         if(fileLen == 0)
         {
-            log_e(LOG_FDA, " get file size %s fail (%s)", pathnew, strerror(errno));
+            log_e(LOG_FDA, "[FDA] get file size %s fail (%s)", pathnew, strerror(errno));
             close(fd); 
             return -1;
         }
@@ -301,7 +301,7 @@ static int copy_half_to_dst(char * path)
         
         if ((srcfd = open(pathnew, O_RDWR, S_IRUSR | S_IWUSR)) < 0)
         {
-            log_e(LOG_FDA, " open %s fail (%s)", pathnew, strerror(errno));
+            log_e(LOG_FDA, "[FDA] open %s fail (%s)", pathnew, strerror(errno));
             close(fd);
             return -1;
         }
@@ -317,7 +317,7 @@ static int copy_half_to_dst(char * path)
             
             if(lineCnt >= 10 || pos == 0)
             {
-                log_e(LOG_FDA, " backtrace done lineCnt(%d)", lineCnt);
+                log_e(LOG_FDA, "[FDA] backtrace done lineCnt(%d)", lineCnt);
                 break;
             }
         }
@@ -336,7 +336,7 @@ static int copy_half_to_dst(char * path)
             {
                 if(write(fd, &abyte, 1) < 0)
                 {
-                    log_e(LOG_FDA, " read fail");
+                    log_e(LOG_FDA, "[FDA] read fail");
                     break;
                 }
             }
@@ -365,14 +365,14 @@ static int save_cmdfile(void)
     // truncate current file and save current cmd into it
     if ((fd = open(path, O_RDWR | O_TRUNC | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
     {
-        log_e(LOG_FDA, " truncate %s fail (%s)", path, strerror(errno));
+        log_e(LOG_FDA, "[FDA] truncate %s fail (%s)", path, strerror(errno));
         return -1;
     }
 
     oldLen = write(fd, newTaskCmd, newTaskCmdLen);
     if(oldLen != newTaskCmdLen)
     {
-        log_e(LOG_FDA, " write current cmd into %s fail", path);
+        log_e(LOG_FDA, "[FDA] write current cmd into %s fail", path);
         close(fd);
         return 0;
     }
@@ -386,17 +386,17 @@ static int save_cmdfile(void)
     
     if ((fd = open(oldpath, O_RDWR | O_APPEND | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
     {
-        log_e(LOG_FDA, " truncate %s fail (%s)", oldpath, strerror(errno));
+        log_e(LOG_FDA, "[FDA] truncate %s fail (%s)", oldpath, strerror(errno));
         return -1;
     }
 
     oldLen = oldTaskCmdLen;
     hex_to_record(oldTaskCmd, &oldLen);
-    log_o(LOG_FDA, " writing (%s) oldLen(%u)", recordBuf, oldLen);
+    log_o(LOG_FDA, "[FDA] writing (%s) oldLen(%u)", recordBuf, oldLen);
     
     if(write(fd, recordBuf, oldLen) < 0)
     {
-        log_e(LOG_FDA, " write %s fail", oldpath);
+        log_e(LOG_FDA, "[FDA] write %s fail", oldpath);
         close(fd);
         return 0;
     }
@@ -425,14 +425,14 @@ static int load_cmdfile(char * cmd, int * len)
     {
         if ((fd = open(path, O_RDWR, S_IRUSR | S_IWUSR)) < 0)
         {
-            log_e(LOG_FDA, " open %s fail (%s)", path, strerror(errno));
+            log_e(LOG_FDA, "[FDA] open %s fail (%s)", path, strerror(errno));
             return 0;
         }
 
         readlen = read(fd, cmd, *len);
         if(readlen < 0)
         {
-            log_e(LOG_FDA, " read %s fail", path);
+            log_e(LOG_FDA, "[FDA] read %s fail", path);
             close(fd);
             return 0;
         }
@@ -449,7 +449,7 @@ static int load_cmdfile(char * cmd, int * len)
         if(len)
          *len = 0;
          
-        log_o(LOG_FDA, " file %s not exist", path);
+        log_o(LOG_FDA, "[FDA] file %s not exist", path);
         return 1;
     }
 }
@@ -527,7 +527,7 @@ static int load_taskcmd(void)
     {
         if(*(tmpCmd + EXTENDED_HDR_SIZE) > 128)
         {
-            log_e(LOG_FDA, " id too long");
+            log_e(LOG_FDA, "[FDA] id too long");
             memset(oldTaskCmd, 0 ,sizeof(oldTaskCmd));
             oldTaskCmdLen = 0;
         }
@@ -568,7 +568,7 @@ static void start_task(unsigned short dataLen)
     {
         *(char *)&id               = *(pData + 1);
         *(char *)((char *)&id + 1) = *(pData);
-        log_o(LOG_FDA, " id %x", id);
+        log_o(LOG_FDA, "[FDA] id %x", id);
         pData += 2;
 
         switch(id)
@@ -580,7 +580,7 @@ static void start_task(unsigned short dataLen)
                 //log_o(LOG_FDA, " pData 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x", pData[0], pData[1], pData[2], pData[3], pData[4], pData[5]);
                 if(bcd2time(pData) > bcd2time(pData + 6))
                 {
-                    log_o(LOG_FDA, " start time bigger than endtime");
+                    log_o(LOG_FDA, "[FDA] start time bigger than endtime");
                 }
                 else
                 {
@@ -622,14 +622,14 @@ static void start_task(unsigned short dataLen)
                 *(char *)&len               = *(pData + 1);
                 *(char *)((char *)&len + 1) = *(pData);
                 pData += 2;
-                log_o(LOG_FDA, " len 0x%x", len);
+                log_o(LOG_FDA, "[FDA] len 0x%x", len);
                 pData += len;
             }
             break;
         }
     }
 
-    log_o(LOG_FDA, " filetype %u, comptype %u", filetype, comptype);
+    log_o(LOG_FDA, "[FDA] filetype %u, comptype %u", filetype, comptype);
     if( (filetype != 1) || (/* (comptype != 0) && */ (comptype != 1)) )
     {                
         // report with ZERO filecnt
@@ -652,13 +652,13 @@ void save_to_local(char * buf, unsigned int len)
     
     if ((fd = open(tmppath, O_RDWR | O_TRUNC | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
     {
-        log_e(LOG_FDA, " truncate %s fail (%s)", tmppath, strerror(errno));
+        log_e(LOG_FDA, "[FDA] truncate %s fail (%s)", tmppath, strerror(errno));
         return;
     }
     
     if(write(fd, buf, len) != len)
     {
-        log_e(LOG_FDA, " write to %s fail (%s)", tmppath, strerror(errno));
+        log_e(LOG_FDA, "[FDA] write to %s fail (%s)", tmppath, strerror(errno));
     }
 
     close(fd);
@@ -666,7 +666,7 @@ void save_to_local(char * buf, unsigned int len)
 
 void do_cmd_reply(int result, char * time, unsigned int seq, unsigned short msgid)
 {
-    log_o(LOG_FDA, " doing cmd reply result(%u)", result);
+    log_o(LOG_FDA, "[FDA] doing cmd reply result(%u)", result);
 
     pthread_mutex_lock(&net_mtx);
     result0 = result;
@@ -683,7 +683,7 @@ static void do_task_report()
     pthread_mutex_lock(&net_mtx);
     if(!g_report)
     {
-        log_o(LOG_FDA, " doing task report on (%s)(%u)", curFileName, fda_filemgr_getUnSyncNum());
+        log_o(LOG_FDA, "[FDA] doing task report on (%s)(%u)", curFileName, fda_filemgr_getUnSyncNum());
         g_report = 1;
     }
     pthread_mutex_unlock(&net_mtx);
@@ -716,7 +716,7 @@ int fda_net_getReport(char * rpttime, unsigned int * flowid, char * queryId, cha
         {
             if(load_taskcmd()){
                 bLoadedFromEmmc = 1;
-                log_o(LOG_FDA," current.cmd loaded from emmc");
+                log_o(LOG_FDA,"[FDA] current.cmd loaded from emmc");
             }
         }
         return 0;
@@ -730,7 +730,7 @@ int fda_net_getReport(char * rpttime, unsigned int * flowid, char * queryId, cha
 
         g_report = 0;
         g_reportOnZero = 0;
-        log_o(LOG_FDA," [report] get one report ... ");
+        log_o(LOG_FDA,"[FDA][report] get one report ... ");
         pthread_mutex_unlock(&net_mtx);
         return 1;
     }
@@ -740,25 +740,25 @@ int fda_net_getReport(char * rpttime, unsigned int * flowid, char * queryId, cha
 
 void fda_net_init(void)
 {
-    log_o(LOG_FDA, " fda net init done");
+    log_o(LOG_FDA, "[FDA] fda net init done");
 }
 
 void fda_net_wakeup(void)
 {
-    log_o(LOG_FDA, " [fdapwr] fda net wakeup");
+    log_o(LOG_FDA, "[FDA][fdapwr] fda net wakeup");
     g_netctl = 1;
 }
 
 void fda_net_sleep(void)
 {
-    log_o(LOG_FDA, " [fdapwr] fda net sleep");
+    log_o(LOG_FDA, "[FDA][fdapwr] fda net sleep");
     g_netctl = 0;
 }
 
 void fda_net_confirmSync(void)
 {
     fda_filemgr_confirmSync();
-    log_o(LOG_FDA, " remain files (%u) to be synced", fda_filemgr_getUnSyncNum());
+    log_o(LOG_FDA, "[FDA] remain files (%u) to be synced", fda_filemgr_getUnSyncNum());
 
     if(!fda_filemgr_getUnSyncNum())
     {
@@ -783,7 +783,7 @@ void fda_net_handleCmd(unsigned char * data, int len)
     cusMsgId = (*data++) <<8;
     cusMsgId += (*data++);
 
-    log_o(LOG_FDA," customMsgId = 0x%x", cusMsgId);
+    log_o(LOG_FDA,"[FDA] customMsgId = 0x%x", cusMsgId);
 
     // wait till emmc gets ready
     if(fda_check_emmc() == RET_FAILED)
@@ -800,7 +800,7 @@ void fda_net_handleCmd(unsigned char * data, int len)
     {
         if(load_taskcmd()){
             bLoadedFromEmmc = 1;
-            log_o(LOG_FDA," current.cmd loaded from emmc");
+            log_o(LOG_FDA,"[FDA] current.cmd loaded from emmc");
         }else{
             goto failed;
         }
@@ -811,7 +811,7 @@ void fda_net_handleCmd(unsigned char * data, int len)
     cusMsgLen += (*data++);
     cusMsgLen += EXTENDED_HDR_SIZE;
     newTaskCmdLen = cusMsgLen;
-    log_o(LOG_FDA," cusMsgLen %u", cusMsgLen);
+    log_o(LOG_FDA,"[FDA] cusMsgLen %u", cusMsgLen);
     
     if(cusMsgLen && cusMsgLen < sizeof(newTaskCmd))
     {
@@ -825,23 +825,23 @@ void fda_net_handleCmd(unsigned char * data, int len)
         memcpy(newTaskCmd, pData, cusMsgLen);
         parse_taskid(newid, &newidLen);
 
-        log_o(LOG_FDA," newTaskCmdLen %u, newidLen %u", cusMsgLen, newidLen);
+        log_o(LOG_FDA,"[FDA] newTaskCmdLen %u, newidLen %u", cusMsgLen, newidLen);
         
         if(!get_taskid(taskid, &idLen))
         {
             if(!newidLen)
             {
-                log_e(LOG_FDA," invalid taskid");
+                log_e(LOG_FDA,"[FDA] invalid taskid");
                 goto failed;
             }
             
             if(idLen == newidLen && memcmp(taskid, newid, newidLen) == 0)
             {
-                log_e(LOG_FDA," task repetitively issued = (id:%s)", getIdStr(taskid, idLen));
+                log_e(LOG_FDA,"[FDA] task repetitively issued = (id:%s)", getIdStr(taskid, idLen));
                 //goto failed;
             }
 
-            log_o(LOG_FDA," new task issued = (id:%s)", getIdStr(newid, newidLen));
+            log_o(LOG_FDA,"[FDA] new task issued = (id:%s)", getIdStr(newid, newidLen));
             
             // save to emmc
             clear_task();
@@ -849,7 +849,7 @@ void fda_net_handleCmd(unsigned char * data, int len)
             start_task(cusMsgLen);
 
             /* positive ack */
-            log_o(LOG_FDA," sending ACK");
+            log_o(LOG_FDA,"[FDA] sending ACK");
             do_cmd_reply(1, (char *)time, seqNum, cusMsgId);
             return;
         }
@@ -857,7 +857,7 @@ void fda_net_handleCmd(unsigned char * data, int len)
 
 failed:
     /* negative ack */
-    log_o(LOG_FDA," sending NACK");
+    log_o(LOG_FDA,"[FDA] sending NACK");
     do_cmd_reply(2, (char *)time, seqNum, cusMsgId);
     return;
 }
@@ -875,7 +875,7 @@ void fda_net_scanSend(void)
     
     if(!g_netctl)
     {
-        log_o(LOG_FDA," [fdapwr] formpost %s, stop(per cmd)", curFileName);
+        log_o(LOG_FDA,"[FDA][fdapwr] formpost %s, stop(per cmd)", curFileName);
         if(upload_fd){
             close(upload_fd);
             upload_fd = 0;
@@ -900,7 +900,7 @@ void fda_net_scanSend(void)
             iter = 0;
         }
         if(!logcnt0 || ((logcnt0 + 1) % 60 == 0))
-            log_o(LOG_FDA," fileCnt in upload task (%u)", taskFileCnt);
+            log_o(LOG_FDA,"[FDA] fileCnt in upload task (%u)", taskFileCnt);
             
         logcnt0++;
     }
@@ -909,7 +909,7 @@ void fda_net_scanSend(void)
     {
         if(lastCnt != fda_filemgr_getPendingCnt())
         {
-            log_o(LOG_FDA," fileCnt(%u) pendingCnt(%u)", fda_filemgr_getCnt(iter), fda_filemgr_getPendingCnt());
+            log_o(LOG_FDA,"[FDA] fileCnt(%u) pendingCnt(%u)", fda_filemgr_getCnt(iter), fda_filemgr_getPendingCnt());
             lastCnt = fda_filemgr_getPendingCnt();
         }
     }
@@ -935,16 +935,16 @@ void fda_net_scanSend(void)
         ret = fda_filemgr_getnext(iter, name, len, &fSize, &done);
         if(RET_NULL == ret)
         {
-            log_o(LOG_FDA," ret null");
+            log_o(LOG_FDA,"[FDA] ret null");
             fileSent = 1;
             return;
         }
         else
         {
-            log_o(LOG_FDA," (%04u)(%s) %s", *(unsigned int *)iter, name, done?"done":"undone");
+            log_o(LOG_FDA,"[FDA] (%04u)(%s) %s", *(unsigned int *)iter, name, done?"done":"undone");
             if(done)
             {
-                log_o(LOG_FDA," formpost %s, next(this already done)", name);
+                log_o(LOG_FDA,"[FDA] formpost %s, next(this already done)", name);
                 fileSent = 1;
                 return;
             }
@@ -957,11 +957,11 @@ void fda_net_scanSend(void)
 retry:
             if(retryCnt)
             {
-                log_o(LOG_FDA," formpost %s, retry(%u)", curFileName, retryCnt);
+                log_o(LOG_FDA,"[FDA] formpost %s, retry(%u)", curFileName, retryCnt);
             }
             else
             {
-                log_o(LOG_FDA," formpost %s, start", curFileName);
+                log_o(LOG_FDA,"[FDA] formpost %s, start", curFileName);
             }
             
             memset(filepath, 0, sizeof(filepath));
@@ -977,7 +977,7 @@ retry:
             
             if ((upload_fd = open(filepath, O_RDONLY, S_IRUSR | S_IWUSR)) < 0)
             {
-                log_e(LOG_FDA, " open %s fail (%s)", filepath, strerror(errno));
+                log_e(LOG_FDA, "[FDA] open %s fail (%s)", filepath, strerror(errno));
                 goto failout;
             }
         }
@@ -1007,17 +1007,17 @@ retry:
             dataLen = totalSize - curIdx * DATA_SIZE;
         }
         
-        log_e(LOG_FDA, " sumSize(%u) chucklen(%u) curIdx(%u)", sumSize, dataLen, curIdx );
+        log_e(LOG_FDA, "[FDA] sumSize(%u) chucklen(%u) curIdx(%u)", sumSize, dataLen, curIdx );
         
         if(lseek(upload_fd, sumSize, SEEK_SET) < 0)
         {
-            log_e(LOG_FDA, " lseek failed");
+            log_e(LOG_FDA, "[FDA] lseek failed");
             goto failout;
         }
         
         if(read(upload_fd, kbuf, DATA_SIZE) != dataLen)
         {
-            log_e(LOG_FDA, " read failed");
+            log_e(LOG_FDA, "[FDA] read failed");
             goto failout;
         }
 
@@ -1066,7 +1066,7 @@ retry:
             /* Check for errors */ 
             if(res != CURLE_OK)
             {
-                log_e(LOG_FDA, "curl_easy_perform() failed: %s", curl_easy_strerror(res));
+                log_e(LOG_FDA, "[FDA] curl_easy_perform() failed: %s", curl_easy_strerror(res));
                 curl_easy_cleanup(curl);
                 curl_slist_free_all(list);
             }
@@ -1127,7 +1127,7 @@ retry:
             /* Check for errors */ 
             if(res != CURLE_OK)
             {
-                log_e(LOG_FDA, "curl_easy_perform() failed: %s", curl_easy_strerror(res));
+                log_e(LOG_FDA, "[FDA] curl_easy_perform() failed: %s", curl_easy_strerror(res));
                 curl_easy_cleanup(curl);
                 curl_formfree(formpost);
                 curl_slist_free_all(list);
@@ -1135,7 +1135,7 @@ retry:
             }
             else
             {
-                log_o(LOG_FDA, " http easy perform done");
+                log_o(LOG_FDA, "[FDA] http easy perform done");
                 curl_easy_cleanup(curl);
                 curl_formfree(formpost);
                 curl_slist_free_all(list);
@@ -1149,13 +1149,13 @@ retry:
         if(rescode == 0)
         {
             if(complete == 1){
-                log_o(LOG_FDA, " http form post complete");
+                log_o(LOG_FDA, "[FDA] http form post complete");
                 // sync url into filelist
                 fda_filemgr_seturi(iter, storageUri);
                 goto nextfile;
             }
 
-            log_o(LOG_FDA," formpost %s, cur chunk(%u) success \n", curFileName, curIdx + 1);
+            log_o(LOG_FDA,"[FDA] formpost %s, cur chunk(%u) success \n", curFileName, curIdx + 1);
             curIdx++; /* go to the next part of current file */
             retryCnt = 0;
             sumSize += dataLen;
@@ -1163,18 +1163,18 @@ retry:
         }
         else
         {
-            log_o(LOG_FDA, " http form post failed");
+            log_o(LOG_FDA, "[FDA] http form post failed");
 
             if(retryCnt++ > 100)
             {
-                log_o(LOG_FDA," formpost %s, next(%u, retry fail)", curFileName, retryCnt);
+                log_o(LOG_FDA,"[FDA] formpost %s, next(%u, retry fail)", curFileName, retryCnt);
                 goto failout;
             }
             goto retry;
         }
 
 nextfile:
-        log_o(LOG_FDA," formpost %s, next(success)", curFileName);
+        log_o(LOG_FDA,"[FDA] formpost %s, next(success)", curFileName);
         success = 1;
 failout:
         if(!success)

@@ -200,7 +200,7 @@ static void delete_all_data(void)
 {
     unsigned int ii = 0;
 
-    log_o(LOG_FDA, " delete_all_data");
+    log_o(LOG_FDA, "[FDA] delete_all_data");
 
     system("rm -rf "FDA_DATA_PATH"*");
     system("rm -rf "FDA_PROGRESS_PATH"*");
@@ -229,12 +229,12 @@ static FDA_RET check_freespace(unsigned int reqSize)
 
     if(used > MAX_DATA_DIR_SIZE)
     {
-        log_o(LOG_FDA, "used space beyond MAX_DATA_DIR_SIZE");
+        log_o(LOG_FDA, "[FDA] used space beyond MAX_DATA_DIR_SIZE");
         delete_all_data();
         used = 0;
     }
     
-    log_o(LOG_FDA, "req (0x%08x : %uK) used (0x%08x : %uM)", reqSize, reqSize/(1024), used, used/(1024*1024));
+    log_o(LOG_FDA, "[FDA] req (0x%08x : %uK) used (0x%08x : %uM)", reqSize, reqSize/(1024), used, used/(1024*1024));
     
     if(used + reqSize >= maxSize)
     {
@@ -256,19 +256,19 @@ static FDA_RET delete_for_space(unsigned int rmSize)
         sprintf(filepath, "%s%s", FDA_DATA_PATH, pItem->filename);
         unlink(filepath);
         removed += pItem->size;
-        log_e(LOG_FDA, "(%s) removed", filepath);
+        log_e(LOG_FDA, "[FDA] (%s) removed", filepath);
         
 		TAILQ_REMOVE(&dataqueue, pItem, item);
         TAILQ_INSERT_TAIL(&freequeue, pItem, item);
 
         if(removed >= rmSize)
         {
-            log_o(LOG_FDA, "removal of rmSize (%u) done.", rmSize);
+            log_o(LOG_FDA, "[FDA] removal of rmSize (%u) done.", rmSize);
             return RET_SUCCESS;
         }
 	}
 
-    log_e(LOG_FDA, "removal of rmSize (%u) failed.", rmSize);
+    log_e(LOG_FDA, "[FDA] removal of rmSize (%u) failed.", rmSize);
     return RET_FAILED;
 }
 
@@ -290,7 +290,7 @@ static int find_identical(struct FILE_ITEM * pNewItem)
             pItem->valid = 1;
             if(!pItem->duration)
             {
-                log_o(LOG_FDA, " force %s(old item) to 10 mins", pItem->filename);
+                log_o(LOG_FDA, "[FDA] force %s(old item) to 10 mins", pItem->filename);
                 pItem->duration  = 10 * 60;
             }
             return RET_SUCCESS;
@@ -323,7 +323,7 @@ static void save_progress(void)
     sprintf(path, "%s", FDA_PROGRESS_PATH"progress.dat");
     if ((fd = open(path, O_RDWR | O_TRUNC | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
     {
-        log_e(LOG_FDA, " truncate %s fail (%s)", path, strerror(errno));
+        log_e(LOG_FDA, "[FDA] truncate %s fail (%s)", path, strerror(errno));
         return;
     }
     
@@ -336,7 +336,7 @@ static void save_progress(void)
 		
         if(write(fd, (char *)pItem, sizeof(struct FILE_ITEM)) != sizeof(struct FILE_ITEM))
         {
-            log_e(LOG_FDA, " write item into %s fail", path);
+            log_e(LOG_FDA, "[FDA] write item into %s fail", path);
             unlock_filemgr(&filemgr_mtx);
             close(fd);
             return;
@@ -350,7 +350,7 @@ static void save_progress(void)
     unlock_filemgr(&filemgr_mtx);
 
     close(fd);
-    log_o(LOG_FDA, " (%u) items saved successfully into (%s)", saved, path);
+    log_o(LOG_FDA, "[FDA] (%u) items saved successfully into (%s)", saved, path);
 }
 
 static void load_progress(void)
@@ -371,7 +371,7 @@ static void load_progress(void)
         //pItem = TAILQ_NEXT(pItem, item);
         pItem = TAILQ_FIRST(&dataqueue);
 	}
-	log_o(LOG_FDA, " (%u) items removed from dataq", removed);
+	log_o(LOG_FDA, "[FDA] (%u) items removed from dataq", removed);
 	
     sprintf(path, "%s", FDA_PROGRESS_PATH"progress.dat");    
     filesize = getfilesize(path);
@@ -381,7 +381,7 @@ static void load_progress(void)
         loaded = filesize / sizeof(struct FILE_ITEM);
         if ((fd = open(path, O_RDWR, S_IRUSR | S_IWUSR)) < 0)
         {
-            log_e(LOG_FDA, " truncate %s fail (%s)", path, strerror(errno));
+            log_e(LOG_FDA, "[FDA] truncate %s fail (%s)", path, strerror(errno));
             return;
         }
         
@@ -390,7 +390,7 @@ static void load_progress(void)
             pItem = TAILQ_FIRST(&freequeue);
             if(pItem == 0)
             {
-                log_e(LOG_FDA, "freeq depleted");
+                log_e(LOG_FDA, "[FDA] freeq depleted");
                 // delete all files
                 delete_all_data();
                 close(fd);
@@ -401,7 +401,7 @@ static void load_progress(void)
             memset((char *)pItem, 0, sizeof(struct FILE_ITEM));
             if(read(fd, (char *)pItem, sizeof(struct FILE_ITEM)) != sizeof(struct FILE_ITEM))
             {
-                log_e(LOG_FDA, " read %s fail", path);
+                log_e(LOG_FDA, "[FDA] read %s fail", path);
                 TAILQ_INSERT_TAIL(&freequeue, pItem, item);
                 close(fd);
                 return;
@@ -418,13 +418,13 @@ static void load_progress(void)
                 break;
                 case 2:
                 {
-                    log_o(LOG_FDA, " (%s) loaded (%d->1)", pItem->filename, pItem->transdone);
+                    log_o(LOG_FDA, "[FDA] (%s) loaded (%d->1)", pItem->filename, pItem->transdone);
                     pItem->transdone = 1;
                 }
                 break;
                 default:
                 {
-                    log_e(LOG_FDA, " (%s) loaded (unknown)", pItem->filename);
+                    log_e(LOG_FDA, "[FDA] (%s) loaded (unknown)", pItem->filename);
                     pItem->valid = 0;
                 }
                 break;
@@ -434,11 +434,11 @@ static void load_progress(void)
             {
                 char filepath[128];
 
-                log_e(LOG_FDA, " (%s) not loaded (large in size)", pItem->filename);
+                log_e(LOG_FDA, "[FDA] (%s) not loaded (large in size)", pItem->filename);
                 memset(filepath, 0, sizeof(filepath));
                 sprintf(filepath, "%s%s", FDA_DATA_PATH, pItem->filename);
                 unlink(filepath);
-                log_e(LOG_FDA, " (%s) was forced to be removed", filepath);
+                log_e(LOG_FDA, "[FDA] (%s) was forced to be removed", filepath);
 
                 TAILQ_INSERT_TAIL(&freequeue, pItem, item);
             }
@@ -452,7 +452,7 @@ static void load_progress(void)
     	close(fd);
     }
 
-    log_o(LOG_FDA, " (%u) items loaded successfully from (%s)", loaded, path);
+    log_o(LOG_FDA, "[FDA] (%u) items loaded successfully from (%s)", loaded, path);
 }
 
 void fda_filemgr_init(void)
@@ -496,7 +496,7 @@ FDA_RET fda_filemgr_scan(void)
 
     if(workingCnt > 0)
     {
-        log_o(LOG_FDA, " skip scan when uploading (%u)", workingCnt);
+        log_o(LOG_FDA, "[FDA] skip scan when uploading (%u)", workingCnt);
         unlock_filemgr(&filemgr_mtx);
         return RET_SUCCESS;
     }
@@ -506,7 +506,7 @@ FDA_RET fda_filemgr_scan(void)
     file = popen("ls -l "FDA_DATA_PATH" | awk '{print $9 }'", "r");
     if (!file)
     {
-        log_e(LOG_FDA, "list data file failed , error:%s", strerror(errno));
+        log_e(LOG_FDA, "[FDA] list data file failed , error:%s", strerror(errno));
         unlock_filemgr(&filemgr_mtx);
         return RET_FAILED;
     }
@@ -535,7 +535,7 @@ FDA_RET fda_filemgr_scan(void)
             tmpname[jj++] = readBuf[ii];
             if(jj >= 64)
             {
-                log_e(LOG_FDA, "filename too long");
+                log_e(LOG_FDA, "[FDA] filename too long");
                 // delete all files
                 delete_all_data();
                 unlock_filemgr(&filemgr_mtx);
@@ -550,7 +550,7 @@ FDA_RET fda_filemgr_scan(void)
                     
                     if(filesCnt >= MAX_FILEITEM_NUM)
                     {
-                        log_e(LOG_FDA, "delete all due to (%u) too many files", filesCnt);
+                        log_e(LOG_FDA, "[FDA] delete all due to (%u) too many files", filesCnt);
                         // delete all files to avoid an endless sending situation
                         delete_all_data();
                         unlock_filemgr(&filemgr_mtx);
@@ -560,7 +560,7 @@ FDA_RET fda_filemgr_scan(void)
                     pItem = TAILQ_FIRST(&freequeue);
                     if(!pItem)
                     {
-                        log_e(LOG_FDA, "src queue depleted");
+                        log_e(LOG_FDA, "[FDA] src queue depleted");
                         // delete all files to avoid an endless sending situation
                         delete_all_data();
                         unlock_filemgr(&filemgr_mtx);
@@ -594,7 +594,7 @@ FDA_RET fda_filemgr_scan(void)
                     {
                         if(!pItem->duration)
                         {
-                            log_o(LOG_FDA, " force %s(new item) to 10 mins", pItem->filename);
+                            log_o(LOG_FDA, "[FDA] force %s(new item) to 10 mins", pItem->filename);
                             pItem->duration  = 10 * 60;
                         }
                         
@@ -619,7 +619,7 @@ FDA_RET fda_filemgr_scan(void)
 
         /* delete */
         delcnt = 0;
-        log_o(LOG_FDA, "freeq cnt(%u), dataq cnt(%u), oldcnt (%u), newcnt (%u), delcnt(%u)", \
+        log_o(LOG_FDA, "[FDA] freeq cnt(%u), dataq cnt(%u), oldcnt (%u), newcnt (%u), delcnt(%u)", \
               getQueueCnt((QUEUE_HEADER *)&freequeue), getQueueCnt((QUEUE_HEADER *)&dataqueue), \
               oldcnt, newcnt, delcnt);
 
@@ -640,11 +640,11 @@ FDA_RET fda_filemgr_scan(void)
 
                     if(!pItem->size)
                     {
-                        log_o(LOG_FDA, "(%s) removed (due to zero size)", filepath);
+                        log_o(LOG_FDA, "[FDA] (%s) removed (due to zero size)", filepath);
                     }
                     else
                     {
-                        log_o(LOG_FDA, "(%s) removed (due to invalid)", filepath);
+                        log_o(LOG_FDA, "[FDA] (%s) removed (due to invalid)", filepath);
                     }
                     
             		TAILQ_REMOVE(&dataqueue, pItem, item);
@@ -657,7 +657,7 @@ FDA_RET fda_filemgr_scan(void)
         	}
     	}
 
-        log_o(LOG_FDA, "freeq cnt(%u), dataq cnt(%u), oldcnt (%u), newcnt (%u), delcnt(%u)", \
+        log_o(LOG_FDA, "[FDA] freeq cnt(%u), dataq cnt(%u), oldcnt (%u), newcnt (%u), delcnt(%u)", \
               getQueueCnt((QUEUE_HEADER *)&freequeue), getQueueCnt((QUEUE_HEADER *)&dataqueue), \
               oldcnt, newcnt, delcnt);
         
@@ -676,7 +676,7 @@ void fda_periodic_check(void)
     if(!g_fileMgrCtl)
     {
         if(filemgr_checked){
-            log_o(LOG_FDA, " [fdapwr] filemgr stopped");
+            log_o(LOG_FDA, "[FDA][fdapwr] filemgr stopped");
         }
         
         filemgr_checked = 0;
@@ -747,7 +747,7 @@ FDA_RET fda_filemgr_remove(unsigned int rmSize)
 
     if(workingCnt > 0)
     {
-        log_o(LOG_FDA, " skip remove when uploading (%u)", workingCnt);
+        log_o(LOG_FDA, "[FDA] skip remove when uploading (%u)", workingCnt);
         unlock_filemgr(&filemgr_mtx);
         return ret;
     }
@@ -777,7 +777,7 @@ FDA_RET fda_filemgr_add(char * filename)
         pItem = TAILQ_FIRST(&freequeue);
         if(!pItem)
         {
-            log_e(LOG_FDA, "src queue depleted");
+            log_e(LOG_FDA, "[FDA] src queue depleted");
             // delete all files to avoid an endless sending situation
             delete_all_data();
             unlock_filemgr(&filemgr_mtx);
@@ -814,7 +814,7 @@ FDA_RET fda_filemgr_add(char * filename)
             thisnew++;
         }
 
-        log_o(LOG_FDA, "freeq cnt(%u), dataq cnt(%u), thisold(%u), thisnew (%u), file (%s) added", \
+        log_o(LOG_FDA, "[FDA] freeq cnt(%u), dataq cnt(%u), thisold(%u), thisnew (%u), file (%s) added", \
                   getQueueCnt((QUEUE_HEADER *)&freequeue), getQueueCnt((QUEUE_HEADER *)&dataqueue), \
                   thisold, thisnew, filename);
     }
@@ -833,8 +833,8 @@ FDA_RET fda_filemgr_setmask(unsigned int starttime, unsigned int endtime)
     unsigned int maskedCnt = 0;
     unsigned int pendingCnt = 0;
     
-    log_o(LOG_FDA, " start time:(%s)", getTimeStr(starttime));
-    log_o(LOG_FDA, " end   time:(%s)", getTimeStr(endtime));
+    log_o(LOG_FDA, "[FDA] start time:(%s)", getTimeStr(starttime));
+    log_o(LOG_FDA, "[FDA] end   time:(%s)", getTimeStr(endtime));
     
     lock_filemgr(&filemgr_mtx);
     TAILQ_FOREACH(pItem, &dataqueue, item)
@@ -848,7 +848,7 @@ FDA_RET fda_filemgr_setmask(unsigned int starttime, unsigned int endtime)
         {
             pItem->needtrans = 1;
             pItem->transdone = 0;
-            log_o(LOG_FDA, " %s need upload", pItem->filename);
+            log_o(LOG_FDA, "[FDA] %s need upload", pItem->filename);
         }
     }
 
@@ -865,7 +865,7 @@ FDA_RET fda_filemgr_setmask(unsigned int starttime, unsigned int endtime)
     }
     unlock_filemgr(&filemgr_mtx);
     
-    log_o(LOG_FDA," fileCnt(%u) pendingCnt(%u)", maskedCnt, pendingCnt);
+    log_o(LOG_FDA,"[FDA] fileCnt(%u) pendingCnt(%u)", maskedCnt, pendingCnt);
     
     return RET_SUCCESS;
 }
@@ -894,7 +894,7 @@ void fda_filemgr_dumpfiles(void)
     lock_filemgr(&filemgr_mtx);
     TAILQ_FOREACH(pItem, &dataqueue, item)
     {
-        printf(" (%03u)%s, v%u, needtrans %u, transdone %u, %s\n", idx++, pItem->filename, pItem->valid, pItem->needtrans, pItem->transdone, pItem->uploadedUri);
+        printf("[FDA] (%03u)%s, v%u, needtrans %u, transdone %u, %s\n", idx++, pItem->filename, pItem->valid, pItem->needtrans, pItem->transdone, pItem->uploadedUri);
     }
     unlock_filemgr(&filemgr_mtx);
 #endif
@@ -977,7 +977,7 @@ FDA_RET fda_filemgr_getnext(void * pIter, char * name, int len, unsigned int * f
     unsigned int cnt = 0;
     unsigned int iter_cnt = *(unsigned int *)pIter;
 
-    printf("\n iter_cnt %u\n", iter_cnt);
+    log_o(LOG_FDA, "[FDA] iter_cnt %u\n", iter_cnt);
     lock_filemgr(&filemgr_mtx);
     TAILQ_FOREACH(pItem, &dataqueue, item)
     {
@@ -1071,7 +1071,7 @@ FDA_RET fda_filemgr_confirmSync(void)
     }
     unlock_filemgr(&filemgr_mtx);
 
-    log_o(LOG_FDA, " confirmed (%u) files", cnt);
+    log_o(LOG_FDA, "[FDA] confirmed (%u) files", cnt);
     fda_filemgr_dumpfiles();
     
     return RET_SUCCESS;
@@ -1138,7 +1138,7 @@ FDA_RET fda_filemgr_getReport(char * buf, int * size, int * pFileCnt)
 
                     pItem->transdone = 2;
 
-                    log_o(LOG_FDA," loop offset(%u)", offset);
+                    log_o(LOG_FDA,"[FDA] loop offset(%u)", offset);
                     if(offset + 128 > *size)
                     {
                         break;
@@ -1154,7 +1154,7 @@ FDA_RET fda_filemgr_getReport(char * buf, int * size, int * pFileCnt)
 
     if(size)
     {
-        log_o(LOG_FDA," offset(%u)", offset);
+        log_o(LOG_FDA,"[FDA] offset(%u)", offset);
         *size = offset;
     }
     
@@ -1174,13 +1174,13 @@ int fda_filemgr_getReady(void)
 
 void fda_filemgr_wakeup(void)
 {
-    log_o(LOG_FDA, " [fdapwr] fda filemgr wakeup");
+    log_o(LOG_FDA, "[FDA][fdapwr] fda filemgr wakeup");
     g_fileMgrCtl = 1;
 }
 
 void fda_filemgr_sleep(void)
 {
-    log_o(LOG_FDA, " [fdapwr] fda filemgr sleep");
+    log_o(LOG_FDA, "[FDA][fdapwr] fda filemgr sleep");
     g_fileMgrCtl = 0;
     filemgr_checked = 0;
     save_progress();

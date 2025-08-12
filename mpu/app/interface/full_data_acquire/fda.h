@@ -9,12 +9,13 @@
 #include <pthread.h>
 #include <sys/stat.h>
 #include "can_api.h"
+#include "can.h"
 
 #define ENABLE_COMPRESS    (1)
 #define RAM_FILE_CNT       (2)
 
 #define RAM_BUF_MAXLEN     (22 * 2000)
-#define RAM_BUF_CNT        (6)
+#define RAM_BUF_CNT        (6 * 2)
 
 #define FILE_NAME_NAMELEN  (64)
 
@@ -106,9 +107,9 @@ typedef void (*FDA_CALLBACK)(COMPRESSOR_EVT, void * p);
 /* control logic */
 void fda_init(void);
 
-FDA_RET fda_candata_stoplogic(CAN_MSG * msg, unsigned int len);
+FDA_RET fda_candata_stoplogic(uint8_t type);
 
-void fda_candata_inject(CAN_MSG * msg, unsigned int len);
+void fda_candata_inject(canpdu_t * pdu, unsigned int len);
 
 int fda_main_ready(void);
 

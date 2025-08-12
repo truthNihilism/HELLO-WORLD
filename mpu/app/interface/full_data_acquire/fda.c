@@ -20,11 +20,15 @@ extern char * ft_getvin();
 extern char * ft_geticcid();
 
 extern char srv_evt_enable;
-extern unsigned char fda_chunk_dbg;
+//extern unsigned char fda_chunk_dbg;
+unsigned char fda_chunk_dbg = 1;
 
-#define FULLDATA_ACQUIRE_TMO0  (8 * 100)
-#define FULLDATA_ACQUIRE_TMO1  (10 * 60 * 100)
-#define FULLDATA_ACQUIRE_TMO2  (5 * 10)
+#define FULLDATA_ACQUIRE_TMO0  (8 * 1000)
+#define FULLDATA_ACQUIRE_TMO1  (10 * 60 * 1000)
+#define FULLDATA_ACQUIRE_TMO2  (5 * 100)
+
+#define STBIT(a,b)				(a |= (1<<b))
+#define CLBIT(a,b)				(a &= ~(1<<b))
 
 static FDA_STATE fdaState = FDA_STATE_IDLE;
 
@@ -152,7 +156,7 @@ unsigned int getfilesize(char * path)
     memset(&fileState, 0, sizeof(fileState));
     if(fstat(fd, &fileState) < 0)
     {
-        log_e(LOG_FDA, " stat on %s fail", path);
+        log_e(LOG_FDA, " [FDA] stat on %s fail", path);
         close(fd);
         return 0;
     }
@@ -178,7 +182,7 @@ static int move_to_emmcfile(RAM_FILE * rf, unsigned char force)
     
     if( (dataLen > RAM_BUF_MAXLEN) || (dataLen == 0) )
     {
-        log_e(LOG_FDA, " dataLen beyond size restriction");
+        log_e(LOG_FDA, "[FDA] dataLen beyond size restriction");
         return -1;
     }
 
@@ -197,19 +201,19 @@ static int move_to_emmcfile(RAM_FILE * rf, unsigned char force)
                 if(rf->rd1_writing)
                 {
                     if(fda_chunk_dbg)
-                        log_e(LOG_FDA, " [CHUNK] rf,%u rd1 being written to while switching to it ", rf - &ramfiles[0]);
+                        log_e(LOG_FDA, "[CHUNK] rf,%u rd1 being written to while switching to it ", rf - &ramfiles[0]);
                 }
                 else
                 {
                     if(rf->rd1_len)
                     {
                         if(fda_chunk_dbg)
-                            log_e(LOG_FDA, " [CHUNK] rf,%u rd1 data not consumed (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+                            log_e(LOG_FDA, "[CHUNK] rf,%u rd1 data not consumed (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
                     }
                     else
                     {
                         if(fda_chunk_dbg)
-                            log_o(LOG_FDA, " [CHUNK] rf,%u rd1 data consumed (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+                            log_o(LOG_FDA, "[CHUNK] rf,%u rd1 data consumed (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
                     }
                 }
 
@@ -220,7 +224,7 @@ static int move_to_emmcfile(RAM_FILE * rf, unsigned char force)
             else
             {
                 if(fda_chunk_dbg)
-                    log_o(LOG_FDA, " [CHUNK] rf,%u rd0 committed without switching to rd1 (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+                    log_o(LOG_FDA, "[CHUNK] rf,%u rd0 committed without switching to rd1 (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
             }
         }
     }
@@ -236,14 +240,14 @@ static int move_to_emmcfile(RAM_FILE * rf, unsigned char force)
                 if(rf->rd0_writing)
                 {
                     if(fda_chunk_dbg)
-                        log_e(LOG_FDA, " [CHUNK] rf,%u rd0 being written to while switching to it ", rf - &ramfiles[0]);
+                        log_e(LOG_FDA, "[CHUNK] rf,%u rd0 being written to while switching to it ", rf - &ramfiles[0]);
                 }
                 else
                 {
                     if(rf->rd0_len)
                     {
                         if(fda_chunk_dbg)
-                            log_e(LOG_FDA, " [CHUNK] rf,%u rd0 data not consumed (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+                            log_e(LOG_FDA, "[CHUNK] rf,%u rd0 data not consumed (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
                     }
                     else
                     {
@@ -297,14 +301,14 @@ static int truncate_emmcfile(RAM_FILE * rf)
         ret = dir_make_path(rf->filePath, S_IRUSR | S_IWUSR | S_IXUSR, true);
         if (ret != 0)
         {
-            log_e(LOG_FDA, " %s create failed", rf->filePath);
+            log_e(LOG_FDA, "[FDA] %s create failed", rf->filePath);
             return -1;
         }
     }
     
     if ((fd = open(rf->filePath, O_RDWR | O_TRUNC | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
     {
-        log_e(LOG_FDA, " truncate %s fail (%s)", rf->filePath, strerror(errno));
+        log_e(LOG_FDA, "[FDA] truncate %s fail (%s)", rf->filePath, strerror(errno));
         return -1;
     }
     close(fd);
@@ -361,7 +365,7 @@ static void commit_to_compressor(void)
     
     if(rf->state != RFSTATE_IDLE)
     {
-        log_e(LOG_FDA, " last ramfile buffer was not dumped, so force a reset on it");
+        log_e(LOG_FDA, "[FDA] last ramfile buffer was not dumped, so force a reset on it");
     }
     
     //truncate_tmpfile(rf);
@@ -407,7 +411,7 @@ static void asc_formatter(unsigned char * pData, unsigned int len, struct gzFile
         }
         else
         {
-            log_e(LOG_FDA, " ms time wrapped (timeline reset, %u)", rstCnt++);
+            log_e(LOG_FDA, "[FDA] ms time wrapped (timeline reset, %u)", rstCnt++);
             base = uptime - msg.uptime;
             lastupper = upper;
         }
@@ -418,7 +422,7 @@ static void asc_formatter(unsigned char * pData, unsigned int len, struct gzFile
         }
         else
         {
-            log_e(LOG_FDA, " subms time wrapped");
+            log_e(LOG_FDA, "[FDA] subms time wrapped");
             errCnt++;
             goto err;
         }
@@ -445,7 +449,7 @@ static void asc_formatter(unsigned char * pData, unsigned int len, struct gzFile
         }
         strcat(line, "\n");
 
-        if(ii % ((RAM_BUF_MAXLEN * RAM_BUF_CNT / sizeof(CAN_MSG)) / 1000) == 0)
+        if(ii % ((RAM_BUF_MAXLEN * RAM_BUF_CNT / sizeof(CAN_MSG)) / 10) == 0)
         {
             usleep(500);
         }
@@ -557,7 +561,7 @@ static void local_start(void)
 
     if(rf->startTime || rf->startUpTime)
     {
-        log_e(LOG_FDA, " repetitive start ...");
+        log_e(LOG_FDA, "[FDA] repetitive start ...");
     }
 
     truncate_tmpfile(rf); rf->ramDataLen = 0;
@@ -579,7 +583,7 @@ static void local_stop(void)
 
     if(!rf->startTime || !rf->startUpTime)
     {
-        log_e(LOG_FDA, " stopping without start ...");
+        log_e(LOG_FDA, "[FDA] stopping without start ...");
         return;
     }
 
@@ -631,7 +635,7 @@ static void local_cb(COMPRESSOR_EVT evt, void * p)
                 RAM_FILE * rf = (RAM_FILE *)p;
                 if(rf == &ramfiles[curIdx])
                 {
-                    log_e(LOG_FDA, " ramfile being written to can not be released");
+                    log_e(LOG_FDA, "[FDA] ramfile being written to can not be released");
                     pthread_mutex_unlock(&fda_mutex);
                     return;
                 }
@@ -665,10 +669,10 @@ static int media_sdcard_exist(void)
     FILE * file;
     char   pBuf[256] = {0};
     
-    file = popen(" df | grep \"/media/sdcard\"", "r");
+    file = popen(" df | grep \"/mnt/sdcard\"", "r");
     if (!file)
     {
-        log_e(LOG_FDA, "df failed , error:%s", strerror(errno));
+        log_e(LOG_FDA, "[FDA] df failed , error:%s", strerror(errno));
         return 0;
     }
 
@@ -676,9 +680,9 @@ static int media_sdcard_exist(void)
     fread(pBuf, 1, sizeof(pBuf), file);
     pclose(file);
 
-    if(strstr(pBuf, "/media/sdcard"))
+    if(strstr(pBuf, "/mnt/sdcard"))
     {
-        log_o(LOG_FDA, " emmc.state, found media sdcard");
+        log_o(LOG_FDA, "[FDA] emmc.state, found media sdcard");
         return 1;
     }
     else
@@ -719,15 +723,30 @@ void fda_init(void)
     
     strcpy(ramfiles[0].filePath, FDA_TMP_PATH"fda0emmc.tmp");
     strcpy(ramfiles[1].filePath, FDA_TMP_PATH"fda1emmc.tmp");
+
+    STBIT(srv_evt_enable,3);
     
+    printf(" [L5_STARTUP] fda_init done \n");
     return;
 }
 
-void fda_candata_inject(CAN_MSG * msg, unsigned int len)
+void fda_candata_inject(canpdu_t * pdu, unsigned int len)
 {
     RAM_FILE * rf = &ramfiles[curIdx];
     static int printctrl;
-    
+    CAN_MSG canMsg;
+    CAN_MSG * msg = &canMsg;
+
+    memset(msg->Data, 0, 8);
+    memcpy(msg->Data, pdu->da08, pdu->size);
+    msg->type = 'C';
+    msg->uptime = pdu->time;
+    msg->miscUptime = 0;
+    msg->len = pdu->size;
+    msg->port = pdu->port;
+    msg->MsgID = pdu->msid;
+    len = sizeof(CAN_MSG);
+
     if(msg->type == 'C' || msg->type == 'O')
     {
         if((rf->state != RFSTATE_DUMPING) && len)
@@ -735,7 +754,7 @@ void fda_candata_inject(CAN_MSG * msg, unsigned int len)
             if(g_buf_full)
             {
                 if(printctrl){
-                    log_e(LOG_FDA, " buf starting to overflow");
+                    log_e(LOG_FDA, "[FDA] buf starting to overflow");
                     printctrl = 0;
                 }
                 return;
@@ -760,7 +779,7 @@ void fda_candata_inject(CAN_MSG * msg, unsigned int len)
 
                 if(rf->fileDataLen > 40 * 1024 * 1024)
                 {
-                    log_o(LOG_FDA, " emmc buf file size beyond 40M");
+                    log_o(LOG_FDA, "[FDA] emmc buf file size beyond 40M");
                     g_buf_full = 1;
                     printctrl = 1;
                 }
@@ -776,12 +795,12 @@ void fda_candata_inject(CAN_MSG * msg, unsigned int len)
         }
         else
         {
-            log_o(LOG_FDA, " drop msg due to no buf available");
+            log_o(LOG_FDA, "[FDA] drop msg due to no buf available");
         }
     }
 }
 
-FDA_RET fda_candata_stoplogic(CAN_MSG * msg, unsigned int len)
+FDA_RET fda_candata_stoplogic(uint8_t type)
 {
     static unsigned int lastUptime;
     static unsigned int startUptime;
@@ -795,11 +814,11 @@ FDA_RET fda_candata_stoplogic(CAN_MSG * msg, unsigned int len)
         {
             if((fda_check_emmc() == RET_SUCCESS) && (media_sdcard_exist()))
             {
-                log_o(LOG_FDA, " emmc.state seems ok ...");
+                log_o(LOG_FDA, "[FDA] emmc.state seems ok ...");
             }
             else
             {
-                log_o(LOG_FDA, " emmc.state seems bad ...");
+                log_o(LOG_FDA, "[FDA] emmc.state seems bad ...");
             }
             bChecking = 1;
             gChkStateTime = tm_get_time();
@@ -810,7 +829,7 @@ FDA_RET fda_candata_stoplogic(CAN_MSG * msg, unsigned int len)
         {
             if((fda_check_emmc() == RET_SUCCESS) && (media_sdcard_exist()))
             {
-                log_o(LOG_FDA, " emmc.state confirm ok ...");
+                log_o(LOG_FDA, "[FDA] emmc.state confirm ok ...");
                 bChecking = 0;
                 writeFail = 0;
                 bootUpChk = 0;
@@ -821,8 +840,8 @@ FDA_RET fda_candata_stoplogic(CAN_MSG * msg, unsigned int len)
                 gChkStateTime = tm_get_time();
                 if(bChecking > 15 * 60) /* 15 mins timeout */
                 {
-                    log_o(LOG_FDA, " emmc.state fault for 15 mins, reset 4G ...");
-                    pm_send_evt(MPU_MID_DEV, PM_EVT_RESTART_4G_REQ);
+                    log_o(LOG_FDA, "[FDA] emmc.state fault for 15 mins, reset 4G ...");
+                    //pm_send_evt(MPU_MID_DEV, PM_EVT_RESTART_4G_REQ);
                 }
                 return RET_DROP;
             }
@@ -862,7 +881,7 @@ FDA_RET fda_candata_stoplogic(CAN_MSG * msg, unsigned int len)
     }
     mainReady = 1;
     
-    if(msg->type == 'C')
+    if(type == 'C')
     {
         if(++frmCnt > 2)
         {
@@ -870,7 +889,7 @@ FDA_RET fda_candata_stoplogic(CAN_MSG * msg, unsigned int len)
             
             if(curUptime < lastUptime)
             {
-                log_e(LOG_FDA, " ms time wrapped");
+                log_e(LOG_FDA, "[FDA] ms time wrapped");
                 startUptime -= (lastUptime - curUptime);
                 wraptimediff += (lastUptime - curUptime);
             }
@@ -892,7 +911,7 @@ FDA_RET fda_candata_stoplogic(CAN_MSG * msg, unsigned int len)
             startUptime = ft_get_cantag_uptime();
 
             fdaState = FDA_STATE_STARTED;
-            log_o(LOG_FDA, " idle to start");
+            log_o(LOG_FDA, "[FDA] idle to start");
         }
     }
     else
@@ -911,7 +930,7 @@ FDA_RET fda_candata_stoplogic(CAN_MSG * msg, unsigned int len)
                     // start new acquire
                     startUptime = ft_get_cantag_uptime();
 
-                    log_o(LOG_FDA, " spawn a new file (due to full)");
+                    log_o(LOG_FDA, "[FDA] spawn a new file (due to full)");
                     g_buf_full = 0;
                 }
                 else if(ft_get_cantag_uptime() >= lastUptime + FULLDATA_ACQUIRE_TMO0)
@@ -924,7 +943,7 @@ FDA_RET fda_candata_stoplogic(CAN_MSG * msg, unsigned int len)
                     fda_compressor_stop();
                     
                     fdaState = FDA_STATE_STOPPED;
-                    log_o(LOG_FDA, " spawn a new file(due to 8sec, then stop)");
+                    log_o(LOG_FDA, "[FDA] spawn a new file(due to 8sec, then stop)");
                 }
                 else if((ft_get_cantag_uptime() >= startUptime + FULLDATA_ACQUIRE_TMO1) && (minimum_size()))
                 {
@@ -936,12 +955,12 @@ FDA_RET fda_candata_stoplogic(CAN_MSG * msg, unsigned int len)
                     // start new acquire
                     startUptime = ft_get_cantag_uptime();
 
-                    log_o(LOG_FDA, " spawn a new file(due to period)");
+                    log_o(LOG_FDA, "[FDA] spawn a new file(due to period)");
                 }
             }
             else
             {
-                if(msg->type == 'C' && g_buf_full)
+                if(type == 'C' && g_buf_full)
                 {
                     gCanLostCnt++;
                 }
@@ -958,7 +977,7 @@ FDA_RET fda_candata_stoplogic(CAN_MSG * msg, unsigned int len)
                 startUptime = ft_get_cantag_uptime();
                 
                 fdaState = FDA_STATE_STARTED;
-                log_o(LOG_FDA, " stop to start");
+                log_o(LOG_FDA, "[FDA] stop to start");
             }
         }
     }
