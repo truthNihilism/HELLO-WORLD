@@ -43,7 +43,7 @@ int inst_version_read(char* path,char *ver,unsigned len)
 	char line[256] = {0};
 	unsigned int i = 0;
 
-    if((!ver) || (len < 5)){ERROR("ver is null!");return -1;}
+    if((!ver) || (len < 10)){ERROR("ver is null!");return -1;}
     if(!path){ERROR("path is null!");return -1;}
 	if( (access(path,F_OK)) == -1 ){ERROR("file does not exist");return -1;}
     memset(ver,0,len);
@@ -59,13 +59,13 @@ int inst_version_read(char* path,char *ver,unsigned len)
 	{
         i ++;
         INFOR("version info : %s",line);
-		if(strncmp(line,"GEELY4G",strlen("GEELY4G")))
+		if(strncmp(line,"FOTON_L5_",strlen("FOTON_L5_")))
 		{
             memset(line,0,sizeof(line));
 			continue;
 		}
 
-        int ret = sscanf(line,"GEELY4G_%4s",ver);
+        int ret = sscanf(line,"FOTON_L5_%9s",ver);
         //ERROR("nm_route_para_parse error,line(%u):%s!!!",i,line);
 		if(ret != 1)
 		{
@@ -234,6 +234,95 @@ int inst_fwver_read(char* path,char *ver,unsigned len)
 	return 0;
 }
 
+int inst_hw_ver_read(char* path,char *ver,unsigned len)
+{
+	FILE *fp;
+	char line[256] = {0};
+    char *sfx = NULL ;
+
+    if((!ver) || (len < 17)){ERROR("ver is null!");return -1;}
+    if(!path){ERROR("path is null!");return -1;}
+	if( (access(path,F_OK)) == -1 ){ERROR("file does not exist");return -1;}
+    memset(ver,0,len);
+	fp = fopen(path , "r");
+
+	if( fp == NULL )
+    {
+      ERROR("open route file error!!!");
+      return -1;
+    }
+	
+	while (fgets(line, sizeof(line), fp))
+	{
+        INFOR("version info : %s",line);
+        if((sfx = strstr(line, "HW:")))
+        {
+            int dLen = strlen(line);
+
+            if(strchr(line, '\r'))
+            {
+                dLen--;
+            }
+
+            if(strchr(line, '\n'))
+            {
+                dLen--;
+            }
+            
+            strncpy(ver, line, (dLen > len-1) ? len-1 : dLen);
+            break;
+        }
+        memset(line,0,sizeof(line));
+	}
+    
+    fclose(fp);
+	return 0;
+}
+
+int inst_sw_ver_read(char* path,char *ver,unsigned len)
+{
+	FILE *fp;
+	char line[256] = {0};
+    char *sfx = NULL ;
+
+    if((!ver) || (len < 17)){ERROR("ver is null!");return -1;}
+    if(!path){ERROR("path is null!");return -1;}
+	if( (access(path,F_OK)) == -1 ){ERROR("file does not exist");return -1;}
+    memset(ver,0,len);
+	fp = fopen(path , "r");
+
+	if( fp == NULL )
+    {
+      ERROR("open route file error!!!");
+      return -1;
+    }
+	
+	while (fgets(line, sizeof(line), fp))
+	{
+        INFOR("version info : %s",line);
+        if((sfx = strstr(line, "SW:")))
+        {
+            int dLen = strlen(line);
+
+            if(strchr(line, '\r'))
+            {
+                dLen--;
+            }
+
+            if(strchr(line, '\n'))
+            {
+                dLen--;
+            }
+            
+            strncpy(ver, line, (dLen > len-1) ? len-1 : dLen);
+            break;
+        }
+        memset(line,0,sizeof(line));
+	}
+    
+    fclose(fp);
+	return 0;
+}
 
 
 static int shcmd_FWversion(unsigned argc, const char **argv)
