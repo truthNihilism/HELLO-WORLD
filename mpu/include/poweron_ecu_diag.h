@@ -7,6 +7,7 @@
 enum
 {
     PON_BT_DIAG_ST_DEFAULT = 0,
+    PON_BT_DIAG_ST_START,
     PON_BT_DIAG_ST_FINISH,
 };
 typedef enum

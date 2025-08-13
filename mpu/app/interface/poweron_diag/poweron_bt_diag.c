@@ -17,19 +17,46 @@ extern int remoteDiag_uds_result(uint8_t *buf, int siz);
 static bluetooth_st bluetooth_table[BT_KEY_DIAG_NUM];
 static unsigned char bt_diag_st = PON_BT_DIAG_ST_DEFAULT;
 static unsigned char bt_diag_index = 0;
+static unsigned char bt_diag_open_flag = 0;
 
 unsigned char get_bt_diag_st()
 {
     return bt_diag_st;
 }
 
+int poweron_bt_doip_open(void)
+{
+    int ret = 0;
+    if(bt_diag_open_flag == 0){ //20250813
+        ret = diag_doip_request_open_client("net3","VDCU");
+        if(ret == 0){ 
+            bt_diag_open_flag = 1;
+        }
+    }
+    return(!bt_diag_open_flag);
+}
+
+int poweron_bt_doip_close(void)
+{
+    diag_doip_request_close_client("net3","VDCU");
+    bt_diag_open_flag = 0;
+    return 0;
+}
+
+
 void set_bt_diag_st(unsigned char set)
 {
     if(bt_diag_st != set){
         log_o(LOG_POWERON_DIAG,"bt_diag_st from %d to %d",bt_diag_st,set);
         bt_diag_st = set;
-        if(bt_diag_st == PON_BT_DIAG_ST_DEFAULT){
-            bt_diag_index = 0;
+        switch(bt_diag_st) {
+            case PON_BT_DIAG_ST_START:
+                bt_diag_index = 0;
+                poweron_bt_doip_open();
+                break;
+            case PON_BT_DIAG_ST_FINISH:
+                poweron_bt_doip_close();
+                break;
         }
     }
 }
@@ -268,10 +295,9 @@ int tsp_check_bluetooth_data()
             }
             else
             {
-                for(cnt = 0; cnt < DIAG_BT_COUNTE_MAX; cnt ++){
-                    ret = diag_doip_request_open_client("net3","VDCU");
-                    if(ret == 0)
-                    {
+                if(0 == poweron_bt_doip_open())
+                {
+                    for(cnt = 0; cnt < DIAG_BT_COUNTE_MAX; cnt ++){
                         data[2] = 1 + bt_diag_index;                //BT_KEY_HWDEVICESN
                         rxbuf = bluetooth_table[bt_diag_index].diag_data;
                         rxbuf[0] = 0;                       //clear at first
@@ -285,9 +311,9 @@ int tsp_check_bluetooth_data()
                             log_o(LOG_POWERON_DIAG,"doip bt ok  index:%d ret:%d len=%d Data=%02X %02X %02X %02X\n",bt_diag_index,ret,rxlen,rxbuf[0],rxbuf[1],rxbuf[2],rxbuf[3]);
                             bt_diag_index++;
                             break;
-                        }
-                        else
-                        {   //ack error
+                        }else if(ret == DOIP_ERROR){
+                            poweron_bt_doip_close();
+                        }else{   //ack other error
                             bluetooth_table[bt_diag_index].used++;
                             log_o(LOG_POWERON_DIAG,"doip bt err index:%d ret:%d len=%d Data=%02X %02X %02X",bt_diag_index,ret,rxlen,rxbuf[0],rxbuf[1],rxbuf[2]);
                             if(bluetooth_table[bt_diag_index].used >= DIAG_BT_COUNTE_MAX)
@@ -298,13 +324,13 @@ int tsp_check_bluetooth_data()
                             }
                         }
                     }
-                    else
-                    {
-                        log_o(LOG_POWERON_DIAG,"diagnose bt open err=%d",ret);
-                    }
-                    diag_doip_request_close_client("net3","VDCU");
                 }
-            }   
+                else
+                {
+                    log_o(LOG_POWERON_DIAG,"diagnose bt open err=%d",ret);
+                }
+                //poweron_bt_doip_close(); //end
+            }  
         }
     }
     for(tmp = 0; tmp < BT_KEY_DIAG_NUM; tmp++){
