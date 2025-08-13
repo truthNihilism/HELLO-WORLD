@@ -170,13 +170,13 @@ typedef struct {
 #define  PARA_CFG_ITEM_fuel_cell                {"customer:gb32960/fuel_cell="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_GB32960_REGINTV          {"customer:gb32960/NEVLINK_login_interval="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_GB32960_0_URL            {"customer:gb32960/NEVLINK0_serverurl="C_STRING,.val_s={""}}
-#define  PARA_CFG_ITEM_GB32960_0_PORT           {"customer:gb32960/NEVLINK0_serverport="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_GB32960_0_PORT           {"customer:gb32960/NEVLINK0_serverport="C_LONGLONG_UINT, .val_u= 0xFFFF}
 #define  PARA_CFG_ITEM_GB32960_0_INTERVAL       {"customer:gb32960/NEVLINK0_report_interval="C_LONGLONG_UINT, .val_u= 10}
 #define  PARA_CFG_ITEM_GB32960_0_REGINTV        {"customer:gb32960/NEVLINK0_login_interval="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_GB32960_0_TIMEOUT        {"customer:gb32960/NEVLINK0_network_timeout="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_GB32960_0_REGSEQ         {"customer:gb32960/NEVLINK0_login_sequence="C_LONGLONG_UINT, .val_u= 5}
 #define  PARA_CFG_ITEM_GB32960_1_URL            {"customer:gb32960/NEVLINK1_serverurl="C_STRING,.val_s={""}}
-#define  PARA_CFG_ITEM_GB32960_1_PORT           {"customer:gb32960/NEVLINK1_serverport="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_GB32960_1_PORT           {"customer:gb32960/NEVLINK1_serverport="C_LONGLONG_UINT, .val_u= 0xFFFF}
 #define  PARA_CFG_ITEM_GB32960_1_INTERVAL       {"customer:gb32960/NEVLINK1_report_interval="C_LONGLONG_UINT, .val_u= 10}
 #define  PARA_CFG_ITEM_GB32960_1_REGINTV        {"customer:gb32960/NEVLINK1_login_interval="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_GB32960_1_TIMEOUT        {"customer:gb32960/NEVLINK1_network_timeout="C_LONGLONG_UINT, .val_u= 0}
@@ -218,7 +218,7 @@ typedef struct {
 #define PARA_TESTER_SN          {"customer:dev/tester_serial_num="C_STRING,                   .val_s={"0000000001"} /*0xF198 [10]**/           } 
 #define PARA_INSTALL_DATE       {"customer:dev/ecu_installation_date="C_STRING,               .val_s={"230101" }  /*0xF19D [4] [hex:0-3] 0xF1A2**/    } 
 #define PARA_GB32960_URL        {"customer:gb32960/gb32960_url="C_STRING,                     .val_s=""                  }
-#define PARA_GB32960_PORT       {"customer:gb32960/gb32960_port="C_LONGLONG_UINT,             .val_u=0                         }
+#define PARA_GB32960_PORT       {"customer:gb32960/gb32960_port="C_LONGLONG_UINT,             .val_u=0xFFFF                         }
 #define PARA_GB32960_INTV       {"customer:gb32960/gb32960_intv="C_LONGLONG_UINT,             .val_u=10                               }
 #define PARA_GB32960_TMOUT      {"customer:gb32960/gb32960_tmout="C_LONGLONG_UINT,            .val_u=5                                }
 #define PARA_GB32960_CACHSIZE   {"customer:gb32960/gb32960_cachsize="C_LONGLONG_UINT,         .val_u=362880                               }

@@ -822,6 +822,10 @@ bool dev_is_time_syn(void)
     {
         interval = 60;
     }
+    else
+    {
+        interval = 1;
+    }
     
     return (syncState ? true : false);
 }

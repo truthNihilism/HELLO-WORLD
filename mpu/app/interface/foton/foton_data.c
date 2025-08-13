@@ -236,6 +236,12 @@ platfrom_st ft_platform;
 unsigned char ft_platform[FT_PTF_CONFIG_WORD_LENGTH] = {0};
 #endif
 
+uint64_t ft_get_tm_time()
+{
+    return ft_can_tag;
+}
+
+
 char ft_platform_get_battery_preheat()
 {
     char ret = 0;
@@ -4620,7 +4626,7 @@ static int ft_get_dbc_data_tm_diff(int id)
     {
         return 1;
     }
-    else if((tm_get_time() - dbc_get_signal_last_uptime(id)) > FT_CANDAT_TMOUT)
+    else if((ft_get_tm_time() - dbc_get_signal_last_uptime(id)) > FT_CANDAT_TMOUT)
     {
         return 1;
     }
