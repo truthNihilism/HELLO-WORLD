@@ -72,6 +72,7 @@
 #include "pm_policy.h"
 #include "commonapi/ModuleSyncTimeClientImpl.h"
 #include "can.h"
+#include "http_uploader_api.h"
 
 int sock_tmp;
 int ft_pki_flag = 0;    //0:none pki 1:use pki
@@ -9150,6 +9151,9 @@ int init_ft_init(void)
     nevlink1_init(INIT_PHASE_RESTORE);
     nevlink1_init(INIT_PHASE_OUTSIDE);
 
+    httpuploader_init(INIT_PHASE_INSIDE);
+    httpuploader_init(INIT_PHASE_RESTORE);
+    httpuploader_init(INIT_PHASE_OUTSIDE);
     set_dbg_level(2);
 
     {
@@ -9183,6 +9187,7 @@ int init_ft_init(void)
 
     nevlink0_run();
     nevlink1_run();
+    httpuploader_run();
 
     return 0;
 }

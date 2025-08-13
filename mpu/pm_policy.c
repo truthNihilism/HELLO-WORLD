@@ -18,10 +18,11 @@
 extern ft_info_t * ft_inf;
 extern uint64_t ft_can_tag;
 extern int ft_allow_sleep_handler(PM_EVT_ID id);
-
+extern int httpuploader_allow_sleep_handler(PM_EVT_ID id);
 static sleep_handler pm_client_cbs[] = {
     &ft_allow_sleep_handler,
     &fota_allow_sleep_st,
+    &httpuploader_allow_sleep_handler,
     NULL
 };
 
@@ -31,6 +32,7 @@ static uint32_t pm_client_modules[] = {
     MPU_MID_GB32960,
     MPU_MID_NEVLINK0,
     MPU_MID_NEVLINK1,
+    MPU_MID_HTTP_UPLODER,
     0
 };
 

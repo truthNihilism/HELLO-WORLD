@@ -11,6 +11,7 @@
 #include "systime.h"
 #include "shell.h"
 #include <assert.h>
+#include "app_version.h"
 // #define PARAMCB_HEAD      LNKTBL_HEAD(paramcb_t)
 // #define PARAMCB_TAIL      LNKTBL_TAIL(paramcb_t)
 
@@ -560,7 +561,55 @@ int param_get_by_id_string(PARAM_ITEM_ID id, char *data, unsigned int size)
 //     return res;
 // }
 
+#define BUF_SIZE    64
+static int param_check_update(int paramid, paramer_struct *par)
+{
+    int ret = 0;
+    int res = 0;
+    char buf[BUF_SIZE] = {0};
 
+    switch(paramid){
+        case PARA_CFG_DID_ECU_HW_VER:
+            memset(buf,0,sizeof(buf));
+            if (inst_hw_ver_read(APP_FW_VERSION_PATH, buf, sizeof(buf))){
+                ERROR("Fail to get hw ver from /verInfo");
+                ret += 1;
+            }else if(strlen(buf) == 20){    //HW:L5794A6878S001002
+                if(memcmp(par->val_s,&buf[3],17)){
+                    memcpy(par->val_s,&buf[3],17);
+                    res = moduleParamer_ParamerSetOpt_call((uint8_t *)par, sizeof(paramer_struct),1);
+                    if(res){
+                        ERROR("update hw paramer(%s,data:%s) is fail(%d)!",par->path,par->val_s,ret);
+                    }
+                }else{
+                    INFOR("check hw same");
+                }
+            }else{
+                INFOR("check no hw = %s",buf);
+            }
+            break;
+        case PARA_CFG_DID_ECU_SW_VER:
+            memset(buf,0,sizeof(buf));
+            if (inst_sw_ver_read(APP_FW_VERSION_PATH, buf, sizeof(buf))){
+                ERROR("Fail to get sw ver from /verInfo");
+                ret += 1;
+            }else if(strlen(buf) == 20){    //SW:L5794A6878S001002
+                if(memcmp(par->val_s,&buf[3],17)){
+                    memcpy(par->val_s,&buf[3],17);
+                    res = moduleParamer_ParamerSetOpt_call((uint8_t *)par, sizeof(paramer_struct),1);
+                    if(res){
+                        ERROR("update sw paramer(%s,data:%s) is fail(%d)!",par->path,par->val_s,ret);
+                    }
+                }else{
+                    INFOR("check sw same");
+                }
+            }else{
+                INFOR("check no sw = %s",buf);
+            }
+            break;
+    }
+    return ret;
+}
 
 int json_param_init(void)
 {
@@ -578,8 +627,8 @@ int json_param_init(void)
         {
             ERROR("Get paramer(%s) is fail!",paramer_info[i].path);
         }
+        param_check_update(i,&tmp_para);
     }
-
     paramer_struct ver_para[1] = {PARA_APP_VERSION};
     strcpy((char *)ver_para[0].val_s,SOFT_VERSION);
     ret = moduleParamer_ParamerSetOpt_call((uint8_t *)&ver_para[0], sizeof(paramer_struct),0);
@@ -729,7 +778,7 @@ int udef_cfg_init(INIT_PHASE phase)
 }
 int cfg_set_eol_para(EOL_CFG_PARA_ITEM_ID id, void *data, unsigned int len)
 {
-    return 0;
+    return cfg_set_para(id,data,len);
 }
 int cfg_set_clbt_para(CLBT_CFG_PARA_ITEM_ID id, void *data, unsigned int len)
 {

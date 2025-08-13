@@ -90,7 +90,7 @@ void pm_vote_agree(void);
 int pm_send_evt(unsigned short sender, PM_EVENT evt);
 
 /* initiaze pm module */
-int pm_init(INIT_PHASE phase);
+//int pm_init(INIT_PHASE phase);
 /* starup pm module */
 int pm_run(void);
 
