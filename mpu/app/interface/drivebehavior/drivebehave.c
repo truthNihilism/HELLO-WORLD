@@ -91,7 +91,7 @@ static void fill_signed_dword(uint8_t * pDst, int32_t data)
 
 static void fill_upon_entry(DRB_OP * op)
 {
-    uint32_t entryTime = getTimeSec() - 8 * 3600;
+    uint32_t entryTime = getTimeSec();
     int lon, lat;
     
     if(drb_get_fixState() == RET_SUCCESS)
@@ -133,7 +133,7 @@ static void fill_upon_entry(DRB_OP * op)
 
 static void fill_upon_exit(DRB_OP * op)
 {
-    uint32_t exitTime = getTimeSec() - 8 * 3600;
+    uint32_t exitTime = getTimeSec();
     int lon, lat;
     
     if(drb_get_fixState() == RET_SUCCESS)
@@ -234,7 +234,7 @@ static void fill_upon_pre_exit(DRB_OP * op)
     
     /* location and time when stop */
     if(op->blocks[0]){
-        op->blocks[0]->common.stopTime = getTimeSec() - 8 * 3600;
+        op->blocks[0]->common.stopTime = getTimeSec();
         op->blocks[0]->common.stopLongitude = lon;
         op->blocks[0]->common.stopLatitude = lat;
         op->blocks[0]->state = 1;
