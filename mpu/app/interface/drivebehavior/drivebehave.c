@@ -571,14 +571,18 @@ DRB_RET rapid_brake_exit(void * p)
         {
             if(g_print_switches & RAPID_BRAKE_PRT)
                 printf(" -- 222 %u, lastSpd %f, spd %f, timeGridCnt %u \n", braking, lastSpd, spd, timeGridCnt);
-            
-            timeGridCnt = 0;
-            lastSpd = 0;
 
             if(op->blocks[0]){
                 uint8_t * pData = op->blocks[0]->data;
                 fill_word(pData + 8, (uint32_t)op->mileage);
+
+                /* minimal speed */
+                fill_dword(pData + 4, lastSpd);
             }
+
+            timeGridCnt = 0;
+            lastSpd = 0;
+            
             refresh_start(p, 2);
             return RET_SUFFICE;
         }
@@ -733,13 +737,17 @@ DRB_RET rapid_acc_exit(void * p)
     {
         if(!((fuelPedal > 30) && (spd >= (lastSpd + (4.0 * 0.9 - 0.1)))))
         {
-            timeGridCnt = 0;
-            lastSpd = 0;
-
             if(op->blocks[0]){
                 uint8_t * pData = op->blocks[0]->data;
                 fill_word(pData + 8, (uint32_t)op->mileage);
+
+                /* maximal speed */
+                fill_dword(pData + 4, lastSpd);
             }
+
+            timeGridCnt = 0;
+            lastSpd = 0;
+            
             refresh_start(p, 2);
             return RET_SUFFICE;
         }
