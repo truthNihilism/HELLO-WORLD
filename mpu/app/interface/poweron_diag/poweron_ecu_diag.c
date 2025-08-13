@@ -74,8 +74,8 @@ static POWERON_DIAG_PACK_INFO poweron_diag_pack_iteam;      //组包相关信息
 
 char poweron_logout = 0;
 
-int poweron_diag_code;
-unsigned char poweron_rsp_sid;
+int poweron_diag_code = 0;
+unsigned char poweron_rsp_sid = 0;
 
 
 /*    DTC fault upload    */
@@ -263,7 +263,7 @@ void poweron_diag_check_ign(void)
     static unsigned long long bt_stat_time = 0; //bluetooth diagnose time 记录蓝牙诊断开始的时间
     static unsigned char bt_diag_finish_st = 0;  
     //log_i(LOG_POWERON_DIAG, "on diag st=%d-%d ign=%d-%d tim=%llu-%llu",poweron_diag_state,get_bt_diag_st(),ign_stat,dev_get_KL15_signal(),tm_get_time(),bt_stat_time);
-    if ((!ign_stat) && dev_get_KL15_signal())
+    if ((!ign_stat) && dev_get_KL15_signal())           //off ----> on
     {
         log_o(LOG_POWERON_DIAG, "The poweron diag start = %d",bt_stat_time);
         poweron_set_diag_state(POWERON_DIAG_NONE);
@@ -280,17 +280,18 @@ void poweron_diag_check_ign(void)
         bt_diag_finish_st = 0;
     }
 
-    if( ( get_bt_diag_st() == PON_BT_DIAG_ST_DEFAULT ) &&  ( ( tm_get_time() - bt_stat_time ) <= 60*1000 ) /*&& ( poweron_get_diag_state() == POWERON_DIAG_PACK )*/ ) //20250610
+    if( bt_diag_finish_st && ( get_bt_diag_st() != PON_BT_DIAG_ST_FINISH ) &&  ( ( tm_get_time() - bt_stat_time ) <= 60*1000 ) && ( poweron_get_diag_state() >= POWERON_DIAG_PACK ) ) //20250813
     {
         if(ft_platform_get_bluetooth_key())
         {
             log_o(LOG_POWERON_DIAG, "The poweron bt st = %d",get_bt_diag_st());
+            set_bt_diag_st(PON_BT_DIAG_ST_START);
             tsp_check_bluetooth_data();//检查蓝牙数据，上电60s内
         }
     }else{
         //log_o(LOG_POWERON_DIAG, "on diag out");
     }
-    if ((bt_diag_finish_st != 0) &&( tm_get_time() - bt_stat_time ) > 62*1000 )//上电超过60s蓝牙诊断置为已完成
+    if ((bt_diag_finish_st == 1) &&( tm_get_time() - bt_stat_time ) > 62*1000 )//上电超过60s蓝牙诊断置为已完成
     {
         bt_diag_finish_st = 0;
         set_bt_diag_st(PON_BT_DIAG_ST_FINISH);
