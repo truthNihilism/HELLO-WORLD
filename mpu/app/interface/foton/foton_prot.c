@@ -9642,6 +9642,7 @@ static int shcmd_dumpcfg(unsigned argc, const char **argv)
     sh_print("REG_INTERVAL : %hu\n", ft_regintv);
     sh_print("FT_TIMEOUT   : %hu\n", ft_timeout);
     sh_print("FT_REGSTAT   : %hhu\n", ft_register);
+    sh_print("GNSSDATA_LEN : %d\n", sizeof(GNSS_DATA));
 	sh_leave(0);
 
     return 0; 
