@@ -15,7 +15,7 @@ typedef struct
 
 #define  GNSS_UPLOAD_SATELLITE_NUM_MAX      4
 
-typedef struct
+typedef struct __attribute__((packed))
 {
     unsigned int isValid;
     unsigned int date;
