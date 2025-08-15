@@ -94,6 +94,7 @@ EX_DECLARE_SHCMD(fotacmac);
 EX_DECLARE_SHCMD(gbsuspend);
 EX_DECLARE_SHCMD(ftlogset);
 EX_DECLARE_SHCMD(drb);
+EX_DECLARE_SHCMD(fda);
 
 /* carlock function shell list*/
 EX_DECLARE_SHCMD(ftsetlockstate);
@@ -156,6 +157,10 @@ static int init_shcmd(void)
 
 #ifdef FOTON_DRIVE_BEHAVIOR
     sh_regcmd((shcmd_t *)SHCMD_NODE(drb),1);
+#endif
+
+#ifdef FOTON_FULLDATA_ACQ
+    sh_regcmd((shcmd_t *)SHCMD_NODE(fda),1);
 #endif
 
 #ifdef FOTON_POWERON_DIAG    
