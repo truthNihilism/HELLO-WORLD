@@ -33,9 +33,14 @@ extern void zd_set_mode(int mode);
 #define printf(s) do{}while(0)
 #define NEXT_HTTPREQ_DELAY (9)
 
+#define STBIT(a,b)  (a |= (1<<b))
+#define CLBIT(a,b)  (a &= ~(1<<b))
+
 extern bool dev_is_time_syn(void);
 
 extern uint32_t ft_getRegState(void);
+
+extern char srv_evt_enable;
 
 typedef struct {
     /* protected: */
@@ -1634,6 +1639,43 @@ static int shcmd_fda(unsigned argc, const char **argv)
         }
         break;
         
+        case 6:
+        {
+            uint8_t fda_func_control;
+            
+            if (argc != 2){
+                sh_print(" usage: fda <type> <para>\r\n");
+                return -1;
+            }
+            
+            unsigned int dbg = 0;
+            if (sscanf(argv[1], "%u", &dbg) != 1){
+                sh_print(" usage: fda <type> <para>\r\n");
+                return -1;
+            }
+
+			if(dbg){
+				STBIT(srv_evt_enable,3);
+				fda_func_control = 1;
+			}else{
+				CLBIT(srv_evt_enable,3);
+				fda_func_control = 0;
+			}
+			
+			cfg_set_para(CFG_ITEM_FDA_FUNCCONTROL, &fda_func_control, 1);
+            sh_print(" fda func ctrl %u\r\n", fda_func_control);
+        }
+        break;
+
+        case 7:
+        {
+            uint8_t  fda_func_control;
+            uint32_t len = 1;
+			cfg_get_para(CFG_ITEM_FDA_FUNCCONTROL, &fda_func_control, &len);
+            sh_print(" fda func switch is (%u) and its ram copy is (%u) \r\n", fda_func_control, srv_evt_enable & 0x08);
+        }
+        break;
+			
         default:
         break;
     }

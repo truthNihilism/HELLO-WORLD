@@ -880,8 +880,6 @@ void fda_init(void)
     
     strcpy(ramfiles[0].filePath, FDA_TMP_PATH"fda0emmc.tmp");
     strcpy(ramfiles[1].filePath, FDA_TMP_PATH"fda1emmc.tmp");
-
-    STBIT(srv_evt_enable,3);
     
     printf(" [L5_STARTUP] fda_init done \n");
     return;
