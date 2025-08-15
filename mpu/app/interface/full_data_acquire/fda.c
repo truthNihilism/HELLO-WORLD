@@ -5,7 +5,12 @@
 #include <string.h>
 #include <stdlib.h>
 #include <sys/types.h>
+#include <sys/time.h>
 #include <dirent.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <time.h>
 #include "dir.h"
 #include "file.h"
 #include "dev_api.h"
@@ -14,14 +19,18 @@
 #include "pm_api.h"
 #include "zlib.h"
 #include "timer.h"
+#include "predef.h"
 
 extern bool dev_is_time_syn(void);
 extern char * ft_getvin();
 extern char * ft_geticcid();
 
 extern char srv_evt_enable;
+
 //extern unsigned char fda_chunk_dbg;
-unsigned char fda_chunk_dbg = 1;
+unsigned char fda_chunk_dbg = 0;
+unsigned char fda_data_source = 1; /* 0: can (default)   1: udp */
+unsigned char fda_udp_dbg = 0;
 
 #define FULLDATA_ACQUIRE_TMO0  (8 * 1000)
 #define FULLDATA_ACQUIRE_TMO1  (10 * 60 * 1000)
@@ -29,6 +38,22 @@ unsigned char fda_chunk_dbg = 1;
 
 #define STBIT(a,b)				(a |= (1<<b))
 #define CLBIT(a,b)				(a &= ~(1<<b))
+
+#define BIN2CHAR(ch) (((ch) > ' ' && (ch) <= '~') ? (ch) : '.')
+
+static void fill_dword(char * pDst, uint32_t data)
+{
+    pDst[0] = ((data >> 24) & 0x000000ff);
+    pDst[1] = ((data >> 16) & 0x000000ff);
+    pDst[2] = ((data >> 8) & 0x000000ff);
+    pDst[3] = ((data ) & 0x000000ff);
+}
+
+static void fill_word(char * pDst, uint32_t data)
+{
+    pDst[0] = ((data >> 8) & 0x000000ff);
+    pDst[1] = ((data ) & 0x000000ff);
+}
 
 static FDA_STATE fdaState = FDA_STATE_IDLE;
 
@@ -45,6 +70,80 @@ static unsigned int writeFail;
 static unsigned int bootUpChk = 1;
 
 extern uint32_t ft_get_cantag_uptime(void);
+
+static void dump_hex_bytes(unsigned char *buf, int len, const char *funcname, int line)
+{
+    char membuf[1024] = {0};
+    unsigned char *ptr = (unsigned char *) buf;
+    char *ibuf = membuf;
+    int i, j;
+    int len1, len2;
+
+    printf("DUMPHEX: func %s, line %d, len %d\r\n", funcname, line, len);
+    len1 = len / 16 * 16;
+    len2 = len % 16;
+    ibuf[0] = 0;
+
+    for (i = 0; i < len1; i += 16)
+    {
+        ibuf = membuf;
+        sprintf(ibuf, "0x%08X  ", (int) buf + i);
+        ibuf += 12;
+
+        for (j = 0; j < 16; j++)
+        {
+            sprintf(ibuf, "%02X ", ptr[j]);
+            ibuf += 3;
+        }
+
+        sprintf(ibuf, "  ");
+        ibuf += 2;
+
+        for (j = 0; j < 16; j++)
+        {
+            sprintf(ibuf, "%c", BIN2CHAR(ptr[j]));
+            ibuf++;
+        }
+
+        sprintf(ibuf, "\r\n");
+        printf("%s", membuf);
+        ptr += 16;
+    }
+
+    if (len2 == 0)
+    {
+        return;
+    }
+
+    ibuf = membuf;
+    sprintf(ibuf, "0x%08X  ", (int) buf + ((len >> 4) << 4));
+    ibuf += 12;
+
+    for (i = 0; i < len2; i++)
+    {
+        sprintf(ibuf, "%02X ", ptr[i]);
+        ibuf += 3;
+    }
+
+    for (i = len2; i < 16; i++)
+    {
+        sprintf(ibuf, "   ");
+        ibuf += 3;
+    }
+
+    sprintf(ibuf, "  ");
+    ibuf += 2;
+
+    for (i = 0; i < len2; i++)
+    {
+        sprintf(ibuf, "%c", BIN2CHAR(ptr[i]));
+        ibuf += 1;
+    }
+
+    sprintf(ibuf, "\r\n");
+
+    printf("%s\r\n", membuf);
+}
 
 static unsigned int getTimeSec(void)
 {
@@ -114,7 +213,7 @@ static int write_tmpfile(RAM_FILE * rf, char * msg, unsigned int len)
         else
         {
             if(fda_chunk_dbg)
-                printf(" [CHUNK] rf,%u write exceeds rd0 len (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+                printf(" [CHUNK] rf,%u write exceeds rd0 len (%u,%u,%u,%u)\n", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
         }
         
         pthread_mutex_unlock(&fda_mutex);
@@ -131,7 +230,7 @@ static int write_tmpfile(RAM_FILE * rf, char * msg, unsigned int len)
         else
         {
             if(fda_chunk_dbg)
-                printf(" [CHUNK] rf,%u write exceeds rd1 len (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+                printf(" [CHUNK] rf,%u write exceeds rd1 len (%u,%u,%u,%u)\n", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
         }
         
         pthread_mutex_unlock(&fda_mutex);
@@ -191,7 +290,7 @@ static int move_to_emmcfile(RAM_FILE * rf, unsigned char force)
     pthread_mutex_lock(&fda_mutex);
     if(rf->last_rd == 1)
     {
-        if((rf->rd0_len >= RAM_BUF_MAXLEN * RAM_BUF_CNT) || force)
+        if(rf->rd0_len || force)
         {
             /* commit chunk of rd0 to compressor */
             rf->rd0_writing = 0;
@@ -230,7 +329,7 @@ static int move_to_emmcfile(RAM_FILE * rf, unsigned char force)
     }
     else if(rf->last_rd == 2)
     {
-        if((rf->rd1_len >= RAM_BUF_MAXLEN * RAM_BUF_CNT) || force)
+        if(rf->rd1_len || force)
         {
             /* commit chunk of rd1 to compressor */
             rf->rd1_writing = 0;
@@ -379,6 +478,40 @@ static void commit_to_compressor(void)
     pthread_mutex_unlock(&fda_mutex);
 }
 
+static void pcap_formatter(unsigned char * pData, unsigned int len, struct gzFile_s * pZip, unsigned int * pErrCnt)
+{
+    unsigned int ii;
+    unsigned int errCnt = 0;
+    unsigned int leftLen = len;
+
+    //dump_hex_bytes(pData, 512, __FUNCTION__, __LINE__);
+    
+    for(ii = 0; leftLen && (ii < ROUND_DIV(len,(unsigned int)SINGLE_UDP_MAX_LEN)); ii++)
+    {
+        unsigned int thisLen = (leftLen < SINGLE_UDP_MAX_LEN) ? leftLen : SINGLE_UDP_MAX_LEN;
+        
+        if(ii % ((RAM_BUF_MAXLEN * RAM_BUF_CNT / sizeof(CAN_MSG)) / 10) == 0)
+        {
+            usleep(500);
+        }
+        
+        if(pZip && (gzwrite(pZip, (char *)pData, thisLen) != thisLen))
+        {
+            errCnt++;
+        }
+
+        if(leftLen >= SINGLE_UDP_MAX_LEN){
+            pData += SINGLE_UDP_MAX_LEN;
+            leftLen -= SINGLE_UDP_MAX_LEN;
+        }
+    }
+
+    if(pErrCnt)
+    {
+        (*pErrCnt) += errCnt;
+    }
+}
+
 static unsigned int uptime = 0;
 static int base = 0;
 static unsigned int lastupper = 0;
@@ -506,14 +639,29 @@ static void chunk_compress(void)
                 rf->zipfile = gzopen(rf->filePath, "wb");
 
                 pthread_mutex_unlock(&fda_mutex);
-                // create header part
-                snprintf(line, sizeof(line) - 1, "//intest tbox:time(%s), %0*u, vin(%s)\n//iccid:%s\ndate %s\nbase hex timestamps absolute\n", \
-                getTimeStrSpaced(rf->startTime), 10, rf->startUpTime, ft_getvin(), ft_geticcid(), \
-                getAscTimeStr(rf->startTime));
-
-                if(rf->zipfile && (gzwrite(rf->zipfile, (char *)line, strlen(line)) != strlen(line)))
-                {
-                    rf->errCnt++;
+                if(fda_data_source){
+                    // create header part for pcap
+                    fill_dword(line,      0xA1B23C4D); /* magic number with nanosecond selected */
+                    fill_word (line + 4,  0x2); /* major version 2 */
+                    fill_word (line + 6,  0x4); /* minor version 4 */
+                    fill_dword(line + 8 , 0x0); /* reserved */
+                    fill_dword(line + 12, 0x0); /* reserved */
+                    fill_dword(line + 16, SINGLE_UDP_MAX_LEN); /* snaplen */
+                    fill_word (line + 20, 0x0000); /* FCS and F */
+                    fill_word (line + 22, 0x0001); /* LinkType */
+                    if(rf->zipfile && (gzwrite(rf->zipfile, (char *)line, 24) != 24))
+                    {
+                        rf->errCnt++;
+                    }
+                }else{
+                    // create header part for asc
+                    snprintf(line, sizeof(line) - 1, "//intest tbox:time(%s), %0*u, vin(%s)\n//iccid:%s\ndate %s\nbase hex timestamps absolute\n", \
+                    getTimeStrSpaced(rf->startTime), 10, rf->startUpTime, ft_getvin(), ft_geticcid(), \
+                    getAscTimeStr(rf->startTime));
+                    if(rf->zipfile && (gzwrite(rf->zipfile, (char *)line, strlen(line)) != strlen(line)))
+                    {
+                        rf->errCnt++;
+                    }
                 }
                 pthread_mutex_lock(&fda_mutex);
             }
@@ -523,7 +671,11 @@ static void chunk_compress(void)
                 pthread_mutex_unlock(&fda_mutex);
                 if(rf->zipfile)
                 {
-                    asc_formatter(rf->rd0, rf->rd0_len, rf->zipfile, &rf->errCnt);
+                    if(fda_data_source){
+                        pcap_formatter(rf->rd0, rf->rd0_len, rf->zipfile, &rf->errCnt);
+                    }else{
+                        asc_formatter(rf->rd0, rf->rd0_len, rf->zipfile, &rf->errCnt);
+                    }
                 }
                 pthread_mutex_lock(&fda_mutex);
                 rf->rd0_len = 0;
@@ -540,7 +692,11 @@ static void chunk_compress(void)
                 pthread_mutex_unlock(&fda_mutex);
                 if(rf->zipfile)
                 {
-                    asc_formatter(rf->rd1, rf->rd1_len, rf->zipfile, &rf->errCnt);
+                    if(fda_data_source){
+                        pcap_formatter(rf->rd1, rf->rd1_len, rf->zipfile, &rf->errCnt);
+                    }else{
+                        asc_formatter(rf->rd1, rf->rd1_len, rf->zipfile, &rf->errCnt);
+                    }
                 }
                 pthread_mutex_lock(&fda_mutex);
                 rf->rd1_len = 0;
@@ -714,6 +870,7 @@ void fda_init(void)
     fda_compressor_init();
     fda_compressor_regcallback(&local_cb);
     fda_net_init();
+    fda_udp_run();
     
     for(; ii < RAM_FILE_CNT; ii++)
     {
@@ -800,6 +957,79 @@ void fda_candata_inject(canpdu_t * pdu, unsigned int len)
     }
 }
 
+void fda_udpdata_inject(char * msg, uint32_t len)
+{
+    RAM_FILE * rf = &ramfiles[curIdx];
+    static int printctrl;
+
+    if((rf->state != RFSTATE_DUMPING) && len)
+    {
+        uint32_t captured_len;
+        uint32_t original_len;
+        struct timeval tv;
+            
+        if(g_buf_full)
+        {
+            if(printctrl){
+                log_e(LOG_FDA, "[FDA] buf starting to overflow");
+                printctrl = 0;
+            }
+            return;
+        }
+
+        gettimeofday(&tv, NULL);
+        //log_o(LOG_FDA, "[FDA] fda_udpdata_inject size %u + 16, sec %u us %u, %u, %u", len, tv.tv_sec, tv.tv_usec, rf->ramDataLen + len, RAM_BUF_MAXLEN - SINGLE_UDP_MAX_LEN);
+        
+        len += PCAN_HEADER_LEN;
+        msg -= PCAN_HEADER_LEN;
+        captured_len = len;
+        original_len = len;
+        fill_dword(msg,      tv.tv_sec);
+        fill_dword(msg + 4,  tv.tv_usec * 1000);
+        fill_dword(msg + 8,  captured_len);
+        fill_dword(msg + 12, original_len);
+
+        //dump_hex_bytes(msg, len, __FUNCTION__, __LINE__);
+        
+        if(rf->ramDataLen + len > RAM_BUF_MAXLEN - SINGLE_UDP_MAX_LEN)
+        {
+            write_tmpfile(rf, (char *)msg, len);
+            rf->ramDataLen += len;
+
+            if(!move_to_emmcfile(rf, 0))
+            {
+                rf->fileDataLen += rf->ramDataLen;
+            }
+            else
+            {
+                writeFail = 1;
+            }
+            
+            //truncate_tmpfile(rf);
+            rf->ramDataLen = 0;
+
+            if(rf->fileDataLen > 40 * 1024 * 1024)
+            {
+                log_o(LOG_FDA, "[FDA] emmc buf file size beyond 40M");
+                g_buf_full = 1;
+                printctrl = 1;
+            }
+        }
+        else
+        {
+            write_tmpfile(rf, (char *)msg, len);
+            rf->ramDataLen += len;
+        }
+        
+        // commit to temp file
+        rf->state = RFSTATE_SAVING;
+    }
+    else
+    {
+        log_o(LOG_FDA, "[FDA] drop msg due to no buf available");
+    }
+}
+
 FDA_RET fda_candata_stoplogic(uint8_t type)
 {
     static unsigned int lastUptime;
@@ -881,7 +1111,7 @@ FDA_RET fda_candata_stoplogic(uint8_t type)
     }
     mainReady = 1;
     
-    if(type == 'C')
+    if((type == 'C') || (type == 'U'))
     {
         if(++frmCnt > 2)
         {
@@ -911,7 +1141,7 @@ FDA_RET fda_candata_stoplogic(uint8_t type)
             startUptime = ft_get_cantag_uptime();
 
             fdaState = FDA_STATE_STARTED;
-            log_o(LOG_FDA, "[FDA] idle to start");
+            log_o(LOG_FDA, "[FDA] idle to start (data source %s)", fda_data_source ? "udp":"can");
         }
     }
     else
@@ -993,5 +1223,201 @@ FDA_RET fda_candata_stoplogic(uint8_t type)
 int fda_main_ready(void)
 {
     return mainReady;
+}
+
+#define MSGID 0xFFFF8100
+#define GET_PACK_LEN(x) ((src[4] << 24) + (src[5] << 16) + (src[6] << 8) + src[7] + 8)
+static char udp_buf_array[SINGLE_UDP_MAX_LEN * 2 + PCAN_HEADER_LEN];
+static char udp_frac_buf_array[SINGLE_UDP_MAX_LEN * 3 + PCAN_HEADER_LEN];
+static char * udp_buf = udp_buf_array + PCAN_HDR_OFFSET;
+static char * udp_frac_buf = udp_frac_buf_array + PCAN_HDR_OFFSET;
+static uint32_t frac_len;
+static pthread_t fda_udp_tid;
+static long long get_tick(void)
+{
+    struct timespec spec;
+    long long ms;
+    
+    clock_gettime(CLOCK_REALTIME, &spec);
+    ms = spec.tv_sec * 1000 + spec.tv_nsec / 1000000;
+    
+    return  ms;
+}
+
+static void deposit_someip_fraction(char * pFrac, uint32_t fracLen)
+{
+    if(!fracLen){
+        if(fda_udp_dbg) printf("[sbuf] deposit return\n");
+        return;
+    }
+    
+    if((pFrac >= udp_frac_buf) && (pFrac < (udp_frac_buf + SINGLE_UDP_MAX_LEN * 3)))
+    {
+        if(fda_udp_dbg) printf("[sbuf] reposition %d bytes onto frac buf start with frac_len %u\n", fracLen, frac_len);
+        /* reposition at the beginning of the buf */
+        memcpy(udp_frac_buf, pFrac, fracLen);
+        frac_len = fracLen;
+    }
+    else
+    {
+        if((frac_len + fracLen) <= SINGLE_UDP_MAX_LEN * 3){
+            if(fda_udp_dbg) printf("[sbuf] deposit %d bytes into frac buf with frac_len %d\n", fracLen, frac_len);
+            memcpy(udp_frac_buf + frac_len, pFrac, fracLen);
+            frac_len += fracLen;
+        }else{
+            log_e(LOG_FDA, "[FDA][sbuf] frac buf overflow, frac_len %u, thisLen %u", frac_len, fracLen);
+        }
+    }
+    
+    return;
+}
+
+static uint8_t get_someip_packet(char ** pSrc, uint32_t ** pSrcLen, char ** pPack, uint32_t * pPackLen)
+{
+    if(fda_udp_dbg) printf("[sbuf] get_someip_packet in,  *pSrc 0x%x, srcLen %u \n", *pSrc, *(*pSrcLen));
+    
+    if(frac_len && (*pSrc == udp_buf))
+    {
+        deposit_someip_fraction(*pSrc, *(*pSrcLen));
+        *pSrc = udp_frac_buf;
+        *pSrcLen = &frac_len;
+    }
+
+    if(fda_udp_dbg) printf("[sbuf] get_someip_packet 0x%x (udp_buf 0x%x, udp_frac_buf 0x%x)\n", *pSrc, udp_buf, udp_frac_buf);
+    
+    while(*(*pSrcLen) > 16){
+        uint32_t skipLen = 1;
+        char * src = *pSrc;
+        
+        if((src[0] == 0xff) && (src[1] == 0xff) && (src[2] == 0x81) && (src[3] == 0x00)){
+            if(GET_PACK_LEN(src) <= (*(*pSrcLen))){
+                *pPack = src;
+                *pPackLen = GET_PACK_LEN(src);
+                skipLen = GET_PACK_LEN(src);
+            }else{
+                if(GET_PACK_LEN(src) > SINGLE_UDP_MAX_LEN){
+                    /* if Length in the SOMEIP header is too larget, then skip the header */
+                    (*pSrc) += 16;
+                    (*(*pSrcLen)) -= 16;
+                    *pPack = 0;
+                    *pPackLen = 0;
+                    if(fda_udp_dbg) printf("[sbuf] skip header 16 bytes, due to len(%u) in hdr too large\n", GET_PACK_LEN(src));
+                    return 1;
+                }
+                return 0;
+            }
+        }
+        
+        (*pSrc) += skipLen;
+        (*(*pSrcLen)) -= skipLen;
+
+        if(skipLen > 1){
+            if(fda_udp_dbg) printf("[sbuf] pack 0x%x, pLen %u(0x%x), 0x%02x 0x%02x 0x%02x 0x%02x, leftLen %u\n", \
+            *pPack, *pPackLen, *pPackLen, (*pPack)[0], (*pPack)[1], (*pPack)[2], (*pPack)[3], *(*pSrcLen));
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+void * udp_source(void) {
+    int sockfd;
+    struct sockaddr_in servaddr, client_addr;
+    socklen_t addr_len = sizeof(client_addr);
+    ssize_t recv_len;
+    int port = 50002, allport = 0;
+    long long lastMs = get_tick();
+    int recvBytes = 0;
+    int influx_spd;
+    
+    if ((sockfd = socket(AF_INET, SOCK_DGRAM, 0)) < 0) {
+        log_e(LOG_FDA, "[FDA] udp socket create fail");
+        return 0;
+    }
+
+    memset(&servaddr, 0, sizeof(servaddr));
+    servaddr.sin_family = AF_INET; // IPv4
+    if(allport){
+        log_o(LOG_FDA," Listen on all local interfaces");
+        servaddr.sin_addr.s_addr = htonl(INADDR_ANY); // Listen on all interfaces
+    }else{
+        log_o(LOG_FDA," Listen on interface with ip %s, ", "172.16.5.74");
+        servaddr.sin_addr.s_addr = inet_addr("172.16.5.74");  // Listen on one interface
+    }
+    servaddr.sin_port = htons(port);
+    
+    /* bind socket to desired dst IP and port of received UDP packet */
+    if (bind(sockfd, (const struct sockaddr *)&servaddr, sizeof(servaddr)) < 0) {
+        close(sockfd);
+        log_e(LOG_FDA, "[FDA] udp socket bind failed");
+        return 0;
+    }
+    
+    log_o(LOG_FDA, "[FDA] udp receiver started, bind on dst port %d success", port);
+    
+    while (1) {
+        char * cur, * packet;
+        uint32_t * pLen, packLen;
+        
+        recv_len = recvfrom(sockfd, udp_buf, SINGLE_UDP_MAX_LEN * 2, 0, (struct sockaddr *)&client_addr, &addr_len);
+        if (recv_len <= 0) {
+            log_e(LOG_FDA, "[FDA] udp socket recv fail %d", recv_len);
+            usleep(1 * 1000);
+            continue;
+        }
+
+        /* measure byte rate every second */
+        recvBytes += recv_len;
+        if(get_tick() > lastMs + 1000)
+        {
+            influx_spd = recvBytes;
+            recvBytes = 0;
+            printf(" --- recv %d bytes from %s:%d (influx: %d Bps)\n", recv_len, inet_ntoa(client_addr.sin_addr), ntohs(client_addr.sin_port), influx_spd);
+            lastMs = get_tick();
+        }
+
+        /* someip packet parse and inject */
+        cur = udp_buf;
+        pLen = (uint32_t *)&recv_len;
+        packet = NULL;
+        packLen = 0;
+        if(fda_udp_dbg) printf("\n[sbuf] --- udp received %u \n", recv_len);
+        
+        while(get_someip_packet(&cur, &pLen, &packet, &packLen)){
+            if(packet && packLen){
+                if(fda_candata_stoplogic('U') == RET_ACCEPT){
+                    fda_udpdata_inject(packet, packLen);
+                }
+            }
+            
+            if(fda_udp_dbg) printf("[sbuf] --- loop leftLen %u \n", *pLen);
+        };
+
+        if(fda_udp_dbg) printf("[sbuf] --- deposit_someip_fraction %u \n", *pLen);
+        deposit_someip_fraction(cur, *pLen);
+    }
+
+    close(sockfd);
+    return 0;
+}
+
+int fda_udp_run(void)
+{
+    int ret;
+    pthread_attr_t ta;
+
+    if(fda_data_source){
+        pthread_attr_init(&ta);
+        pthread_attr_setdetachstate(&ta, PTHREAD_CREATE_DETACHED);
+
+        ret = pthread_create(&fda_udp_tid, &ta, (void *)udp_source, NULL);
+        if (ret != 0){
+            log_e(LOG_FDA, "fda_udp_run failed, error:%s", strerror(errno));
+            return -1;
+        }
+    }
+
+    return 0;
 }
 

@@ -112,6 +112,7 @@ extern void zd_init(void);
 extern void zd_state_shift(void);
 #endif
 #if defined(FOTON_ZONED_DATA) || defined(FOTON_FULLDATA_ACQ)
+extern unsigned char fda_data_source;
 static uint32_t g_uptime;
 #endif
 #ifdef FOTON_DRIVE_BEHAVIOR
@@ -5055,12 +5056,13 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
 
 #ifdef FOTON_FULLDATA_ACQ
                     //if (msg->type == 'T' || msg->type == 'C' || msg->type == 'O'){
+                    if(!fda_data_source){
                         if(fda_candata_stoplogic('C') == RET_ACCEPT){
                             if(pdu->size <= 8){
                                 fda_candata_inject(pdu, pdu->size);
-                                fda_candata_inject(pdu, pdu->size);
                             }
                         }
+                    }
                     //}
 #endif
                 }
