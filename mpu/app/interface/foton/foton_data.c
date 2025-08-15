@@ -113,6 +113,7 @@ extern void zd_init(void);
 extern void zd_state_shift(void);
 #endif
 #if defined(FOTON_ZONED_DATA) || defined(FOTON_FULLDATA_ACQ)
+extern unsigned char fda_data_source;
 static uint32_t g_uptime;
 #endif
 #ifdef FOTON_DRIVE_BEHAVIOR
@@ -4441,6 +4442,11 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                 drb_tick();
 #endif
 
+#ifdef FOTON_FULLDATA_ACQ
+                g_uptime = cur_time;
+                fda_candata_stoplogic('T');
+#endif
+
                 if (L5_cancat && ft_inf && ((cur_time - s_time) >= 1000)) //1S
                 {
                     s_time = cur_time;
@@ -5053,34 +5059,37 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
             }
         case CANEV_DATA:
             {
- #if 0
-                static int counter = 0;
-                int i;
-                CAN_MSG *msg = (CAN_MSG *)arg1;
-
-                while ( ft_inf && arg2--)
-                {
-#if defined(FOTON_ZONED_DATA) || defined(FOTON_FULLDATA_ACQ)
-                    if(msg->msgid == 0x18FF12EF && msg->port == 1){
-                        //printf("(%u,%02x,%02x)\n", msg->uptime, msg->Data[1], msg->Data[7]);
-                    }
-
-                    if (msg->type == 'T'){
-                        g_uptime = msg->uptime;
-#ifdef FOTON_ZONED_DATA
-                        zd_state_shift();
-#endif
-                    }
+                //static int counter = 0;
+                canpdu_t * pdu = CAN_ARGV_PDU(arg1);
+                for(int i = 0; i < arg2; i++, pdu = CAN_NEXT_PDU(pdu)){
+#ifdef FOTON_DM1                
+                    J1939_can_callback(pdu);
 #endif
 
 #ifdef FOTON_FULLDATA_ACQ
-                    if (msg->type == 'T' || msg->type == 'C' || msg->type == 'O'){
-                        if(fda_candata_stoplogic(msg, sizeof(CAN_MSG)) == RET_ACCEPT){
-                            fda_candata_inject(msg, sizeof(CAN_MSG));
+                    //if (msg->type == 'T' || msg->type == 'C' || msg->type == 'O'){
+                    if(!fda_data_source){
+                        if(fda_candata_stoplogic('C') == RET_ACCEPT){
+                            if(pdu->size <= 8){
+                                fda_candata_inject(pdu, pdu->size);
+                            }
                         }
                     }
+                    //}
 #endif
+                }
 
+                while ( ft_inf && arg2--)
+                {
+                    #if 0
+#ifdef FOTON_ZONED_DATA
+                    if (msg->type == 'T'){
+                        zd_state_shift();
+                    }
+#endif
+                    #endif
+
+                    #if 0
                     if (msg->type == 'T' && ++counter == 100)
                     {
                     	uint8_t onvalue; 
@@ -5149,30 +5158,7 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
                         	}   
                         }
                         if (msg->type == 'C')
-                        {
-                            #if 0
-                            if (msg->MsgID == 0x213) //0x18FFDF17
-                            {
-                                uint8_t charge_flag = 0;
-                                extern unsigned char g_remote_diag_charge_flag;
-                                charge_flag = (msg->Data[7] & 0xC0) >> 6;
-                                if ((1 == charge_flag) || (3 == charge_flag))
-                                {
-                                    if (g_remote_diag_charge_flag != 1)
-                                    {
-                                        g_remote_diag_charge_flag = 1;
-                                    }
-                                }
-                                else
-                                {
-                                    if (g_remote_diag_charge_flag != 0)
-                                    {
-                                        g_remote_diag_charge_flag = 0;
-                                    }
-                                }
-                            }
-                            #endif
-                            
+                        {                            
                             //add for ft_battcode
                             ft_set_battcode(msg);
                         }
@@ -5192,10 +5178,10 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
                         }
 
                     }
-
+                    
                     msg++;
+                    #endif
                 }
-#endif
                 break;
             }
 

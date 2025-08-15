@@ -9,12 +9,13 @@
 #include <pthread.h>
 #include <sys/stat.h>
 #include "can_api.h"
+#include "can.h"
 
 #define ENABLE_COMPRESS    (1)
 #define RAM_FILE_CNT       (2)
 
 #define RAM_BUF_MAXLEN     (22 * 2000)
-#define RAM_BUF_CNT        (6)
+#define RAM_BUF_CNT        (6 * 2)
 
 #define FILE_NAME_NAMELEN  (64)
 
@@ -39,6 +40,10 @@
 
 #define MAX_RESP_SIZE     (2 * 1024)
 #define EXTENDED_HDR_SIZE (6 + 3 + 1 + 1 + 2 + 2)
+
+#define SINGLE_UDP_MAX_LEN (4096)
+#define PCAN_HEADER_LEN    (16)
+#define PCAN_HDR_OFFSET    (16)
 
 typedef enum _FDA_RET
 {
@@ -106,9 +111,9 @@ typedef void (*FDA_CALLBACK)(COMPRESSOR_EVT, void * p);
 /* control logic */
 void fda_init(void);
 
-FDA_RET fda_candata_stoplogic(CAN_MSG * msg, unsigned int len);
+FDA_RET fda_candata_stoplogic(uint8_t type);
 
-void fda_candata_inject(CAN_MSG * msg, unsigned int len);
+void fda_candata_inject(canpdu_t * pdu, unsigned int len);
 
 int fda_main_ready(void);
 
@@ -195,4 +200,6 @@ int fda_net_getReply(int * pRes, char * pTime, unsigned int * pSeq, unsigned sho
 int fda_net_getReport(char * rpttime, unsigned int * flowid, char * queryId, char * qIdLen);
 
 void fda_net_confirmSync(void);
+
+int fda_udp_run(void);
 

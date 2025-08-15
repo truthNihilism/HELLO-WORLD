@@ -83,6 +83,7 @@ include_directories(
   mpu/app/interface/pki/ioTSecuSrv/include
   mpu/app/interface/foton
   mpu/app/interface/rmtdiag
+  mpu/app/interface/full_data_acquire
   mpu/app/base/shell
   mpu/app/base/tcom
   mpu/mid/dev_rw
@@ -100,32 +101,33 @@ link_directories(
   #${LIB_LINK_DIR}
 )
 
-AUX_SOURCE_DIRECTORY(core                             DIR_SRCS0)
-AUX_SOURCE_DIRECTORY(core/memcheck                    DIR_SRCS1)
-AUX_SOURCE_DIRECTORY(mpu/                             DIR_SRCS2)
-AUX_SOURCE_DIRECTORY(mpu/app/interface/foton          DIR_SRCS3)
-AUX_SOURCE_DIRECTORY(mpu/app/interface/gb32960        DIR_SRCS4)
-AUX_SOURCE_DIRECTORY(mpu/app/interface/support        DIR_SRCS5)
-AUX_SOURCE_DIRECTORY(mpu/app/interface/rmtdiag        DIR_SRCS6)
-AUX_SOURCE_DIRECTORY(mpu/app/interface/poweron_diag   DIR_SRCS7)
-AUX_SOURCE_DIRECTORY(mpu/app/base/shell               DIR_SRCS8)
-AUX_SOURCE_DIRECTORY(mpu/app/base/tcom                DIR_SRCS9)
-AUX_SOURCE_DIRECTORY(mpu/app/base/sock                DIR_SRCS10)
-AUX_SOURCE_DIRECTORY(mpu/mid/timer                    DIR_SRCS11)
-AUX_SOURCE_DIRECTORY(mpu/mid/rds                      DIR_SRCS12)
-AUX_SOURCE_DIRECTORY(mpu/mid/dev_rw                   DIR_SRCS13)
-AUX_SOURCE_DIRECTORY(mpu/mid/timer                    DIR_SRCS14)
-AUX_SOURCE_DIRECTORY(mpu/mid/file                     DIR_SRCS15)
-AUX_SOURCE_DIRECTORY(mpu/app/interface/pki            DIR_SRCS16)
-AUX_SOURCE_DIRECTORY(mpu/app/interface/g5             DIR_SRCS17)
-AUX_SOURCE_DIRECTORY(mpu/app/interface/ftp     	      DIR_SRCS18)
-AUX_SOURCE_DIRECTORY(mpu/app/interface/drivebehavior  DIR_SRCS19)
-AUX_SOURCE_DIRECTORY(mpu/mid/aes_e          	        DIR_SRCS20)
-AUX_SOURCE_DIRECTORY(mpu/mid/aes            	        DIR_SRCS21)
-AUX_SOURCE_DIRECTORY(mpu/app/base/minizip            	DIR_SRCS22)
-AUX_SOURCE_DIRECTORY(mpu/app/base/qhsm              	DIR_SRCS23)
-AUX_SOURCE_DIRECTORY(mpu/app/interface/zoneddata      DIR_SRCS24)
-AUX_SOURCE_DIRECTORY(mpu/app/interface/http_uploader  DIR_SRCS25)
+AUX_SOURCE_DIRECTORY(core                                  DIR_SRCS0)
+AUX_SOURCE_DIRECTORY(core/memcheck                         DIR_SRCS1)
+AUX_SOURCE_DIRECTORY(mpu/                                  DIR_SRCS2)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/foton               DIR_SRCS3)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/gb32960             DIR_SRCS4)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/support             DIR_SRCS5)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/rmtdiag             DIR_SRCS6)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/poweron_diag        DIR_SRCS7)
+AUX_SOURCE_DIRECTORY(mpu/app/base/shell                    DIR_SRCS8)
+AUX_SOURCE_DIRECTORY(mpu/app/base/tcom                     DIR_SRCS9)
+AUX_SOURCE_DIRECTORY(mpu/app/base/sock                     DIR_SRCS10)
+AUX_SOURCE_DIRECTORY(mpu/mid/timer                         DIR_SRCS11)
+AUX_SOURCE_DIRECTORY(mpu/mid/rds                           DIR_SRCS12)
+AUX_SOURCE_DIRECTORY(mpu/mid/dev_rw                        DIR_SRCS13)
+AUX_SOURCE_DIRECTORY(mpu/mid/timer                         DIR_SRCS14)
+AUX_SOURCE_DIRECTORY(mpu/mid/file                          DIR_SRCS15)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/pki                 DIR_SRCS16)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/g5                  DIR_SRCS17)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/ftp     	           DIR_SRCS18)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/drivebehavior       DIR_SRCS19)
+AUX_SOURCE_DIRECTORY(mpu/mid/aes_e          	           DIR_SRCS20)
+AUX_SOURCE_DIRECTORY(mpu/mid/aes            	           DIR_SRCS21)
+AUX_SOURCE_DIRECTORY(mpu/app/base/minizip            	   DIR_SRCS22)
+AUX_SOURCE_DIRECTORY(mpu/app/base/qhsm              	   DIR_SRCS23)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/zoneddata           DIR_SRCS24)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/http_uploader       DIR_SRCS25)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/full_data_acquire/  DIR_SRCS26)
 
 SET(SRC
 ${DIR_SRCS0}
@@ -154,6 +156,7 @@ ${DIR_SRCS22}
 ${DIR_SRCS23}
 ${DIR_SRCS24}
 ${DIR_SRCS25}
+${DIR_SRCS26}
 )
 
 ADD_EXECUTABLE(${PROJECT_NAME}  ${SRC})
@@ -166,15 +169,13 @@ target_compile_options(${PROJECT_NAME} PUBLIC
     -DFOTON_POWERON_DIAG
     -DFOTON_BIGDATA
     -DFOTON_DRIVE_BEHAVIOR
+    -DFOTON_FULLDATA_ACQ
     -DFOTON_ZONED_DATA
 )
 
-#   -DFOTON_BIGDATA
-#   -DFOTON_AEBS_DWARN
 #   -DFOTON_DM1
 #   -DFOTON_AUTO_OFF_REMOTELOG
 #   -DFOTON_ZONED_DATA
-#   -DFOTON_FULLDATA_ACQ
 #   -DFOTON_UPG_MCUBTL
 #   -DFOTON_CCS
 #   -DFOTON_EMC_CHECK //commit [-DFOTON_AUTO_REG]

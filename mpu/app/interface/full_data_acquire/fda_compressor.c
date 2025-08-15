@@ -137,7 +137,7 @@ static void * compressor_main(void)
                     targetSize = (rfsize > MIN_REMOVE_SIZE)?(rfsize + MIN_REMOVE_SIZE/2):MIN_REMOVE_SIZE;
                     if(fda_filemgr_remove(targetSize))
                     {
-                        log_o(LOG_FDA, " can not free space");
+                        log_o(LOG_FDA, "[FDA] can not free space");
                         fda_filemgr_dumpfiles();
                         rf = 0;
                         busy = 0;

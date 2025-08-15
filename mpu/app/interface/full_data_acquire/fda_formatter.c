@@ -72,19 +72,19 @@ int fda_asc_formatter(RAM_FILE * rf, char * src, char * dst)
     
     if((srcSize % sizeof(msg)) != 0)
     {
-        log_e(LOG_FDA, " file size err (%u)", srcSize);
+        log_e(LOG_FDA, "[FDA] file size err (%u)", srcSize);
         return -1;
     }
     
     if ((srcfd = open(src, O_RDWR, S_IRUSR | S_IWUSR)) < 0)
     {
-        log_e(LOG_FDA, " open %s fail (%s)", src, strerror(errno));
+        log_e(LOG_FDA, "[FDA] open %s fail (%s)", src, strerror(errno));
         return -1;
     }
 
     if ((dstfd = open(dst, O_RDWR | O_TRUNC | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
     {
-        log_e(LOG_FDA, " open %s fail (%s)", dst, strerror(errno));
+        log_e(LOG_FDA, "[FDA] open %s fail (%s)", dst, strerror(errno));
         close(srcfd);
         return -1;
     }
@@ -96,7 +96,7 @@ int fda_asc_formatter(RAM_FILE * rf, char * src, char * dst)
     
     if(write(dstfd, (char *)line, strlen(line)) != strlen(line))
     {
-        log_e(LOG_FDA, " write %s fail", line);
+        log_e(LOG_FDA, "[FDA] write %s fail", line);
         goto err;
     }
     
@@ -107,7 +107,7 @@ int fda_asc_formatter(RAM_FILE * rf, char * src, char * dst)
         
         if(read(srcfd, (char *)&msg, sizeof(msg)) != sizeof(msg))
         {
-            log_e(LOG_FDA, " read %s fail", src);
+            log_e(LOG_FDA, "[FDA] read %s fail", src);
             goto err;
         }
 
@@ -125,7 +125,7 @@ int fda_asc_formatter(RAM_FILE * rf, char * src, char * dst)
         }
         else
         {
-            log_e(LOG_FDA, " ms time wrapped (timeline reset, %u)", rstCnt++);
+            log_e(LOG_FDA, "[FDA] ms time wrapped (timeline reset, %u)", rstCnt++);
             base = uptime - msg.uptime;
             lastupper = upper;
         }
@@ -136,7 +136,7 @@ int fda_asc_formatter(RAM_FILE * rf, char * src, char * dst)
         }
         else
         {
-            log_e(LOG_FDA, " subms time wrapped");
+            log_e(LOG_FDA, "[FDA] subms time wrapped");
             goto err;
         }
 
@@ -164,7 +164,7 @@ int fda_asc_formatter(RAM_FILE * rf, char * src, char * dst)
 
         if(write(dstfd, (char *)line, strlen(line)) != strlen(line))
         {
-            log_e(LOG_FDA, " write %s fail", line);
+            log_e(LOG_FDA, "[FDA] write %s fail", line);
             goto err;
         }
         srcSize -= sizeof(msg);
@@ -179,7 +179,7 @@ err:
     // truncate src file to zero size
     if ((srcfd = open(src, O_RDWR | O_TRUNC | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
     {
-        log_e(LOG_FDA, " truncate %s fail (%s)", src, strerror(errno));
+        log_e(LOG_FDA, "[FDA] truncate %s fail (%s)", src, strerror(errno));
     }
     close(srcfd);
 #endif

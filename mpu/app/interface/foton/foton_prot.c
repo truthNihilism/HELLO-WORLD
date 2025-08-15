@@ -9156,6 +9156,7 @@ int init_ft_init(void)
     httpuploader_init(INIT_PHASE_INSIDE);
     httpuploader_init(INIT_PHASE_RESTORE);
     httpuploader_init(INIT_PHASE_OUTSIDE);
+
     set_dbg_level(2);
 
     {

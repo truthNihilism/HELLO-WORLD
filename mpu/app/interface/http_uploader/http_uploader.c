@@ -33,9 +33,14 @@ extern void zd_set_mode(int mode);
 #define printf(s) do{}while(0)
 #define NEXT_HTTPREQ_DELAY (9)
 
+#define STBIT(a,b)  (a |= (1<<b))
+#define CLBIT(a,b)  (a &= ~(1<<b))
+
 extern bool dev_is_time_syn(void);
 
 extern uint32_t ft_getRegState(void);
+
+extern char srv_evt_enable;
 
 typedef struct {
     /* protected: */
@@ -1519,15 +1524,16 @@ static int zd_options(int argc, const const char **argv)
 #define STOP_DAY0  (0x12)
 #define START_DAY1 (0x13)
 #define STOP_DAY1  (0x13)
-unsigned char fda_chunk_dbg;
-static int fda_cmd(int argc, const const char **argv)
+extern unsigned char fda_chunk_dbg;
+extern unsigned char fda_data_source;
+extern unsigned char fda_udp_dbg;
+static int shcmd_fda(unsigned argc, const char **argv)
 {
     unsigned int type = 0;
     
     if (!argc || sscanf(argv[0], "%u", &type) != 1)
     {
-        shellprintf(" usage: fdacmd <type>\r\n");
-        return -1;
+        sh_leave(-1, " usage: fda <type>\r\n");
     }
 
     switch(type)
@@ -1562,20 +1568,18 @@ static int fda_cmd(int argc, const const char **argv)
     
             if (argc != 2)
             {
-                shellprintf(" usage: fdacmd <type> <para>\r\n");
-                return -1;
+                sh_leave(-1, " usage: fda <type> <para>\r\n");
             }
 
             if (strlen(argv[1]) < 8)
             {
-                shellprintf(" error: url too short\r\n");
-                return -1;
+                sh_leave(-1, " error: url too short\r\n");
             }
 
-            shellprintf(" argv[1] %s\r\n", argv[1]);
+            sh_print(" argv[1] %s\r\n", argv[1]);
             memset(url, 0, sizeof(url));
             memcpy(url, argv[1], strlen(argv[1]));
-            shellprintf(" url %s\r\n", url);
+            sh_print(" url %s\r\n", url);
             
             cfg_set_by_id(CFG_ITEM_FDA_HTTP_SERVER, (void *)url, 256, 0);
         }
@@ -1583,30 +1587,103 @@ static int fda_cmd(int argc, const const char **argv)
 
         case 3:
         {
-            //unsigned char url[256 + 1];
-    
-            if (argc != 2)
-            {
-                shellprintf(" usage: fdacmd <type> <para>\r\n");
+            if (argc != 2){
+                sh_print(" usage: fda <type> <para>\r\n");
                 return -1;
             }
+            
             unsigned int dbg = 0;
-            if (sscanf(argv[1], "%u", &dbg) != 1)
-            {
-                shellprintf(" usage: fdacmd <type> <para>\r\n");
+            if (sscanf(argv[1], "%u", &dbg) != 1){
+                sh_print(" usage: fda <type> <para>\r\n");
                 return -1;
             }
+            
             fda_chunk_dbg = dbg;
-            shellprintf(" fda_chunk_dbg %u\r\n", fda_chunk_dbg);
+            sh_print(" fda_chunk_dbg %u\r\n", fda_chunk_dbg);
+        }
+        break;
+
+        case 4:
+        {
+            if (argc != 2){
+                sh_print(" usage: fda <type> <para>\r\n");
+                return -1;
+            }
+            
+            unsigned int dbg = 0;
+            if (sscanf(argv[1], "%u", &dbg) != 1){
+                sh_print(" usage: fda <type> <para>\r\n");
+                return -1;
+            }
+            
+            fda_udp_dbg = dbg;
+            sh_print(" fda_udp_dbg %u\r\n", fda_udp_dbg);
+        }
+        break;
+
+        case 5:
+        {
+            if (argc != 2){
+                sh_print(" usage: fda <type> <para>\r\n");
+                return -1;
+            }
+            
+            unsigned int dbg = 0;
+            if (sscanf(argv[1], "%u", &dbg) != 1){
+                sh_print(" usage: fda <type> <para>\r\n");
+                return -1;
+            }
+            
+            fda_data_source = dbg;
+            sh_print(" fda_data_source %u\r\n", fda_data_source);
         }
         break;
         
+        case 6:
+        {
+            uint8_t fda_func_control;
+            
+            if (argc != 2){
+                sh_print(" usage: fda <type> <para>\r\n");
+                return -1;
+            }
+            
+            unsigned int dbg = 0;
+            if (sscanf(argv[1], "%u", &dbg) != 1){
+                sh_print(" usage: fda <type> <para>\r\n");
+                return -1;
+            }
+
+			if(dbg){
+				STBIT(srv_evt_enable,3);
+				fda_func_control = 1;
+			}else{
+				CLBIT(srv_evt_enable,3);
+				fda_func_control = 0;
+			}
+			
+			cfg_set_para(CFG_ITEM_FDA_FUNCCONTROL, &fda_func_control, 1);
+            sh_print(" fda func ctrl %u\r\n", fda_func_control);
+        }
+        break;
+
+        case 7:
+        {
+            uint8_t  fda_func_control;
+            uint32_t len = 1;
+			cfg_get_para(CFG_ITEM_FDA_FUNCCONTROL, &fda_func_control, &len);
+            sh_print(" fda func switch is (%u) and its ram copy is (%u) \r\n", fda_func_control, srv_evt_enable & 0x08);
+        }
+        break;
+			
         default:
         break;
     }
 
     return 0;
 }
+
+DECLARE_SHCMD(fda, "fda", "Usage:fda <subfunc> <param>\n");
 #endif
 
 static int httpuploader_post_evt(int argc, const const char **argv)
@@ -1659,10 +1736,6 @@ int httpuploader_init(INIT_PHASE phase)
             ret |= shell_cmd_register("zdms",   zd_main_server,    "zoneddata main server");
             ret |= shell_cmd_register("zdes",   zd_event_server,   "zoneddata event server");
             ret |= shell_cmd_register("zdopt",  zd_options,        "zoneddata options");
-#endif
-
-#ifdef FOTON_FULLDATA_ACQ
-            ret |= shell_cmd_register("fdacmd", fda_cmd,          "full data acquire cmdset");
 #endif
 
             //ret |= dbc_register_callback(&httpuploader_data_dbc_cb)
