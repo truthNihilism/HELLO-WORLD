@@ -5,7 +5,7 @@
 #include <pthread.h>
 #include "qep_port.h"
 
-#include "log.h"
+#include "log_038.h"
 #include "nm_api.h"
 #include "pm_api.h"
 #include "tcom_api.h"

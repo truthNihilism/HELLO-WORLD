@@ -39,6 +39,7 @@
 #include "dev.h"
 #include "foton_disp.h"
 #include "internal_signals.h"
+#include "../zoneddata/zd.h"
 
 /* vehicle type */
 /* vehicle information index */
@@ -235,6 +236,12 @@ platfrom_st ft_platform;
 #else //L5
 unsigned char ft_platform[FT_PTF_CONFIG_WORD_LENGTH] = {0};
 #endif
+
+uint64_t ft_get_tm_time()
+{
+    return ft_can_tag;
+}
+
 
 char ft_platform_get_battery_preheat()
 {
@@ -4422,8 +4429,13 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                 }
 
                 ft_can_tag = cur_time;
+        
                 
                 //printf(" canact:%u, s_time:%llu!", L5_cancat, s_time);
+#ifdef FOTON_ZONED_DATA
+                g_uptime = cur_time;
+                zd_state_shift();
+#endif        
 
 #ifdef FOTON_DRIVE_BEHAVIOR
                 g_drb_uptime = cur_time;
@@ -4620,7 +4632,7 @@ static int ft_get_dbc_data_tm_diff(int id)
     {
         return 1;
     }
-    else if((tm_get_time() - dbc_get_signal_last_uptime(id)) > FT_CANDAT_TMOUT)
+    else if((ft_get_tm_time() - dbc_get_signal_last_uptime(id)) > FT_CANDAT_TMOUT)
     {
         return 1;
     }

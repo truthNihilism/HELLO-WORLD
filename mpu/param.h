@@ -4,7 +4,7 @@
 
 
 #define PARA_APP_VERSION        {"cycle:version/tb_tsp="C_STRING,  .val_s={"APP_TSP 00.00.00"}} 
-#define SOFT_VERSION            "APP_TSP 02.01.18" "\\" __DATE__ "\\" __TIME__
+#define SOFT_VERSION            "APP_TSP 02.01.19" "\\" __DATE__ "\\" __TIME__
 typedef enum
 {
 	PARA_CFG_ID_VIN = 0,        //#define PARA_VIN  {"sys:dev/tbox_vin
@@ -74,6 +74,8 @@ typedef enum
     PARA_CFG_ID_EVENT_LOCKKEY,
     PARA_CFG_SYSTEM_NAME, 
     PARA_CFG_TBOX_DTC,
+    PARA_CFG_ID_GPS_HW_VERINFO,
+    PARA_CFG_ID_GPS_HW_SERIAL,
     PARA_CFG_ID_FT_TYPE,        //------------------------------- C_LONGLONG_UINT
     PARA_CFG_ID_FT_PORT,
     PARA_CFG_ID_FOTON_REGSTAT,

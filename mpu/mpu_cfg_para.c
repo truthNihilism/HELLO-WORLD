@@ -42,7 +42,7 @@ char gl20_bartoselfsn_day_tab[31] = \
     'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y'
 };
 
-static glpb_config_result_t Config_Res;
+//static glpb_config_result_t Config_Res;
 
 
 
@@ -1204,6 +1204,7 @@ static int get_intecharg_volval(unsigned char *val, unsigned int *len)
     return 0;
 }
 
+#if 0
 int gl20_configpar_rec_handle(VehicleParam *msg_VehicleParam)
 {
     uint8_t i, j;
@@ -1410,6 +1411,7 @@ int gl20_configpar_set_pack(MainParam *p_msg_MainParam, gl20_t *gl20)
     return len;
     
 }
+
 int gl20_configpar_do_report(MainParam *msg_MainParam, gl20_t *gl20)
 {
     char pubtopic[200];
@@ -1544,7 +1546,7 @@ int gl20_pb_release_configuration(VehicleParam_Configuration *des)
 
     return 0;
 }
-
+#endif
 
 /**
 * 查表,从数组中找字符

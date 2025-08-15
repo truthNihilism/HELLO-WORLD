@@ -539,19 +539,24 @@ FOTA_ECODE_E fota_tbox_self_upg(FOTA_TBOX_PKG_PATH_T *file_path) // TBOX 自升�
         ERROR("file path error: %s",file_path->path);
         return FOTA_ECODE_PARAERROR;
     }
-
-    int ret1 = 0;
+   
     if (strcmp(file_path->path,UPDATE_FILE_PATH)){
-        ret1 = file_copy(file_path->path,UPDATE_FILE_PATH);
-        if (ret1)
-        {
-            ERROR("copy update file not exist!!!: %s(0x%x)",UPDATE_FILE_PATH,ret1);
+        file_delete(UPDATE_FILE_PATH);
+        int ret1 = file_copy(file_path->path,UPDATE_FILE_PATH);
+        if (ret1){
+            ERROR("copy update file fail!!!: %s(0x%x)",UPDATE_FILE_PATH,ret1);
             return	FOTA_ECODE_FAILED;
         }
-        sync();
-        ERROR("copy update file ok: %s",file_path->path);
+        // sync();
+        system("sync");
+        if (file_exists(UPDATE_FILE_PATH)){
+            INFOR("copy update file ok, path:%s, size:%ld k",file_path->path,file_size(UPDATE_FILE_PATH)/1024);
+        }else{
+            ERROR("copy update file not ok: %s",file_path->path);
+            return	FOTA_ECODE_FAILED;
+        }
+        
     }
-
     
     Upgrade_struct req, rsp;
     memset(&req, 0, sizeof(req));

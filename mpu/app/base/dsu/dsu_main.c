@@ -697,7 +697,7 @@ static int dsu_cfg_init(void)
     if (cfg_get_para(CFG_ITEM_DSU_CANLOG_TIME, &dsu_cfg.canlog_time, &len))
     {
         dsu_cfg.canlog_time = 30;
-        cfg_set_para_im(CFG_ITEM_DSU_CANLOG_TIME, (unsigned char *) &dsu_cfg.canlog_time,
+        cfg_set_para(CFG_ITEM_DSU_CANLOG_TIME, (unsigned char *) &dsu_cfg.canlog_time,
                         sizeof(dsu_cfg.canlog_time));
     }
 
@@ -706,7 +706,7 @@ static int dsu_cfg_init(void)
     if (cfg_get_para(CFG_ITEM_DSU_CANLOG_MODE, &dsu_cfg.canlog_mode, &len))
     {
         dsu_cfg.canlog_mode = 0x0;
-        cfg_set_para_im(CFG_ITEM_DSU_CANLOG_MODE, (unsigned char *) &dsu_cfg.canlog_mode,
+        cfg_set_para(CFG_ITEM_DSU_CANLOG_MODE, (unsigned char *) &dsu_cfg.canlog_mode,
                         sizeof(dsu_cfg.canlog_mode));
     }
 
@@ -715,7 +715,7 @@ static int dsu_cfg_init(void)
     if (cfg_get_para(CFG_ITEM_DSU_HOURFILE, &dsu_cfg.hour, &len))
     {
         dsu_cfg.hour = 0x2;     // iwdz one hour a file
-        cfg_set_para_im(CFG_ITEM_DSU_HOURFILE, (unsigned char *) &dsu_cfg.hour,
+        cfg_set_para(CFG_ITEM_DSU_HOURFILE, (unsigned char *) &dsu_cfg.hour,
                         sizeof(dsu_cfg.hour));
     }
 
@@ -724,7 +724,7 @@ static int dsu_cfg_init(void)
     if (cfg_get_para(CFG_ITEM_DSU_LOOPFILE, &dsu_cfg.loop, &len))
     {
         dsu_cfg.loop = 1;
-        cfg_set_para_im(CFG_ITEM_DSU_LOOPFILE, (unsigned char *) &dsu_cfg.loop,
+        cfg_set_para(CFG_ITEM_DSU_LOOPFILE, (unsigned char *) &dsu_cfg.loop,
                         sizeof(dsu_cfg.loop));
     }
 
@@ -733,7 +733,7 @@ static int dsu_cfg_init(void)
     if (cfg_get_para(CFG_ITEM_DSU_SDHZ, &dsu_cfg.sdhz, &len) || 0 == dsu_cfg.sdhz || 100 < dsu_cfg.sdhz)
     {
         dsu_cfg.sdhz = 1;
-        cfg_set_para_im(CFG_ITEM_DSU_SDHZ, (unsigned char *) &dsu_cfg.sdhz, sizeof(dsu_cfg.sdhz));
+        cfg_set_para(CFG_ITEM_DSU_SDHZ, (unsigned char *) &dsu_cfg.sdhz, sizeof(dsu_cfg.sdhz));
     }
 
     /* monitor dsu file Config */

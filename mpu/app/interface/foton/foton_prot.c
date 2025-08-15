@@ -72,6 +72,7 @@
 #include "pm_policy.h"
 #include "commonapi/ModuleSyncTimeClientImpl.h"
 #include "can.h"
+#include "http_uploader_api.h"
 
 int sock_tmp;
 int ft_pki_flag = 0;    //0:none pki 1:use pki
@@ -4511,13 +4512,14 @@ static int ft_do_wait(ft_stat_t *state)
 
 static int ft_do_caltime(ft_stat_t *state)
 {
+    static unsigned long long tmp_time = 0;
 	if (true == dev_is_time_syn() && !ft_reCalib)
 	{
 		state->caltime = 1;
 		return 0;
 	}
 
-    if (state->waittime== 0 || tm_get_time() - state->waittime > FT_SERVR_TIMEOUT)
+    if (tmp_time == 0 || tm_get_time() - tmp_time > FT_SERVR_TIMEOUT)
     {
         uint8_t buf[256];
         int len, res;
@@ -4541,6 +4543,7 @@ static int ft_do_caltime(ft_stat_t *state)
         else
         {
             state->wait = PROT_CALTIME;
+            tmp_time = tm_get_time();
             state->waittime = tm_get_time();
             ft_reCalib = 0;
         }
@@ -9150,6 +9153,10 @@ int init_ft_init(void)
     nevlink1_init(INIT_PHASE_RESTORE);
     nevlink1_init(INIT_PHASE_OUTSIDE);
 
+    httpuploader_init(INIT_PHASE_INSIDE);
+    httpuploader_init(INIT_PHASE_RESTORE);
+    httpuploader_init(INIT_PHASE_OUTSIDE);
+
 #ifdef FOTON_FULLDATA_ACQ
     fda_init();
 #endif
@@ -9187,6 +9194,7 @@ int init_ft_init(void)
 
     nevlink0_run();
     nevlink1_run();
+    httpuploader_run();
 
     return 0;
 }
@@ -9598,6 +9606,39 @@ static int shcmd_ftptest(unsigned argc, const char** argv)
 }
 DECLARE_SHCMD(ftptest, "ftptest", "Usage:ftptest <url>\n");
 
+static int shcmd_ftsetaddr(unsigned argc, const char** argv)
+{
+    uint16_t port;
+    
+    if (argc != 2) {
+        sh_leave(-1, "usage: gbsetaddr <server url> <server port>\r\n");
+    }
+
+    if (strlen(argv[0]) > 63)
+    {
+        sh_print(" error: url length can't over 63 charactores\r\n");
+        return -1;
+    }
+
+    if (sscanf(argv[1], "%hu", &port) != 1)
+    {
+        sh_print(" error: \"%s\" is a invalid port\r\n", argv[1]);
+        return -1;
+    }
+
+    if (ft_set_addr(argv[0], port))
+    {
+        sh_print(" error: call FOTON API failed\r\n");
+        return -2;
+    }
+
+    sh_print("FOTON_URL    : %s\n", argv[0]);
+    sh_print("FOTON_PORT   : %hu\n", port);
+    
+    return 0;
+}
+DECLARE_SHCMD(ftsetaddr, "ftsetaddr", "usage: gbsetaddr <server url> <server port>\n");
+
 static int shcmd_dumpcfg(unsigned argc, const char **argv)
 {
     sh_print("FOTON_VIN    : %s\n", ft_vin);
@@ -9606,6 +9647,7 @@ static int shcmd_dumpcfg(unsigned argc, const char **argv)
     sh_print("REG_INTERVAL : %hu\n", ft_regintv);
     sh_print("FT_TIMEOUT   : %hu\n", ft_timeout);
     sh_print("FT_REGSTAT   : %hhu\n", ft_register);
+    sh_print("GNSSDATA_LEN : %d\n", sizeof(GNSS_DATA));
 	sh_leave(0);
 
     return 0; 

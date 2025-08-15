@@ -69,7 +69,7 @@ typedef enum
     NM_OTA_LINK_NORMAL,
 } NM_OTA_LINK_STATE;
 
-int nm_init(INIT_PHASE phase);
+//int nm_init(INIT_PHASE phase);
 int nm_run(void);
 
 typedef enum NM_STATE_MSG

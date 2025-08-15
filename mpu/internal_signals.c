@@ -59,7 +59,7 @@ int internal_sig_get_on(void)
             const dbcsig_t * sig_kl30 = dbc_getsig(id_kl30);
             if(sig_kl30 && sig_on)
             {
-                if(sig_kl30->curr_val && sig_on->curr_val)
+                if(sig_kl30->hold_val && sig_on->hold_val)
                 {
                     return 1;
                 }
@@ -82,7 +82,7 @@ int internal_sig_get_acc(void)
             const dbcsig_t * sig_kl30 = dbc_getsig(id_kl30);
             if(sig_kl30 && sig_acc)
             {
-                if(sig_kl30->curr_val && sig_acc->curr_val)
+                if(sig_kl30->hold_val && sig_acc->hold_val)
                 {
                     return 1;
                 }
