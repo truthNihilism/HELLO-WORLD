@@ -10,6 +10,8 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
+#include <fcntl.h>
+#include <errno.h>
 #include <time.h>
 #include "dir.h"
 #include "file.h"
@@ -68,6 +70,8 @@ static unsigned int gCanLostCnt;
 static unsigned int mainReady;
 static unsigned int writeFail;
 static unsigned int bootUpChk = 1;
+
+static unsigned int gNoDataCnt;
 
 extern uint32_t ft_get_cantag_uptime(void);
 
@@ -1188,7 +1192,7 @@ FDA_RET fda_candata_stoplogic(uint8_t type)
             }
             else
             {
-                if(type == 'C' && g_buf_full)
+                if((type == 'C' || type == 'U') && g_buf_full)
                 {
                     gCanLostCnt++;
                 }
@@ -1328,6 +1332,8 @@ void * udp_source(void) {
     long long lastMs = get_tick();
     int recvBytes = 0;
     int influx_spd;
+    int flags;
+    uint64_t recvSum = 0;
     
     if ((sockfd = socket(AF_INET, SOCK_DGRAM, 0)) < 0) {
         log_e(LOG_FDA, "[FDA] udp socket create fail");
@@ -1351,27 +1357,54 @@ void * udp_source(void) {
         log_e(LOG_FDA, "[FDA] udp socket bind failed");
         return 0;
     }
+
+    flags = fcntl(sockfd, F_GETFL, 0);
+    if (flags == -1) {
+        close(sockfd);
+        log_e(LOG_FDA, "[FDA] udp socket get flag failed");
+        return 0;
+    }
+    
+    if (fcntl(sockfd, F_SETFL, flags | O_NONBLOCK) == -1) {
+        close(sockfd);
+        log_e(LOG_FDA, "[FDA] udp socket set nonblock failed");
+        return 0;
+    }
     
     log_o(LOG_FDA, "[FDA] udp receiver started, bind on dst port %d success", port);
     
     while (1) {
         char * cur, * packet;
         uint32_t * pLen, packLen;
+
+        if(!(srv_evt_enable & 0x08)){
+            sleep(1);
+            continue;
+        }
         
         recv_len = recvfrom(sockfd, udp_buf, SINGLE_UDP_MAX_LEN * 2, 0, (struct sockaddr *)&client_addr, &addr_len);
         if (recv_len <= 0) {
-            log_e(LOG_FDA, "[FDA] udp socket recv fail %d", recv_len);
-            usleep(1 * 1000);
+            if (errno == EAGAIN || errno == EWOULDBLOCK) {
+                if((gNoDataCnt++ % (60 * 100)) == 0){
+                    log_o(LOG_FDA, "[FDA] udp socket recv no data now, total %llu (%llu M) bytes recvd", recvSum, recvSum / (1024 * 1024));
+                }
+            }else{
+                log_o(LOG_FDA, "[FDA] udp socket recv fail, %d, %s", recv_len, strerror(errno));
+            }
+            
+            fda_candata_stoplogic('T');
+            usleep(10 * 1000);
             continue;
         }
 
-        /* measure byte rate every second */
+        /* measure byte rate every 60 second */
         recvBytes += recv_len;
-        if(get_tick() > lastMs + 1000)
+        recvSum += recv_len;
+        if(get_tick() > lastMs + (60 * 1000))
         {
             influx_spd = recvBytes;
             recvBytes = 0;
-            printf(" --- recv %d bytes from %s:%d (influx: %d Bps)\n", recv_len, inet_ntoa(client_addr.sin_addr), ntohs(client_addr.sin_port), influx_spd);
+            log_o(LOG_FDA, " recv %d bytes from %s:%d (influx: %d Bps)\n", recv_len, inet_ntoa(client_addr.sin_addr), ntohs(client_addr.sin_port), influx_spd / 60);
             lastMs = get_tick();
         }
 
