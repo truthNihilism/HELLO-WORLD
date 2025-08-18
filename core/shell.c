@@ -106,6 +106,8 @@ EX_DECLARE_SHCMD(ftemsetbrake);
 EX_DECLARE_SHCMD(ftemsetacc);
 /* carlock function shell end*/
 
+EX_DECLARE_SHCMD(ftsetaddr);
+
 static int init_shcmd(void)
 {
     /* sys */
@@ -154,6 +156,8 @@ static int init_shcmd(void)
     sh_regcmd((shcmd_t *)SHCMD_NODE(ftemsetbrake),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(ftemsetacc),1);
     /* carlock function shell end*/
+
+    sh_regcmd((shcmd_t *)SHCMD_NODE(ftsetaddr),1);
 
 #ifdef FOTON_DRIVE_BEHAVIOR
     sh_regcmd((shcmd_t *)SHCMD_NODE(drb),1);
