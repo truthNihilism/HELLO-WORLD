@@ -5238,8 +5238,7 @@ static int ft_handle_query_termpara(ft_stat_t *state, uint8_t *data,uint8_t *tim
 	char ftzk_hw_ver[15];
 	char ftzk_sw_ver[15];
 	uint8_t bigdata_func_control = 0;
-	uint8_t faultcode_coll_func_control = 0;	
-	uint8_t fda_func_control = 0;
+	uint8_t faultcode_coll_func_control = 0;
     uint8_t ccs_switch = 0;
 	ft_aebs_dwarn_pack_t *rpt;
 
@@ -5303,11 +5302,10 @@ static int ft_handle_query_termpara(ft_stat_t *state, uint8_t *data,uint8_t *tim
 	sdata[slen++] = faultcode_coll_func_control;
 
     cfglen = 1;
-	cfg_get_para(CFG_ITEM_FDA_FUNCCONTROL,&fda_func_control,&cfglen);
 	sdata[slen++] = 0xF0;
 	sdata[slen++] = 0x06;
 	sdata[slen++] = 0x01;
-	sdata[slen++] = fda_func_control;
+	sdata[slen++] = (srv_evt_enable & 0x08) >> 3;
 
     cfglen = 1;
     cfg_get_para(CFG_ITEM_CCS_FUNC_SWITCH, &ccs_switch, &cfglen);
@@ -5346,7 +5344,6 @@ static int ft_handle_query_special_termpara(ft_stat_t *state, uint8_t *data,uint
 	char ftzk_sw_ver[15];
 	uint8_t bigdata_func_control = 0;
 	uint8_t faultcode_coll_func_control = 0;
-	uint8_t fda_func_control = 0;
     uint8_t pki_sdk_enable = 0;
     uint8_t ccs_switch = 0;
 	ft_aebs_dwarn_pack_t *rpt;
@@ -5441,11 +5438,11 @@ static int ft_handle_query_special_termpara(ft_stat_t *state, uint8_t *data,uint
 			case 0xF006:
 			{
 				cfglen = 1;
-				cfg_get_para(CFG_ITEM_FDA_FUNCCONTROL,&fda_func_control,&cfglen);
+				//cfg_get_para(CFG_ITEM_FDA_FUNCCONTROL,&fda_func_control,&cfglen);
 				sdata[slen++] = 0xF0;
 				sdata[slen++] = 0x06;
 				sdata[slen++] = 0x01;
-				sdata[slen++] = fda_func_control;
+				sdata[slen++] = (srv_evt_enable & 0x08) >> 3;
 			}
 			break;
             case 0xF008:

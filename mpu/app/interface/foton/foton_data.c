@@ -4444,7 +4444,9 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
 
 #ifdef FOTON_FULLDATA_ACQ
                 g_uptime = cur_time;
-                fda_candata_stoplogic('T');
+                if(!fda_data_source){
+                    fda_candata_stoplogic('T');
+                }
 #endif
 
                 if (L5_cancat && ft_inf && ((cur_time - s_time) >= 1000)) //1S
