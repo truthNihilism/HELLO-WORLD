@@ -749,7 +749,7 @@ static void local_stop(void)
 
     if(wraptimediff + ft_get_cantag_uptime() > rf->startUpTime)
     {
-        rf->duration = (wraptimediff + ft_get_cantag_uptime() - rf->startUpTime) / 100;
+        rf->duration = (wraptimediff + ft_get_cantag_uptime() - rf->startUpTime) / 1000;
     }
 }
 
