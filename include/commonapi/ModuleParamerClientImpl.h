@@ -57,7 +57,7 @@ typedef struct {
 #define PARA_DID_ICCID                          {"customer:sim/sim_card_iccid="C_STRING,                .val_s= "00000000000000000000"          }   //0x460B 20
 #define PARA_DID_IMSI                           {"customer:sim/imsi="C_STRING,                          .val_s= "000000000000000"               }   //0x460C 15
 #define PARA_DID_IMEI                           {"customer:sim/imei="C_STRING,                          .val_s= "000000000000000"               }   //0x460D 15
-#define PARA_DID_VEHICLE_TYPE                   {"customer:dev/vehicle_type="C_LONGLONG_UINT,           .val_u= 0                               }   //0x460E 1
+#define PARA_DID_VEHICLE_TYPE                   {"customer:dev/vehicle_type="C_LONGLONG_UINT,           .val_u= 0xFF                            }   //0x460E 1
 #define PARA_DID_TERMINAL_SN                    {"customer:dev/terminal_sn="C_STRING,                   .val_s= "0000000000"                    }   //0x460F 13
 #define PARA_DID_BRAND_PORT                     {"customer:dev/brand_port="C_LONGLONG_UINT,             .val_u= 0                               }   //0xF105 1
 #define PARA_DID_ENGINE_TYPE                    {"customer:dev/engine_type="C_LONGLONG_UINT,            .val_u= 0                               }   //0xF101 1

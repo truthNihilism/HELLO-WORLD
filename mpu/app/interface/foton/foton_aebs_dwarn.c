@@ -4725,7 +4725,6 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
 // 获取SDK版本 返回值为 SDK 版本长度
 unsigned int get_SDK_version(unsigned char * buf, unsigned int *slen)
 {
-#ifdef FUNC_CAR_38
   unsigned int version_inf_len = 0 ;
   char ver[1024] = {0};
   *slen = 0;
@@ -4736,9 +4735,7 @@ unsigned int get_SDK_version(unsigned char * buf, unsigned int *slen)
     memcpy(buf,ver,version_inf_len);
     *slen = version_inf_len;
     return version_inf_len;
-  }else
-#endif
-  {
+  }else{
     log_e(LOG_FOTON, "get ioTSecuSrvversion failed !!!");
     return 0;
   }
@@ -4746,7 +4743,6 @@ unsigned int get_SDK_version(unsigned char * buf, unsigned int *slen)
 // 获取证书编号 返回值为 证书编号长度 
 unsigned int get_certificate_serial_number(unsigned char * buf, unsigned int *slen)
 {
-#ifdef FUNC_CAR_38
   unsigned int serial_number_len = 40;
   char serial_number[256] = {"\"serialnumber\""};
   char tmpbuf[1024] = {0};
@@ -4762,9 +4758,7 @@ unsigned int get_certificate_serial_number(unsigned char * buf, unsigned int *sl
     *slen = serial_number_len;
   
     return serial_number_len;
-  }else
-#endif
-  {
+  }else{
     return 0;
   }
 }
@@ -4794,7 +4788,6 @@ unsigned int get_certificate_vin(unsigned char * buf, unsigned int *slen)
 int get_certstatus(void)
 {
   int err = 0;
-#ifdef FUNC_CAR_38
   switch (ioTSecuSrv_certStatus())
   {
     case 0x00:
@@ -4848,12 +4841,10 @@ int get_certstatus(void)
     default:
       break;
   } 
-#endif
   return err;
 }
 int ft_get_certtime(RTCTIME * effective_date ,RTCTIME * expiry_date )
 {
-#ifdef FUNC_CAR_38
   char buf[1024] = {0} , date_from[256] = {"\"date_from\""} , date_to[256] = {"\"date_to\""} ;
   char * tmp = NULL;
   unsigned int year = 0,mon = 0,mday = 0,hour = 0,min = 0,sec = 0;
@@ -4892,9 +4883,7 @@ int ft_get_certtime(RTCTIME * effective_date ,RTCTIME * expiry_date )
       expiry_date->sec = sec;
     }
     return 0;
-  }else
-#endif
-  {
+  }else{
     return -1;
   }
 }
@@ -4917,11 +4906,7 @@ int foton_get_security_certificate_information(unsigned char * buf, unsigned int
     return -1;
   }
   pos += string_len;
-#ifdef FUNC_CAR_38
   buf[pos++] = (szitrus_check_self_result()==0)?1:0 ; //SDK 状�?  1:正常 0:不�?�常
-#else
-    buf[pos++] = 0;
-#endif
   buf[pos++] = (get_pki_enable()&0x01) ; //SDK �?用状�? 平台�?设置
   buf[pos++] = 0x01 ; //证书张数  暂时�?有一�?
 

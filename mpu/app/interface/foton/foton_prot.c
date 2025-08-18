@@ -7684,7 +7684,7 @@ static void *ft_main(void)
 			 	ft_do_self_check(&state); 
 			 	break;
 			 case FT_POWERON_DIAG_SEND:
-				log_i(LOG_FOTON,"sock send poweron_diag data");
+				log_o(LOG_FOTON,"sock send poweron_diag data");
 				ft_power_diag_data_do_pkg((void *)&msgdata, msg.msglen);
 				break;
              case FT_REMOTE_DIAG_MSG_SEND:
@@ -7818,10 +7818,10 @@ static void *ft_main(void)
               #ifdef FOTON_BIGDATA
               ft_do_bigdata_report(&state) ||
               #endif
-#ifdef FUNC_CAR_38_PKI
-			  ft_extend_do_timeout_chk(&state) ||
-			  ft_do_ext_data_send(&state)||
-#endif
+
+			  ft_extend_do_timeout_chk(&state) ||   //20250818
+			  ft_do_ext_data_send(&state)||         //20250818
+
               #ifdef FOTON_AEBS_DWARN
               ft_aebs_dwarn_check_wait(&state) ||
               ft_do_aebs_dwarn_send(&state) ||
@@ -7842,38 +7842,33 @@ static void *ft_main(void)
               #endif
 			  ft_do_heart(&state)     ||
               ft_do_logout(&state);
-#ifdef FUNC_CAR_38_PKI
+    #ifdef FUNC_CAR_38
         ft_lcctrl_check_enrcy_resp ( &state );
-#endif
+    #endif
         all_can_sample_st();
         can_sample_data_send(&state);
 
         ft_lock_car_event_poll(&state);
-#ifdef FUNC_CAR_38_PKI
-        
-        ft_emergency_unlock_main(&state);
-#endif
-#ifdef FUNC_CAR_38_PKI
+
+    #ifdef FUNC_CAR_38
         if(ft_getRegState())
         {
             ft_specific_event_deal_main();
             ft_dyn_event_deal_main();   //FOTON_DYNAMIC_EVENT
-        }
- #endif       
+        }     
+    #endif
+
 		#if TERMINAL_MANAGE
 		ft_terminal_para_report_judge(&state);
 		#endif
-#ifdef FUNC_CAR_38_PKI
+
+    #ifdef FUNC_CAR_38
         foton_lcctrl_msg_report(&state);
         foton_hfdata_msg_report(&state); //获取ft_hfdata_used链表数据上报
-#endif
-
+    #endif
         foton_check_pki_cert_backups(&state);
-#ifdef FUNC_CAR_38_PKI
-        ft_security_certificate_info_reported(&state);//add pki 230608
-
+        ft_security_certificate_info_reported(&state);  //20250818
         ft_diag_on();
-#endif
         if (state.online == 1)
         {
             tsp_connect_flag = 1;

@@ -47,8 +47,6 @@
 #define FT_RTC_WAKEUP_SELF_CHECK   				0x0040
 #define HREAT_DIFFE             				1000
 
-#define FT_EXTEND_UP                            0x0E
-
 typedef struct
 {
     uint8_t  data[1024];
