@@ -43,11 +43,11 @@ author        liuzhongwen
 
 #define COM_APP_VER_LEN            (32)
 
-#define CUSTOM_EXTENSION_MAJOR_VER    0x06  // protocol major version number of the user-defined communication protocol
-#define CUSTOM_EXTENSION_MINOR_VER    0x06  // custom protocol revision number
+#define CUSTOM_EXTENSION_MAJOR_VER    0x07  // protocol major version number of the user-defined communication protocol
+#define CUSTOM_EXTENSION_MINOR_VER    0x02  // custom protocol revision number
 
-#define CAN_BUS_DATA_OR_LC_DATA_MAJOR_VER     0x42      //example : 6.2  report 60(0x3C)
-#define CAN_BUS_DATA_OR_LC_DATA_MINOR_VER     0x00      //example : 6.2  report 2
+#define CAN_BUS_DATA_OR_LC_DATA_MAJOR_VER     (CUSTOM_EXTENSION_MAJOR_VER * 10 + CUSTOM_EXTENSION_MINOR_VER)        //example : 6.2  report 60(0x3C)  
+#define CAN_BUS_DATA_OR_LC_DATA_MINOR_VER     0x00                                                              //example : 6.2  report 2
 
 #ifdef FOTON_BIGDATA
 #ifdef FOTON_AUTO_REG 

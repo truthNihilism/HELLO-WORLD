@@ -38,6 +38,7 @@ enum
 };
 
 #ifdef FUNC_CAR_38_POWERON
+#define TBOX_RX_CANID         0x78A //can response
 static ECU_DIAG_PARA poweron_diag_ecu[ECU_DIAG_MAX] =
 {
 //	uds_ecuid  attr    can      tx(pid)     rx(rid)     fn
@@ -53,6 +54,7 @@ static ECU_DIAG_PARA poweron_diag_ecu_92[ECU_DIAG_MAX] =
     {ECU_MCU, 	0,      1,      0x724,      0x7A4,      0x7DF}
 };
 #else
+#define TBOX_RX_CANID         0x0F00 //tbox doip
 static ECU_DIAG_PARA poweron_diag_ecu[ECU_DIAG_MAX] =
 {
 //	uds_ecuid  attr  doip£¨def£©tx(doip)     rx(docan)    fn(doip)
@@ -79,11 +81,7 @@ unsigned char poweron_rsp_sid = 0;
 
 
 /*    DTC fault upload    */
-
-#define TBOX_TX_CANID         0x782
-#define TBOX_RX_CANID         0x78A
-#define DTC_DATA_LENGTH       26
-
+//#define DTC_DATA_LENGTH       26
 //static timer_t Dtc_upload_timer;
 //static unsigned char dtc_data[DTC_DATA_LENGTH];
 
@@ -143,7 +141,7 @@ unsigned int Uds_Get_Dtc_data(unsigned char* data)
 
     for (j = 0; j < 24; j++)
     {
-        log_i(LOG_POWERON_DIAG, "get tbox dtc  data=%X-%X-%X-%X-%X-%X-%X-%X",buff[j*8],buff[j*8+1],buff[j*8]+2,buff[j*8+3],buff[j*8+4],buff[j*8+5],buff[j*8+6],buff[j*8+7]);
+        log_i(LOG_POWERON_DIAG, "get tbox dtc  data=%X-%X-%X-%X-%X-%X-%X-%X",buff[j*8],buff[j*8+1],buff[j*8]+2,buff[j*8+3],buff[j*8+4],buff[j*8+5],buff[j*8+6],buff[j*8+7]); 
         if(((j*8) < len) && (buff[j*8] == 0x39) && (buff[j*8+1] >= 0x30) && (buff[j*8+2] >= 0x30) && (buff[j*8+3] >= 0x30) && (buff[j*8+4] >= 0x30) && (buff[j*8+5] >= 0x30) && (buff[j*8+7] >= 0x30))
         {
             data[length++] = 0x9C;
@@ -151,7 +149,7 @@ unsigned int Uds_Get_Dtc_data(unsigned char* data)
             data[length++] = tmp;
             tmp = ((buff[j*8+4]-0x30)<<4)|(buff[j*8+5]-0x30);
             data[length++] = tmp;
-            data[length++] = buff[j*8+7] = 0x30;    //hex
+            data[length++] = buff[j*8+7] - 0x30;    //hex
         }
     }
     log_o(LOG_POWERON_DIAG, "get tbox dtc length=%d",length);
@@ -280,8 +278,8 @@ void poweron_diag_check_ign(void)
         bt_diag_finish_st = 0;
     }
 
-    if( bt_diag_finish_st && ( get_bt_diag_st() != PON_BT_DIAG_ST_FINISH ) &&  ( ( tm_get_time() - bt_stat_time ) <= 60*1000 ) && ( poweron_get_diag_state() >= POWERON_DIAG_PACK ) ) //20250813
-    {
+    if( bt_diag_finish_st && ( get_bt_diag_st() != PON_BT_DIAG_ST_FINISH ) &&  ( ( tm_get_time() - bt_stat_time ) <= 60*1000 )) //( poweron_get_diag_state() >= POWERON_DIAG_PACK ) ) //20250813
+    {   //three_ecu => all_ecu => bt_diag (same time)
         if(ft_platform_get_bluetooth_key())
         {
             log_o(LOG_POWERON_DIAG, "The poweron bt st = %d",get_bt_diag_st());
