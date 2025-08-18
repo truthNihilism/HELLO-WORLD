@@ -1581,7 +1581,8 @@ static int shcmd_fda(unsigned argc, const char **argv)
             memcpy(url, argv[1], strlen(argv[1]));
             sh_print(" url %s\r\n", url);
             
-            cfg_set_by_id(CFG_ITEM_FDA_HTTP_SERVER, (void *)url, 256, 0);
+            //cfg_set_by_id(CFG_ITEM_FDA_HTTP_SERVER, (void *)url, 256, 0);
+            cfg_set_para(CFG_ITEM_FDA_HTTP_SERVER, (void *)url, strlen((const char *)url));
         }
         break;
 
