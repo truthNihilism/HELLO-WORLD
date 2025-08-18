@@ -16,6 +16,9 @@
 #include "file.h"
 #include "foton_api.h"
 #include "internal_signals.h"
+#include "fault_sync.h"
+#include "param.h"
+#include "gl_fun_config.h"
 
 static timer_t ft_self_check_timer;
 static timer_t ft_remotediag_msg_send_timer;
@@ -836,39 +839,38 @@ return:       unsinged char
 ****************************************************************/
 unsigned char ft_self_check_warn_info()
 {
-#ifdef FUNC_CAR_38
     unsigned char ret = 0,power_system = 0;
     unsigned short power_voltage = 0;
-    unsigned int length;
-    int gps_ant = 0,canstatus1 = 0,canstatus2 = 0,gps_status = 0;
+    int canstatus1 = 0,canstatus2 = 0;
+    unsigned long long gps_ant = 0,gps_status = 0;
 
-    gps_ant = dev_diag_get_ant_status(ANT_GNSS);//1������ 2����· 3����·
-    gps_status = flt_get_by_id(GPS);
-    canstatus1 = dev_diag_get_can_status(CAN_BUS1);
-    canstatus2 = dev_diag_get_can_status(CAN_BUS2);
-    log_e(LOG_FOTON,"gps_status: %d gps_ant: %d can1: %d can2: %d"\
+    param_get_by_id_u64(PARA_CFG_GPS_ANT_ST  ,&gps_ant   );
+    param_get_by_id_u64(PARA_CFG_GPS_MODLE_ST,&gps_status);
+
+    canstatus1 = internal_sig_get_by_id(INTERN_SIG_CAN1_BUSOFF_SLOW);
+    canstatus2 = internal_sig_get_by_id(INTERN_SIG_CAN2_BUSOFF_SLOW);
+
+    log_e(LOG_FOTON,"gps_status: %llu gps_ant: %llu can1: %d can2: %d"\
                 ,gps_status,gps_ant,canstatus1,canstatus2);
 
     if (gps_status == 2)
     {
         STBIT(ret,0);
     }
-    if (gps_ant == 2)
-    {
-        STBIT(ret,2);
-    }
-    else if (gps_ant == 3)
+    if (gps_ant == GPSANT_OPEN)
     {
         STBIT(ret,1);
     }
+    else if (gps_ant == GPSANT_SHORT)
+    {
+        STBIT(ret,2);
+    }
 
-    length = sizeof(power_system);
-	cfg_get_para(CFG_ITEM_FT_UDS_POWER,&power_system, &length);
-    length = sizeof(power_voltage);
-    st_get(ST_ITEM_POW_VOLTAGE,(unsigned char*)&power_voltage,&length);
-    
+    power_system = get_funconfig_value(FUNC_SYS_VOLTAGE);
+    power_voltage = internal_sig_get_workvolt();
+
     log_i(LOG_FOTON,"BAT SYSTEM: %d  POW_VOL: %d",power_system,power_voltage);
-    if ( power_system == 12)//12V
+    if ( power_system == SYS_VOLTAGE_12V ) //12V
     {
         if ( power_voltage <= (10.5*1000) && (power_voltage > 5*1000) )
         {
@@ -879,7 +881,7 @@ unsigned char ft_self_check_warn_info()
             STBIT(ret,4);
         }
     }
-    else if (power_system == 24)//24V
+    else if (power_system == SYS_VOLTAGE_24V)//24V
     {
         if ( power_voltage <= (21*1000) && (power_voltage > 5*1000) )
         {
@@ -890,15 +892,13 @@ unsigned char ft_self_check_warn_info()
             STBIT(ret,4);
         }
     }
-    if (canstatus1 == 2 || canstatus2 == 2)
+
+    if (canstatus1 || canstatus2 )
     {
         STBIT(ret,5);
     }
     log_i(LOG_FOTON,"self-check warning : 0x%02x",ret);
     return ret;
-#else
-    return 0;
-#endif
 }
 
 /****************************************************************
@@ -1067,12 +1067,12 @@ void ft_do_self_check(ft_stat_t *state)
             unsigned int length = 0;
 
             length = sizeof(wakesrc);
-            st_get(ST_ITEM_WAKEUP_SRC, (unsigned char*)&wakesrc, &length);
+            st_get(ST_ITEM_WAKEUP_SRC, (unsigned char*)&wakesrc, &length);//要更新唤醒源
             log_o(LOG_FOTON,"wake source %04x",wakesrc);
-			
-            if (wakesrc == FT_RTC_WAKEUP_SELF_CHECK)
+
+            if (wakesrc == FT_RTC_WAKEUP_SELF_CHECK)//定时唤醒
             {
-            	//����on������
+                //保持唤醒
                 //pm_set_vir_on(PM_VIRON_RSON_WAKEUP);
                 //st_set_vir_on(VIRON_WAKEUP);
                 //log_i(LOG_FOTON, "set virtual-line on");
@@ -1114,8 +1114,8 @@ void ft_do_self_check(ft_stat_t *state)
                 ft_self_check_allow_login = 0;
                 log_o(LOG_FOTON, "set allow-login 0");
 
-				//�������ON��
-				//st_clean_vir_on(VIRON_WAKEUP);
+                //清除唤醒源
+                //st_clean_vir_on(VIRON_WAKEUP);
                 //pm_clear_vir_on(PM_VIRON_RSON_WAKEUP);
                 //log_i(LOG_FOTON, "set virtual-line off");
                 ft_self_check_status = SELF_CHECK_IGNON;
@@ -1124,10 +1124,7 @@ void ft_do_self_check(ft_stat_t *state)
         }
         case SELF_CHECK_IGNON:
         {
-            unsigned short power_voltage = 0;
-            // unsigned int length = sizeof(power_voltage);
-            // st_get(ST_ITEM_POW_VOLTAGE,(unsigned char*)&power_voltage,&length);
-            power_voltage = internal_sig_get_workvolt();
+            unsigned short power_voltage = internal_sig_get_workvolt();//工作电压
             if ( ( state->online ) && ( dev_get_KL15_signal() == 1 || ft_self_check_allow_login == 1) && ( time >= 60 ) )
             {
                 ft_self_check_period(state);

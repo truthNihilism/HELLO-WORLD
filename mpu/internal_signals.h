@@ -5,6 +5,21 @@
 #include "log_038.h"
 #include "foton_data.h"
 
+typedef enum
+{
+    INTERN_SIG_ON = 1,
+    INTERN_SIG_ACC,
+    INTERN_SIG_KL30 = 5,
+    INTERN_SIG_CAN1_BUSOFF = 0xB,
+    INTERN_SIG_CAN2_BUSOFF,
+    INTERN_SIG_CAN3_BUSOFF,
+    INTERN_SIG_CAN1_BUSOFF_SLOW = 0xB,
+    INTERN_SIG_CAN2_BUSOFF_SLOW,
+    INTERN_SIG_CAN3_BUSOFF_SLOW,
+    INTERN_SIG_CL_RST = 0x28,
+    INTERN_SIG_WORKVOLTAGE = 0x1C,
+}internal_sig_table;
+
 #define FT_MAX_INTERNAL_SIG (48)
 
 typedef struct
@@ -17,5 +32,6 @@ extern int internal_sig_get_on(void);
 extern int internal_sig_get_acc(void);
 double internal_sig_get_workvolt(void);
 extern int internal_sig_get_cl_rst(void);
+extern int internal_sig_get_by_id(unsigned int id);
 #endif
 
