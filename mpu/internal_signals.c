@@ -19,6 +19,7 @@ ft_internal_t  internal;
 #define INTERN_SIG_CL_RST       (0x28)
 
 #define INTERN_SIG_WORKVOLTAGE         (0x1C)
+#define INTERN_SIG_WAKESRC             (0x1A)
 
 int ft_data_parse_internal(ft_info_t *ftinf, int sigid, const char *sfx)
 {
@@ -122,6 +123,23 @@ int internal_sig_get_cl_rst(void)
             if(sig_cl_rst)
             {
                 return sig_cl_rst->curr_val;
+            }
+        }
+    }
+    return 0;
+}
+
+int internal_sig_get_wakesrc(void)
+{
+    if(ft_inf)
+    {
+        int wakesrc = internal.sigMap[INTERN_SIG_WAKESRC];
+        if( wakesrc )
+        {
+            const dbcsig_t * sig_wakesrc = dbc_getsig(wakesrc);
+            if(sig_wakesrc)
+            {
+                return sig_wakesrc->curr_val;
             }
         }
     }

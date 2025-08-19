@@ -17,5 +17,6 @@ extern int internal_sig_get_on(void);
 extern int internal_sig_get_acc(void);
 double internal_sig_get_workvolt(void);
 extern int internal_sig_get_cl_rst(void);
+extern int internal_sig_get_wakesrc(void);
 #endif
 
