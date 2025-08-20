@@ -1063,11 +1063,8 @@ void ft_do_self_check(ft_stat_t *state)
         }
         case SELF_CHECK_WAKEUP_SRC:
         {
-            unsigned short wakesrc = 0;
-            unsigned int length = 0;
-
-            length = sizeof(wakesrc);
-            st_get(ST_ITEM_WAKEUP_SRC, (unsigned char*)&wakesrc, &length);//要更新唤醒源
+            unsigned wakesrc = 0;
+            wakesrc = internal_sig_get_wakesrc();
             log_o(LOG_FOTON,"wake source %04x",wakesrc);
 
             if (wakesrc == FT_RTC_WAKEUP_SELF_CHECK)//定时唤醒
@@ -1077,6 +1074,10 @@ void ft_do_self_check(ft_stat_t *state)
                 //st_set_vir_on(VIRON_WAKEUP);
                 //log_i(LOG_FOTON, "set virtual-line on");
                 ft_self_check_status = SELF_CHECK_GPS_STATUS;
+            }
+            else if ((wakesrc & FT_F_CHARGE_WKUP_SELF_CHECK) || (wakesrc & FT_S_CHARGE_WKUP_SELF_CHECK))
+            {
+                ft_self_check_status = SELF_CHECK_CHARGE_STATUS;
             }
             else
             {
@@ -1139,6 +1140,33 @@ void ft_do_self_check(ft_stat_t *state)
             {
                 ft_self_check_allow_login = 1;
                 log_o(LOG_FOTON,"power vol low(%d),set allow-login 0",power_voltage);
+            }
+            break;
+        }
+        case SELF_CHECK_CHARGE_STATUS:
+        {
+            int pmst = 0;
+            pmst = internal_sig_get_wakesrc();
+            
+            if ((pmst & 0x006) == 0 && ( time >= 10 ) )//判断on和usb状态
+            {
+                log_o(LOG_FOTON,"no wakesrc,set sleep");
+                ft_allow_sleep = 1;
+                ft_self_check_allow_login = 1;
+                ft_self_check_status = SELF_CHECK_IGNON;
+                time = 0;
+            }
+            else if ((pmst & 0x300) == 0 && ( time >= 6 ) )
+            {
+                log_o(LOG_FOTON,"SF charge down,set allow-login 0");
+                ft_self_check_allow_login = 0;
+            }
+            else if ((pmst & 0x300) && ( time >= 3 ) )
+            {
+                time = 0;
+                ft_allow_sleep = 0;
+                state->network = 1;
+                ft_self_check_allow_login = 1;
             }
             break;
         }

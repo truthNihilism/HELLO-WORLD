@@ -137,3 +137,20 @@ int internal_sig_get_by_id(unsigned int id)
     }
     return 0;
 }
+
+int internal_sig_get_wakesrc(void)
+{
+    if(ft_inf)
+    {
+        int wakesrc = internal.sigMap[INTERN_SIG_WAKESRC];
+        if( wakesrc )
+        {
+            const dbcsig_t * sig_wakesrc = dbc_getsig(wakesrc);
+            if(sig_wakesrc)
+            {
+                return sig_wakesrc->curr_val;
+            }
+        }
+    }
+    return 0;
+}

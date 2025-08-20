@@ -35,16 +35,19 @@
 #define FT_EXTEND_CACHE_MASK                    (FT_EXTEND_CACHE_SIZE - 1)
 #define FT_EXTEND_CACHE_GRADE                   6
 
-#define TBOX2TSP_POWER_DIAG_RPT                 0x8104//ÉÏµçÕï¶Ï
-#define TBOX2TSP_SELFCHK_RPT                    0x8109//TBOX¹ÊÕÏ×´Ì¬
-#define TBOX2TSP_LOCK_OFFLINE_RPT               0x858B//Ëø³µÏÂÏß½á¹ûÉÏ±¨
-#define TBOX2TSP_EVENT_UP_REPORT                0x8303//ÊÂ¼þÉÏ±¨
+#define TBOX2TSP_POWER_DIAG_RPT                 0x8104//ï¿½Ïµï¿½ï¿½ï¿½ï¿½
+#define TBOX2TSP_SELFCHK_RPT                    0x8109//TBOXï¿½ï¿½ï¿½ï¿½×´Ì¬
+#define TBOX2TSP_LOCK_OFFLINE_RPT               0x858B//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ß½ï¿½ï¿½ï¿½Ï±ï¿½
+#define TBOX2TSP_EVENT_UP_REPORT                0x8303//ï¿½Â¼ï¿½ï¿½Ï±ï¿½
 
 #define FOTA_CUST_MSGID_VEHI_INFO      0x879F
 #define FOTA_CUST_MSGID_TASK_NTFY      0x079E
 #define FOTA_CUST_MSGID_UPGST_RPT      0x8788
 
 #define FT_RTC_WAKEUP_SELF_CHECK   				0x0040
+#define FT_F_CHARGE_WKUP_SELF_CHECK   		    0x0100
+#define FT_S_CHARGE_WKUP_SELF_CHECK   			0x0200
+
 #define HREAT_DIFFE             				1000
 
 #define FT_EXTEND_UP                            0x0E
@@ -75,9 +78,10 @@ enum
 {
     SELF_CHECK_INIT,
     SELF_CHECK_WAKEUP_SRC,
-    SELF_CHECK_GPS_STATUS,         //¶¨Î»
-    SELF_CHECK_LOGIN_STATUS,       //ÉÏ±¨
+    SELF_CHECK_GPS_STATUS,         //ï¿½ï¿½Î»
+    SELF_CHECK_LOGIN_STATUS,       //ï¿½Ï±ï¿½
     SELF_CHECK_IGNON,               //IGN-ON, keep selfcheck report, period 60S
+    SELF_CHECK_CHARGE_STATUS,
     SELF_CHCK_MAX,
 };
 

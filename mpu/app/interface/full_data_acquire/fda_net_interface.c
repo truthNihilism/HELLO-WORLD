@@ -39,6 +39,7 @@ static char curFileName[64];
 static int  upload_fd;
 static char kbuf[DATA_SIZE];
 static pthread_mutex_t net_mtx = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t newwork_mtx = PTHREAD_MUTEX_INITIALIZER;
 
 // reply and report
 static int g_reply;
@@ -255,14 +256,22 @@ static char * getFileName(char * str)
             memcpy(name, str, 6);
             memcpy(name + 6, str + 7, 6);
 #if ENABLE_COMPRESS
-            memcpy(name + 12, ".zip", 4);
+            memcpy(name + 12, ".pcap.zip", 9);
 #else
             memcpy(name + 12, ".asc", 4);
 #endif
         }
         else
         {
+            char * pZip;
+
             strncpy(name, str, sizeof(name) - 1);
+
+            pZip = strstr(name, ".zip");
+            if(pZip)
+            {
+                memcpy(pZip, ".pcap.zip", 9);
+            }
         }
     }
 
@@ -547,7 +556,7 @@ static void clear_task()
 {
     //memset(oldTaskCmd, 0, sizeof(oldTaskCmd));
     //memset(newTaskCmd, 0, sizeof(newTaskCmd));
-    fda_filemgr_cancel();
+    //fda_filemgr_cancel();
 }
 
 static void start_task(unsigned short dataLen)
@@ -559,6 +568,10 @@ static void start_task(unsigned short dataLen)
     unsigned short filetype = 0;
     unsigned short comptype = 0;
     unsigned int starttime = 0, endtime = 0;
+
+    pthread_mutex_lock(&newwork_mtx);
+
+    fda_filemgr_cancel();
     
     *(char *)&cnt               = *(pData + 1 + *pData + 1);
     *(char *)((char *)&cnt + 1) = *(pData + 1 + *pData);
@@ -630,12 +643,14 @@ static void start_task(unsigned short dataLen)
     }
 
     log_o(LOG_FDA, "[FDA] filetype %u, comptype %u", filetype, comptype);
+#if 0
     if( (filetype != 1) || (/* (comptype != 0) && */ (comptype != 1)) )
     {                
         // report with ZERO filecnt
         g_reportOnZero = 1;
     }
     else
+#endif
     {
         fda_filemgr_setmask(starttime, endtime);
         if(fda_filemgr_getCnt((void *)0) == 0)
@@ -643,6 +658,11 @@ static void start_task(unsigned short dataLen)
             g_reportOnZero = 1;
         }
     }
+
+    iter = fda_filemgr_getIter();
+    iter = 0;
+    fileSent = 1;
+    pthread_mutex_unlock(&newwork_mtx);
 }
 
 void save_to_local(char * buf, unsigned int len)
@@ -872,7 +892,8 @@ void fda_net_scanSend(void)
     unsigned int taskFileCnt;
     unsigned int success = 0;
     FDA_RET ret;
-    
+
+    pthread_mutex_lock(&newwork_mtx);
     if(!g_netctl)
     {
         log_o(LOG_FDA,"[FDA][fdapwr] formpost %s, stop(per cmd)", curFileName);
@@ -883,11 +904,13 @@ void fda_net_scanSend(void)
 
         iter = 0;
         fileSent = 1;
+        pthread_mutex_unlock(&newwork_mtx);
         return;
     }
 
     if(!fda_filemgr_getReady())
     {
+        pthread_mutex_unlock(&newwork_mtx);
         return;
     }
     
@@ -924,6 +947,7 @@ void fda_net_scanSend(void)
         
         iter = 0;
         fileSent = 1;
+        pthread_mutex_unlock(&newwork_mtx);
         return;
     }
     
@@ -935,8 +959,15 @@ void fda_net_scanSend(void)
         ret = fda_filemgr_getnext(iter, name, len, &fSize, &done);
         if(RET_NULL == ret)
         {
+            if(fda_filemgr_getCnt(iter))
+            {
+                log_o(LOG_FDA," ret null (reset iter)");
+                iter = fda_filemgr_getIter();
+            }
+            
             log_o(LOG_FDA,"[FDA] ret null");
             fileSent = 1;
+            pthread_mutex_unlock(&newwork_mtx);
             return;
         }
         else
@@ -946,6 +977,7 @@ void fda_net_scanSend(void)
             {
                 log_o(LOG_FDA,"[FDA] formpost %s, next(this already done)", name);
                 fileSent = 1;
+                pthread_mutex_unlock(&newwork_mtx);
                 return;
             }
             curIdx = 0;
@@ -1111,6 +1143,7 @@ retry:
             curl_easy_setopt(curl, CURLOPT_HTTPPOST, formpost);
 
             strcat((char *)httpsvr, tmp);
+            log_o(LOG_FDA, "[FDA] http_post to %s", httpsvr);
             curl_easy_setopt(curl, CURLOPT_URL, httpsvr);
 
             curl_easy_setopt(curl, CURLOPT_VERBOSE, 1L);
@@ -1120,14 +1153,14 @@ retry:
             curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, fda_cb);
             curl_easy_setopt(curl, CURLOPT_WRITEDATA, (void*)&respchunk);
             curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1);
-            curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 8);
-            curl_easy_setopt(curl, CURLOPT_TIMEOUT, 8);
+            curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 15);
+            curl_easy_setopt(curl, CURLOPT_TIMEOUT, 35);
 
             res = curl_easy_perform(curl);
             /* Check for errors */ 
             if(res != CURLE_OK)
             {
-                log_e(LOG_FDA, "[FDA] curl_easy_perform() failed: %s", curl_easy_strerror(res));
+                log_e(LOG_FDA, "[FDA] http_post failed: %s", curl_easy_strerror(res));
                 curl_easy_cleanup(curl);
                 curl_formfree(formpost);
                 curl_slist_free_all(list);
@@ -1135,7 +1168,7 @@ retry:
             }
             else
             {
-                log_o(LOG_FDA, "[FDA] http easy perform done");
+                log_o(LOG_FDA, "[FDA] http_post success");
                 curl_easy_cleanup(curl);
                 curl_formfree(formpost);
                 curl_slist_free_all(list);
@@ -1159,6 +1192,7 @@ retry:
             curIdx++; /* go to the next part of current file */
             retryCnt = 0;
             sumSize += dataLen;
+            pthread_mutex_unlock(&newwork_mtx);
             return;
         }
         else
@@ -1189,9 +1223,11 @@ failout:
             upload_fd = 0;
         }
         fileSent = 1;
-        
+
+        pthread_mutex_unlock(&newwork_mtx);
         return;
     }
-    
+
+    pthread_mutex_unlock(&newwork_mtx);
 }
 
