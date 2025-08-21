@@ -17,7 +17,8 @@ typedef enum
     INTERN_SIG_CAN2_BUSOFF_SLOW,
     INTERN_SIG_CAN3_BUSOFF_SLOW,
     INTERN_SIG_WAKESRC          = 0x1A,
-    INTERN_SIG_WORKVOLTAGE      = 0x1C,
+    INTERN_SIG_WORKVOLTAGE,
+    INTERN_SIG_IO_WKUP_SRC,
     INTERN_SIG_CL_RST           = 0x28,
 }internal_sig_table;
 

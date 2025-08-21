@@ -1064,10 +1064,10 @@ void ft_do_self_check(ft_stat_t *state)
         case SELF_CHECK_WAKEUP_SRC:
         {
             unsigned wakesrc = 0;
-            wakesrc = internal_sig_get_wakesrc();
-            log_o(LOG_FOTON,"wake source %04x",wakesrc);
+            wakesrc = internal_sig_get_by_id(INTERN_SIG_IO_WKUP_SRC);
+            log_o(LOG_FOTON,"wake source %d",wakesrc);
 
-            if (wakesrc == FT_RTC_WAKEUP_SELF_CHECK)//定时唤醒
+            if (wakesrc == 17)//定时唤醒
             {
                 //保持唤醒
                 //pm_set_vir_on(PM_VIRON_RSON_WAKEUP);
