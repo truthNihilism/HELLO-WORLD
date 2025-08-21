@@ -303,7 +303,6 @@ int ft_platform_init()
     str2hex(bufstr,sizeof(bufstr),bufhex,sizeof(bufhex));
     memcpy(ft_platform,bufhex,FT_PTF_CONFIG_WORD_LENGTH);
     log_o ( LOG_FOTON , "get bt func:%d byte=%X",ft_platform_get_bluetooth_key(),ft_platform[FT_PTF_CONFIG_WORD_BT_BYTE_OFFSET]);
-    printf("get bt func:%d byte:%02X(%02X)",ft_platform_get_bluetooth_key(),ft_platform[FT_PTF_CONFIG_WORD_BT_BYTE_OFFSET],FT_PTF_CONFIG_WORD_BT_BITMASK);//TODO
 #endif
     return 0;
 }
