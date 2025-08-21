@@ -223,7 +223,7 @@ int tsp_check_bluetooth_data()
 
     if(did == 0x4000)
     {
-        log_i(LOG_POWERON_DIAG,"BlueTooth Diagnose finish");
+        log_o(LOG_POWERON_DIAG,"BlueTooth Diagnose finish");
         set_bt_diag_st(PON_BT_DIAG_ST_FINISH);
         return 1;
     }
@@ -339,6 +339,7 @@ int tsp_check_bluetooth_data()
         }
     }
     if(tmp == BT_KEY_DIAG_NUM){                       //finish
+        log_o(LOG_POWERON_DIAG,"BlueTooth Diagnose Finish");
         set_bt_diag_st(PON_BT_DIAG_ST_FINISH);
     }
 #endif
