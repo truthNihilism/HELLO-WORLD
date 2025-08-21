@@ -18,8 +18,8 @@ typedef enum
     INTERN_SIG_CAN3_BUSOFF_SLOW,
     INTERN_SIG_WAKESRC          = 0x1A,
     INTERN_SIG_WORKVOLTAGE,
-    INTERN_SIG_IO_WKUP_SRC,
     INTERN_SIG_CL_RST           = 0x28,
+    INTERN_SIG_IO_WKUP_SRC,
 }internal_sig_table;
 
 #define FT_MAX_INTERNAL_SIG (48)
