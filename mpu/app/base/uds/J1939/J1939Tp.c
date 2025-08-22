@@ -492,5 +492,22 @@ void j1939tp_inject_canframe(CAN_MSG * pMsg)
     pthread_mutex_unlock(&tp_mutex);
 }
 
+uint32_t j1939tp_get_pgn(uint32_t msgid)
+{
+    uint32_t pgn;
+    
+    /* pgn contains 18 bit */
+    pgn = ( msgid & 0x03ffff00 ) >> 8;
 
+    if ( (( pgn >> 8 ) & 0x000000ff) < 240 )
+    {
+        /* PDU1 FORMAT */
+        return pgn & 0x03ff00;
+    }
+    else
+    {
+        /* PDU2 FORMAT */
+        return pgn;
+    }
+}
 

@@ -3571,16 +3571,6 @@ static int ft_data_parse_surfix(ft_info_t *ftinf, int sigid, const char *sfx)
         {
             return ft_data_parse_internal(ftinf, sigid, sfx);
         }
-
-        if (strstr(sfx, "J1939"))
-        {
-            return 5;
-        }
-
-        if (strstr(sfx, "J1000"))
-        {
-            return 5;
-        }
         
         return 0;
     }
@@ -4421,6 +4411,9 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
 
         case DBC_EVENT_CANTAG:
             {
+#ifdef FOTON_DRIVE_BEHAVIOR
+                static uint32_t tagCnt;
+#endif
                 static uint64_t s_time = 0;
                 uint64_t cur_time;
                 uint8_t  oneSec = 0;
@@ -4463,7 +4456,11 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
 
 #ifdef FOTON_DRIVE_BEHAVIOR
                 g_drb_uptime = cur_time;
-                drb_tick();
+                if (L5_cancat && ft_inf){
+                    if((tagCnt++ % 10) == 0){
+                        drb_tick();
+                    }
+                }
 #endif
 
 #ifdef FOTON_FULLDATA_ACQ
