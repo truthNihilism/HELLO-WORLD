@@ -1,7 +1,9 @@
 #ifndef __J1939_H__
 #define __J1939_H__
 #include <stdint.h>
-#include "init.h"
+#include "init_038.h"
+#include "timer.h"
+
 //#include "uds.h"
 
 
@@ -13,11 +15,7 @@
 
 typedef enum
 {
-#ifdef FUNC_CAR_38 
-    J1939_HEART_TIMER = UDS_DIAG_TIMER + 1,
-#else
     J1939_HEART_TIMER,
-#endif
     J1939_REQ_TIMER,
     J1939_BLINKFILTER_TIMER
 } J1939_TIMER_E;
@@ -169,8 +167,6 @@ void J1939_msg_decode(uint32_t canid, uint8_t port, uint8_t *data, uint8_t dlc);
 uint32_t J1939_dm1_register(J1939_fault_notify callback);
 
 uint32_t J1939_dm2_request(uint8_t port, uint8_t da, J1939_dm2_notify callback);
-
-int J1939_shell_dump_vhflt(unsigned int argc, unsigned char **argv);
 
 unsigned int J1939_get_ecu_cnt(void);
 

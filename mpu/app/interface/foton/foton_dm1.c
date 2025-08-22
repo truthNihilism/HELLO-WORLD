@@ -26,6 +26,8 @@
 #include "foton_data.h"
 #include "J1939.h"
 
+//#define log_i  log_o
+
 extern ft_info_t *ft_inf;
 extern int evt_report_enable;
 
@@ -45,7 +47,6 @@ extern int evt_report_enable;
 #define FT_RPTTYPE_DM1           0x0E
 
 static int ft_dm1_index_r, ft_dm1_index_w;
-static int ft_dm1_index_get_flag = 0;
 
 static  ft_dm1_pack_t  ft_dm1_mem[FT_MAX_DM1_NODE];
 list_t  ft_dm1_free_lst;
@@ -165,11 +166,13 @@ static DTC_T dtcs[MAX_DTC_CNT];
 
 static int ft_dm1_get_event_id(void);
 
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Waddress-of-packed-member"
+
 static void foton_dm1_init_list()
 {
-#ifdef FUNC_CAR_38
     unsigned int ii;
-#endif
+
     memset(short_list_space, 0, sizeof(short_list_space));
     memset(full_list_space0, 0, sizeof(full_list_space0));
     memset(full_list_space1, 0, sizeof(full_list_space1));
@@ -181,7 +184,7 @@ static void foton_dm1_init_list()
     list_init(&full_list[0].dataList);
     list_init(&full_list[1].freeList);
     list_init(&full_list[1].dataList);
-#ifdef FUNC_CAR_38
+
     for(ii = 0; ii < sizeof(short_list_space) / sizeof(ft_dm1_data_t); ii++)
     {
         list_insert_before(&short_freeList, &short_list_space[ii].list);
@@ -198,25 +201,23 @@ static void foton_dm1_init_list()
     }
     
     return;
-#endif
 }
 
 static void copy_from_list(dm1_full_list_t * full_list, list_t * src_list, unsigned int cnt)
 {
-#ifdef FUNC_CAR_38
     unsigned int ii, tmp;
     list_t putback_list;
 
-    //log_o(LOG_FOTON, "in");
+    //log_o(LOG_FOTON, "[dm1] in");
     if( full_list == 0 || src_list == 0 || cnt == 0 )
     {
-        log_e(LOG_FOTON, "invalid param");
+        log_e(LOG_FOTON, "[dm1] invalid param");
         return;
     }
 
     if( !list_count(src_list) )
     {
-        log_e(LOG_FOTON, "src list has no element");
+        log_e(LOG_FOTON, "[dm1] src list has no element");
         return;
     }
     
@@ -224,7 +225,7 @@ static void copy_from_list(dm1_full_list_t * full_list, list_t * src_list, unsig
     {
         tmp = cnt;
         cnt = list_count(src_list);
-        log_e(LOG_FOTON, "number to copy is corrected from %d to %d", tmp, cnt);
+        log_e(LOG_FOTON, "[dm1] number to copy is corrected from %d to %d", tmp, cnt);
     }
 
     list_init(&putback_list);
@@ -235,7 +236,7 @@ static void copy_from_list(dm1_full_list_t * full_list, list_t * src_list, unsig
         list_t * node = list_get_last(src_list);
         list_insert_after(&putback_list, node);
     }
-    log_o(LOG_FOTON, " %d was put into intermediate list", list_count(&putback_list));
+    log_o(LOG_FOTON, "[dm1] %d was put into intermediate list", list_count(&putback_list));
     
     /* copy elements from intermediate list into dst list, and put all nodes back to source list */
     for(ii = 0; ii < cnt; ii++)
@@ -255,7 +256,7 @@ static void copy_from_list(dm1_full_list_t * full_list, list_t * src_list, unsig
 
         if(node == (list_t *)0)
         {
-            log_e(LOG_FOTON, "no free node for dm1 copy !");
+            log_e(LOG_FOTON, "[dm1] no free node for dm1 copy !");
             return;
         }
 
@@ -264,7 +265,7 @@ static void copy_from_list(dm1_full_list_t * full_list, list_t * src_list, unsig
         memcpy((char *)pDst + sizeof(list_t), (char *)pSrc + sizeof(list_t), sizeof(ft_dm1_data_t) - sizeof(list_t));
         
         #if 0
-        log_o(LOG_FOTON, " node:0x%x, pDst:0x%x, bias:0x%x direct:0x%x, list_t:%d, bias:%d, direct:%d", node, pDst, (char *)pDst + sizeof(list_t), &(pDst->ecuNum), sizeof(list_t), sizeof(ft_dm1_data_t) - sizeof(list_t), sizeof(ft_dm1_ecu_t) * MAX_ECU_CNT );
+        log_o(LOG_FOTON, "[dm1] node:0x%x, pDst:0x%x, bias:0x%x direct:0x%x, list_t:%d, bias:%d, direct:%d", node, pDst, (char *)pDst + sizeof(list_t), &(pDst->ecuNum), sizeof(list_t), sizeof(ft_dm1_data_t) - sizeof(list_t), sizeof(ft_dm1_ecu_t) * MAX_ECU_CNT );
         pDst->ecuNum = pSrc->ecuNum;
         pDst->sampleTime = pSrc->sampleTime;
         memcpy(pDst->ecus, pSrc->ecus, sizeof(ft_dm1_ecu_t) * MAX_ECU_CNT);
@@ -275,13 +276,14 @@ static void copy_from_list(dm1_full_list_t * full_list, list_t * src_list, unsig
         list_insert_before(src_list, &pSrc->list);
     }
 
-    log_o(LOG_FOTON, "%d copied into full list (0x%x)", cnt, full_list);
+    log_o(LOG_FOTON, "[dm1] %d copied into full list (0x%x)", cnt, full_list);
     
-    //log_o(LOG_FOTON, "out");
+    //log_o(LOG_FOTON, "[dm1] out");
     
     return;
-#endif
 }
+
+#pragma GCC diagnostic pop
 
 static dm1_full_list_t * get_idle()
 {
@@ -347,7 +349,7 @@ static void dm1_full_list_reset()
 {
     full_list[0].state = LIST_IDLE;
     full_list[1].state = LIST_IDLE;
-    log_e(LOG_FOTON, "full list all reset to IDLE state");
+    log_e(LOG_FOTON, "[dm1] full list all reset to IDLE state");
 }
 
 static void sample_dm1_data(ft_dm1_data_t * pData)
@@ -356,7 +358,8 @@ static void sample_dm1_data(ft_dm1_data_t * pData)
     unsigned long long sample_time = 0;
     
     pData->ecuNum = J1939_get_ecu_cnt();      
-    sample_time =   (unsigned long long)time(NULL) * (unsigned long long)1000 - (unsigned long long)8 * 3600 * 1000;
+    //sample_time =   (unsigned long long)time(NULL) * (unsigned long long)1000 - (unsigned long long)8 * 3600 * 1000;
+    sample_time =   (unsigned long long)time(NULL) * (unsigned long long)1000;
     sample_time =   (unsigned long long)((sample_time >> 56) & 0xff) << 0 | \
                     (unsigned long long)((sample_time >> 48) & 0xff) << 8 | \
                     (unsigned long long)((sample_time >> 40) & 0xff) << 16 | \
@@ -456,7 +459,9 @@ static unsigned int not_all_busy(void)
 }
 
 extern void ft_dm1_print_node_cnt(void);
-static int ft_dm1_dumplist(int argc, const char **argv)
+extern int J1939_shell_dump_vhflt(unsigned int argc, const char **argv);
+
+static int shcmd_dm1(uint32_t argc, const char **argv)
 {
     if (argc != 1)
     {
@@ -483,6 +488,11 @@ static int ft_dm1_dumplist(int argc, const char **argv)
             case 'L':
                 ft_dm1_print_node_cnt();
                 break;
+
+            case 'v':
+            case 'V':
+                J1939_shell_dump_vhflt(argc, argv);
+                break;
                 
             default:
                 debug_short_list();
@@ -494,6 +504,8 @@ static int ft_dm1_dumplist(int argc, const char **argv)
 
     return 0;
 }
+
+DECLARE_SHCMD(dm1, "ft show dm1", "Usage: dm1 s/f/l/v \n");
 
 ft_dm1_pack_t* ft_dm1_get_unuse_node(list_t *list, ft_list_insert_dir dir);
 
@@ -573,6 +585,7 @@ static uint32_t ft_dm1_8102(void)
 	ft_dm1_pack_t *rpt;
     uint8_t * pLenLow;
     uint8_t * pLenHigh;
+    uint32_t  itemCnt = 0;
     
 	if(get_mature())
 	{
@@ -585,11 +598,13 @@ static uint32_t ft_dm1_8102(void)
             rpt = ft_dm1_get_unuse_node(&ft_dm1_realtm_lst, node_insert_before);
             if(rpt == 0)
             {
-                log_e(LOG_FOTON, "no free space for dm1 report");
+                log_e(LOG_FOTON, "[dm1] no free space for dm1 report");
                 list_insert_before(&get_mature()->freeList, node);
                 break;
             }
 
+            itemCnt++;
+            
             ecuDecNum = 0;
             for(ii = 0; ii < pSrc->ecuNum; ii++)
             {
@@ -651,6 +666,9 @@ static uint32_t ft_dm1_8102(void)
             node = list_get_first(&get_mature()->dataList);
         }
 
+        
+        log_o(LOG_FOTON, "[dm1] total frames of 0x%x is --- %u", (uint32_t)get_mature(), itemCnt);
+        
         // reset list to IDLE state
         dm1_full_list_t * pThis = get_mature();
         pThis->state = LIST_IDLE;
@@ -664,87 +682,6 @@ static uint32_t ft_dm1_8102(void)
 	return len;
 }
 
-#if 0
-int ft_handle_custcom_cmd(ft_stat_t *state, uint8_t *data, int len)
-{    
-    uint16_t cust_id = 0;
-    int flow_id = 0;
-
-
-    flow_id = (*(data+6) <<16) + (*(data+7)<<8) + *(data+8);
-
-
-    data += 11;
-        
- //   cust_id = *(data+8) <<8 +*(data+9);
-    
- //   cust_msg_len = *(data+10) <<8 +*(data+11);
-
-    cust_id = (*data++) <<8;
-    cust_id += *data++;
-
-    log_e(LOG_FOTON,"cust_id = %d",cust_id);
-    
-    ft_dm1_confirm_wait(cust_id, flow_id);
-
-    switch (cust_id)
-    {
-        case 0x0302:
-            {
-              uint8_t  evt_num ,i= 0;
-              
-          	  ft_dm1_pack_t *rpt;
-              
-              evt_num = *data++;
-
-              for (i = 0;i<evt_num;i++)
-              {
-                  uint16_t evt_id = 0;
-                  
-                  evt_id = (*data++) <<8;
-                  evt_id += *data++;
-                    
-                  switch (evt_id)
-                  {
-                      case 0x1:
-                      {
-                          uint32_t cfglen = 0;
-                          evt_report_enable =  *data++;
-                          cfglen = sizeof(evt_report_enable);
-				          //cfg_set_para(CFG_ITEM_EVENT_REPOTR_ENABLE, &evt_report_enable, cfglen);
-                          break;
-                      }
-                      
-                      default:
-                          data++;  
-                          break;
-                  }
-              }
-             
-                
-         	  rpt = ft_dm1_get_unuse_node(&ft_dm1_realtm_lst,node_insert_before);
- 
-         	  len = ft_dm1_pack_head_abstime(rpt->data, flow_id);
-         	
-         	  rpt->data[len++] = 0x03;
-              rpt->data[len++] = 0x02;                //自定义消息ID
-             
-         	  rpt->data[len++] = 0x0;   
-              rpt->data[len++] = 0x0;
-              
-              rpt->len = len;
-              rpt->ack = 0;
-              rpt->flowid = flow_id;
-              rpt->cust_msgid = 0x0302;
-              rpt->dir = 1;
-            }
-            break;
-    }
-
-    return 0;
-}
-#endif
-
 int ft_dm1_cache_read(int fd, uint8_t *buf, int len)
 {
     int rlen = 0;
@@ -755,7 +692,7 @@ int ft_dm1_cache_read(int fd, uint8_t *buf, int len)
 
         if (DIAG_EMMC_OK != get_emmc_status())
         {
-            log_e(LOG_FOTON, "emmc status error");
+            log_e(LOG_FOTON, "[dm1] emmc status error");
             return -2; //formatting
         }
 
@@ -794,7 +731,7 @@ int ft_dm1_cache_write(int fd, uint8_t *buf, int len)
 
         if (DIAG_EMMC_OK != get_emmc_status())
         {
-            log_e(LOG_FOTON, "emmc status error");
+            log_e(LOG_FOTON, "[dm1] emmc status error");
             return -2; //formatting
         }
 
@@ -836,55 +773,6 @@ static int ft_dm1_cache_check_sum(uint8_t *data, int len)
 }
 
 
-static int ft_dm1_cache_load_info(int *index_r, int *index_w)
-{
-    uint8_t info[9];
-    int fd;
-
-    /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
-
-    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
-    {
-        log_e(LOG_FOTON, "emmc status error");
-        return -1; //formatting
-    }
-
-    /* RF_BUG00118-yuzm end-> */
-
-    if ((fd = open(FT_DM1_CACHE_PATH"dm1_cache_info", O_RDONLY)) < 0)
-    {
-        log_e(LOG_FOTON, "open dm1_cache_info fail %s",strerror(errno));
-        if(errno == 2)//No file result in fail
-        {
-            log_e(LOG_FOTON,"create new file");
-            if((fd = open( FT_DM1_CACHE_PATH"dm1_cache_info" , O_CREAT)) >= 0)
-            {
-                close(fd);
-            }
-            if((fd = open( FT_DM1_CACHE_PATH"dm1_cache_data" , O_CREAT)) >= 0)
-            {
-                close(fd);
-            }
-        }
-        *index_r = *index_w = 0;
-        return 1;
-    }
-
-    if (ft_dm1_cache_read(fd, info, 9) != 9 || ft_dm1_cache_check_sum(info, 8) != info[8])
-    {
-        log_e(LOG_FOTON, "read dm1_cache_info fail %s",strerror(errno));
-        *index_r = *index_w = 0;
-        close(fd);
-        return 2;
-    }
-
-    memcpy(index_r, info, 4);
-    memcpy(index_w, info + 4, 4);
-    close(fd);
-    log_o(LOG_FOTON, "read dm1_cache_info, index_r=%d, index_w=%d", *index_r, *index_w);
-    return 0;
-}
-
 static int ft_dm1_cache_save_info(int index_r, int index_w)
 {
     uint8_t info[9];
@@ -894,31 +782,79 @@ static int ft_dm1_cache_save_info(int index_r, int index_w)
 
     if (DIAG_EMMC_OK != get_emmc_status())
     {
-        log_e(LOG_FOTON, "emmc status error");
+        log_e(LOG_FOTON, "[dm1] emmc status error");
         return -2; //formatting
     }
 
     /* RF_BUG00118-yuzm end-> */
-
     if ((fd = open(FT_DM1_CACHE_PATH"dm1_cache_info", O_RDWR | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
     {
-        log_e(LOG_FOTON, "open dm1_cache_info fail");
+        log_e(LOG_FOTON, "[dm1] open dm1_cache_info fail");
         return -1;
     }
 
     memcpy(info, &index_r, 4);
     memcpy(info + 4, &index_w, 4);
     info[8] = ft_dm1_cache_check_sum(info, 8);
-
+    
     if (ft_dm1_cache_write(fd, info, 9) != 9)
     {
-        log_e(LOG_FOTON, "write dm1_cache_info fail");
+        log_e(LOG_FOTON, "[dm1] write dm1_cache_info fail");
         close(fd);
         return -1;
     }
 
     close(fd);
-    log_i(LOG_FOTON, "write dm1_cache_info, index_r=%d, index_w=%d", index_r, index_w);
+    log_i(LOG_FOTON, "[dm1] write dm1_cache_info, index_r=%d, index_w=%d", index_r, index_w);
+    return 0;
+}
+static int ft_dm1_cache_load_info(int *index_r, int *index_w)
+{
+    uint8_t info[9];
+    int fd;
+
+    /* <-begin RF_BUG00118-yuzm-2018/05/24-format failed when open/read/write. */
+
+    if (DIAG_EMMC_OK != dev_diag_get_emmc_status())
+    {
+        log_e(LOG_FOTON, "[dm1] emmc status error");
+        return -1; //formatting
+    }
+
+    /* RF_BUG00118-yuzm end-> */
+
+    if ((fd = open(FT_DM1_CACHE_PATH"dm1_cache_info", O_RDONLY)) < 0)
+    {
+    //    log_i(LOG_FOTON, "[dm1] open dm1_cache_info fail %s",strerror(errno));
+        *index_r = *index_w = 0;
+        return 1;
+    }
+
+    if (ft_dm1_cache_read(fd, info, 9) != 9 || ft_dm1_cache_check_sum(info, 8) != info[8])
+    {
+        log_e(LOG_FOTON, "[dm1] read dm1_cache_info fail %s",strerror(errno));
+        file_delete(FT_DM1_CACHE_PATH"dm1_cache_info");
+        file_delete(FT_DM1_CACHE_PATH"dm1_cache_data");
+        *index_r = *index_w = 0;
+        close(fd);
+        return 2;
+    }
+
+    memcpy(index_r, info, 4);
+    memcpy(index_w, info + 4, 4);
+    close(fd);
+
+	if(*index_r == *index_w)//??
+	{
+        file_delete(FT_DM1_CACHE_PATH"dm1_cache_info");
+        file_delete(FT_DM1_CACHE_PATH"dm1_cache_data");
+    }
+	else
+
+    {
+		log_o(LOG_FOTON, "[dm1] read dm1_cache_info, index_r=%d, index_w=%d", *index_r, *index_w);
+    }
+
     return 0;
 }
 
@@ -946,21 +882,10 @@ static int ft_dm1_cache_load(void)
 
     if (DIAG_EMMC_OK != get_emmc_status())
     {
-        log_e(LOG_FOTON, "emmc status error");
+        log_e(LOG_FOTON, "[dm1] emmc status error");
         return -2; //formatting
     }
-    if(ft_dm1_index_get_flag)
-    {
-        if(ft_dm1_cache_load_info(&ft_dm1_index_r, &ft_dm1_index_w) != 0)
-        {
-            log_e(LOG_FOTON,"load cache_info fail");
-            return 0;
-        }
-        else
-        {
-            ft_dm1_index_get_flag = 0;
-        }
-    }
+    ft_dm1_cache_load_info(&ft_dm1_index_r, &ft_dm1_index_w);
     
     if (ft_dm1_index_r == ft_dm1_index_w)
     {
@@ -970,9 +895,9 @@ static int ft_dm1_cache_load(void)
 
     /* RF_BUG00118-yuzm end-> */
 
-    if ((fd = open(FT_DM1_CACHE_PATH"dm1_cache_info", O_RDONLY)) < 0)
+    if ((fd = open(FT_DM1_CACHE_PATH"dm1_cache_data", O_RDONLY)) < 0)
     {
-        log_e(LOG_FOTON, "open dm1_cache_data fail, reset all index");
+        log_e(LOG_FOTON, "[dm1] open dm1_cache_data fail, reset all index");
         ft_dm1_index_r = ft_dm1_index_w;
         return 0;
     }
@@ -986,7 +911,7 @@ static int ft_dm1_cache_load(void)
         if ((node = list_get_first(&ft_dm1_free_lst)) == NULL)
         {
             /* it should not be happened */
-            log_e(LOG_FOTON, "BIG ERROR: no enough buffer to load dm1_cache.");
+            log_e(LOG_FOTON, "[dm1] BIG ERROR: no enough buffer to load dm1_cache.");
 
             while (1);
         }
@@ -997,8 +922,8 @@ static int ft_dm1_cache_load(void)
 
         if (ft_dm1_cache_load_pack(fd, ft_dm1_index_r, pack) != 0)
         {
-            log_e(LOG_FOTON, "read dm1_cache_data fail, index=%d", ft_dm1_index_r);
-            log_e(LOG_FOTON, "reset all index, cache will lost");
+            log_e(LOG_FOTON, "[dm1] read dm1_cache_data fail, index=%d", ft_dm1_index_r);
+            log_e(LOG_FOTON, "[dm1] reset all index, cache will lost");
             ft_dm1_index_r = ft_dm1_index_w = 0;
             //DAT_LOCK();
             list_insert_before(&ft_dm1_free_lst, node);
@@ -1008,23 +933,23 @@ static int ft_dm1_cache_load(void)
         if((pack->len < 10) || (pack->len > sizeof(pack->data)))
         {
             checkLenCnt++;
-            log_e(LOG_FOTON, "get data from cache_data, pack->len=%d", pack->len);
+            log_e(LOG_FOTON, "[dm1] get data from cache_data, pack->len=%d", pack->len);
             if(checkLenCnt >= 3)
             {
                 checkLenCnt = 0;
-                log_e(LOG_FOTON, "read cache_data fail, index=%d", ft_dm1_index_r);
-                log_e(LOG_FOTON, "reset all index, cache will lost");
+                log_e(LOG_FOTON, "[dm1] read cache_data fail, index=%d", ft_dm1_index_r);
+                log_e(LOG_FOTON, "[dm1] reset all index, cache will lost");
                 ft_dm1_index_r = ft_dm1_index_w = 0;
                 list_insert_before(&ft_dm1_free_lst, node);
                 ft_dm1_cache_save_info(ft_dm1_index_r, ft_dm1_index_w);
                 close(fd);
-                file_delete(FT_DM1_CACHE_PATH"dm1_cache_info");
+                file_delete(FT_DM1_CACHE_PATH"dm1_cache_data");
                 fd = 0;
                 break;
             }
         }
 
-        log_i(LOG_FOTON, "read data from dm1_cache_data, index=%d", ft_dm1_index_r);
+        log_i(LOG_FOTON, "[dm1] read data from dm1_cache_data, index=%d", ft_dm1_index_r);
 
         pack->list = &ft_dm1_delay_lst;
         pack->type = FT_RPTTYPE_DM1;
@@ -1039,7 +964,7 @@ static int ft_dm1_cache_load(void)
 
     if (cnt > 0)
     {
-        log_i(LOG_FOTON, "read %d aebs_dwarn from dm1_cache_data", cnt);
+        log_i(LOG_FOTON, "[dm1] read %d aebs_dwarn from dm1_cache_data", cnt);
         ft_dm1_cache_save_info(ft_dm1_index_r, ft_dm1_index_w);
     }
 
@@ -1054,7 +979,7 @@ static int ft_dm1_cache_save(void)
     if (dir_exists(FT_DM1_CACHE_PATH) == 0 &&
         dir_make_path(FT_DM1_CACHE_PATH, S_IRUSR | S_IWUSR, false) != 0)
     {
-        log_e(LOG_FOTON, "open dm1_cache path fail, reset all index");
+        log_e(LOG_FOTON, "[dm1] open dm1_cache path fail, reset all index");
         ft_dm1_index_r = ft_dm1_index_w = 0;
         return 0;
     }
@@ -1063,7 +988,7 @@ static int ft_dm1_cache_save(void)
 
     if (DIAG_EMMC_OK != get_emmc_status())
     {
-        log_e(LOG_FOTON, "emmc status error");
+        log_e(LOG_FOTON, "[dm1] emmc status error");
         return -2; //formatting
     }
 
@@ -1071,7 +996,7 @@ static int ft_dm1_cache_save(void)
 
     if ((fd = open(FT_DM1_CACHE_PATH"dm1_cache_info", O_WRONLY | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
     {
-        log_e(LOG_FOTON, "open dm1_cache_data fail, reset all index");
+        log_e(LOG_FOTON, "[dm1] open dm1_cache_data fail, reset all index");
         ft_dm1_index_r = ft_dm1_index_w = 0;
         return 0;
     }
@@ -1086,7 +1011,7 @@ static int ft_dm1_cache_save(void)
             (node = list_get_first(&ft_dm1_realtm_lst)) == NULL)
         {
             /* it should not be happened */
-            log_e(LOG_FOTON, "BIG ERROR: no enough data to save aebs_dwarn cache.");
+            log_e(LOG_FOTON, "[dm1] BIG ERROR: no enough data to save aebs_dwarn cache.");
 
             while (1);
         }
@@ -1097,8 +1022,8 @@ static int ft_dm1_cache_save(void)
 
         if (ft_dm1_cache_save_pack(fd, ft_dm1_index_w, pack) != 0)
         {
-            log_e(LOG_FOTON, "write dm1_cache_data fail, dm1_index=%d", ft_dm1_index_w);
-            log_e(LOG_FOTON, "reset all index, cache will lost");
+            log_e(LOG_FOTON, "[dm1] write dm1_cache_data fail, dm1_index=%d", ft_dm1_index_w);
+            log_e(LOG_FOTON, "[dm1] reset all index, cache will lost");
             ft_dm1_index_r = ft_dm1_index_w = 0;
             //DAT_LOCK();
             list_insert_before(pack->list, node);
@@ -1106,7 +1031,7 @@ static int ft_dm1_cache_save(void)
             break;
         }
 
-        log_i(LOG_FOTON, "write data to dm1_cache_data, index=%d", ft_dm1_index_w);
+        log_i(LOG_FOTON, "[dm1] write data to dm1_cache_data, index=%d", ft_dm1_index_w);
 
         //DAT_LOCK();
         list_insert_before(&ft_dm1_free_lst, node);
@@ -1116,7 +1041,7 @@ static int ft_dm1_cache_save(void)
 
         if (ft_dm1_index_r == ft_dm1_index_w)
         {
-            log_e(LOG_FOTON, "dm1_cache_data overflow, lost index=%d", ft_dm1_index_r);
+            log_e(LOG_FOTON, "[dm1] dm1_cache_data overflow, lost index=%d", ft_dm1_index_r);
             ft_dm1_index_r = (ft_dm1_index_r + 1) & FT_DM1_CACHE_MASK;
         }
 
@@ -1125,7 +1050,7 @@ static int ft_dm1_cache_save(void)
 
     if (cnt > 0)
     {
-        log_i(LOG_FOTON, "write %d data to dm1_cache_data", cnt);
+        log_i(LOG_FOTON, "[dm1] write %d data to dm1_cache_data", cnt);
         ft_dm1_cache_save_info(ft_dm1_index_r, ft_dm1_index_w);
     }
 
@@ -1141,7 +1066,7 @@ int ft_dm1_cache_save_all(void)
     if (dir_exists(FT_DM1_CACHE_PATH) == 0 &&
         dir_make_path(FT_DM1_CACHE_PATH, S_IRUSR | S_IWUSR, false) != 0)
     {
-        log_e(LOG_FOTON, "open dm1_cache path fail, reset all index");
+        log_e(LOG_FOTON, "[dm1] open dm1_cache path fail, reset all index");
         ft_dm1_index_r = ft_dm1_index_w = 0;
         return 0;
     }
@@ -1150,27 +1075,16 @@ int ft_dm1_cache_save_all(void)
 
     if (DIAG_EMMC_OK != get_emmc_status())
     {
-        log_e(LOG_FOTON, "emmc status error");
+        log_e(LOG_FOTON, "[dm1] emmc status error");
         return -2; //formatting
     }
 
-    if(ft_dm1_index_get_flag)
-    {
-        if(ft_dm1_cache_load_info(&ft_dm1_index_r, &ft_dm1_index_w) != 0)
-        {
-            log_e(LOG_FOTON,"load cache_info fail");
-            return 0;
-        }
-        else
-        {
-            ft_dm1_index_get_flag = 0;
-        }
-    }
+    ft_dm1_cache_load_info(&ft_dm1_index_r, &ft_dm1_index_w);
     /* RF_BUG00118-yuzm end-> */
 
-    if ((fd = open(FT_DM1_CACHE_PATH"dm1_cache_info", O_WRONLY | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
+    if ((fd = open(FT_DM1_CACHE_PATH"dm1_cache_data", O_WRONLY | O_CREAT, S_IRUSR | S_IWUSR)) < 0)
     {
-        log_e(LOG_FOTON, "open dm1_cache_data fail, reset all index");
+        log_e(LOG_FOTON, "[dm1] open dm1_cache_data fail, reset all index");
         ft_dm1_index_r = ft_dm1_index_w = 0;
         return 0;
     }
@@ -1191,8 +1105,8 @@ int ft_dm1_cache_save_all(void)
 
         if (ft_dm1_cache_save_pack(fd, ft_dm1_index_w, pack) != 0)
         {
-            log_e(LOG_FOTON, "write dm1_cache_data fail, index=%d", ft_dm1_index_w);
-            log_e(LOG_FOTON, "reset all index, cache will lost");
+            log_e(LOG_FOTON, "[dm1] write dm1_cache_data fail, index=%d", ft_dm1_index_w);
+            log_e(LOG_FOTON, "[dm1] reset all index, cache will lost");
             ft_dm1_index_r = ft_dm1_index_w = 0;
             //DAT_LOCK();
             list_insert_before(pack->list, node);
@@ -1200,7 +1114,7 @@ int ft_dm1_cache_save_all(void)
             break;
         }
 
-        log_i(LOG_FOTON, "write data to dm1_cache_data, index=%d", ft_dm1_index_w);
+        log_i(LOG_FOTON, "[dm1] write data to dm1_cache_data, index=%d", ft_dm1_index_w);
 
         //DAT_LOCK();
         list_insert_before(&ft_dm1_free_lst, node);
@@ -1210,7 +1124,7 @@ int ft_dm1_cache_save_all(void)
 
         if (ft_dm1_index_r == ft_dm1_index_w)
         {
-            log_e(LOG_FOTON, "dm1_cache_data overflow, lost index=%d", ft_dm1_index_r);
+            log_e(LOG_FOTON, "[dm1] dm1_cache_data overflow, lost index=%d", ft_dm1_index_r);
             ft_dm1_index_r = (ft_dm1_index_r + 1) & FT_DM1_CACHE_MASK;
         }
 
@@ -1221,7 +1135,7 @@ int ft_dm1_cache_save_all(void)
 
     if (cnt > 0)
     {
-        log_o(LOG_FOTON, "write %d data to dm1_cache_data", cnt);
+        log_o(LOG_FOTON, "[dm1] write %d data to dm1_cache_data", cnt);
         ft_dm1_cache_save_info(ft_dm1_index_r, ft_dm1_index_w);
     }
 
@@ -1262,19 +1176,19 @@ int ft_dm1_confirm_wait(int cust_msgid, int flowid)
     
     if (NULL != (rpt = ft_dm1_get_first_pack(&ft_dm1_trans_lst)) )
     {
-        log_i(LOG_FOTON,"find node (cust_msgid[%X],flowid[%d])", cust_msgid, flowid );
+        log_i(LOG_FOTON,"[dm1] find node (cust_msgid[%X],flowid[%d])", cust_msgid, flowid );
         
         first_node_addr = rpt;
         
         do
         {  
-            log_i(LOG_FOTON,"find node (cust_msgid[%d/%d],flowid[%d/%d]) ",
+            log_i(LOG_FOTON,"[dm1] find node (cust_msgid[%d/%d],flowid[%d/%d]) ",
                                     cust_msgid,      rpt->cust_msgid,
                                     flowid,     rpt->flowid);
             
             if (cust_msgid == rpt->cust_msgid &&  flowid == rpt->flowid )
             {              
-                log_i(LOG_FOTON,"find node (cust_msgid[%d],flowid[%d]) and delet",
+                log_i(LOG_FOTON,"[dm1] find node (cust_msgid[%d],flowid[%d]) and delet",
                                 cust_msgid, flowid );
                 
                 ft_dm1_ack_pack(&rpt->link);
@@ -1299,7 +1213,7 @@ ft_dm1_pack_t* ft_dm1_get_unuse_node(list_t *list, ft_list_insert_dir dir)
     
     if (list_empty(&ft_dm1_free_lst) && ft_dm1_cache_save() == 0)
     {
-        log_e(LOG_FOTON, "cache data fail, oldest data will lost");
+        log_e(LOG_FOTON, "[dm1] cache data fail, oldest data will lost");
     }
     
     if ((node = list_get_first(&ft_dm1_free_lst)) == NULL)
@@ -1308,12 +1222,12 @@ ft_dm1_pack_t* ft_dm1_get_unuse_node(list_t *list, ft_list_insert_dir dir)
             (node = list_get_first(&ft_dm1_realtm_lst)) == NULL)
         {
             /* it should not be happened */
-            log_e(LOG_FOTON, "BIG ERROR: no buffer to use for dm1.");
+            log_e(LOG_FOTON, "[dm1] BIG ERROR: no buffer to use for dm1.");
 
             while (1);
         }
     }
-    log_i(LOG_FOTON,"got unused node for dm1");
+    log_i(LOG_FOTON,"[dm1] got unused node for dm1");
     rpt = list_entry(node, ft_dm1_pack_t, link);
     memset(rpt->data,0,sizeof(rpt->data));
     rpt->list = list;
@@ -1374,153 +1288,174 @@ int ft_do_dm1_process(void)
 	return 0;
 }
 
-static int ft_dm1_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
+int ft_dm1_can_cb(void)
 {
-	if ( (CAN_EVENT_DATAIN == event) && (ft_inf) )
+    static uint32_t suppress, tickCnt, awareOff;
+    static int lastOccur;
+    
+	if ( evt_report_enable && ft_inf )
 	{
-		int i, dtcOccur;     
-		static long counter = 0;
-
-		assert((int)arg2 > 0);
-		CAN_MSG *canmsg = (CAN_MSG *) arg1;
-
-		for( i = 0; i < arg2; i++, canmsg++ )
-		{
-			if (evt_report_enable)
-            {         
-                if (canmsg->type == 'T' )
+		int dtcOccur;
+       
+        DM1_LOCK();
+        /* for debug only: start */
+        {
+            DTC_T temp_dtcs[32];
+            unsigned int ii, jj, size;
+            
+            memset(temp_dtcs, 0, sizeof(temp_dtcs));
+            for(ii = 0; ii < J1939_get_ecu_cnt(); ii++)
+            {
+                if(J1939_get_dtc_count(ii))
                 {
-                    if ((++counter % 100) == 0)
+                    log_i(LOG_FOTON, "[dm1] ecu 0x%02x: dtccnt %d", J1939_get_sa(ii), J1939_get_dtc_count(ii));
+                    size = J1939_get_dtcs(ii, temp_dtcs, 32);
+                    for(jj = 0; jj < size; jj++)
                     {
-                        DM1_LOCK();
-                        counter = 0;
-                        /* for debug only: start */
-                        {
-                            DTC_T temp_dtcs[32];
-                            unsigned int ii, jj, size;
-                            
-                            memset(temp_dtcs, 0, sizeof(temp_dtcs));
-                            for(ii = 0; ii < J1939_get_ecu_cnt(); ii++)
-                            {
-                                if(J1939_get_dtc_count(ii))
-                                {
-                                    log_i(LOG_FOTON, " ecu 0x%02x: dtccnt %d", J1939_get_sa(ii), J1939_get_dtc_count(ii));
-                                    size = J1939_get_dtcs(ii, temp_dtcs, 32);
-                                    for(jj = 0; jj < size; jj++)
-                                    {
-                                        //log_o(LOG_FOTON, "%d: 0x%x 0x%x 0x%x 0x%x", jj, temp_dtcs[jj].spn, temp_dtcs[jj].fmi, temp_dtcs[jj].oc, temp_dtcs[jj].sa);
-                                    }
-                                }
-                            }
-                        }
-                        /* for debug only: end */
-                        
-                        /* sampling dm1 data into short list constantly: start */
-                        ft_dm1_data_t * pData;
-                        list_t * node;
-                        
-                        if(list_empty(&short_freeList))
-                        {
-                            node = list_get_first(&short_dataList);
-                        }
-                        else
-                        {
-                            node = list_get_first(&short_freeList);
-                        }
-
-                        if(node == (list_t *)0)
-                        {
-                            log_e(LOG_FOTON, "no free node for dm1 sample !");
-                            DM1_UNLOCK();
-                            return 0;
-                        }
-
-                        pData = list_entry(node, ft_dm1_data_t, list);
-                        sample_dm1_data(pData);
-                        list_insert_before(&short_dataList, node);
-
-                        #if 0
-                        if(!get_working())
-                            log_o(LOG_FOTON, "[dm1] short free cnt: %d, data cnt: %d \r\n", list_count(&short_freeList), list_count(&short_dataList));
-                        #endif
-                        /* sampling dm1 data into short list constantly: end */
-                        
-                        /* sampling dm1 data into full list if error occurs: start */
-                        if(get_fading())
-                        {
-                            copy_from_list(get_fading(), &short_dataList, 1);
-                            get_fading()->fadeCnt++;
-                            log_i(LOG_FOTON, "[dm1] %x, freelist: %d, datalist: %d", get_fading(), list_count(&(get_fading()->freeList)), list_count(&(get_fading()->dataList)));
-                            
-                            if(get_fading()->fadeCnt >= 5)
-                            {
-                                log_i(LOG_FOTON, "[dm1] full list 0x%x goes into mature state", get_fading());
-                                get_fading()->state = LIST_MATURE;
-                            }
-                        }
-                        
-                        dtcOccur = dtc_occur();
-                        //log_i(LOG_FOTON, "[dm1] dtc_occur: %d", dtcOccur);
-                        if( dtcOccur && (!get_working() || (get_working()->wrkTick < 4)) && not_all_busy() )
-                        {
-                            if(get_working())
-                            {
-                                if(get_working()->workCnt < 4)
-                                {
-                                    copy_from_list(get_working(), &short_dataList, 1);
-                                    get_working()->workCnt++;
-                                    log_i(LOG_FOTON, "[dm1] full list 0x%x workCnt %d", get_working(), get_working()->workCnt);
-                                }
-                                get_working()->wrkTick++;
-                                log_i(LOG_FOTON, "[dm1] full list 0x%x wrkTick %d", get_working(), get_working()->wrkTick);
-                                log_i(LOG_FOTON, "[dm1] %x, freelist: %d, datalist: %d", get_working(), list_count(&(get_working()->freeList)), list_count(&(get_working()->dataList)));
-                                
-                                if(get_working()->wrkTick >= 4)
-                                {
-                                    log_i(LOG_FOTON, "[dm1] full list 0x%x goes into fade state (due to maxsize)", get_working());
-                                    get_working()->state = LIST_FADING;
-                                }
-                            }
-                            else
-                            {
-                                // copy last four and this data chunck from short list, total five frames
-                                dm1_full_list_t * list = get_idle();
-                                unsigned int srcCnt = list_count(&short_dataList);
-
-                                if(list == (dm1_full_list_t *)0)
-                                {
-                                    log_e(LOG_FOTON, "full list used up !");
-                                    dm1_full_list_reset();
-                                    DM1_UNLOCK();
-                                    return 0;
-                                }
-
-                                copy_from_list(list, &short_dataList, srcCnt);
-                                list->idleCnt += srcCnt;
-                                list->state = LIST_WORKING;
-                                log_i(LOG_FOTON, "[dm1] full list 0x%x goes into work state with %d copied", list, srcCnt);
-                                log_i(LOG_FOTON, "[dm1] %x, freelist: %d, datalist: %d", list, list_count(&(list->freeList)), list_count(&(list->dataList)));
-                            }
-                        }
-                        else if(!dtcOccur /* || get_working()->wrkTick >= 10 */)
-                        {
-                            if(get_working())
-                            {
-                                log_i(LOG_FOTON, "[dm1] full list 0x%x goes into fade state (due to dtc vanish)", get_working());
-                                get_working()->state = LIST_FADING;
-                            }
-                        }
-                        else
-                        {
-                            
-                        }
-                        /* sampling dm1 data into full list if error occurs: end */
-                        DM1_UNLOCK();
+                        //log_o(LOG_FOTON, "%d: 0x%x 0x%x 0x%x 0x%x", jj, temp_dtcs[jj].spn, temp_dtcs[jj].fmi, temp_dtcs[jj].oc, temp_dtcs[jj].sa);
                     }
                 }
             }
         }
-		
+        /* for debug only: end */
+        
+        /* sampling dm1 data into short list constantly: start */
+        ft_dm1_data_t * pData;
+        list_t * node;
+        
+        if(list_empty(&short_freeList))
+        {
+            node = list_get_first(&short_dataList);
+        }
+        else
+        {
+            node = list_get_first(&short_freeList);
+        }
+
+        if(node == (list_t *)0)
+        {
+            log_e(LOG_FOTON, "[dm1] no free node for dm1 sample !");
+            DM1_UNLOCK();
+            return 0;
+        }
+
+        pData = list_entry(node, ft_dm1_data_t, list);
+        sample_dm1_data(pData);
+        list_insert_before(&short_dataList, node);
+
+        #if 0
+        if(!get_working())
+            log_o(LOG_FOTON, "[dm1] short free cnt: %d, data cnt: %d \r\n", list_count(&short_freeList), list_count(&short_dataList));
+        #endif
+        /* sampling dm1 data into short list constantly: end */
+        
+        /* sampling dm1 data into full list if error occurs: start */
+        if(get_fading())
+        {
+            copy_from_list(get_fading(), &short_dataList, 1);
+            get_fading()->fadeCnt++;
+            log_o(LOG_FOTON, "[dm1] %x, freelist: %d, datalist: %d", get_fading(), list_count(&(get_fading()->freeList)), list_count(&(get_fading()->dataList)));
+            
+            if(get_fading()->fadeCnt >= 5)
+            {
+                log_o(LOG_FOTON, "[dm1] full list 0x%x goes into mature state", get_fading());
+                get_fading()->state = LIST_MATURE;
+            }
+        }
+        
+        dtcOccur = dtc_occur();
+        
+        if(suppress){
+            suppress++;
+            tickCnt++;
+            
+            if(awareOff && (lastOccur && !dtcOccur))
+            {
+                suppress = 1;
+                awareOff = 0;
+            }
+            
+            if((!awareOff && (suppress > 10)) || (tickCnt > 14)){
+                suppress = 0;
+            }
+        }
+
+        if(dtcOccur || lastOccur)
+        {
+            log_o(LOG_FOTON, "[dm1] dtcOccur %d, lastOccur %d, suppress %u, tickCnt %u, awareOff %u", dtcOccur, lastOccur, suppress, tickCnt, awareOff);
+        }
+        else
+        {
+            log_i(LOG_FOTON, "[dm1] dtcOccur %d, lastOccur %d, suppress %u, tickCnt %u, awareOff %u", dtcOccur, lastOccur, suppress, tickCnt, awareOff);
+        }
+        
+        lastOccur = dtcOccur;
+        
+        if( dtcOccur && (!get_working() || (get_working()->wrkTick < 4)) && not_all_busy() )
+        {
+            if(get_working())
+            {
+                if(get_working()->workCnt < 4)
+                {
+                    copy_from_list(get_working(), &short_dataList, 1);
+                    get_working()->workCnt++;
+                    log_i(LOG_FOTON, "[dm1] full list 0x%x workCnt %d", get_working(), get_working()->workCnt);
+                }
+                get_working()->wrkTick++;
+                log_i(LOG_FOTON, "[dm1] full list 0x%x wrkTick %d", get_working(), get_working()->wrkTick);
+                log_i(LOG_FOTON, "[dm1] %x, freelist: %d, datalist: %d", get_working(), list_count(&(get_working()->freeList)), list_count(&(get_working()->dataList)));
+                
+                if(get_working()->wrkTick >= 4)
+                {
+                    log_i(LOG_FOTON, "[dm1] full list 0x%x goes into fade state (due to maxsize)", get_working());
+                    get_working()->state = LIST_FADING;
+                }
+            }
+            else
+            {
+                // copy last four and this data chunck from short list, total five frames
+                dm1_full_list_t * list = get_idle();
+                unsigned int srcCnt = list_count(&short_dataList);
+
+                if(list == (dm1_full_list_t *)0)
+                {
+                    log_e(LOG_FOTON, "[dm1] full list used up !");
+                    dm1_full_list_reset();
+                    DM1_UNLOCK();
+                    return 0;
+                }
+
+                if(suppress){
+                    log_o(LOG_FOTON, "[dm1] --- return : %d", suppress);
+                    DM1_UNLOCK();
+                    return 0;
+                }
+            
+                copy_from_list(list, &short_dataList, srcCnt);
+                list->idleCnt += srcCnt;
+                list->state = LIST_WORKING;
+                log_i(LOG_FOTON, "[dm1] full list 0x%x goes into work state with %d copied", list, srcCnt);
+                log_i(LOG_FOTON, "[dm1] %x, freelist: %d, datalist: %d", list, list_count(&(list->freeList)), list_count(&(list->dataList)));
+
+                suppress = 1;
+                tickCnt = 0;
+                awareOff = 1;
+            }
+        }
+        else if(!dtcOccur /* || get_working()->wrkTick >= 10 */)
+        {
+            if(get_working())
+            {
+                log_i(LOG_FOTON, "[dm1] full list 0x%x goes into fade state (due to dtc vanish)", get_working());
+                get_working()->state = LIST_FADING;
+            }
+        }
+        else
+        {
+            
+        }
+        /* sampling dm1 data into full list if error occurs: end */
+        DM1_UNLOCK();
 	}
 	return 0;
 }
@@ -1529,6 +1464,8 @@ int ft_dm1_init(INIT_PHASE phase)
 {
     int ret = 0,i;
 
+    J1939_init(phase);
+    
     switch (phase)
     {
         case INIT_PHASE_INSIDE:
@@ -1550,23 +1487,10 @@ int ft_dm1_init(INIT_PHASE phase)
             break;
 
         case INIT_PHASE_OUTSIDE:
-            {				
-                int res = 0;
-                if ((res =ft_dm1_cache_load_info(&ft_dm1_index_r, &ft_dm1_index_w)) != 0)
-                {
-                    log_e(LOG_FOTON, "load cache_info fail");
-                    if(res < 0)
-                    {
-                        ft_dm1_index_get_flag = 1;
-                    }
-                }
-
-				ret |= can_register_callback(ft_dm1_can_cb);
-                ret |= shell_cmd_register("ftdm1", ft_dm1_dumplist, "ft dm1 dump list");
-               
-				//cfg_get_para(CFG_ITEM_EVENT_REPOTR_ENABLE, &evt_report_enable, &cfglen);
-
-                log_o(LOG_FOTON, "foton dm1 report inited");
+            {
+                //ret |= shell_cmd_register("ftdm1", ft_dm1_dumplist, "ft dm1 dump list");
+                
+                log_o(LOG_FOTON, "[dm1] foton dm1 report inited");
                 break;
             }
     }
@@ -1659,8 +1583,8 @@ void ft_dm1_print_node_cnt(void)
     unsigned int total;
 
     total = list_count(&ft_dm1_trans_lst) + list_count(&ft_dm1_free_lst) + list_count(&ft_dm1_realtm_lst) + list_count(&ft_dm1_delay_lst);
-    
-    log_o(LOG_FOTON," trans(%d) free(%d) realtm(%d) delay(%d) total(%d)", list_count(&ft_dm1_trans_lst), list_count(&ft_dm1_free_lst), \
+
+    log_i(LOG_FOTON,"[dm1] trans(%d) free(%d) realtm(%d) delay(%d) total(%d)", list_count(&ft_dm1_trans_lst), list_count(&ft_dm1_free_lst), \
     list_count(&ft_dm1_realtm_lst), list_count(&ft_dm1_delay_lst), total);
 }
 

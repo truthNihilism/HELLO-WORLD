@@ -122,6 +122,13 @@ extern void drb_set_onstate(uint32_t state);
 static uint64_t g_drb_uptime;
 #endif
 
+
+#ifdef FOTON_DM1
+extern int J1939_can_callback(canpdu_t * canmsg);
+extern int J1939_can_callback_t(void);
+extern int ft_dm1_can_cb(void);
+#endif
+
 #ifdef FUNC_CAR_38
     #define SIG_LAST_UPTIME(sig)  ((sig))
 #else
@@ -4475,6 +4482,11 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
 
 #ifdef FOTON_DRIVE_BEHAVIOR
                     drb_set_onstate(onvalue);
+#endif
+
+#ifdef FOTON_DM1
+                    J1939_can_callback_t();
+                    ft_dm1_can_cb();
 #endif
 
                     if(onvalue)
