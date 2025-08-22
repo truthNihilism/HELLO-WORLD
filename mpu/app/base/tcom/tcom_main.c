@@ -5,6 +5,9 @@ date:         2016/9/20
 author        liuzhongwen
 ****************************************************************/
 
+#include <sys/ioctl.h>
+#include <unistd.h>
+
 #include "com_app_def.h"
 #include "tcom_api.h"
 #include "tcom.h"
@@ -212,6 +215,15 @@ static int tcom_forward(const TCOM_MSG_HEADER *msghdr, unsigned short receiver,
     /* write the message header to pipe */
     buf = (unsigned char *)msghdr;
     ret = dev_write(tcom_pipe[index].fd[TCOM_PIPE_WRITE], buf, sizeof(TCOM_MSG_HEADER));
+
+    int bytes_available = 0;
+    if (ioctl(tcom_pipe[index].fd[TCOM_PIPE_WRITE], FIONREAD, &bytes_available) != -1) {
+        if(bytes_available > 10000){
+            /* sender: MPU_MID_GB32960 msgid: GB_MSG_CONFIG */
+            log_o(LOG_TCOM, "sender 0x%04x, receiver 0x%04x, id %u, len %u (idx: %d, %x), len %d, too much data in pipe", \
+                            msghdr->sender, msghdr->receiver, msghdr->msgid, msghdr->msglen, index, index, bytes_available);
+        }
+    }
 
     if (ret != 0)
     {

@@ -122,6 +122,9 @@ extern void drb_set_onstate(uint32_t state);
 static uint64_t g_drb_uptime;
 #endif
 
+#ifdef FOTON_AEBS_DWARN
+int ft_aebs_dwarn_can_cb(void);
+#endif
 
 #ifdef FOTON_DM1
 extern int J1939_can_callback(canpdu_t * canmsg);
@@ -3568,6 +3571,16 @@ static int ft_data_parse_surfix(ft_info_t *ftinf, int sigid, const char *sfx)
         {
             return ft_data_parse_internal(ftinf, sigid, sfx);
         }
+
+        if (strstr(sfx, "J1939"))
+        {
+            return 5;
+        }
+
+        if (strstr(sfx, "J1000"))
+        {
+            return 5;
+        }
         
         return 0;
     }
@@ -4443,6 +4456,10 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                 g_uptime = cur_time;
                 zd_state_shift();
 #endif        
+
+#ifdef FOTON_AEBS_DWARN
+                ft_aebs_dwarn_can_cb();
+#endif
 
 #ifdef FOTON_DRIVE_BEHAVIOR
                 g_drb_uptime = cur_time;
