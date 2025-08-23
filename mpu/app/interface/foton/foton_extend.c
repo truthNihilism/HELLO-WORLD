@@ -1016,17 +1016,10 @@ int ft_self_check_period(ft_stat_t *state)
 int ft_self_check_wakesrc_report_det() //定时唤醒限制补发
 {
     // IG-ON not to detction
-    if( dev_get_KL15_signal())
-    {
-        return 0;
-    }
+    if( dev_get_KL15_signal() )    return 0;
 
-    unsigned short wakesrc = 0;
-    unsigned int length = 0;
-    length = sizeof(wakesrc);
-    st_get(ST_ITEM_WAKEUP_SRC, (unsigned char*)&wakesrc, &length);
-
-    if( wakesrc == FT_RTC_WAKEUP_SELF_CHECK )// RTC wake 
+    unsigned wakesrc = internal_sig_get_by_id(INTERN_SIG_IO_WKUP_SRC);
+    if( wakesrc == FTEX_WAKE_SRC_RTC )// RTC wake 
     {
         return 1;
     }
@@ -1067,7 +1060,7 @@ void ft_do_self_check(ft_stat_t *state)
             wakesrc = internal_sig_get_by_id(INTERN_SIG_IO_WKUP_SRC);
             log_o(LOG_FOTON,"wake source %d",wakesrc);
 
-            if (wakesrc == 17)//定时唤醒
+            if (wakesrc == FTEX_WAKE_SRC_RTC)//定时唤醒
             {
                 //保持唤醒
                 //pm_set_vir_on(PM_VIRON_RSON_WAKEUP);
@@ -1075,13 +1068,13 @@ void ft_do_self_check(ft_stat_t *state)
                 //log_i(LOG_FOTON, "set virtual-line on");
                 ft_self_check_status = SELF_CHECK_GPS_STATUS;
             }
-            else if ((wakesrc & FT_F_CHARGE_WKUP_SELF_CHECK) || (wakesrc & FT_S_CHARGE_WKUP_SELF_CHECK))
+            else if ((wakesrc == FTEX_WAKE_F_CHARGE ) || (wakesrc == FTEX_WAKE_S_CHARGE ))//快慢充唤醒
             {
                 ft_self_check_status = SELF_CHECK_CHARGE_STATUS;
             }
             else
             {
-                log_o(LOG_FOTON,"wake source is not RTC %04x",wakesrc);
+                log_o(LOG_FOTON,"wake source is not RTC %d",wakesrc);
                 ft_self_check_status = SELF_CHECK_IGNON;
             }
             break;
@@ -1092,11 +1085,11 @@ void ft_do_self_check(ft_stat_t *state)
             {
                 ft_allow_sleep = 0;
                 ft_self_check_allow_login = 1;
+                state->network = 1;
                 memset(&self_check_data, 0, sizeof(SELF_CHECK_DATA_STRUCT));
                 self_check_data.length = ft_self_check_data_get(&self_check_data.buff[0]);
                 log_o(LOG_FOTON,"time: %d,  gps status: %d", time, gps_get_fix_status());
                 ft_self_check_status = SELF_CHECK_LOGIN_STATUS;
-
             }
             break;
         }
@@ -1136,10 +1129,10 @@ void ft_do_self_check(ft_stat_t *state)
                     ft_self_check_allow_login = 0;
                 }
             }
-            else if(power_voltage <= 5*1000)
+            else if(power_voltage <= 5)
             {
                 ft_self_check_allow_login = 1;
-                log_o(LOG_FOTON,"power vol low(%d),set allow-login 0",power_voltage);
+                log_o(LOG_FOTON,"power vollow(%d),set allow-login 0",power_voltage);
             }
             break;
         }

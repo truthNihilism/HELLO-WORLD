@@ -52,6 +52,13 @@
 
 #define FT_EXTEND_UP                            0x0E
 
+enum
+{
+    FTEX_WAKE_SRC_RTC  = 16,
+    FTEX_WAKE_F_CHARGE = 20,
+    FTEX_WAKE_S_CHARGE = 21,
+};
+
 typedef struct
 {
     uint8_t  data[1024];

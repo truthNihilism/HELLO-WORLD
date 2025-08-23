@@ -73,6 +73,7 @@
 #include "commonapi/ModuleSyncTimeClientImpl.h"
 #include "can.h"
 #include "http_uploader_api.h"
+#include "internal_signals.h"
 
 int sock_tmp;
 int ft_pki_flag = 0;    //0:none pki 1:use pki
@@ -993,7 +994,7 @@ void ft_security_certificate_info_reported(ft_stat_t *state)//add pki 230608
     int ret = 0;
     if(!first_reported_flag || (sdkenable != sdkenable_st && sdkenable_st && sdkenable!=0xFF ))
     {
-        if(state->online)
+        if(state->online && internal_sig_get_on() )
         {
             ret = ft_aebs_dwarn_0A80();
             if(ret != 0)
@@ -7588,13 +7589,13 @@ static void *ft_main(void)
                 break;
                 
             case PM_MSG_RUNNING:
-                log_i(LOG_FOTON, "get RUNNING message");
+                log_o(LOG_FOTON, "get RUNNING message");
                 ft_data_emergence(0);
                 ft_init_self_check();
                 break;
 
             case FT_MSG_CANON:
-                log_i(LOG_FOTON, "get CANON message");
+                log_o(LOG_FOTON, "get CANON message");
                 state.can = 1;
 #ifdef FOTON_AUTO_REG
                 //ft_register? 0 : ( ft_allow_sleep = 0 );
@@ -7899,7 +7900,6 @@ int ft_get_ota_status(void)
     log_i(LOG_FOTON, "foton ota link status:%s", ft_ota_link_state?"normal":"fault");
     return ft_ota_link_state;
 }
-
 
 #ifdef FOTON_AUTO_REG
 int ft_eol_vin_changed(uint32_t id, unsigned char *old_para,
