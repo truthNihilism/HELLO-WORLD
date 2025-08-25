@@ -42,7 +42,7 @@ void sys_init(void)
     initcb_resigster((init_t *)INIT_NODE(cancb),1);
     //initcb_resigster((init_t *)INIT_NODE(GL20),1);
     initcb_resigster((init_t *)INIT_NODE(ft_init),1);
-    //initcb_resigster((init_t *)INIT_NODE(ConfigCode),1);
+    initcb_resigster((init_t *)INIT_NODE(ConfigCode),1);
     //initcb_resigster((init_t *)INIT_NODE(ICURL),1);
     //initcb_resigster((init_t *)INIT_NODE(REMOTE_DAIG),1);
     initcb_resigster((init_t *)INIT_NODE(cantp),1);
