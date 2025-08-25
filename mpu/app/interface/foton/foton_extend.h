@@ -35,10 +35,11 @@
 #define FT_EXTEND_CACHE_MASK                    (FT_EXTEND_CACHE_SIZE - 1)
 #define FT_EXTEND_CACHE_GRADE                   6
 
-#define TBOX2TSP_POWER_DIAG_RPT                 0x8104//�ϵ����
-#define TBOX2TSP_SELFCHK_RPT                    0x8109//TBOX����״̬
-#define TBOX2TSP_LOCK_OFFLINE_RPT               0x858B//�������߽���ϱ�
-#define TBOX2TSP_EVENT_UP_REPORT                0x8303//�¼��ϱ�
+#define TBOX2TSP_POWER_DIAG_RPT                 0x8104//上电诊断
+#define TBOX2TSP_SELFCHK_RPT                    0x8109//TBOX故障状态
+#define TBOX2TSP_LOCK_OFFLINE_RPT               0x858B//锁车下线结果上报
+#define TBOX2TSP_EVENT_UP_REPORT                0x8303//事件上报
+#define TBOX2TSP_CANMSG_REPORT                  0x8103//CAN数据采集上传
 
 #define FOTA_CUST_MSGID_VEHI_INFO      0x879F
 #define FOTA_CUST_MSGID_TASK_NTFY      0x079E
@@ -103,7 +104,6 @@ extern int      ft_allow_sleep;
 extern int      ft_is_allow_login;
 extern int      ft_self_check_allow_login;
 
-
 void ft_init_self_check(void);
 int ft_extend_init(INIT_PHASE phase);
 int ft_do_ext_data_send(ft_stat_t *state);
@@ -115,4 +115,11 @@ extern uint32_t ft_lc_event_pack_report(unsigned char* buf,int length);
 extern int ft_extend_ctrl_do_send(unsigned char* data , int length , unsigned short event_id ,unsigned char dir);
 extern int ft_ext_data_cache_save_all(void);
 
+extern void ft_ext_tire_init();
+extern uint32_t ft_ext_tire_canmsg_analysis( uint32_t canid , uint8_t* msg);//̥ѹ���Ľ���
+extern int ft_ext_tire_info_immly_report(ft_stat_t *state);                 //̥ѹ���������ϱ�
+extern int ft_do_ext_data_send(ft_stat_t *state);
+extern int ft_ext_tire_press_canevtag( uint64_t cur_time );
+extern void ft_ext_set_tire_immly_report_st(char value);
+extern char ft_ext_get_tire_immly_report_st();
 #endif

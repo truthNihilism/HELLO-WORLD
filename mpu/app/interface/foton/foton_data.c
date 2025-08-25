@@ -4971,13 +4971,13 @@ static int ft_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
     return 0;
 }
 #else
+#endif
 static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
 {
     switch (event)
     {
         case CANEV_ACTIVE:
             L5_cancat = 1;
-            
             {
                 TCOM_MSG_HEADER msg;
 
@@ -4986,29 +4986,24 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
                 msg.msglen   = 0;
                 msg.msgid    = FT_MSG_CANON;
                 tcom_send_msg(&msg, NULL);
-
                 {
                     TCOM_MSG_HEADER msg;
                     int network = 1;
-
                     msg.msgid    = FT_MSG_NETWORK;
                     msg.sender   = MPU_MID_FOTON;
                     msg.receiver = MPU_MID_FOTON;
                     msg.msglen   = sizeof(network);
 
                     /*return*/ tcom_send_msg(&msg, &network);
-                    
                     ERROR(" L5 cell network state:%u", network);
                     break;
                 }
             }
             break;
-
         case CANEV_DEACTIVE:
             L5_cancat = 0;
 			//ft_is_allow_login = 0;
             ft_data_clear_error();
-
             {
                 TCOM_MSG_HEADER msg;
 
@@ -5056,6 +5051,7 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
                         }
                     }  
                 }
+                ft_ext_tire_press_canevtag( current_time );
                 break;
             }
         case CANEV_DATA:
@@ -5063,6 +5059,7 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
                 //static int counter = 0;
                 canpdu_t * pdu = CAN_ARGV_PDU(arg1);
                 for(int i = 0; i < arg2; i++, pdu = CAN_NEXT_PDU(pdu)){
+                    ft_ext_tire_canmsg_analysis( (pdu->msid)&CAN_DEFINE_FLAG ,pdu->da08 );
 #ifdef FOTON_DM1                
                     J1939_can_callback(pdu);
 #endif
@@ -5193,9 +5190,7 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
     return;
 }
 DECLARE_CANCB(ft_data_can_cb);
-#endif //end of FUNC_CAR_38
-
-
+//#endif //end of FUNC_CAR_38
 
 static int ft_shell_dumpgb(int argc, const char **argv)
 {

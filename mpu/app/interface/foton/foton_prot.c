@@ -7790,6 +7790,13 @@ static void *ft_main(void)
                         break;
                 }
                 break;
+                case FT_MSG_TIRE_PRESS_IMMLY_REPORT:
+                {
+                    INFOR("tire press immly report");
+                    ft_ext_tire_info_immly_report(&state);
+                    ft_ext_set_tire_immly_report_st(1);
+                }
+                break;
         }
         #ifdef FOTON_BIGDATA
         ft_do_bigdata_collect(&state);
