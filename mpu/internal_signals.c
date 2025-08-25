@@ -13,14 +13,6 @@ extern ft_info_t * ft_inf;
 
 ft_internal_t  internal;
 
-#define INTERN_SIG_ON           (1)
-#define INTERN_SIG_ACC          (2)
-#define INTERN_SIG_KL30         (5)
-#define INTERN_SIG_CL_RST       (0x28)
-
-#define INTERN_SIG_WORKVOLTAGE         (0x1C)
-#define INTERN_SIG_WAKESRC             (0x1A)
-
 int ft_data_parse_internal(ft_info_t *ftinf, int sigid, const char *sfx)
 {
     uint32_t gbtype, gbindex;
@@ -117,6 +109,23 @@ int internal_sig_get_cl_rst(void)
     if(ft_inf)
     {
         int cl_rst = internal.sigMap[INTERN_SIG_CL_RST];
+        if( cl_rst )
+        {
+            const dbcsig_t * sig_cl_rst = dbc_getsig(cl_rst);
+            if(sig_cl_rst)
+            {
+                return sig_cl_rst->curr_val;
+            }
+        }
+    }
+    return 0;
+}
+
+int internal_sig_get_by_id(unsigned int id)
+{
+    if( ft_inf && id < FT_MAX_INTERNAL_SIG )
+    {
+        int cl_rst = internal.sigMap[id];
         if( cl_rst )
         {
             const dbcsig_t * sig_cl_rst = dbc_getsig(cl_rst);
