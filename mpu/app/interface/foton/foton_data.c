@@ -2445,6 +2445,12 @@ static uint32_t ft_data_save_gps(ft_info_t *ftinf, uint8_t *buf)
     }
     else
     {
+        double gps_longitudeBak = 0;
+        double gps_latitudeBak = 0;
+        param_get_by_id_double(PARA_CFG_ID_LASTCHG_LAT,&gps_latitudeBak);
+        param_get_by_id_double(PARA_CFG_ID_LASTCHG_LON,&gps_longitudeBak);
+        longitudeBak = ft_data_gpsconv(gps_longitudeBak);
+        latitudeBak  = ft_data_gpsconv(gps_latitudeBak);
         buf[len++] = 0x01;
     }
     
