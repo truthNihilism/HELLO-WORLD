@@ -237,6 +237,8 @@ typedef enum
     PARA_CFG_PKI_TWO_WAY_AUTH_FAULT,                                    
     PARA_CFG_PKI_CA_FAULT,                                              
     PARA_CFG_PKI_ONE_WAY_AUTH_FAULT,  
+    PARA_CFG_ID_LASTCHG_LAT,
+    PARA_CFG_ID_LASTCHG_LON,
     PARAM_ITEM_ID_MAX ,
 }PARAM_ITEM_ID;
 #define PARA_CFG_ID_UINT_TYPE_START       PARA_CFG_ID_FT_TYPE
@@ -275,6 +277,7 @@ int param_get_by_id_u64(PARAM_ITEM_ID id, uint64_t *data);
 int param_get_by_id_u32(PARAM_ITEM_ID id, uint32_t *data);
 int param_get_by_id_u16(PARAM_ITEM_ID id, uint16_t *data);
 int param_get_by_id_u8(PARAM_ITEM_ID id, uint8_t *data);
+int param_get_by_id_double(PARAM_ITEM_ID id, double *data);
 
 
 
