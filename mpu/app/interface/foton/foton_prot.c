@@ -819,7 +819,6 @@ int ft_checksum(uint8_t *data, int len)
 
 bool str_to_bcd(unsigned char *dst, char *src, int srcLen)
 {
-#ifdef FUNC_CAR_38
     unsigned char byteHigh = 0x00;
     unsigned char byteLow = 0x00;
     int dstLen = srcLen/2; //??????????????3/2=1
@@ -837,7 +836,6 @@ bool str_to_bcd(unsigned char *dst, char *src, int srcLen)
     {
         dst[dstLen] = (src[srcLen-1]-'0') << 4;
     }
-#endif
     return true;
 }
 

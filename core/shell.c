@@ -95,6 +95,7 @@ EX_DECLARE_SHCMD(gbsuspend);
 EX_DECLARE_SHCMD(ftlogset);
 EX_DECLARE_SHCMD(drb);
 EX_DECLARE_SHCMD(fda);
+EX_DECLARE_SHCMD(dm1);
 
 /* carlock function shell list*/
 EX_DECLARE_SHCMD(ftsetlockstate);
@@ -130,7 +131,10 @@ static int init_shcmd(void)
     sh_regcmd((shcmd_t *)SHCMD_NODE(showtime),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(gbsuspend),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(ftlogset),1);
-    
+#ifdef FOTON_DM1
+    sh_regcmd((shcmd_t *)SHCMD_NODE(dm1),1);
+#endif
+ 
     /* test */
     sh_regcmd((shcmd_t *)SHCMD_NODE(ftptest),1);
 	sh_regcmd((shcmd_t *)SHCMD_NODE(ftpxmltest),1);

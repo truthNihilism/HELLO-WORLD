@@ -18,6 +18,8 @@
 #include "gl_fun_config.h"
 #include "fota.h"
 
+extern uint32_t j1939tp_get_pgn(uint32_t msgid);
+
 static void cancb_CANDBC(unsigned event, long arg1, long arg2)
 {
     //INFOR("cancb_dbcproc! event = %u,arg1 =%d",event,arg1);
@@ -193,6 +195,14 @@ int gl20_can_fitter(uint32_t id)
     if(id == pmslockinfor_msgid) return 0;
     if(id == carlock_on_msgid) return 0;
     if(!fota_can_fitter(id))return 0;
+#ifdef FOTON_DM1
+    {
+        uint32_t pgn = j1939tp_get_pgn(id);
+        if(pgn == 0xEC00) return 0; /* such as ABS_0x1CECFF0B EPS_0x1CECFF13 ETC_0x1CECFF9E EHB_0x1CECFFDE ABS_0x98ECFF0B LDWS_0x98ECFFE8 AEB_0x98ECFFA0 */
+        if(pgn == 0xEB00) return 0; /* such as ABS_0x1CEBFF0B EPS_0x1CEBFF13 ETC_0x1CEBFF9E EHB_0x1CEBFFDE ABS_0x98EBFF0B LDWS_0x98EBFFE8 AEB_0x98EBFFA0 */
+        if(pgn == 0xFECA) return 0; /* such as ABS_0x18FECA0B EPS_0x18FECA13 ETC_0x18FECA9E FCS_0x18FECAA0 EHB_0x18FECADE LDWS_0x18FECAE8 */
+    }
+#endif
 
     return -1;
 }

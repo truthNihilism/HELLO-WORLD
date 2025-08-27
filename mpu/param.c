@@ -288,6 +288,8 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_DTC_PKI_TWO_WAY_AUTH_FAULT,                                    
     PARA_DTC_PKI_CA_FAULT,                                              
     PARA_DTC_PKI_ONE_WAY_AUTH_FAULT,
+    PARA_CFG_ITEM_LASTCHG_LAT,
+    PARA_CFG_ITEM_LASTCHG_LON,
 };
 /*********************************************
 function:     param_set_by_id_u64
@@ -546,6 +548,41 @@ int param_get_by_id_string(PARAM_ITEM_ID id, char *data, unsigned int size)
         strcpy(data,(char *)paramer_info[id].val_s);
         //INFOR("3Get paramer:path(%s),str(%s) data(%s)",paramer_info[id].path,paramer_info[id].val_s,data);
     }
+    return 0;//ret;
+}
+
+/*********************************************
+function:     param_get_by_id_double
+description:  setting parameter from ehu or app
+input:        
+              
+output:       none
+return:       0 indicates success;
+              others indicates failed
+*********************************************/
+int param_get_by_id_double(PARAM_ITEM_ID id, double *data)
+{
+    // paramer_struct tmp_para;
+
+    if(data == NULL)
+    {
+        ERROR("param ID(%u) data is null!!!",id);
+        return -1;
+    }
+
+    if(id >=  sizeof(paramer_info)/sizeof(paramer_struct))
+    {
+        ERROR("id request out of range!!! id:%d",id);
+        return -1;
+    }
+
+    // int ret = moduleParamer_ParamerGet_call((uint8_t *)&paramer_info[id], sizeof(paramer_struct),(uint8_t *)&tmp_para);
+    // if(ret) ERROR("Get paramer(%s) is fail(%d)!",paramer_info[id].path,ret);
+    // else 
+    // {
+    //     memcpy(&paramer_info[id], &tmp_para, sizeof(paramer_struct));
+        *data = paramer_info[id].val_f;
+    // }
     return 0;//ret;
 }
 

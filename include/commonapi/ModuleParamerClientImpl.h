@@ -78,6 +78,8 @@ typedef struct {
 #define PARA_TBOX_DTC                           {"cycle:diag/tbox_dtc="C_STRING,                        .val_s={"00000000"}}   
 #define PARA_GPS_HW_VERINFO                     {"sys:version/gps_hwverinfo="C_STRING,                        .val_s={"00"} }
 #define PARA_GPS_HW_SERIAL                      {"sys:version/gps_hwserial="C_STRING,                         .val_s={"00"} }
+#define  PARA_CFG_ITEM_LASTCHG_LAT                   {"cycle:gnss/lastchg_latitude="C_DOUBLE, .val_f= 0.0}
+#define  PARA_CFG_ITEM_LASTCHG_LON                   {"cycle:gnss/lastchg_longitude="C_DOUBLE, .val_f= 0.0}
 
 //TBD:
 #define  PARA_EOL_CFG_ITEM_FT_TID               {"customer:/eol/FOTON_TerminalID="C_STRING,.val_s={""}}  

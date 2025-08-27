@@ -122,6 +122,16 @@ extern void drb_set_onstate(uint32_t state);
 static uint64_t g_drb_uptime;
 #endif
 
+#ifdef FOTON_AEBS_DWARN
+int ft_aebs_dwarn_can_cb(void);
+#endif
+
+#ifdef FOTON_DM1
+extern int J1939_can_callback(canpdu_t * canmsg);
+extern int J1939_can_callback_t(void);
+extern int ft_dm1_can_cb(void);
+#endif
+
 #ifdef FUNC_CAR_38
     #define SIG_LAST_UPTIME(sig)  ((sig))
 #else
@@ -2445,6 +2455,12 @@ static uint32_t ft_data_save_gps(ft_info_t *ftinf, uint8_t *buf)
     }
     else
     {
+        double gps_longitudeBak = 0;
+        double gps_latitudeBak = 0;
+        param_get_by_id_double(PARA_CFG_ID_LASTCHG_LAT,&gps_latitudeBak);
+        param_get_by_id_double(PARA_CFG_ID_LASTCHG_LON,&gps_longitudeBak);
+        longitudeBak = ft_data_gpsconv(gps_longitudeBak);
+        latitudeBak  = ft_data_gpsconv(gps_latitudeBak);
         buf[len++] = 0x01;
     }
     
@@ -4400,6 +4416,9 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
 
         case DBC_EVENT_CANTAG:
             {
+#ifdef FOTON_DRIVE_BEHAVIOR
+                static uint32_t tagCnt;
+#endif
                 static uint64_t s_time = 0;
                 uint64_t cur_time;
                 uint8_t  oneSec = 0;
@@ -4436,9 +4455,17 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                 zd_state_shift();
 #endif        
 
+#ifdef FOTON_AEBS_DWARN
+                ft_aebs_dwarn_can_cb();
+#endif
+
 #ifdef FOTON_DRIVE_BEHAVIOR
                 g_drb_uptime = cur_time;
-                drb_tick();
+                if (L5_cancat && ft_inf){
+                    if((tagCnt++ % 10) == 0){
+                        drb_tick();
+                    }
+                }
 #endif
 
 #ifdef FOTON_FULLDATA_ACQ
@@ -4474,6 +4501,11 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
 
 #ifdef FOTON_DRIVE_BEHAVIOR
                     drb_set_onstate(onvalue);
+#endif
+
+#ifdef FOTON_DM1
+                    J1939_can_callback_t();
+                    ft_dm1_can_cb();
 #endif
 
                     if(onvalue)

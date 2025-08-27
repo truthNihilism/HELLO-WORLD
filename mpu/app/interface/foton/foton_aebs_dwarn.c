@@ -811,11 +811,50 @@ uint32_t reverse32(uint32_t value) \
    { return (value & 0x000000FFU) << 24 | (value & 0x0000FF00U) << 8 | \
    (value & 0x00FF0000U) >> 8 | (value & 0xFF000000U) >> 24; }
 
+typedef struct
+{
+    uint64_t last_uptime;
+    uint64_t tm_uptime;
+    uint8_t  alive;
+} id_runtime_info;
+
+static id_runtime_info id_info[FT_AEINF_Trail_AEBS_ENABLE_ST + 1];
+
+static id_runtime_info * get_id_runtime_info(int id, uint32_t threshold)
+{
+    if(!ft_inf->aebs_dwarn[id])
+        return (id_runtime_info *)NULL;
+    
+    if(dbc_get_signal_last_uptime(ft_inf->aebs_dwarn[id]) != id_info[id].last_uptime)
+    {
+        id_info[id].alive = 1;
+        id_info[id].last_uptime = dbc_get_signal_last_uptime(ft_inf->aebs_dwarn[id]);
+        id_info[id].tm_uptime = tm_get_time();
+
+        if(id == FT_AEINF_AEBS_ST)
+        {
+            //log_o(LOG_FOTON,"[dm1] --- last_uptime  %llu, tm_uptime  %llu (alive)", id_info[id].last_uptime, id_info[id].tm_uptime);
+        }
+    }
+    else
+    {
+        if(tm_get_time() > id_info[id].tm_uptime + threshold)
+        {
+            id_info[id].alive = 0;
+        }
+
+        if(id == FT_AEINF_AEBS_ST)
+        {
+            //log_o(LOG_FOTON,"[dm1] --- last_uptime  %llu, tm_uptime  %llu (not alive, curTm:%llu)", id_info[id].last_uptime, id_info[id].tm_uptime, tm_get_time());
+        }
+    }
+
+    return &id_info[id];
+}
 
 static int ft_aebs_dwarn_get_dbc_data_tm_diff(int id,uint32_t time)
 {
-    if( id > 0)
-  	{
+#if 0
 		if (tm_get_time() <= time)
 		{
 			if (dbc_get_signal_last_uptime(id) > 0)
@@ -827,16 +866,33 @@ static int ft_aebs_dwarn_get_dbc_data_tm_diff(int id,uint32_t time)
 		{
 			if ((tm_get_time() - dbc_get_signal_last_uptime(id)) > time)
 			{
-		        return 1;		
+		        return 1;
 		    }
 		    else 
 		    {
-		        return 0;	//�б���
+		        return 0;
 		    }
 		}
-	}
-	else 
-		return 1;
+#else
+        id_runtime_info * pIdInfo;
+
+        if(!ft_inf)
+            return 1;
+        
+        if(id > FT_AEINF_Trail_AEBS_ENABLE_ST)
+        {
+            log_o(LOG_FOTON,"[dm1] id exceed range %d", id);
+            return 1;
+        }
+        
+        pIdInfo = get_id_runtime_info(id, time);
+        if(pIdInfo && pIdInfo->alive)
+        {
+            return 0; /* alive */
+        }
+
+        return 1; /* gone */
+#endif
 }
 
 
@@ -2164,1644 +2220,1657 @@ void ft_aebs_dwarn_flush_realtm(void)
     AEBS_DWARN_UNLOCK();
 }
 
-int ft_aebs_dwarn_trigger()
+int ft_aebs_dwarn_trigger(int * isTimeOut)
 {
+    static unsigned long long lastUptime;
+    
     uint8_t aebs_status = 0;
     uint8_t r_side_alarm = 0;
-    uint8_t l_side_alarm = 0;   
+    uint8_t l_side_alarm = 0;
 
-    aebs_status = ft_inf->aebs_dwarn[FT_AEINF_AEBS_ST]  ? (!ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ST],FT_AEBS_DWARN_TMOUT * 2) ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ST]) :0x0): 0x0;
-    r_side_alarm = ft_inf->aebs_dwarn[FT_AEINF_R_SIDE_ALARM] ? (!ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_R_SIDE_ALARM],FT_AEBS_DWARN_TMOUT * 2) ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_R_SIDE_ALARM]) :0x0) :0x0;                 
-    l_side_alarm = ft_inf->aebs_dwarn[FT_AEINF_L_SIDE_ALARM] ? (!ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_L_SIDE_ALARM],FT_AEBS_DWARN_TMOUT * 2) ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_L_SIDE_ALARM]) :0x0) :0x0;                   
+    uint8_t aebs_status_tmo = 0;
+    uint8_t r_side_alarm_tmo = 0;
+    uint8_t l_side_alarm_tmo = 0;
 
-   if (((aebs_status >= 0x5) && (aebs_status <= 0xB))||(r_side_alarm == 0x1)||(l_side_alarm == 0x1))
+    aebs_status = 0x0;
+    if(ft_inf && ft_inf->aebs_dwarn[FT_AEINF_AEBS_ST]){
+        if(!ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_AEBS_ST,FT_AEBS_DWARN_TMOUT)){
+            aebs_status = dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ST]);    
+        }else{
+            aebs_status_tmo = 1;
+        }
+    }
+
+    r_side_alarm = 0x0;
+    if(ft_inf && ft_inf->aebs_dwarn[FT_AEINF_R_SIDE_ALARM]){
+        if(!ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_R_SIDE_ALARM,FT_AEBS_DWARN_TMOUT)){
+            r_side_alarm = dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_R_SIDE_ALARM]);    
+        }else{
+            r_side_alarm_tmo = 1;
+        }
+    }
+
+    l_side_alarm = 0x0;
+    if(ft_inf && ft_inf->aebs_dwarn[FT_AEINF_L_SIDE_ALARM]){
+        if(!ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_L_SIDE_ALARM,FT_AEBS_DWARN_TMOUT)){
+            l_side_alarm = dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_L_SIDE_ALARM]);    
+        }else{
+            l_side_alarm_tmo = 1;
+        }
+    }
+
+    if(isTimeOut)
+        *isTimeOut = 0;
+    
+    if (((aebs_status >= 0x5) && (aebs_status <= 0xB))||(r_side_alarm == 0x1)||(l_side_alarm == 0x1)){
+        lastUptime = tm_get_time();
         return 1;
-   else   
-        return 0;     
-   
+    }else{
+        if(aebs_status_tmo && r_side_alarm_tmo && l_side_alarm_tmo){
+            if(isTimeOut)
+                *isTimeOut = 1;
+
+            return 0;
+        }
+
+        /* should time wrap, do time correction */
+        if(tm_get_time() < lastUptime){
+            lastUptime = tm_get_time();
+        }
+        
+        /* delay 800 ms */
+        if(!lastUptime || (tm_get_time() > lastUptime + 800)){
+            return 0;
+        }
+        
+        return 1;
+    }
 }
 
 int ft_aebs_dwarn_trigger_end()
 {
-    static int last_end_flag = 0;
-    unsigned int compenstate = 0; // compenstate one second
-    
-    if(last_end_flag == 0 && evt_end_flag)
-    {
-        if((triger_time >= 495) && (triger_time < 550))
-        {
-            log_i(LOG_FOTON,"compenstate once ++");
-            compenstate = 1;
-        }
-        log_i(LOG_FOTON,"compenstate trigger time %u", triger_time);
-    }
-    last_end_flag = evt_end_flag;
-
-    if (compenstate)
-    {
-        log_i(LOG_FOTON,"compenstate once --");
-        compenstate = 0;
-        return 1;
-    }
-    else if (evt_end_flag)
-        return 0;
-    else if (ft_aebs_dwarn_trigger())
-        return 1;
-    else
-        return 0;
+    return ft_aebs_dwarn_trigger(NULL);
 }
 
-static int ft_aebs_dwarn_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
+int ft_aebs_dwarn_can_cb(void)
 {
-	if ((CAN_EVENT_DATAIN == event)&&(ft_inf))
-	{
-		int i;			
-        
-		static long counter = 0;
-
-        static ft_aebs_dwarn_data_t ft_aebs_dwarn_data;
-		
-		assert((int)arg2 > 0);
-		CAN_MSG *canmsg = (CAN_MSG *) arg1;
-		
-		for(i=0; i<arg2; i++)
-		{
-			if (evt_report_enable)	
-            {   
-
-            
-#if 1
-                if (canmsg->type == 'T' )	
-                {                    
-                    //����ϱ�
-                    {
-                        
-                        static int evt_end_time = 0;
- 
-                        /*aebs�����ϱ�*/                      
-                      
-                        if (!evt_end_time)
-                        {
-                            if (ft_aebs_dwarn_trigger())
-                            {      
-                                triger_time ++;       
- 
-                                if (triger_time == 1)
-                                    counter =0;
-                                
-                                if ((triger_time%100 == 0))
-                                    log_i(LOG_FOTON,"aebs dwarn triger!!!");
-                                
-                            }
-                            else if (triger_time)
-                            {
-                                evt_end_flag = 1;
-                            }
-                        }
-                 
-                        if ((evt_end_flag)||(triger_time >=5*100))        
-                        {
-                            evt_end_time++;
-                            evt_end_flag =1;
- 
-                            
-                            if ((evt_end_time%100 == 0))
-                                log_i(LOG_FOTON,"1111 triger_time =%d,evt_end_time = %d,queue_len = %d!!!",triger_time,evt_end_time,foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue));                                      
-                 
-                            if (evt_end_time  == 5*101)  /*aebs��ʼ�����ϱ�*/ 
-                            {
-                                ft_aebs_dwarn_data_t ft_aebs_dwarn_data_tmp;
-                                ft_aebs_dwarn_data_t  ft_aebs_dwarn_data_array[4];
-                                int i,seq = 0;
-                                
-                                ft_aebs_dwarn_datafinish = 0;
-
-                                memset(ft_aebs_dwarn_data_array,0,sizeof(ft_aebs_dwarn_data_t)*4);
-                                 
- 
-                                log_i(LOG_FOTON,"aebs dwarn is now reporting,triger_time = %d ,queue_len =%d!!!",triger_time,foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue));
-                                
-                                ft_aebs_content_cache_data_pack(ft_aebs_dwarn_data_array);
-
-                               
- 
-                                for (i = 0; i <4; i++)
-                                {
-                                    
-                                    log_i(LOG_FOTON,"aebs dwarn history data ,triger_time = %d",triger_time);
-
-                                    #if 0
-                                    for (j=0;j<82;j++)
-                                    {
-                                        log_i(LOG_FOTON,"ft_aebs_dwarn_data_array[%d].bitmap[%d] = %x",i,j,ft_aebs_dwarn_data_array[i].bitmap[j]);                 
-                                    }
-                                    #endif
-                                    ft_aebs_dwarn_8301(&ft_aebs_dwarn_data_array[i],9+(int)((float)triger_time/100.0+0.8),seq++,ft_aebs_dwarn_get_event_id());                     
-
-                                }
-                             
-                    //           while (foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue) > 5+(int)((float)triger_time/100.0 +0.9999))
-                    //           foton_aebs_dwarn_dequeue(&aebs_dwarn_queue,&ft_aebs_dwarn_data_tmp,1); 
-                     //           log_i(LOG_FOTON,"22222 queue_len =%d!!! real = %d",foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue),(5+(int)((float)triger_time/100.0 +0.8))); 
- 
-                                while (foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue) < (5+(int)((float)triger_time/100.0 +0.8)))
-                                     foton_aebs_dwarn_enqueue(&aebs_dwarn_queue,&ft_aebs_dwarn_data,1);                                 
-                                
-                                while ((seq != 9+(int)((float)triger_time/100.0+0.8))&&(foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue)))
-                                {
-                                    log_i(LOG_FOTON,"foton_aebs_dwarn_queue_get_len = %d",foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue));
-                                    memset(&ft_aebs_dwarn_data_tmp,0,sizeof(ft_aebs_dwarn_data_tmp)); 
-                                    foton_aebs_dwarn_dequeue(&aebs_dwarn_queue,&ft_aebs_dwarn_data_tmp,1);    
-                                    
-                                    log_i(LOG_FOTON,"foton_aebs_dwarn_dequeue %d-%d-%d  %d:%d:%d ",ft_aebs_dwarn_data_tmp.ft_aebs_dwarn_data.year,
-                                        ft_aebs_dwarn_data_tmp.ft_aebs_dwarn_data.mon,
-                                        ft_aebs_dwarn_data_tmp.ft_aebs_dwarn_data.day,
-                                        ft_aebs_dwarn_data_tmp.ft_aebs_dwarn_data.hour,
-                                        ft_aebs_dwarn_data_tmp.ft_aebs_dwarn_data.min,
-                                        ft_aebs_dwarn_data_tmp.ft_aebs_dwarn_data.sec);
-                                    
-                                    ft_aebs_dwarn_8301(&ft_aebs_dwarn_data_tmp,9+(int)((float)triger_time/100.0 + 0.8),seq++,ft_aebs_dwarn_get_event_id());                    
-                                }
- 
-                                ft_aebs_dwarn_datafinish = 1;
-                                foton_aebs_dwarn_clear_queue(&aebs_dwarn_queue);
-                                triger_time = 0;  
-                                seq = 0;
-                            }
-                            else if (evt_end_time >10*100)
-                            {
-                                evt_end_time = 0;   
-                                evt_end_flag = 0;
-                                triger_time = 0;  
-                                counter = 0;
-                                log_i(LOG_FOTON,"aebs dwarn triger end !!! ");
-                            }                                                     
-                        }       
-                                                 
+    static ft_aebs_dwarn_data_t ft_aebs_dwarn_data;
+    static int evt_end_time;
+    static int delay_ticks;
+    static long counter;
+    static int isTimeOut;
+    int sigTimeOut;
+    
+    if ( evt_report_enable && ft_inf )
+	{               
+        //����ϱ�
+        {
+            /*aebs�����ϱ�*/
+            if (!evt_end_time)
+            {
+                if(ft_aebs_dwarn_trigger(&sigTimeOut)){
+                    if(!triger_time || (triger_time%100 == 0)){
+                        log_o(LOG_FOTON,"[aebs] triggering %u ... ", triger_time / 100);
                     }
-
-                    counter++;
                     
+                    triger_time++;
                     
-                    if (counter%4 == 0) //40ms�ɼ�
-                    {
-                        if (triger_time)
-                        {
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_DEC_REQ_1] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, dece_req_bit_1 +(counter/4 -1));                         
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.dece_req_1[counter/4 -1] = 0xFFFF;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, dece_req_bit_1 +(counter/4 -1));                        
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.dece_req_1[counter/4 -1] = ft_inf->aebs_dwarn[FT_AEINF_DEC_REQ_1] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_DEC_REQ_1]) :0;
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_EBI_1] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, EBI_mod_bit_1 +4*(counter/4 -1));                         
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_1[counter/4 -1].EBI_mode = 0x3;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, EBI_mod_bit_1 +4*(counter/4 -1));   
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_1[counter/4 -1].EBI_mode = ft_inf->aebs_dwarn[FT_AEINF_EBI_1] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_EBI_1]) :0;
-                            }                        
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_XBR_PIOR_1] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                 BITCLEAR(ft_aebs_dwarn_data.bitmap, XBR_prior_bit_1+4*(counter/4 -1));  
-                                 ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_1[counter/4 -1].XBR_prior = 0x3;    
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, XBR_prior_bit_1+4*(counter/4 -1));   
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_1[counter/4 -1].XBR_prior = ft_inf->aebs_dwarn[FT_AEINF_XBR_PIOR_1] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_PIOR_1]) :0;
-                            }                    
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_1] ,FT_AEBS_DWARN_TMOUT))
-                            {   
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, XBR_ctrl_bit_1+4*(counter/4 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_1[counter/4 -1].XBR_ctrl = 0x3; 
-                            }
-                            else
-                            {                       
-                                BITSET(ft_aebs_dwarn_data.bitmap, XBR_ctrl_bit_1+4*(counter/4 -1));   
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_1[counter/4 -1].XBR_ctrl = ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_1] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_1]) :0;
-                            }
-                            
-                    
-                            ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_1[counter/4 -1].reserve1 = 0x3;
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_DEC_REQ_2] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, dece_req_bit_2 +(counter/4 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.dece_req_2[counter/4 -1] =0xFFFF;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, dece_req_bit_2  +(counter/4 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.dece_req_2[counter/4 -1] = ft_inf->aebs_dwarn[FT_AEINF_DEC_REQ_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_DEC_REQ_2]) :0;
-                          
-                            }
-
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_EBI_2] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                               BITCLEAR(ft_aebs_dwarn_data.bitmap, EBI_mod_bit_2 +4*(counter/4 -1)); 
-                               ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_2[counter/4 -1].EBI_mode = 0x3;                       
-                            }
-                            else
-                            {  
-                               BITSET(ft_aebs_dwarn_data.bitmap, EBI_mod_bit_2 +4*(counter/4 -1)); 
-                               ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_2[counter/4 -1].EBI_mode = ft_inf->aebs_dwarn[FT_AEINF_EBI_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_EBI_2]) :0;
-                           
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_XBR_PIOR_2] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, XBR_prior_bit_2+4*(counter/4 -1));  
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_2[counter/4 -1].XBR_prior = 0x3;
-                            }    
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, XBR_prior_bit_2+4*(counter/4 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_2[counter/4 -1].XBR_prior = ft_inf->aebs_dwarn[FT_AEINF_XBR_PIOR_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_PIOR_2]) :0;
-                            
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_2] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, XBR_ctrl_bit_2+4*(counter/4 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_2[counter/4 -1].XBR_ctrl = 0x3;
-                                
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, XBR_ctrl_bit_2+4*(counter/4 -1));                              
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_2[counter/4 -1].XBR_ctrl = ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_2]) :0;
-                            }
-
-                            ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_2[counter/4 -1].reserve1 = 0x3;
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_SteerWheelAngle] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, steer_wheel_angle_bit+(counter/4 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.steer_wheel_angle[counter/4 -1] = 0xFFFF;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, steer_wheel_angle_bit+(counter/4 -1));                         
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.steer_wheel_angle[counter/4 -1] = ft_inf->aebs_dwarn[FT_AEINF_SteerWheelAngle] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_SteerWheelAngle]) :0;
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_YawRate] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, yaw_rate_bit+(counter/4 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.yaw_rate[counter/4 -1] = 0xFFFF;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, yaw_rate_bit+(counter/4 -1));                             
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.yaw_rate[counter/4 -1] = ft_inf->aebs_dwarn[FT_AEINF_YawRate] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_YawRate]) :0;
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_LateralAccele] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, late_acceler_bit+(counter/4 -1));                              
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.late_acceler[counter/4 -1] =0xFFFF;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, late_acceler_bit+(counter/4 -1));                  
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.late_acceler[counter/4 -1] = ft_inf->aebs_dwarn[FT_AEINF_LateralAccele] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LateralAccele]) :0;
-                            }
-                                
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_LongAccele] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, Long_acceler_bit+(counter/4 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.Long_acceler[counter/4 -1] = 0xFF;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, Long_acceler_bit+(counter/4 -1));  
-                                
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.Long_acceler[counter/4 -1] = ft_inf->aebs_dwarn[FT_AEINF_LongAccele] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LongAccele]) :0;
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_DrvPercentTorque] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, drv_req_torque_percent_bit+(counter/4 -1));  
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.drv_req_torque_percent[counter/4 -1] = 0xFF;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, drv_req_torque_percent_bit+(counter/4 -1));  
-                                
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.drv_req_torque_percent[counter/4 -1] = ft_inf->aebs_dwarn[FT_AEINF_DrvPercentTorque] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_DrvPercentTorque]) :0;
-                            }
-                        }
-                        else
-                        {
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_DEC_REQ_1] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.dece_req_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.dece_req_1[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0xFFFF;
-                            //    log_i(LOG_FOTON,"dece_req_1 11111111111111 %x",ft_aebs_content_cache.aebs_dwarn_cache_40.dece_req_1[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos]);
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.dece_req_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.dece_req_1[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_DEC_REQ_1] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_DEC_REQ_1]) :0;  
-            
-                              //  log_i(LOG_FOTON,"dece_req_1 22222222 %d",ft_aebs_content_cache.aebs_dwarn_cache_40.dece_req_1[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos]);
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_EBI_2] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.EBI_mode_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_1[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].EBI_mode = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.EBI_mode_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_1[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].EBI_mode = ft_inf->aebs_dwarn[FT_AEINF_EBI_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_EBI_2]) :0;  
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_XBR_PIOR_2] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.XBR_prior_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_1[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].XBR_prior = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.XBR_prior_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_1[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].XBR_prior = ft_inf->aebs_dwarn[FT_AEINF_XBR_PIOR_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_PIOR_2]) :0;  
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_2] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.XBR_ctrl_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_1[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].XBR_ctrl = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.XBR_ctrl_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_1[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].XBR_ctrl = ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_2]) :0;  
-                            }
-
-
-                            ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_1[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].reserve1 = 0x3;
-
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_DEC_REQ_2] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.dece_req_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.dece_req_2[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0xFFFF;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.dece_req_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.dece_req_2[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_DEC_REQ_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_DEC_REQ_2]) :0;  
-                            }
-
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_EBI_2] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.EBI_mode_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_2[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].EBI_mode = 0x3;
-                            //    log_i(LOG_FOTON,"EBI_mode 1111111111111111111\n");
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.EBI_mode_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_2[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].EBI_mode = ft_inf->aebs_dwarn[FT_AEINF_EBI_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_EBI_2]) :0;  
-                            //    log_i(LOG_FOTON,"EBI_mode 2222222222 ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_2[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].EBI_mode =%d\n",ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_2[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].EBI_mode);
-                            }
-   
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_XBR_PIOR_2] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.XBR_prior_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_2[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].XBR_prior = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.XBR_prior_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_2[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].XBR_prior = ft_inf->aebs_dwarn[FT_AEINF_XBR_PIOR_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_PIOR_2]) :0;  
-                            }
-   
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_2] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.XBR_ctrl_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_2[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].XBR_ctrl = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.XBR_ctrl_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_2[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].XBR_ctrl = ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_2]) :0;  
-                            }
-   
-
-                            ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_2[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].reserve1 = 0x3;
-                         
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_SteerWheelAngle] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.steer_wheel_angle_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.steer_wheel_angle[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0xFFFF;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.steer_wheel_angle_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.steer_wheel_angle[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_SteerWheelAngle] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_SteerWheelAngle]) :0;  
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_YawRate] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.yaw_rate_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.yaw_rate[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0xFFFF;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.yaw_rate_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.yaw_rate[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_YawRate] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_YawRate]) :0;  
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_LateralAccele] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.late_acceler_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.late_acceler[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0xFFFF;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.late_acceler_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.late_acceler[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_LateralAccele] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LateralAccele]) :0;  
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_LongAccele] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.Long_acceler_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.Long_acceler[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0xFF;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.Long_acceler_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.Long_acceler[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_LongAccele] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LongAccele]) :0;  
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_DrvPercentTorque] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.drv_req_torque_percent_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.drv_req_torque_percent[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0xFF;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.drv_req_torque_percent_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_40.Long_acceler[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_DrvPercentTorque] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_DrvPercentTorque]) :0;  
-                            }
-
-
-                            ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos = (ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos +1)%500;
-
-                            
-                        }
-                        
-                    }
-
-                    if (counter%10  == 0) //100ms�ɼ�
-                    {
-                   //     log_i(LOG_FOTON,"counter/10 =%d,%lld",counter/10,tm_get_time()); 
-
-                        if (triger_time)
-                        {
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, aebs_status_bit +3*(counter/10 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[counter/10 -1].aebs_status = 0xF;
-                      //          log_i(LOG_FOTON,"11111 ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[%d -1].aebs_status = %d",counter/10,ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[counter/10 -1].aebs_status); 
-                            }                
-                            else
-                            {                     
-                                BITSET(ft_aebs_dwarn_data.bitmap, aebs_status_bit +3*(counter/10 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[counter/10 -1].aebs_status = ft_inf->aebs_dwarn[FT_AEINF_AEBS_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ST]) :0;                    
-                      //          log_i(LOG_FOTON,"22222 ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[%d -1].aebs_status = %d",counter/10,ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[counter/10 -1].aebs_status); 
-                            }   
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_R_SIDE_ALARM] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, r_side_alarm_bit +3*(counter/10 -1));  
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[counter/10 -1].r_side_alarm = 0x3;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, r_side_alarm_bit +3*(counter/10 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[counter/10 -1].r_side_alarm = ft_inf->aebs_dwarn[FT_AEINF_R_SIDE_ALARM] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_R_SIDE_ALARM]) :0;                                         
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_L_SIDE_ALARM] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, l_side_alarm_bit +3*(counter/10 -1));  
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[counter/10 -1].l_side_alarm = 0x3;
-                            }
-                            
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, l_side_alarm_bit +3*(counter/10 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[counter/10 -1].l_side_alarm = ft_inf->aebs_dwarn[FT_AEINF_L_SIDE_ALARM] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_L_SIDE_ALARM]) :0;                                        
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ENABLE_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, aebs_enable_1_bit +3*(counter/10 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_enable[counter/10 -1].aebs_enable_1 = 0x3;
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_enable[counter/10 -1].reserve1 =0xF;
-                            }  
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, aebs_enable_1_bit +3*(counter/10 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_enable[counter/10 -1].aebs_enable_1 = ft_inf->aebs_dwarn[FT_AEINF_AEBS_ENABLE_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ENABLE_ST]) :0;                    
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_enable[counter/10 -1].reserve1 =0xF;
-                            }  
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_Trail_AEBS_ENABLE_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, aebs_enable_2_bit +3*(counter/10 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_enable[counter/10 -1].aebs_enable_2 = 0x3;
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_enable[counter/10 -1].reserve1 =0xF;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, aebs_enable_2_bit +3*(counter/10 -1));                             
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_enable[counter/10 -1].aebs_enable_2 = ft_inf->aebs_dwarn[FT_AEINF_Trail_AEBS_ENABLE_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_AEBS_ENABLE_ST]) :0;                    
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_enable[counter/10 -1].reserve1 =0xF;
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_F_AXLE_SPEED] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, front_axle_speed_bit +(counter/10 -1));  
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.front_axle_speed[counter/10 -1] = 0xFFFF;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, front_axle_speed_bit +(counter/10 -1));  
-                                
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.front_axle_speed[counter/10 -1] = ft_inf->aebs_dwarn[FT_AEINF_F_AXLE_SPEED] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_F_AXLE_SPEED]) :0;                    
-                            }     
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_TG_Speed] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, toc_speed_bit +(counter/10 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.toc_speed[counter/10 -1] = 0xFFFF;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, toc_speed_bit +(counter/10 -1)); 
-                                
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.toc_speed[counter/10 -1] = ft_inf->aebs_dwarn[FT_AEINF_TG_Speed] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_TG_Speed]) :0;                    
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_Accel_PedalPos1] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, gas_pedal_bit +(counter/10 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.gas_pedal[counter/10 -1] = 0xFF;
-                            }  
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, gas_pedal_bit +(counter/10 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.gas_pedal[counter/10 -1] = ft_inf->aebs_dwarn[FT_AEINF_Accel_PedalPos1] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Accel_PedalPos1]) :0;                             
-                            }
-
-                        }
-                        else
-                        {
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_status_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].aebs_status = 0xF;
-                            }                
-                            else
-                            {                                                   
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_status_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].aebs_status = ft_inf->aebs_dwarn[FT_AEINF_AEBS_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ST]) :0;   
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_R_SIDE_ALARM] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.r_side_alarm_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].r_side_alarm = 0x3;
-                                
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.r_side_alarm_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].r_side_alarm = ft_inf->aebs_dwarn[FT_AEINF_R_SIDE_ALARM] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_R_SIDE_ALARM]) :0;                    
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_L_SIDE_ALARM] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.l_side_alarm_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].l_side_alarm = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.l_side_alarm_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].l_side_alarm = ft_inf->aebs_dwarn[FT_AEINF_L_SIDE_ALARM] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_L_SIDE_ALARM]) :0;  
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ENABLE_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].aebs_enable_1 = 0x3;
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].reserve1 = 0xF;
-                            //    log_i(LOG_FOTON,"aebs_enable_1_bit 11111111111111111111");
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].aebs_enable_1 = ft_inf->aebs_dwarn[FT_AEINF_AEBS_ENABLE_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ENABLE_ST]) :0;  
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].reserve1 = 0xF;
-                                //    log_i(LOG_FOTON,"aebs_enable_1_bit 2222222222");
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_Trail_AEBS_ENABLE_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].aebs_enable_2 = 0x3;
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].reserve1 = 0xF;
-                            //    log_i(LOG_FOTON,"aebs_enable_2_bit 11111111111111111111");
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].aebs_enable_2 = ft_inf->aebs_dwarn[FT_AEINF_AEBS_ENABLE_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ENABLE_ST]) :0;  
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].reserve1 = 0xF;
-                                //   log_i(LOG_FOTON,"aebs_enable_2_bit 22222222222222");
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_F_AXLE_SPEED] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.front_axle_speed_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.front_axle_speed[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0xFFFF;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.front_axle_speed_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.front_axle_speed[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_F_AXLE_SPEED] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_F_AXLE_SPEED]) :0;  
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_TG_Speed] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.toc_speed_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.toc_speed[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0xFFFF;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.toc_speed_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.toc_speed[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_TG_Speed] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_TG_Speed]) :0;  
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_Accel_PedalPos1] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.gas_pedal_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.gas_pedal[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0xFF;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.gas_pedal_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_100.gas_pedal[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_Accel_PedalPos1] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Accel_PedalPos1]) :0;  
-                            }
-
-                            
-                            ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos = (ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos +1)%200;
-
-                        }
-                    }
-
-                    if (counter%20 == 0) //200ms�ɼ�
-                    {            
-                        if (triger_time)
-                        {
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_SPEED] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, front_car_speed_bit +(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.front_car_speed[counter/20 -1] =0xFF;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, front_car_speed_bit +(counter/20 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.front_car_speed[counter/20 -1] = ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_SPEED] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_SPEED]) :0;                                                                 
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_DIST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, front_car_dist_bit +(counter/20 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.front_car_dist[counter/20 -1] = 0xFF;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, front_car_dist_bit +(counter/20 -1)); 
-                                
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.front_car_dist[counter/20 -1] = ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_DIST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_DIST]) :0;                    
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_LDW_SYS_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, ldw_status_bit +2*(counter/20 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.LDW_status[counter/20 -1].ldw_status = 0xF;
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.LDW_status[counter/20 -1].reserve1 = 0xF;
-                            }  
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, ldw_status_bit +2*(counter/20 -1));  
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.LDW_status[counter/20 -1].ldw_status = ft_inf->aebs_dwarn[FT_AEINF_LDW_SYS_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LDW_SYS_ST]) :0;                    
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.LDW_status[counter/20 -1].reserve1 = 0xF;
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_SYS_CUR_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, aebs_cur_status_bit +3*(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.cur_aebs_alarm[counter/20 -1].aebs_cur_status = 0xF;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, aebs_cur_status_bit +3*(counter/20 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.cur_aebs_alarm[counter/20 -1].aebs_cur_status = ft_inf->aebs_dwarn[FT_AEINF_SYS_CUR_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_SYS_CUR_ST]) :0;                                            
-                            }  
-
-                             
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_LD_R_SIDE] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, r_side_cur_alarm_bit +3*(counter/20 -1));   
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.cur_aebs_alarm[counter/20 -1].r_side_cur_alarm = 0x3;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, r_side_cur_alarm_bit +3*(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.cur_aebs_alarm[counter/20 -1].r_side_cur_alarm = ft_inf->aebs_dwarn[FT_AEINF_LD_R_SIDE] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LD_R_SIDE]) :0;                    
-                            
-                            }
-                                                        
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_LD_L_SIDE] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, l_side_cur_alarm_bit +3*(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.cur_aebs_alarm[counter/20 -1].l_side_cur_alarm = 0x3;
-                            }  
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, l_side_cur_alarm_bit +3*(counter/20 -1)); 
-                                
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.cur_aebs_alarm[counter/20 -1].l_side_cur_alarm = ft_inf->aebs_dwarn[FT_AEINF_LD_L_SIDE] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LD_L_SIDE]) :0;                    
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_MDIST_F] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, front_major_car_dist_bit +(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.front_major_car_dist[counter/20 -1] = 0xFF;
-                            } 
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, front_major_car_dist_bit +(counter/20 -1));
-                                
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.front_major_car_dist[counter/20 -1] = ft_inf->aebs_dwarn[FT_AEINF_MDIST_F] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_MDIST_F]) :0;                    
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_MREL_SPEED_F] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, front_major_car_speed_bit +(counter/20 -1));  
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.front_major_car_speed[counter/20 -1] = 0xFF;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, front_major_car_speed_bit +(counter/20 -1));                           
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.front_major_car_speed[counter/20 -1] = ft_inf->aebs_dwarn[FT_AEINF_MREL_SPEED_F] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_MREL_SPEED_F]) :0;                    
-                            }
-
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_LDW_LAMP] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, ldw_lamp_bit +4*(counter/20 -1));  
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.ldw_fcw[counter/20 -1].ldw_lamp = 0x3;
-                            }
-                            else
-                            { 
-                                BITSET(ft_aebs_dwarn_data.bitmap, ldw_lamp_bit +4*(counter/20 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.ldw_fcw[counter/20 -1].ldw_lamp = ft_inf->aebs_dwarn[FT_AEINF_LDW_LAMP] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LDW_LAMP]) :0;                    
-                           
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_FCW_LAMP] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, fcw_lamp_bit +4*(counter/20 -1));  
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.ldw_fcw[counter/20 -1].fcw_lamp = 0x3;
-                            } 
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, fcw_lamp_bit +4*(counter/20 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.ldw_fcw[counter/20 -1].fcw_lamp = ft_inf->aebs_dwarn[FT_AEINF_FCW_LAMP] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_FCW_LAMP]) :0;                                          
-                            }  
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_LDW_ENABLE_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, ldws_enable_bit +4*(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.ldw_fcw[counter/20 -1].ldws_enable = 0x3;
-                            }  
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, ldws_enable_bit +4*(counter/20 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.ldw_fcw[counter/20 -1].ldws_enable = ft_inf->aebs_dwarn[FT_AEINF_LDW_ENABLE_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LDW_ENABLE_ST]) :0;                    
-                           
-                            }
-
-                            ft_aebs_dwarn_data.ft_aebs_dwarn_data.ldw_fcw[counter/20 -1].reserve1 = 0x3;
-
-
-                            if ((ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_TG_Speed] ,FT_AEBS_DWARN_TMOUT)) || (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_SPEED] ,FT_AEBS_DWARN_TMOUT)))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, relative_speed_bit +(counter/20 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.relative_speed[counter/20 -1] = 0xFF;
-                            }   
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, relative_speed_bit +(counter/20 -1));                          
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.relative_speed[counter/20 -1] = abs((int)(ft_inf->aebs_dwarn[FT_AEINF_TG_Speed] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_TG_Speed]) :0) - (int)(ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_SPEED] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_SPEED]) :0));                    
-                            } 
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_BRAKE_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, brake_position_bit +(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.brake_position[counter/20 -1] = 0xFF;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, brake_position_bit +(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.brake_position[counter/20 -1] = ft_inf->aebs_dwarn[FT_AEINF_BRAKE_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_BRAKE_ST]) :0;                                             
-                            
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ACTIVE_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, aebs_active_status_bit +4*(counter/20 -1));  
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_esp[counter/20 -1].aebs_active_status = 0x3;
-                            } 
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, aebs_active_status_bit +4*(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_esp[counter/20 -1].aebs_active_status = ft_inf->aebs_dwarn[FT_AEINF_AEBS_ACTIVE_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ACTIVE_ST]) :0;                                             
-                           
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_AEBS_FO] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, aebs_work_stutus_bit +4*(counter/20 -1));  
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_esp[counter/20 -1].aebs_work_stutus = 0x3;
-                            } 
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, aebs_work_stutus_bit +4*(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_esp[counter/20 -1].aebs_work_stutus = ft_inf->aebs_dwarn[FT_AEINF_AEBS_FO] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_AEBS_FO]) :0;                                             
-                           
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_ESP1] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, esp_st_1_bit +4*(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_esp[counter/20 -1].esp_st_1 = 0x3;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, esp_st_1_bit +4*(counter/20 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_esp[counter/20 -1].esp_st_1 = ft_inf->aebs_dwarn[FT_AEINF_ESP1] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_ESP1]) :0;                                             
-                           
-                            } 
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_ESP2] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, esp_st_2_bit +4*(counter/20 -1));  
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_esp[counter/20 -1].esp_st_2 = 0x3;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, esp_st_2_bit +4*(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_esp[counter/20 -1].esp_st_2 = ft_inf->aebs_dwarn[FT_AEINF_ESP2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_ESP2]) :0;                                             
-                            
-                            }
-                        
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_ReverseSw] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, transmiss_reve_switch_bit +3*(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.miss_xbr[counter/20 -1].transmiss_reve_switch = 0x3;
-                            }  
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, transmiss_reve_switch_bit +3*(counter/20 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.miss_xbr[counter/20 -1].transmiss_reve_switch = ft_inf->aebs_dwarn[FT_AEINF_ReverseSw] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_ReverseSw]) :0;                                              
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_XBR_SYS_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, XBR_st_bit +3*(counter/20 -1));  
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.miss_xbr[counter/20 -1].XBR_st = 0x3;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, XBR_st_bit +3*(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.miss_xbr[counter/20 -1].XBR_st = ft_inf->aebs_dwarn[FT_AEINF_XBR_SYS_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_SYS_ST]) :0;                                             
-                           
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_3] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, XBR_ctrl_bit_3 +3*(counter/20 -1));   
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.miss_xbr[counter/20 -1].XBR_ctrl = 0xF;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, XBR_ctrl_bit_3 +3*(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.miss_xbr[counter/20 -1].XBR_ctrl = ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_3] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_3]) :0;                                             
-                            
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_XBR_ACCLE_LIMIT] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, xbr_accle_limit_bit +(counter/20 -1));  
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.xbr_accle_limit[counter/20 -1] = 0xFF;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, xbr_accle_limit_bit +(counter/20 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.xbr_accle_limit[counter/20 -1] = ft_inf->aebs_dwarn[FT_AEINF_XBR_ACCLE_LIMIT] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_ACCLE_LIMIT]) :0;                                             
-                            
-                            }
-
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_BRAKE_SWITCH] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, foot_brake_bit +4*(counter/20 -1));  
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.brake_curse[counter/20 -1].foot_brake = 0x3;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, foot_brake_bit +4*(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.brake_curse[counter/20 -1].foot_brake = ft_inf->aebs_dwarn[FT_AEINF_BRAKE_SWITCH] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_BRAKE_SWITCH]) :0;                                             
-                           
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_PARK_BRAKE_LAMP] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, park_brake_lamp_1_bit +4*(counter/20 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.brake_curse[counter/20 -1].park_brake_lamp_1 = 0x3;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, park_brake_lamp_1_bit +4*(counter/20 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.brake_curse[counter/20 -1].park_brake_lamp_1 = ft_inf->aebs_dwarn[FT_AEINF_PARK_BRAKE_LAMP] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_PARK_BRAKE_LAMP]) :0;                                                                
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_PARK_BRAKE_LAMP] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, park_brake_lamp_2_bit +4*(counter/20 -1));  
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.brake_curse[counter/20 -1].park_brake_lamp_2 = 0x3;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, park_brake_lamp_2_bit +4*(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.brake_curse[counter/20 -1].park_brake_lamp_2 = ft_inf->aebs_dwarn[FT_AEINF_PARK_BRAKE_LAMP] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_PARK_BRAKE_LAMP]) :0;                                                               
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_CURSE_OUT_1] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, curse_exit_req_1_bit +4*(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.brake_curse[counter/20 -1].curse_exit_req_1 = 0x3;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, curse_exit_req_1_bit +4*(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.brake_curse[counter/20 -1].curse_exit_req_1 = ft_inf->aebs_dwarn[FT_AEINF_CURSE_OUT_1] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_CURSE_OUT_1]) :0;                                                            
-                            }
-
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_CURSE_OUT_2] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, curse_exit_req_2_bit +4*(counter/20 -1));   
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.trail_st[counter/20 -1].curse_exit_req_2 = 0x3;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, curse_exit_req_2_bit +4*(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.trail_st[counter/20 -1].curse_exit_req_2 = ft_inf->aebs_dwarn[FT_AEINF_CURSE_OUT_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_CURSE_OUT_2]) :0;                                             
-                            
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_Trail_ABS_FO] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, trail_aebs_work_st_bit +4*(counter/20 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.trail_st[counter/20 -1].trail_aebs_work_st = 0x3;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, trail_aebs_work_st_bit +4*(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.trail_st[counter/20 -1].trail_aebs_work_st = ft_inf->aebs_dwarn[FT_AEINF_Trail_ABS_FO] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_ABS_FO]) :0;                                             
-                            
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_Trail_ABS_CON_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, trail_aebs_connect_st_bit +4*(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.trail_st[counter/20 -1].trail_aebs_connect_st = 0x3;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, trail_aebs_connect_st_bit +4*(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.trail_st[counter/20 -1].trail_aebs_connect_st = ft_inf->aebs_dwarn[FT_AEINF_Trail_ABS_CON_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_ABS_CON_ST]) :0;                                                                 
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_Trail_CON_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, trail_connect_st_bit +4*(counter/20 -1));   
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.trail_st[counter/20 -1].trail_connect_st = 0x3;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, trail_connect_st_bit +4*(counter/20 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.trail_st[counter/20 -1].trail_connect_st = ft_inf->aebs_dwarn[FT_AEINF_Trail_CON_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_CON_ST]) :0;                                                                      
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_CurrentGear] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, cur_gear_bit +(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.cur_gear[counter/20 -1] = 0xFF;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, cur_gear_bit +(counter/20 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.cur_gear[counter/20 -1] = ft_inf->aebs_dwarn[FT_AEINF_CurrentGear] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_CurrentGear]) :0;                                             
-                           
-                            }
-                            
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_WiperSw_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, wrap_st_bit +3*(counter/20 -1));  
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.wrap_resv[counter/20 -1].wrap_st = 0xF;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, wrap_st_bit +3*(counter/20 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.wrap_resv[counter/20 -1].wrap_st = ft_inf->aebs_dwarn[FT_AEINF_WiperSw_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_WiperSw_ST]) :0;                                             
-                            
-                            } 
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_Trail_ReverseSw_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, resv_switch_bit_1 +3*(counter/20 -1));
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.wrap_resv[counter/20 -1].resv_switch_1 = 0x3;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, resv_switch_bit_1 +3*(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.wrap_resv[counter/20 -1].resv_switch_1 = ft_inf->aebs_dwarn[FT_AEINF_Trail_ReverseSw_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_ReverseSw_ST]) :0;                                                    
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_Trail_ReverseSw_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, resv_switch_bit_2 +3*(counter/20 -1));  
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.wrap_resv[counter/20 -1].resv_switch_2 = 0x3;
-                           //     log_i(LOG_FOTON,"FT_AEINF_Trail_ReverseSw_ST timout,%llu,%d",tm_get_time(), ft_inf->aebs_dwarn[FT_AEINF_Trail_ReverseSw_ST]);
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, resv_switch_bit_2 +3*(counter/20 -1)); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.wrap_resv[counter/20 -1].resv_switch_2 = ft_inf->aebs_dwarn[FT_AEINF_Trail_ReverseSw_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_ReverseSw_ST]) :0;                                                                
-                          //      log_i(LOG_FOTON,"FT_AEINF_Trail_ReverseSw_ST =%d",ft_aebs_dwarn_data.ft_aebs_dwarn_data.wrap_resv[counter/20 -1].resv_switch_2);
-                            }           
-                        }
-                        else
-                        {                       
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_SPEED] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.front_car_speed_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.front_car_speed[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0xFF;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.front_car_speed_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.front_car_speed[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_SPEED] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_SPEED]) :0;  
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_DIST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.front_car_dist_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.front_car_dist[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0xFF;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.front_car_dist_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.front_car_dist[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_DIST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_DIST]) :0;  
-                            }
-
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_LDW_SYS_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.ldw_status_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.LDW_status[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].ldw_status = 0xF;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.LDW_status[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].reserve1 = 0xF;
-                           //     log_i(LOG_FOTON,"11111 ldw_status reserve1 = %d",ft_aebs_content_cache.aebs_dwarn_cache_200.LDW_status[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].reserve1);
-                                              
-
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.ldw_status_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.LDW_status[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].ldw_status = ft_inf->aebs_dwarn[FT_AEINF_LDW_SYS_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LDW_SYS_ST]) :0;  
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.LDW_status[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].reserve1 = 0xF;
-                             //   log_i(LOG_FOTON,"22222 ldw_status reserve1 = %d",ft_aebs_content_cache.aebs_dwarn_cache_200.LDW_status[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].reserve1);
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_SYS_CUR_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_cur_status_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.cur_aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].aebs_cur_status = 0xF;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_cur_status_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.cur_aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].aebs_cur_status = ft_inf->aebs_dwarn[FT_AEINF_SYS_CUR_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_SYS_CUR_ST]) :0;  
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_LD_R_SIDE] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.r_side_cur_alarm_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.cur_aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].r_side_cur_alarm = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.r_side_cur_alarm_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.cur_aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].r_side_cur_alarm = ft_inf->aebs_dwarn[FT_AEINF_LD_R_SIDE] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LD_R_SIDE]) :0;  
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_LD_L_SIDE] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.l_side_cur_alarm_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.cur_aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].l_side_cur_alarm = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.l_side_cur_alarm_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.cur_aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].l_side_cur_alarm = ft_inf->aebs_dwarn[FT_AEINF_LD_L_SIDE] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LD_L_SIDE]) :0;  
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_MDIST_F] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.front_major_car_dist_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.front_major_car_dist[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0xFF;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.front_major_car_dist_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.front_major_car_dist[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_MDIST_F] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_MDIST_F]) :0;  
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_MREL_SPEED_F] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.front_major_car_speed_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.front_major_car_speed[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0xFF;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.front_major_car_speed_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.front_major_car_speed[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_MREL_SPEED_F] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_MREL_SPEED_F]) :0;  
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_LDW_LAMP] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.ldw_lamp_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.ldw_fcw[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].ldw_lamp = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.ldw_lamp_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.ldw_fcw[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].ldw_lamp = ft_inf->aebs_dwarn[FT_AEINF_LDW_LAMP] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LDW_LAMP]) :0;  
-                            }    
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_FCW_LAMP] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.fcw_lamp_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.ldw_fcw[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].fcw_lamp = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.fcw_lamp_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.ldw_fcw[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].fcw_lamp = ft_inf->aebs_dwarn[FT_AEINF_FCW_LAMP] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_FCW_LAMP]) :0;  
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_LDW_ENABLE_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.ldws_enable_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.ldw_fcw[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].ldws_enable = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.ldws_enable_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.ldw_fcw[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].ldws_enable = ft_inf->aebs_dwarn[FT_AEINF_LDW_ENABLE_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LDW_ENABLE_ST]) :0;  
-                            }
-                            
-                        
-                            ft_aebs_content_cache.aebs_dwarn_cache_200.ldw_fcw[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].reserve1 = 0x3;
-                                                       
-                                
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_TG_Speed] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.relative_speed_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.relative_speed[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0xFF;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.relative_speed_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.relative_speed[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_TG_Speed] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_TG_Speed]) :0;  
-                            }
- 
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_BRAKE_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.brake_position_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.brake_position[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0xFF;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.brake_position_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.brake_position[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_BRAKE_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_BRAKE_ST]) :0;  
-                            }
- 
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ACTIVE_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_active_status_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_esp[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].aebs_active_status = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_active_status_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_esp[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].aebs_active_status = ft_inf->aebs_dwarn[FT_AEINF_AEBS_ACTIVE_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ACTIVE_ST]) :0;  
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_AEBS_FO] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_work_stutus_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_esp[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].aebs_work_stutus = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_work_stutus_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_esp[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].aebs_work_stutus = ft_inf->aebs_dwarn[FT_AEINF_AEBS_FO] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_AEBS_FO]) :0;  
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_ESP1] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.esp_st_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_esp[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].esp_st_1 = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.esp_st_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_esp[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].esp_st_1 = ft_inf->aebs_dwarn[FT_AEINF_ESP1] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_ESP1]) :0;  
-                            }
- 
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_ESP2] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.esp_st_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_esp[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].esp_st_2 = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.esp_st_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_esp[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].esp_st_2 = ft_inf->aebs_dwarn[FT_AEINF_ESP2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_ESP2]) :0;  
-                            }  
-
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_ReverseSw] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.transmiss_reve_switch_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.miss_xbr[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].transmiss_reve_switch = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.transmiss_reve_switch_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.miss_xbr[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].transmiss_reve_switch = ft_inf->aebs_dwarn[FT_AEINF_ReverseSw] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_ReverseSw]) :0;  
-                            }  
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_XBR_SYS_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.XBR_st_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.miss_xbr[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].XBR_st = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.XBR_st_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.miss_xbr[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].XBR_st = ft_inf->aebs_dwarn[FT_AEINF_XBR_SYS_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_SYS_ST]) :0;  
-                            }
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_3] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.XBR_ctrl_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.miss_xbr[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].XBR_ctrl = 0xF;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.XBR_ctrl_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.miss_xbr[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].XBR_ctrl = ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_3] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_3]) :0;  
-                            }  
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_XBR_ACCLE_LIMIT] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.xbr_accle_limit_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.xbr_accle_limit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0xFF;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.xbr_accle_limit_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.xbr_accle_limit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_XBR_ACCLE_LIMIT] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_ACCLE_LIMIT]) :0;  
-                            } 
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_BRAKE_SWITCH] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.foot_brake_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.brake_curse[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].foot_brake = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.foot_brake_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.brake_curse[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].foot_brake = ft_inf->aebs_dwarn[FT_AEINF_BRAKE_SWITCH] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_BRAKE_SWITCH]) :0;  
-                            } 
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_PARK_BRAKE_LAMP] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.park_brake_lamp_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.brake_curse[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].park_brake_lamp_1 = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.park_brake_lamp_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.brake_curse[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].park_brake_lamp_1 = ft_inf->aebs_dwarn[FT_AEINF_PARK_BRAKE_LAMP] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_PARK_BRAKE_LAMP]) :0;  
-                            }   
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_PARK_BRAKE_LAMP] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.park_brake_lamp_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.brake_curse[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].park_brake_lamp_2 = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.park_brake_lamp_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.brake_curse[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].park_brake_lamp_2 = ft_inf->aebs_dwarn[FT_AEINF_PARK_BRAKE_LAMP] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_PARK_BRAKE_LAMP]) :0;  
-                            } 
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_CURSE_OUT_1] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.curse_exit_req_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.brake_curse[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].curse_exit_req_1 = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.curse_exit_req_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.brake_curse[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].curse_exit_req_1 = ft_inf->aebs_dwarn[FT_AEINF_CURSE_OUT_1] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_CURSE_OUT_1]) :0;  
-                            }   
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_CURSE_OUT_2] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.curse_exit_req_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.trail_st[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].curse_exit_req_2 = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.curse_exit_req_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.trail_st[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].curse_exit_req_2 = ft_inf->aebs_dwarn[FT_AEINF_CURSE_OUT_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_CURSE_OUT_2]) :0;  
-                            } 
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_Trail_ABS_FO] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.trail_aebs_work_st_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.trail_st[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].trail_aebs_work_st = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.trail_aebs_work_st_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.trail_st[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].trail_aebs_work_st = ft_inf->aebs_dwarn[FT_AEINF_Trail_ABS_FO] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_ABS_FO]) :0;  
-                            } 
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_Trail_ABS_CON_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.trail_aebs_connect_st_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.trail_st[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].trail_aebs_connect_st = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.trail_aebs_connect_st_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.trail_st[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].trail_aebs_connect_st = ft_inf->aebs_dwarn[FT_AEINF_Trail_ABS_CON_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_ABS_CON_ST]) :0;  
-                            } 
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_Trail_CON_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.trail_connect_st_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.trail_st[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].trail_connect_st = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.trail_connect_st_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.trail_st[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].trail_connect_st = ft_inf->aebs_dwarn[FT_AEINF_Trail_CON_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_CON_ST]) :0;  
-                            } 
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_CurrentGear] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.cur_gear_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.cur_gear[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0xFF;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.cur_gear_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.cur_gear[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_CurrentGear] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_CurrentGear]) :0;  
-                            } 
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_WiperSw_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.wrap_st_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.wrap_resv[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].wrap_st = 0xF;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.wrap_st_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.wrap_resv[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].wrap_st = ft_inf->aebs_dwarn[FT_AEINF_WiperSw_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_WiperSw_ST]) :0;  
-                            }        
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_Trail_ReverseSw_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.resv_switch_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.wrap_resv[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].resv_switch_1 = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.resv_switch_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.wrap_resv[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].resv_switch_1 = ft_inf->aebs_dwarn[FT_AEINF_Trail_ReverseSw_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_ReverseSw_ST]) :0;  
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_Trail_ReverseSw_ST] ,FT_AEBS_DWARN_TMOUT))
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.resv_switch_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.wrap_resv[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].resv_switch_2 = 0x3;
-                            }
-                            else
-                            {
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.resv_switch_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
-                                ft_aebs_content_cache.aebs_dwarn_cache_200.wrap_resv[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].resv_switch_2 = ft_inf->aebs_dwarn[FT_AEINF_Trail_ReverseSw_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_ReverseSw_ST]) :0;  
-                            }
-
-                            
-                            ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos = (ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos +1)%100;
-     
-                        }
-
-                    }
-
-                    if (counter == 100)       //1s����ϱ�һ��
-                    {
-                        if (triger_time)
-                        {
-                            RTCTIME time;
-
-                            BITSET(ft_aebs_dwarn_data.bitmap, sec_bit);
-                            BITSET(ft_aebs_dwarn_data.bitmap, min_bit);
-                            BITSET(ft_aebs_dwarn_data.bitmap, hour_bit);
-                            BITSET(ft_aebs_dwarn_data.bitmap, mon_bit);
-                            BITSET(ft_aebs_dwarn_data.bitmap, day_bit);
-                            BITSET(ft_aebs_dwarn_data.bitmap, year_bit);
-                            BITSET(ft_aebs_dwarn_data.bitmap, local_min_offset_bit); 
-                            BITSET(ft_aebs_dwarn_data.bitmap, local_hour_offset_bit);     
-                            
-                            tm_get_abstime(&time);  
-                            ft_aebs_dwarn_data.ft_aebs_dwarn_data.sec = time.sec*4;                   
-                            ft_aebs_dwarn_data.ft_aebs_dwarn_data.min = time.min;
-                            ft_aebs_dwarn_data.ft_aebs_dwarn_data.hour = time.hour;
-                            ft_aebs_dwarn_data.ft_aebs_dwarn_data.mon = time.mon;
-                            ft_aebs_dwarn_data.ft_aebs_dwarn_data.day = time.mday*4;
-                            ft_aebs_dwarn_data.ft_aebs_dwarn_data.year = time.year - 1985;
-                            ft_aebs_dwarn_data.ft_aebs_dwarn_data.local_min_offset = 125;
-                            ft_aebs_dwarn_data.ft_aebs_dwarn_data.local_hour_offset = 125;
-
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_TurnLightSW] ,FT_AEBS_DWARN_PACK_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, turn_lamp_bit);  
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.lamp_st.turn_lamp =0xF; 
-                            }
-                            else  
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, turn_lamp_bit);   
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.lamp_st.turn_lamp =  ft_inf->aebs_dwarn[FT_AEINF_TurnLightSW] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_TurnLightSW]) :0;
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_HazardSw] ,FT_AEBS_DWARN_PACK_TMOUT))
-                            {    
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, danger_lamp_bit);  
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.lamp_st.danger_lamp = 0x3;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, danger_lamp_bit); 
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.lamp_st.danger_lamp =  ft_inf->aebs_dwarn[FT_AEINF_HazardSw] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_HazardSw]) :0;
-                            }
-                            
-                            if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_Trail_FAN_SW] ,FT_AEBS_DWARN_PACK_TMOUT))
-                            {
-                                BITCLEAR(ft_aebs_dwarn_data.bitmap, fan_lamp_bit);  
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.lamp_st.fan_lamp = 0x3;
-                            }
-                            else
-                            {
-                                BITSET(ft_aebs_dwarn_data.bitmap, fan_lamp_bit);                           
-                                ft_aebs_dwarn_data.ft_aebs_dwarn_data.lamp_st.fan_lamp =  ft_inf->aebs_dwarn[FT_AEINF_Trail_FAN_SW] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_FAN_SW]) :0;
-                            }
-                            
-                            
-                                foton_aebs_dwarn_enqueue(&aebs_dwarn_queue,&ft_aebs_dwarn_data,1); 
-#if 0
-                                log_i(LOG_FOTON,"foton_aebs_dwarn_enqueue %d-%d-%d  %d:%d:%d queue_len = %d, ",ft_aebs_dwarn_data.ft_aebs_dwarn_data.year,
-                                      ft_aebs_dwarn_data.ft_aebs_dwarn_data.mon,
-                                      ft_aebs_dwarn_data.ft_aebs_dwarn_data.day,
-                                      ft_aebs_dwarn_data.ft_aebs_dwarn_data.hour,
-                                      ft_aebs_dwarn_data.ft_aebs_dwarn_data.min,
-                                      ft_aebs_dwarn_data.ft_aebs_dwarn_data.sec,foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue)
-                                      );
-                        //    log_i(LOG_FOTON,"22222 ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[9].aebs_status = %d",ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[9].aebs_status); 
-
-#endif
-
-                            memset(&ft_aebs_dwarn_data,0,sizeof(ft_aebs_dwarn_data));  
-                            memset(&ft_aebs_dwarn_data.ft_aebs_dwarn_data,0xFF,sizeof(ft_aebs_content_t));  
-
-
-                            } 
-                            else
-                            {
-                                RTCTIME time;
-                                tm_get_abstime(&time);  
-                                ft_aebs_content_cache.aebs_dwarn_cache_1000.sec[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = time.sec*4;                   
-                                ft_aebs_content_cache.aebs_dwarn_cache_1000.min[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = time.min;
-                                ft_aebs_content_cache.aebs_dwarn_cache_1000.hour[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = time.hour;
-                                ft_aebs_content_cache.aebs_dwarn_cache_1000.mon[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = time.mon;
-                                ft_aebs_content_cache.aebs_dwarn_cache_1000.day[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = time.mday*4;
-                                ft_aebs_content_cache.aebs_dwarn_cache_1000.year[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = time.year - 1985;
-                                ft_aebs_content_cache.aebs_dwarn_cache_1000.local_min_offset[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos]  = 125;
-                                ft_aebs_content_cache.aebs_dwarn_cache_1000.local_hour_offset[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos]  = 125;
-
-
-                                if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_TurnLightSW] ,FT_AEBS_DWARN_PACK_TMOUT))
-                                {
-                                    ft_aebs_content_cache.aebs_dwarn_cache_1000.turn_lamp_bit[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = 0x0;
-                                    ft_aebs_content_cache.aebs_dwarn_cache_1000.lamp_st[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos].turn_lamp = 0xF;
-                                }
-                                else
-                                {
-                                    ft_aebs_content_cache.aebs_dwarn_cache_1000.turn_lamp_bit[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = 0x1;
-                                    ft_aebs_content_cache.aebs_dwarn_cache_1000.lamp_st[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos].turn_lamp = ft_inf->aebs_dwarn[FT_AEINF_TurnLightSW] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_TurnLightSW]) :0;  
-                                }
-
-                                if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_HazardSw] ,FT_AEBS_DWARN_PACK_TMOUT))
-                                {
-                                    ft_aebs_content_cache.aebs_dwarn_cache_1000.danger_lamp_bit[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = 0x0;
-                                    ft_aebs_content_cache.aebs_dwarn_cache_1000.lamp_st[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos].danger_lamp = 0x3;
-                                }
-                                else
-                                {
-                                    ft_aebs_content_cache.aebs_dwarn_cache_1000.danger_lamp_bit[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = 0x1;
-                                    ft_aebs_content_cache.aebs_dwarn_cache_1000.lamp_st[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos].danger_lamp = ft_inf->aebs_dwarn[FT_AEINF_HazardSw] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_HazardSw]) :0;  
-                                }
-                                
-                                if (ft_aebs_dwarn_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_AEINF_Trail_FAN_SW] ,FT_AEBS_DWARN_PACK_TMOUT))
-                                {
-                                    ft_aebs_content_cache.aebs_dwarn_cache_1000.fan_lamp_bit[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = 0x0;
-                                    ft_aebs_content_cache.aebs_dwarn_cache_1000.lamp_st[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos].fan_lamp = 0x3;
-                                }
-                                else
-                                {
-                                    ft_aebs_content_cache.aebs_dwarn_cache_1000.fan_lamp_bit[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = 0x1;
-                                    ft_aebs_content_cache.aebs_dwarn_cache_1000.lamp_st[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos].fan_lamp = ft_inf->aebs_dwarn[FT_AEINF_Trail_FAN_SW] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_FAN_SW]) :0;  
-                                }
-
-                                ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos = (ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos+1)%20;
-
-                            }
-                        
-                        
-                 
-                    }
-
-                    if (counter == 100)
+                    if(triger_time == 1){
+                        delay_ticks = 99;
                         counter = 0;
-               
+                    }
+                }else if(triger_time){
+                    log_o(LOG_FOTON,"[aebs] triggering na ... ");
+                    
+                    evt_end_flag = 1;
+                    if(sigTimeOut)
+                        isTimeOut = 1;
+                    else
+                        isTimeOut = 0;
+                }
+            }
 
+            if ( evt_end_flag || (triger_time >= 5*100) )
+            {
+                int expected = 1;
+
+                if(triger_time >= 100){
+                    expected = triger_time / 100;
+                }
+
+                if(expected > 5)
+                    expected = 5;
+
+                evt_end_flag = 1;
+
+                if(delay_ticks && (foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue) >= expected)){
+                    log_o(LOG_FOTON,"[aebs] triggering reset delay_ticks ... get_len %d, expected %d", foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue), expected);
+                    delay_ticks = 0;
+                }
+                
+                if(delay_ticks){
+                    evt_end_time = 1;
+                    delay_ticks--;
+                    log_o(LOG_FOTON,"[aebs] counter %d, delay_ticks %d, get_len %d", counter, delay_ticks, foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue));
+                    goto increment;
+                }
+                
+                evt_end_time++;
+
+                if ((evt_end_time == 2) || (evt_end_time%100 == 0))
+                    log_o(LOG_FOTON,"[aebs] triger_time %d, evt_end_time %d, queue_len %d, counter %d",triger_time,evt_end_time,foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue),counter);                                      
+     
+                if (evt_end_time  == 5*101)  /*aebs��ʼ�����ϱ�*/
+                {
+                    ft_aebs_dwarn_data_t ft_aebs_dwarn_data_tmp;
+                    ft_aebs_dwarn_data_t  ft_aebs_dwarn_data_array[4];
+                    int i,seq = 0;
+                    
+                    ft_aebs_dwarn_datafinish = 0;
+
+                    memset(ft_aebs_dwarn_data_array,0,sizeof(ft_aebs_dwarn_data_t)*4);
+
+                    log_o(LOG_FOTON,"[aebs] reporting, triger_time %d (expected 4+%d+5, actual 4+%d), queue_len %d, counter %d, istmo %d", \
+                    triger_time, expected, foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue), foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue), counter, isTimeOut);
+                    
+                    ft_aebs_content_cache_data_pack(ft_aebs_dwarn_data_array);
+
+                    for (i = 0; i < 4; i++)
+                    {
+                        log_o(LOG_FOTON,"[aebs] seq %u (dwarn history data)", seq);
+
+                        #if 0
+                        for (j=0;j<82;j++)
+                        {
+                            log_i(LOG_FOTON,"ft_aebs_dwarn_data_array[%d].bitmap[%d] = %x",i,j,ft_aebs_dwarn_data_array[i].bitmap[j]);                 
+                        }
+                        #endif
+                        ft_aebs_dwarn_8301(&ft_aebs_dwarn_data_array[i], 9 + expected, seq++, ft_aebs_dwarn_get_event_id());
+                    }
+
+                    while (foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue) < (5 + expected)){
+                         foton_aebs_dwarn_enqueue(&aebs_dwarn_queue,&ft_aebs_dwarn_data,1);
+                         log_o(LOG_FOTON,"[aebs] enqueue to len %d", foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue));
+                    }
+
+                    while ((seq != 9 + expected) && (foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue)))
+                    {
+                        ft_aebs_content_t * pWarn = &ft_aebs_dwarn_data_tmp.ft_aebs_dwarn_data;
+                        
+                        log_o(LOG_FOTON,"[aebs] seq %u (get_len %d)", seq, foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue));
+                        
+                        memset(&ft_aebs_dwarn_data_tmp,0,sizeof(ft_aebs_dwarn_data_tmp)); 
+                        foton_aebs_dwarn_dequeue(&aebs_dwarn_queue,&ft_aebs_dwarn_data_tmp,1);    
+                        
+                        log_o(LOG_FOTON,"[aebs] dequeue %d-%d-%d  %d:%d:%d, left len %d ", \
+                        pWarn->year + 1985,pWarn->mon,pWarn->day/4,pWarn->hour,pWarn->min,pWarn->sec/4,foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue));
+                        
+                        ft_aebs_dwarn_8301(&ft_aebs_dwarn_data_tmp, 9 + expected, seq++, ft_aebs_dwarn_get_event_id());                    
+                    }
+
+                    ft_aebs_dwarn_datafinish = 1;
+                    foton_aebs_dwarn_clear_queue(&aebs_dwarn_queue);
+                    triger_time = 0;  
+                    seq = 0;
+                }
+                else if (evt_end_time >10*100)
+                {
+                    evt_end_time = 0;   
+                    evt_end_flag = 0;
+                    triger_time = 0;  
+                    counter = 0;
+                    log_o(LOG_FOTON,"[aebs] triggering end.");
+                }                                                     
+            }       
+                                     
+        }
+
+increment:
+        counter++;
+        
+        
+        if (counter%4 == 0) //40ms�ɼ�
+        {
+            if (triger_time)
+            {
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_DEC_REQ_1 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, dece_req_bit_1 +(counter/4 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.dece_req_1[counter/4 -1] = 0xFFFF;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, dece_req_bit_1 +(counter/4 -1));                        
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.dece_req_1[counter/4 -1] = ft_inf->aebs_dwarn[FT_AEINF_DEC_REQ_1] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_DEC_REQ_1]) :0;
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_EBI_1 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, EBI_mod_bit_1 +4*(counter/4 -1));                         
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_1[counter/4 -1].EBI_mode = 0x3;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, EBI_mod_bit_1 +4*(counter/4 -1));   
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_1[counter/4 -1].EBI_mode = ft_inf->aebs_dwarn[FT_AEINF_EBI_1] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_EBI_1]) :0;
+                }                        
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_XBR_PIOR_1 ,FT_AEBS_DWARN_TMOUT))
+                {
+                     BITCLEAR(ft_aebs_dwarn_data.bitmap, XBR_prior_bit_1+4*(counter/4 -1));  
+                     ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_1[counter/4 -1].XBR_prior = 0x3;    
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, XBR_prior_bit_1+4*(counter/4 -1));   
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_1[counter/4 -1].XBR_prior = ft_inf->aebs_dwarn[FT_AEINF_XBR_PIOR_1] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_PIOR_1]) :0;
+                }                    
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_XBR_CTRL_1 ,FT_AEBS_DWARN_TMOUT))
+                {   
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, XBR_ctrl_bit_1+4*(counter/4 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_1[counter/4 -1].XBR_ctrl = 0x3; 
+                }
+                else
+                {                       
+                    BITSET(ft_aebs_dwarn_data.bitmap, XBR_ctrl_bit_1+4*(counter/4 -1));   
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_1[counter/4 -1].XBR_ctrl = ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_1] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_1]) :0;
+                }
+                
+        
+                ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_1[counter/4 -1].reserve1 = 0x3;
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_DEC_REQ_2 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, dece_req_bit_2 +(counter/4 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.dece_req_2[counter/4 -1] =0xFFFF;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, dece_req_bit_2  +(counter/4 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.dece_req_2[counter/4 -1] = ft_inf->aebs_dwarn[FT_AEINF_DEC_REQ_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_DEC_REQ_2]) :0;
+              
+                }
+
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_EBI_2 ,FT_AEBS_DWARN_TMOUT))
+                {
+                   BITCLEAR(ft_aebs_dwarn_data.bitmap, EBI_mod_bit_2 +4*(counter/4 -1)); 
+                   ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_2[counter/4 -1].EBI_mode = 0x3;                       
+                }
+                else
+                {  
+                   BITSET(ft_aebs_dwarn_data.bitmap, EBI_mod_bit_2 +4*(counter/4 -1)); 
+                   ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_2[counter/4 -1].EBI_mode = ft_inf->aebs_dwarn[FT_AEINF_EBI_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_EBI_2]) :0;
+               
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_XBR_PIOR_2 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, XBR_prior_bit_2+4*(counter/4 -1));  
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_2[counter/4 -1].XBR_prior = 0x3;
+                }    
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, XBR_prior_bit_2+4*(counter/4 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_2[counter/4 -1].XBR_prior = ft_inf->aebs_dwarn[FT_AEINF_XBR_PIOR_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_PIOR_2]) :0;
+                
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_XBR_CTRL_2 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, XBR_ctrl_bit_2+4*(counter/4 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_2[counter/4 -1].XBR_ctrl = 0x3;
+                    
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, XBR_ctrl_bit_2+4*(counter/4 -1));                              
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_2[counter/4 -1].XBR_ctrl = ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_2]) :0;
+                }
+
+                ft_aebs_dwarn_data.ft_aebs_dwarn_data.ebi_xbr_2[counter/4 -1].reserve1 = 0x3;
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_SteerWheelAngle ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, steer_wheel_angle_bit+(counter/4 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.steer_wheel_angle[counter/4 -1] = 0xFFFF;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, steer_wheel_angle_bit+(counter/4 -1));                         
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.steer_wheel_angle[counter/4 -1] = ft_inf->aebs_dwarn[FT_AEINF_SteerWheelAngle] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_SteerWheelAngle]) :0;
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_YawRate ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, yaw_rate_bit+(counter/4 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.yaw_rate[counter/4 -1] = 0xFFFF;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, yaw_rate_bit+(counter/4 -1));                             
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.yaw_rate[counter/4 -1] = ft_inf->aebs_dwarn[FT_AEINF_YawRate] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_YawRate]) :0;
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_LateralAccele ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, late_acceler_bit+(counter/4 -1));                              
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.late_acceler[counter/4 -1] =0xFFFF;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, late_acceler_bit+(counter/4 -1));                  
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.late_acceler[counter/4 -1] = ft_inf->aebs_dwarn[FT_AEINF_LateralAccele] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LateralAccele]) :0;
+                }
+                    
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_LongAccele ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, Long_acceler_bit+(counter/4 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.Long_acceler[counter/4 -1] = 0xFF;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, Long_acceler_bit+(counter/4 -1));  
+                    
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.Long_acceler[counter/4 -1] = ft_inf->aebs_dwarn[FT_AEINF_LongAccele] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LongAccele]) :0;
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_DrvPercentTorque ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, drv_req_torque_percent_bit+(counter/4 -1));  
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.drv_req_torque_percent[counter/4 -1] = 0xFF;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, drv_req_torque_percent_bit+(counter/4 -1));  
+                    
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.drv_req_torque_percent[counter/4 -1] = ft_inf->aebs_dwarn[FT_AEINF_DrvPercentTorque] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_DrvPercentTorque]) :0;
+                }
+            }
+            else
+            {
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_DEC_REQ_1 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.dece_req_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.dece_req_1[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0xFFFF;
+                //    log_i(LOG_FOTON,"dece_req_1 11111111111111 %x",ft_aebs_content_cache.aebs_dwarn_cache_40.dece_req_1[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos]);
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.dece_req_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.dece_req_1[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_DEC_REQ_1] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_DEC_REQ_1]) :0;  
+
+                  //  log_i(LOG_FOTON,"dece_req_1 22222222 %d",ft_aebs_content_cache.aebs_dwarn_cache_40.dece_req_1[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos]);
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_EBI_2 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.EBI_mode_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_1[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].EBI_mode = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.EBI_mode_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_1[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].EBI_mode = ft_inf->aebs_dwarn[FT_AEINF_EBI_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_EBI_2]) :0;  
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_XBR_PIOR_2 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.XBR_prior_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_1[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].XBR_prior = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.XBR_prior_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_1[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].XBR_prior = ft_inf->aebs_dwarn[FT_AEINF_XBR_PIOR_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_PIOR_2]) :0;  
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_XBR_CTRL_2 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.XBR_ctrl_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_1[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].XBR_ctrl = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.XBR_ctrl_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_1[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].XBR_ctrl = ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_2]) :0;  
+                }
+
+
+                ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_1[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].reserve1 = 0x3;
+
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_DEC_REQ_2 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.dece_req_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.dece_req_2[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0xFFFF;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.dece_req_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.dece_req_2[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_DEC_REQ_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_DEC_REQ_2]) :0;  
+                }
+
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_EBI_2 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.EBI_mode_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_2[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].EBI_mode = 0x3;
+                //    log_i(LOG_FOTON,"EBI_mode 1111111111111111111\n");
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.EBI_mode_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_2[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].EBI_mode = ft_inf->aebs_dwarn[FT_AEINF_EBI_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_EBI_2]) :0;  
+                //    log_i(LOG_FOTON,"EBI_mode 2222222222 ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_2[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].EBI_mode =%d\n",ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_2[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].EBI_mode);
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_XBR_PIOR_2 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.XBR_prior_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_2[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].XBR_prior = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.XBR_prior_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_2[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].XBR_prior = ft_inf->aebs_dwarn[FT_AEINF_XBR_PIOR_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_PIOR_2]) :0;  
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_XBR_CTRL_2 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.XBR_ctrl_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_2[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].XBR_ctrl = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.XBR_ctrl_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_2[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].XBR_ctrl = ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_2]) :0;  
+                }
+
+
+                ft_aebs_content_cache.aebs_dwarn_cache_40.ebi_xbr_2[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos].reserve1 = 0x3;
+             
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_SteerWheelAngle ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.steer_wheel_angle_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.steer_wheel_angle[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0xFFFF;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.steer_wheel_angle_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.steer_wheel_angle[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_SteerWheelAngle] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_SteerWheelAngle]) :0;  
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_YawRate ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.yaw_rate_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.yaw_rate[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0xFFFF;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.yaw_rate_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.yaw_rate[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_YawRate] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_YawRate]) :0;  
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_LateralAccele ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.late_acceler_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.late_acceler[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0xFFFF;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.late_acceler_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.late_acceler[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_LateralAccele] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LateralAccele]) :0;  
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_LongAccele ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.Long_acceler_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.Long_acceler[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0xFF;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.Long_acceler_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.Long_acceler[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_LongAccele] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LongAccele]) :0;  
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_DrvPercentTorque ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.drv_req_torque_percent_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.drv_req_torque_percent[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0xFF;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.drv_req_torque_percent_bit[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_40.Long_acceler[ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_DrvPercentTorque] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_DrvPercentTorque]) :0;  
+                }
+
+
+                ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos = (ft_aebs_content_cache.aebs_dwarn_cache_40.w_pos +1)%500;
+
+                
+            }
+            
+        }
+
+        if (counter%10  == 0) //100ms�ɼ�
+        {
+       //     log_i(LOG_FOTON,"counter/10 =%d,%lld",counter/10,tm_get_time()); 
+
+            if (triger_time)
+            {
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_AEBS_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, aebs_status_bit +3*(counter/10 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[counter/10 -1].aebs_status = 0xF;
+          //          log_i(LOG_FOTON,"11111 ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[%d -1].aebs_status = %d",counter/10,ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[counter/10 -1].aebs_status); 
+                }                
+                else
+                {                     
+                    BITSET(ft_aebs_dwarn_data.bitmap, aebs_status_bit +3*(counter/10 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[counter/10 -1].aebs_status = ft_inf->aebs_dwarn[FT_AEINF_AEBS_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ST]) :0;                    
+          //          log_i(LOG_FOTON,"22222 ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[%d -1].aebs_status = %d",counter/10,ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[counter/10 -1].aebs_status); 
+                }   
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_R_SIDE_ALARM ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, r_side_alarm_bit +3*(counter/10 -1));  
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[counter/10 -1].r_side_alarm = 0x3;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, r_side_alarm_bit +3*(counter/10 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[counter/10 -1].r_side_alarm = ft_inf->aebs_dwarn[FT_AEINF_R_SIDE_ALARM] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_R_SIDE_ALARM]) :0;                                         
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_L_SIDE_ALARM ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, l_side_alarm_bit +3*(counter/10 -1));  
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[counter/10 -1].l_side_alarm = 0x3;
+                }
+                
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, l_side_alarm_bit +3*(counter/10 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[counter/10 -1].l_side_alarm = ft_inf->aebs_dwarn[FT_AEINF_L_SIDE_ALARM] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_L_SIDE_ALARM]) :0;                                        
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_AEBS_ENABLE_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, aebs_enable_1_bit +3*(counter/10 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_enable[counter/10 -1].aebs_enable_1 = 0x3;
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_enable[counter/10 -1].reserve1 =0xF;
+                }  
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, aebs_enable_1_bit +3*(counter/10 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_enable[counter/10 -1].aebs_enable_1 = ft_inf->aebs_dwarn[FT_AEINF_AEBS_ENABLE_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ENABLE_ST]) :0;                    
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_enable[counter/10 -1].reserve1 =0xF;
+                }  
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_Trail_AEBS_ENABLE_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, aebs_enable_2_bit +3*(counter/10 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_enable[counter/10 -1].aebs_enable_2 = 0x3;
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_enable[counter/10 -1].reserve1 =0xF;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, aebs_enable_2_bit +3*(counter/10 -1));                             
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_enable[counter/10 -1].aebs_enable_2 = ft_inf->aebs_dwarn[FT_AEINF_Trail_AEBS_ENABLE_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_AEBS_ENABLE_ST]) :0;                    
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_enable[counter/10 -1].reserve1 =0xF;
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_F_AXLE_SPEED ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, front_axle_speed_bit +(counter/10 -1));  
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.front_axle_speed[counter/10 -1] = 0xFFFF;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, front_axle_speed_bit +(counter/10 -1));  
+                    
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.front_axle_speed[counter/10 -1] = ft_inf->aebs_dwarn[FT_AEINF_F_AXLE_SPEED] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_F_AXLE_SPEED]) :0;                    
+                }     
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_TG_Speed ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, toc_speed_bit +(counter/10 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.toc_speed[counter/10 -1] = 0xFFFF;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, toc_speed_bit +(counter/10 -1)); 
+                    
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.toc_speed[counter/10 -1] = ft_inf->aebs_dwarn[FT_AEINF_TG_Speed] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_TG_Speed]) :0;                    
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_Accel_PedalPos1 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, gas_pedal_bit +(counter/10 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.gas_pedal[counter/10 -1] = 0xFF;
+                }  
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, gas_pedal_bit +(counter/10 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.gas_pedal[counter/10 -1] = ft_inf->aebs_dwarn[FT_AEINF_Accel_PedalPos1] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Accel_PedalPos1]) :0;                             
+                }
+
+            }
+            else
+            {
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_AEBS_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_status_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].aebs_status = 0xF;
+                }                
+                else
+                {                                                   
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_status_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].aebs_status = ft_inf->aebs_dwarn[FT_AEINF_AEBS_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ST]) :0;   
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_R_SIDE_ALARM ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.r_side_alarm_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].r_side_alarm = 0x3;
+                    
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.r_side_alarm_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].r_side_alarm = ft_inf->aebs_dwarn[FT_AEINF_R_SIDE_ALARM] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_R_SIDE_ALARM]) :0;                    
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_L_SIDE_ALARM ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.l_side_alarm_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].l_side_alarm = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.l_side_alarm_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].l_side_alarm = ft_inf->aebs_dwarn[FT_AEINF_L_SIDE_ALARM] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_L_SIDE_ALARM]) :0;  
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_AEBS_ENABLE_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].aebs_enable_1 = 0x3;
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].reserve1 = 0xF;
+                //    log_i(LOG_FOTON,"aebs_enable_1_bit 11111111111111111111");
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].aebs_enable_1 = ft_inf->aebs_dwarn[FT_AEINF_AEBS_ENABLE_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ENABLE_ST]) :0;  
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].reserve1 = 0xF;
+                    //    log_i(LOG_FOTON,"aebs_enable_1_bit 2222222222");
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_Trail_AEBS_ENABLE_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].aebs_enable_2 = 0x3;
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].reserve1 = 0xF;
+                //    log_i(LOG_FOTON,"aebs_enable_2_bit 11111111111111111111");
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].aebs_enable_2 = ft_inf->aebs_dwarn[FT_AEINF_AEBS_ENABLE_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ENABLE_ST]) :0;  
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.aebs_enable[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos].reserve1 = 0xF;
+                    //   log_i(LOG_FOTON,"aebs_enable_2_bit 22222222222222");
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_F_AXLE_SPEED ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.front_axle_speed_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.front_axle_speed[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0xFFFF;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.front_axle_speed_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.front_axle_speed[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_F_AXLE_SPEED] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_F_AXLE_SPEED]) :0;  
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_TG_Speed ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.toc_speed_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.toc_speed[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0xFFFF;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.toc_speed_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.toc_speed[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_TG_Speed] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_TG_Speed]) :0;  
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_Accel_PedalPos1 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.gas_pedal_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.gas_pedal[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0xFF;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.gas_pedal_bit[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_100.gas_pedal[ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_Accel_PedalPos1] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Accel_PedalPos1]) :0;  
+                }
+
+                
+                ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos = (ft_aebs_content_cache.aebs_dwarn_cache_100.w_pos +1)%200;
+
+            }
+        }
+
+        if (counter%20 == 0) //200ms�ɼ�
+        {            
+            if (triger_time)
+            {
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_FRONT_CAR_SPEED ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, front_car_speed_bit +(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.front_car_speed[counter/20 -1] =0xFF;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, front_car_speed_bit +(counter/20 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.front_car_speed[counter/20 -1] = ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_SPEED] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_SPEED]) :0;                                                                 
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_FRONT_CAR_DIST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, front_car_dist_bit +(counter/20 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.front_car_dist[counter/20 -1] = 0xFF;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, front_car_dist_bit +(counter/20 -1)); 
+                    
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.front_car_dist[counter/20 -1] = ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_DIST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_DIST]) :0;                    
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_LDW_SYS_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, ldw_status_bit +2*(counter/20 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.LDW_status[counter/20 -1].ldw_status = 0xF;
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.LDW_status[counter/20 -1].reserve1 = 0xF;
+                }  
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, ldw_status_bit +2*(counter/20 -1));  
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.LDW_status[counter/20 -1].ldw_status = ft_inf->aebs_dwarn[FT_AEINF_LDW_SYS_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LDW_SYS_ST]) :0;                    
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.LDW_status[counter/20 -1].reserve1 = 0xF;
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_SYS_CUR_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, aebs_cur_status_bit +3*(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.cur_aebs_alarm[counter/20 -1].aebs_cur_status = 0xF;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, aebs_cur_status_bit +3*(counter/20 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.cur_aebs_alarm[counter/20 -1].aebs_cur_status = ft_inf->aebs_dwarn[FT_AEINF_SYS_CUR_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_SYS_CUR_ST]) :0;                                            
+                }  
+
+                 
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_LD_R_SIDE ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, r_side_cur_alarm_bit +3*(counter/20 -1));   
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.cur_aebs_alarm[counter/20 -1].r_side_cur_alarm = 0x3;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, r_side_cur_alarm_bit +3*(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.cur_aebs_alarm[counter/20 -1].r_side_cur_alarm = ft_inf->aebs_dwarn[FT_AEINF_LD_R_SIDE] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LD_R_SIDE]) :0;                    
+                
+                }
+                                            
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_LD_L_SIDE ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, l_side_cur_alarm_bit +3*(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.cur_aebs_alarm[counter/20 -1].l_side_cur_alarm = 0x3;
+                }  
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, l_side_cur_alarm_bit +3*(counter/20 -1)); 
+                    
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.cur_aebs_alarm[counter/20 -1].l_side_cur_alarm = ft_inf->aebs_dwarn[FT_AEINF_LD_L_SIDE] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LD_L_SIDE]) :0;                    
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_MDIST_F ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, front_major_car_dist_bit +(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.front_major_car_dist[counter/20 -1] = 0xFF;
+                } 
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, front_major_car_dist_bit +(counter/20 -1));
+                    
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.front_major_car_dist[counter/20 -1] = ft_inf->aebs_dwarn[FT_AEINF_MDIST_F] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_MDIST_F]) :0;                    
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_MREL_SPEED_F ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, front_major_car_speed_bit +(counter/20 -1));  
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.front_major_car_speed[counter/20 -1] = 0xFF;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, front_major_car_speed_bit +(counter/20 -1));                           
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.front_major_car_speed[counter/20 -1] = ft_inf->aebs_dwarn[FT_AEINF_MREL_SPEED_F] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_MREL_SPEED_F]) :0;                    
+                }
+
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_LDW_LAMP ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, ldw_lamp_bit +4*(counter/20 -1));  
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.ldw_fcw[counter/20 -1].ldw_lamp = 0x3;
+                }
+                else
+                { 
+                    BITSET(ft_aebs_dwarn_data.bitmap, ldw_lamp_bit +4*(counter/20 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.ldw_fcw[counter/20 -1].ldw_lamp = ft_inf->aebs_dwarn[FT_AEINF_LDW_LAMP] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LDW_LAMP]) :0;                    
+               
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_FCW_LAMP ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, fcw_lamp_bit +4*(counter/20 -1));  
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.ldw_fcw[counter/20 -1].fcw_lamp = 0x3;
+                } 
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, fcw_lamp_bit +4*(counter/20 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.ldw_fcw[counter/20 -1].fcw_lamp = ft_inf->aebs_dwarn[FT_AEINF_FCW_LAMP] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_FCW_LAMP]) :0;                                          
+                }  
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_LDW_ENABLE_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, ldws_enable_bit +4*(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.ldw_fcw[counter/20 -1].ldws_enable = 0x3;
+                }  
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, ldws_enable_bit +4*(counter/20 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.ldw_fcw[counter/20 -1].ldws_enable = ft_inf->aebs_dwarn[FT_AEINF_LDW_ENABLE_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LDW_ENABLE_ST]) :0;                    
+               
+                }
+
+                ft_aebs_dwarn_data.ft_aebs_dwarn_data.ldw_fcw[counter/20 -1].reserve1 = 0x3;
+
+
+                if ((ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_TG_Speed ,FT_AEBS_DWARN_TMOUT)) || (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_FRONT_CAR_SPEED ,FT_AEBS_DWARN_TMOUT)))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, relative_speed_bit +(counter/20 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.relative_speed[counter/20 -1] = 0xFF;
+                }   
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, relative_speed_bit +(counter/20 -1));                          
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.relative_speed[counter/20 -1] = abs((int)(ft_inf->aebs_dwarn[FT_AEINF_TG_Speed] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_TG_Speed]) :0) - (int)(ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_SPEED] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_SPEED]) :0));                    
+                } 
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_BRAKE_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, brake_position_bit +(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.brake_position[counter/20 -1] = 0xFF;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, brake_position_bit +(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.brake_position[counter/20 -1] = ft_inf->aebs_dwarn[FT_AEINF_BRAKE_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_BRAKE_ST]) :0;                                             
+                
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_AEBS_ACTIVE_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, aebs_active_status_bit +4*(counter/20 -1));  
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_esp[counter/20 -1].aebs_active_status = 0x3;
+                } 
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, aebs_active_status_bit +4*(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_esp[counter/20 -1].aebs_active_status = ft_inf->aebs_dwarn[FT_AEINF_AEBS_ACTIVE_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ACTIVE_ST]) :0;                                             
+               
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_AEBS_FO ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, aebs_work_stutus_bit +4*(counter/20 -1));  
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_esp[counter/20 -1].aebs_work_stutus = 0x3;
+                } 
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, aebs_work_stutus_bit +4*(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_esp[counter/20 -1].aebs_work_stutus = ft_inf->aebs_dwarn[FT_AEINF_AEBS_FO] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_AEBS_FO]) :0;                                             
+               
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_ESP1 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, esp_st_1_bit +4*(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_esp[counter/20 -1].esp_st_1 = 0x3;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, esp_st_1_bit +4*(counter/20 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_esp[counter/20 -1].esp_st_1 = ft_inf->aebs_dwarn[FT_AEINF_ESP1] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_ESP1]) :0;                                             
+               
+                } 
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_ESP2 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, esp_st_2_bit +4*(counter/20 -1));  
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_esp[counter/20 -1].esp_st_2 = 0x3;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, esp_st_2_bit +4*(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_esp[counter/20 -1].esp_st_2 = ft_inf->aebs_dwarn[FT_AEINF_ESP2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_ESP2]) :0;                                             
+                
+                }
+            
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_ReverseSw ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, transmiss_reve_switch_bit +3*(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.miss_xbr[counter/20 -1].transmiss_reve_switch = 0x3;
+                }  
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, transmiss_reve_switch_bit +3*(counter/20 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.miss_xbr[counter/20 -1].transmiss_reve_switch = ft_inf->aebs_dwarn[FT_AEINF_ReverseSw] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_ReverseSw]) :0;                                              
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_XBR_SYS_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, XBR_st_bit +3*(counter/20 -1));  
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.miss_xbr[counter/20 -1].XBR_st = 0x3;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, XBR_st_bit +3*(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.miss_xbr[counter/20 -1].XBR_st = ft_inf->aebs_dwarn[FT_AEINF_XBR_SYS_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_SYS_ST]) :0;                                             
+               
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_XBR_CTRL_3 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, XBR_ctrl_bit_3 +3*(counter/20 -1));   
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.miss_xbr[counter/20 -1].XBR_ctrl = 0xF;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, XBR_ctrl_bit_3 +3*(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.miss_xbr[counter/20 -1].XBR_ctrl = ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_3] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_3]) :0;                                             
+                
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_XBR_ACCLE_LIMIT ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, xbr_accle_limit_bit +(counter/20 -1));  
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.xbr_accle_limit[counter/20 -1] = 0xFF;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, xbr_accle_limit_bit +(counter/20 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.xbr_accle_limit[counter/20 -1] = ft_inf->aebs_dwarn[FT_AEINF_XBR_ACCLE_LIMIT] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_ACCLE_LIMIT]) :0;                                             
+                
+                }
+
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_BRAKE_SWITCH ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, foot_brake_bit +4*(counter/20 -1));  
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.brake_curse[counter/20 -1].foot_brake = 0x3;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, foot_brake_bit +4*(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.brake_curse[counter/20 -1].foot_brake = ft_inf->aebs_dwarn[FT_AEINF_BRAKE_SWITCH] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_BRAKE_SWITCH]) :0;                                             
+               
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_PARK_BRAKE_LAMP ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, park_brake_lamp_1_bit +4*(counter/20 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.brake_curse[counter/20 -1].park_brake_lamp_1 = 0x3;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, park_brake_lamp_1_bit +4*(counter/20 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.brake_curse[counter/20 -1].park_brake_lamp_1 = ft_inf->aebs_dwarn[FT_AEINF_PARK_BRAKE_LAMP] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_PARK_BRAKE_LAMP]) :0;                                                                
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_PARK_BRAKE_LAMP ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, park_brake_lamp_2_bit +4*(counter/20 -1));  
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.brake_curse[counter/20 -1].park_brake_lamp_2 = 0x3;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, park_brake_lamp_2_bit +4*(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.brake_curse[counter/20 -1].park_brake_lamp_2 = ft_inf->aebs_dwarn[FT_AEINF_PARK_BRAKE_LAMP] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_PARK_BRAKE_LAMP]) :0;                                                               
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_CURSE_OUT_1 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, curse_exit_req_1_bit +4*(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.brake_curse[counter/20 -1].curse_exit_req_1 = 0x3;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, curse_exit_req_1_bit +4*(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.brake_curse[counter/20 -1].curse_exit_req_1 = ft_inf->aebs_dwarn[FT_AEINF_CURSE_OUT_1] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_CURSE_OUT_1]) :0;                                                            
+                }
+
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_CURSE_OUT_2 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, curse_exit_req_2_bit +4*(counter/20 -1));   
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.trail_st[counter/20 -1].curse_exit_req_2 = 0x3;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, curse_exit_req_2_bit +4*(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.trail_st[counter/20 -1].curse_exit_req_2 = ft_inf->aebs_dwarn[FT_AEINF_CURSE_OUT_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_CURSE_OUT_2]) :0;                                             
+                
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_Trail_ABS_FO ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, trail_aebs_work_st_bit +4*(counter/20 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.trail_st[counter/20 -1].trail_aebs_work_st = 0x3;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, trail_aebs_work_st_bit +4*(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.trail_st[counter/20 -1].trail_aebs_work_st = ft_inf->aebs_dwarn[FT_AEINF_Trail_ABS_FO] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_ABS_FO]) :0;                                             
+                
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_Trail_ABS_CON_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, trail_aebs_connect_st_bit +4*(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.trail_st[counter/20 -1].trail_aebs_connect_st = 0x3;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, trail_aebs_connect_st_bit +4*(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.trail_st[counter/20 -1].trail_aebs_connect_st = ft_inf->aebs_dwarn[FT_AEINF_Trail_ABS_CON_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_ABS_CON_ST]) :0;                                                                 
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_Trail_CON_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, trail_connect_st_bit +4*(counter/20 -1));   
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.trail_st[counter/20 -1].trail_connect_st = 0x3;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, trail_connect_st_bit +4*(counter/20 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.trail_st[counter/20 -1].trail_connect_st = ft_inf->aebs_dwarn[FT_AEINF_Trail_CON_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_CON_ST]) :0;                                                                      
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_CurrentGear ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, cur_gear_bit +(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.cur_gear[counter/20 -1] = 0xFF;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, cur_gear_bit +(counter/20 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.cur_gear[counter/20 -1] = ft_inf->aebs_dwarn[FT_AEINF_CurrentGear] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_CurrentGear]) :0;                                             
+               
+                }
+                
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_WiperSw_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, wrap_st_bit +3*(counter/20 -1));  
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.wrap_resv[counter/20 -1].wrap_st = 0xF;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, wrap_st_bit +3*(counter/20 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.wrap_resv[counter/20 -1].wrap_st = ft_inf->aebs_dwarn[FT_AEINF_WiperSw_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_WiperSw_ST]) :0;                                             
+                
+                } 
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_Trail_ReverseSw_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, resv_switch_bit_1 +3*(counter/20 -1));
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.wrap_resv[counter/20 -1].resv_switch_1 = 0x3;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, resv_switch_bit_1 +3*(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.wrap_resv[counter/20 -1].resv_switch_1 = ft_inf->aebs_dwarn[FT_AEINF_Trail_ReverseSw_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_ReverseSw_ST]) :0;                                                    
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_Trail_ReverseSw_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, resv_switch_bit_2 +3*(counter/20 -1));  
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.wrap_resv[counter/20 -1].resv_switch_2 = 0x3;
+               //     log_i(LOG_FOTON,"FT_AEINF_Trail_ReverseSw_ST timout,%llu,%d",tm_get_time(), ft_inf->aebs_dwarn[FT_AEINF_Trail_ReverseSw_ST]);
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, resv_switch_bit_2 +3*(counter/20 -1)); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.wrap_resv[counter/20 -1].resv_switch_2 = ft_inf->aebs_dwarn[FT_AEINF_Trail_ReverseSw_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_ReverseSw_ST]) :0;                                                                
+              //      log_i(LOG_FOTON,"FT_AEINF_Trail_ReverseSw_ST =%d",ft_aebs_dwarn_data.ft_aebs_dwarn_data.wrap_resv[counter/20 -1].resv_switch_2);
+                }           
+            }
+            else
+            {                       
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_FRONT_CAR_SPEED ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.front_car_speed_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.front_car_speed[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0xFF;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.front_car_speed_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.front_car_speed[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_SPEED] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_SPEED]) :0;  
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_FRONT_CAR_DIST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.front_car_dist_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.front_car_dist[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0xFF;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.front_car_dist_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.front_car_dist[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_DIST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_FRONT_CAR_DIST]) :0;  
+                }
+
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_LDW_SYS_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.ldw_status_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.LDW_status[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].ldw_status = 0xF;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.LDW_status[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].reserve1 = 0xF;
+               //     log_i(LOG_FOTON,"11111 ldw_status reserve1 = %d",ft_aebs_content_cache.aebs_dwarn_cache_200.LDW_status[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].reserve1);
+                                  
 
                 }
-                #endif
-             }
-				canmsg++;
-		}
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.ldw_status_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.LDW_status[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].ldw_status = ft_inf->aebs_dwarn[FT_AEINF_LDW_SYS_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LDW_SYS_ST]) :0;  
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.LDW_status[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].reserve1 = 0xF;
+                 //   log_i(LOG_FOTON,"22222 ldw_status reserve1 = %d",ft_aebs_content_cache.aebs_dwarn_cache_200.LDW_status[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].reserve1);
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_SYS_CUR_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_cur_status_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.cur_aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].aebs_cur_status = 0xF;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_cur_status_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.cur_aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].aebs_cur_status = ft_inf->aebs_dwarn[FT_AEINF_SYS_CUR_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_SYS_CUR_ST]) :0;  
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_LD_R_SIDE ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.r_side_cur_alarm_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.cur_aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].r_side_cur_alarm = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.r_side_cur_alarm_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.cur_aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].r_side_cur_alarm = ft_inf->aebs_dwarn[FT_AEINF_LD_R_SIDE] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LD_R_SIDE]) :0;  
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_LD_L_SIDE ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.l_side_cur_alarm_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.cur_aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].l_side_cur_alarm = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.l_side_cur_alarm_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.cur_aebs_alarm[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].l_side_cur_alarm = ft_inf->aebs_dwarn[FT_AEINF_LD_L_SIDE] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LD_L_SIDE]) :0;  
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_MDIST_F ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.front_major_car_dist_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.front_major_car_dist[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0xFF;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.front_major_car_dist_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.front_major_car_dist[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_MDIST_F] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_MDIST_F]) :0;  
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_MREL_SPEED_F ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.front_major_car_speed_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.front_major_car_speed[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0xFF;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.front_major_car_speed_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.front_major_car_speed[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_MREL_SPEED_F] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_MREL_SPEED_F]) :0;  
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_LDW_LAMP ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.ldw_lamp_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.ldw_fcw[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].ldw_lamp = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.ldw_lamp_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.ldw_fcw[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].ldw_lamp = ft_inf->aebs_dwarn[FT_AEINF_LDW_LAMP] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LDW_LAMP]) :0;  
+                }    
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_FCW_LAMP ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.fcw_lamp_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.ldw_fcw[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].fcw_lamp = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.fcw_lamp_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.ldw_fcw[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].fcw_lamp = ft_inf->aebs_dwarn[FT_AEINF_FCW_LAMP] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_FCW_LAMP]) :0;  
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_LDW_ENABLE_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.ldws_enable_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.ldw_fcw[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].ldws_enable = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.ldws_enable_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.ldw_fcw[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].ldws_enable = ft_inf->aebs_dwarn[FT_AEINF_LDW_ENABLE_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_LDW_ENABLE_ST]) :0;  
+                }
+                
+            
+                ft_aebs_content_cache.aebs_dwarn_cache_200.ldw_fcw[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].reserve1 = 0x3;
+                                           
+                    
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_TG_Speed ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.relative_speed_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.relative_speed[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0xFF;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.relative_speed_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.relative_speed[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_TG_Speed] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_TG_Speed]) :0;  
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_BRAKE_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.brake_position_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.brake_position[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0xFF;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.brake_position_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.brake_position[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_BRAKE_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_BRAKE_ST]) :0;  
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_AEBS_ACTIVE_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_active_status_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_esp[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].aebs_active_status = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_active_status_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_esp[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].aebs_active_status = ft_inf->aebs_dwarn[FT_AEINF_AEBS_ACTIVE_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ACTIVE_ST]) :0;  
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_AEBS_FO ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_work_stutus_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_esp[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].aebs_work_stutus = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_work_stutus_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_esp[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].aebs_work_stutus = ft_inf->aebs_dwarn[FT_AEINF_AEBS_FO] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_AEBS_FO]) :0;  
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_ESP1 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.esp_st_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_esp[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].esp_st_1 = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.esp_st_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_esp[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].esp_st_1 = ft_inf->aebs_dwarn[FT_AEINF_ESP1] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_ESP1]) :0;  
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_ESP2 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.esp_st_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_esp[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].esp_st_2 = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.esp_st_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.aebs_esp[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].esp_st_2 = ft_inf->aebs_dwarn[FT_AEINF_ESP2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_ESP2]) :0;  
+                }  
+
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_ReverseSw ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.transmiss_reve_switch_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.miss_xbr[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].transmiss_reve_switch = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.transmiss_reve_switch_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.miss_xbr[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].transmiss_reve_switch = ft_inf->aebs_dwarn[FT_AEINF_ReverseSw] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_ReverseSw]) :0;  
+                }  
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_XBR_SYS_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.XBR_st_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.miss_xbr[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].XBR_st = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.XBR_st_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.miss_xbr[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].XBR_st = ft_inf->aebs_dwarn[FT_AEINF_XBR_SYS_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_SYS_ST]) :0;  
+                }
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_XBR_CTRL_3 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.XBR_ctrl_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.miss_xbr[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].XBR_ctrl = 0xF;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.XBR_ctrl_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.miss_xbr[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].XBR_ctrl = ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_3] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_CTRL_3]) :0;  
+                }  
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_XBR_ACCLE_LIMIT ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.xbr_accle_limit_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.xbr_accle_limit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0xFF;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.xbr_accle_limit_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.xbr_accle_limit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_XBR_ACCLE_LIMIT] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_XBR_ACCLE_LIMIT]) :0;  
+                } 
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_BRAKE_SWITCH ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.foot_brake_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.brake_curse[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].foot_brake = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.foot_brake_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.brake_curse[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].foot_brake = ft_inf->aebs_dwarn[FT_AEINF_BRAKE_SWITCH] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_BRAKE_SWITCH]) :0;  
+                } 
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_PARK_BRAKE_LAMP ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.park_brake_lamp_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.brake_curse[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].park_brake_lamp_1 = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.park_brake_lamp_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.brake_curse[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].park_brake_lamp_1 = ft_inf->aebs_dwarn[FT_AEINF_PARK_BRAKE_LAMP] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_PARK_BRAKE_LAMP]) :0;  
+                }   
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_PARK_BRAKE_LAMP ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.park_brake_lamp_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.brake_curse[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].park_brake_lamp_2 = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.park_brake_lamp_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.brake_curse[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].park_brake_lamp_2 = ft_inf->aebs_dwarn[FT_AEINF_PARK_BRAKE_LAMP] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_PARK_BRAKE_LAMP]) :0;  
+                } 
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_CURSE_OUT_1 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.curse_exit_req_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.brake_curse[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].curse_exit_req_1 = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.curse_exit_req_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.brake_curse[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].curse_exit_req_1 = ft_inf->aebs_dwarn[FT_AEINF_CURSE_OUT_1] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_CURSE_OUT_1]) :0;  
+                }   
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_CURSE_OUT_2 ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.curse_exit_req_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.trail_st[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].curse_exit_req_2 = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.curse_exit_req_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.trail_st[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].curse_exit_req_2 = ft_inf->aebs_dwarn[FT_AEINF_CURSE_OUT_2] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_CURSE_OUT_2]) :0;  
+                } 
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_Trail_ABS_FO ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.trail_aebs_work_st_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.trail_st[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].trail_aebs_work_st = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.trail_aebs_work_st_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.trail_st[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].trail_aebs_work_st = ft_inf->aebs_dwarn[FT_AEINF_Trail_ABS_FO] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_ABS_FO]) :0;  
+                } 
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_Trail_ABS_CON_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.trail_aebs_connect_st_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.trail_st[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].trail_aebs_connect_st = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.trail_aebs_connect_st_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.trail_st[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].trail_aebs_connect_st = ft_inf->aebs_dwarn[FT_AEINF_Trail_ABS_CON_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_ABS_CON_ST]) :0;  
+                } 
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_Trail_CON_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.trail_connect_st_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.trail_st[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].trail_connect_st = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.trail_connect_st_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.trail_st[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].trail_connect_st = ft_inf->aebs_dwarn[FT_AEINF_Trail_CON_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_CON_ST]) :0;  
+                } 
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_CurrentGear ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.cur_gear_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.cur_gear[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0xFF;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.cur_gear_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.cur_gear[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = ft_inf->aebs_dwarn[FT_AEINF_CurrentGear] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_CurrentGear]) :0;  
+                } 
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_WiperSw_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.wrap_st_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.wrap_resv[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].wrap_st = 0xF;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.wrap_st_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.wrap_resv[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].wrap_st = ft_inf->aebs_dwarn[FT_AEINF_WiperSw_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_WiperSw_ST]) :0;  
+                }        
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_Trail_ReverseSw_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.resv_switch_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.wrap_resv[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].resv_switch_1 = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.resv_switch_1_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.wrap_resv[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].resv_switch_1 = ft_inf->aebs_dwarn[FT_AEINF_Trail_ReverseSw_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_ReverseSw_ST]) :0;  
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_Trail_ReverseSw_ST ,FT_AEBS_DWARN_TMOUT))
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.resv_switch_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x0;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.wrap_resv[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].resv_switch_2 = 0x3;
+                }
+                else
+                {
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.resv_switch_2_bit[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos] = 0x1;
+                    ft_aebs_content_cache.aebs_dwarn_cache_200.wrap_resv[ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos].resv_switch_2 = ft_inf->aebs_dwarn[FT_AEINF_Trail_ReverseSw_ST] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_ReverseSw_ST]) :0;  
+                }
+
+                
+                ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos = (ft_aebs_content_cache.aebs_dwarn_cache_200.w_pos +1)%100;
+
+            }
+
+        }
+
+        if (counter == 100)       //1s����ϱ�һ��
+        {
+            if (triger_time)
+            {
+                RTCTIME time;
+
+                BITSET(ft_aebs_dwarn_data.bitmap, sec_bit);
+                BITSET(ft_aebs_dwarn_data.bitmap, min_bit);
+                BITSET(ft_aebs_dwarn_data.bitmap, hour_bit);
+                BITSET(ft_aebs_dwarn_data.bitmap, mon_bit);
+                BITSET(ft_aebs_dwarn_data.bitmap, day_bit);
+                BITSET(ft_aebs_dwarn_data.bitmap, year_bit);
+                BITSET(ft_aebs_dwarn_data.bitmap, local_min_offset_bit); 
+                BITSET(ft_aebs_dwarn_data.bitmap, local_hour_offset_bit);     
+                
+                tm_get_abstime(&time);  
+                ft_aebs_dwarn_data.ft_aebs_dwarn_data.sec = time.sec*4;                   
+                ft_aebs_dwarn_data.ft_aebs_dwarn_data.min = time.min;
+                ft_aebs_dwarn_data.ft_aebs_dwarn_data.hour = time.hour;
+                ft_aebs_dwarn_data.ft_aebs_dwarn_data.mon = time.mon;
+                ft_aebs_dwarn_data.ft_aebs_dwarn_data.day = time.mday*4;
+                ft_aebs_dwarn_data.ft_aebs_dwarn_data.year = time.year - 1985;
+                ft_aebs_dwarn_data.ft_aebs_dwarn_data.local_min_offset = 125;
+                ft_aebs_dwarn_data.ft_aebs_dwarn_data.local_hour_offset = 125;
+
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_TurnLightSW ,FT_AEBS_DWARN_PACK_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, turn_lamp_bit);  
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.lamp_st.turn_lamp =0xF; 
+                }
+                else  
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, turn_lamp_bit);   
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.lamp_st.turn_lamp =  ft_inf->aebs_dwarn[FT_AEINF_TurnLightSW] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_TurnLightSW]) :0;
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_HazardSw ,FT_AEBS_DWARN_PACK_TMOUT))
+                {    
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, danger_lamp_bit);  
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.lamp_st.danger_lamp = 0x3;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, danger_lamp_bit); 
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.lamp_st.danger_lamp =  ft_inf->aebs_dwarn[FT_AEINF_HazardSw] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_HazardSw]) :0;
+                }
+                
+                if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_Trail_FAN_SW ,FT_AEBS_DWARN_PACK_TMOUT))
+                {
+                    BITCLEAR(ft_aebs_dwarn_data.bitmap, fan_lamp_bit);  
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.lamp_st.fan_lamp = 0x3;
+                }
+                else
+                {
+                    BITSET(ft_aebs_dwarn_data.bitmap, fan_lamp_bit);                           
+                    ft_aebs_dwarn_data.ft_aebs_dwarn_data.lamp_st.fan_lamp =  ft_inf->aebs_dwarn[FT_AEINF_Trail_FAN_SW] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_FAN_SW]) :0;
+                }
+                
+                
+                foton_aebs_dwarn_enqueue(&aebs_dwarn_queue,&ft_aebs_dwarn_data,1); 
+                log_o(LOG_FOTON,"[aebs] counter %d, delay_ticks %d, enqueue one, total len %d", counter, delay_ticks, foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue));
+
+                memset(&ft_aebs_dwarn_data,0,sizeof(ft_aebs_dwarn_data));  
+                memset(&ft_aebs_dwarn_data.ft_aebs_dwarn_data,0xFF,sizeof(ft_aebs_content_t));  
+
+
+                } 
+                else
+                {
+                    RTCTIME time;
+                    tm_get_abstime(&time);  
+                    ft_aebs_content_cache.aebs_dwarn_cache_1000.sec[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = time.sec*4;                   
+                    ft_aebs_content_cache.aebs_dwarn_cache_1000.min[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = time.min;
+                    ft_aebs_content_cache.aebs_dwarn_cache_1000.hour[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = time.hour;
+                    ft_aebs_content_cache.aebs_dwarn_cache_1000.mon[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = time.mon;
+                    ft_aebs_content_cache.aebs_dwarn_cache_1000.day[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = time.mday*4;
+                    ft_aebs_content_cache.aebs_dwarn_cache_1000.year[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = time.year - 1985;
+                    ft_aebs_content_cache.aebs_dwarn_cache_1000.local_min_offset[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos]  = 125;
+                    ft_aebs_content_cache.aebs_dwarn_cache_1000.local_hour_offset[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos]  = 125;
+
+
+                    if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_TurnLightSW ,FT_AEBS_DWARN_PACK_TMOUT))
+                    {
+                        ft_aebs_content_cache.aebs_dwarn_cache_1000.turn_lamp_bit[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = 0x0;
+                        ft_aebs_content_cache.aebs_dwarn_cache_1000.lamp_st[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos].turn_lamp = 0xF;
+                    }
+                    else
+                    {
+                        ft_aebs_content_cache.aebs_dwarn_cache_1000.turn_lamp_bit[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = 0x1;
+                        ft_aebs_content_cache.aebs_dwarn_cache_1000.lamp_st[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos].turn_lamp = ft_inf->aebs_dwarn[FT_AEINF_TurnLightSW] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_TurnLightSW]) :0;  
+                    }
+
+                    if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_HazardSw ,FT_AEBS_DWARN_PACK_TMOUT))
+                    {
+                        ft_aebs_content_cache.aebs_dwarn_cache_1000.danger_lamp_bit[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = 0x0;
+                        ft_aebs_content_cache.aebs_dwarn_cache_1000.lamp_st[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos].danger_lamp = 0x3;
+                    }
+                    else
+                    {
+                        ft_aebs_content_cache.aebs_dwarn_cache_1000.danger_lamp_bit[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = 0x1;
+                        ft_aebs_content_cache.aebs_dwarn_cache_1000.lamp_st[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos].danger_lamp = ft_inf->aebs_dwarn[FT_AEINF_HazardSw] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_HazardSw]) :0;  
+                    }
+                    
+                    if (ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_Trail_FAN_SW ,FT_AEBS_DWARN_PACK_TMOUT))
+                    {
+                        ft_aebs_content_cache.aebs_dwarn_cache_1000.fan_lamp_bit[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = 0x0;
+                        ft_aebs_content_cache.aebs_dwarn_cache_1000.lamp_st[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos].fan_lamp = 0x3;
+                    }
+                    else
+                    {
+                        ft_aebs_content_cache.aebs_dwarn_cache_1000.fan_lamp_bit[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos] = 0x1;
+                        ft_aebs_content_cache.aebs_dwarn_cache_1000.lamp_st[ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos].fan_lamp = ft_inf->aebs_dwarn[FT_AEINF_Trail_FAN_SW] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_Trail_FAN_SW]) :0;  
+                    }
+
+                    ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos = (ft_aebs_content_cache.aebs_dwarn_cache_1000.w_pos+1)%20;
+
+                }
+            
+            
+     
+        }
+
+        if (counter == 100)
+            counter = 0;
+
 	}
 	return 0;
 }
@@ -3844,7 +3913,7 @@ int ft_aebs_dwarn_init(INIT_PHASE phase)
                     }
                 }
 
-				ret |= can_register_callback(ft_aebs_dwarn_can_cb);
+				//ret |= can_register_callback(ft_aebs_dwarn_can_cb);
                 ret |= shell_cmd_register("ftsetevtable", ft_shell_setevtable, "set FOTON evt able");
                 ret |= shell_cmd_register("ftaebslistcnt", ft_aebs_dwarn_shell_list_node_cnt, "ftaebs show list node counter");
                
@@ -4975,7 +5044,7 @@ uint32_t ft_aebs_dwarn_0A80(void)
     if(0 != ret)
     {
         log_e(LOG_FOTON, "0A80 get security certificate information failed!");
-        AEBS_DWARN_UNLOCK();
+        //AEBS_DWARN_UNLOCK();
         return -1;
     }
 
