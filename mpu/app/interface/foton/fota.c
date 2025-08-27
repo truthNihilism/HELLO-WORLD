@@ -1271,7 +1271,7 @@ static void check_pmst_trigger(int pmst) //检查PM变化类型,通知OTA状态�
     {
         manual_trigger(FOTA_TRIGGER_GOTO_SLEEP);
     }
-    else if (PM_M_POWEROFFIND == pmst)
+    else if (PM_M_REQPOWEROFF == pmst)
     {
         manual_trigger(FOTA_TRIGGER_HMI);
     } 
