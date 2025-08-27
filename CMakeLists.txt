@@ -128,6 +128,7 @@ AUX_SOURCE_DIRECTORY(mpu/app/base/qhsm              	   DIR_SRCS23)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/zoneddata           DIR_SRCS24)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/http_uploader       DIR_SRCS25)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/full_data_acquire/  DIR_SRCS26)
+AUX_SOURCE_DIRECTORY(mpu/app/base/uds/J1939                DIR_SRCS27)
 
 SET(SRC
 ${DIR_SRCS0}
@@ -157,6 +158,7 @@ ${DIR_SRCS23}
 ${DIR_SRCS24}
 ${DIR_SRCS25}
 ${DIR_SRCS26}
+${DIR_SRCS27}
 )
 
 ADD_EXECUTABLE(${PROJECT_NAME}  ${SRC})
@@ -171,9 +173,9 @@ target_compile_options(${PROJECT_NAME} PUBLIC
     -DFOTON_DRIVE_BEHAVIOR
     -DFOTON_FULLDATA_ACQ
     -DFOTON_ZONED_DATA
+    -DFOTON_DM1
 )
 
-#   -DFOTON_DM1
 #   -DFOTON_AUTO_OFF_REMOTELOG
 #   -DFOTON_ZONED_DATA
 #   -DFOTON_UPG_MCUBTL

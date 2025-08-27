@@ -44,6 +44,7 @@ typedef enum
     FT_MSG_LCCTRL_CHARGE_KEEPWARM_RESULT,     //充电保温结果
     FT_MSG_LCCTRL_BLUETOOTH_KEY_RESULT,       //蓝牙钥匙唤醒整车结果
     AT_MSG_WAKETIMER_RESET,                   //收到mcu端信息重置唤醒实车
+    FT_MSG_J1939_FLT
 } FT_MSG_TYPE;
 
 typedef enum
@@ -513,7 +514,7 @@ extern int ft_aebs_dwarn_cache_save_all(void);
 extern void ft_aebs_dwarn_put_free(ft_aebs_dwarn_pack_t *rpt);
 extern ft_aebs_dwarn_pack_t *ft_aebs_dwarn_get_first_pack(list_t * list);
 extern int ft_handle_custcom_cmd(ft_stat_t *state, uint8_t *data, int len);
-extern int ft_aebs_dwarn_trigger();
+extern int ft_aebs_dwarn_trigger(int *);
 extern int ft_aebs_dwarn_trigger_end();
 
 extern int ft_handle_lock(ft_stat_t *state, uint8_t *data, int len);
