@@ -614,4 +614,6 @@ extern int ft_get_logint_st();
 int ft_config_ioTSecuSrv(void);
 extern gl20_prot_t *gl20_get_prot_ptr(void);
 uint64_t ft_get_cantag_uptime_by_mcu(void);
+
+extern ft_stat_t* get_ft_state_st();
 #endif

@@ -1446,7 +1446,7 @@ int ft_ext_tire_info_immly_report(ft_stat_t *state)
     slen++;
 
     pthread_mutex_lock(&send_mutex);
-    res = sock_send(state->socket, sdata, slen, NULL);
+    res = sock_send_ext(state->socket, sdata, slen, NULL);
     protocol_dump(LOG_FOTON, "FOTON TIRE INFOR", sdata, slen, 1);
     if (res < 0)
     {

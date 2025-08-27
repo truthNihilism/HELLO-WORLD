@@ -7,6 +7,17 @@
 
 typedef enum
 {
+    INTERN_MPU_NM_MODE_NONE,               /*表示没有进入NM(网络管理)时的状态*/
+    INTERN_MPU_MODE_BUS_SLEEP,
+    INTERN_MPU_MODE_PRE_SLEEP,
+    INTERN_MPU_MODE_REPEAT_MSG,
+    INTERN_MPU_MODE_REPEAT_MSG_IMMEDIATE,
+    INTERN_MPU_MODE_NORMAL,
+    INTERN_MPU_MODE_READY_SLEEP,
+} INTERN_NM_MODE_MPU;
+
+typedef enum
+{
     INTERN_SIG_ON                   = 0x01,
     INTERN_SIG_ACC                  = 0x02,
     INTERN_SIG_KL30                 = 0x05,
@@ -24,7 +35,7 @@ typedef enum
 }internal_sig_table;
 
 #define FT_MAX_INTERNAL_SIG (48)
-
+#define INTERN_WAKESRC_PW_BIT           0x08//当前唤醒源中搭铁检测占位
 typedef struct
 {
     int sigMap[FT_MAX_INTERNAL_SIG];

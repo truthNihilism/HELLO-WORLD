@@ -368,6 +368,11 @@ typedef struct
 
 L5_login_version versions;
 
+ft_stat_t* get_ft_state_st()
+{
+    return &state;
+}
+
 int get_allow_logout(void)
 {
     return ft_allow_rptdata;
@@ -421,7 +426,6 @@ char * ft_getvin()
     param_get_by_id_string(PARA_CFG_ID_VIN, ft_vin, sizeof(ft_vin));
     return ft_vin;
 }
-
 
 char * ft_geticcid()
 {

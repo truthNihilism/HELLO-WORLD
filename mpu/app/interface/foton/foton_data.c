@@ -999,24 +999,24 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
            P203    0x331        1037
            V1:     0x331        1003
     */
-    switch( cartype )
-    {
-        case FT_M4_EV_VEHICLE:
-        case FT_M4_FUEL_VEHICLE:
-        case FT_V1_VEHICLE:
-        case FT_K1_VEHICLE:
-            car_odo_suffix = FT_VINF_ODO;
-        break;
-        case FT_P202_VEHICLE:
-            car_odo_suffix = FT_VINF_ODO_1;
-        break;
-        case FT_P203_EV_VEHICLE:
-            car_odo_suffix = FT_VINF_ODO_THREE;
-        break;
-        case FT_VB2_EV_VEHICLE:
-            car_odo_suffix = FT_VING_ODO_ICM;
-        break;
-    }
+    // switch( cartype )
+    // {
+    //     case FT_M4_EV_VEHICLE:
+    //     case FT_M4_FUEL_VEHICLE:
+    //     case FT_V1_VEHICLE:
+    //     case FT_K1_VEHICLE:
+             car_odo_suffix = FT_VINF_ODO;
+    //     break;
+    //     case FT_P202_VEHICLE:
+    //         car_odo_suffix = FT_VINF_ODO_1;
+    //     break;
+    //     case FT_P203_EV_VEHICLE:
+    //         car_odo_suffix = FT_VINF_ODO_THREE;
+    //     break;
+    //     case FT_VB2_EV_VEHICLE:
+    //         car_odo_suffix = FT_VING_ODO_ICM;
+    //     break;
+    // }
 
 
     if ( ftinf->vehi.info[car_odo_suffix] != 0 )
@@ -4420,8 +4420,10 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                 static uint32_t tagCnt;
 #endif
                 static uint64_t s_time = 0;
+                static uint8_t on_last = 0;
                 uint64_t cur_time;
                 uint8_t  oneSec = 0;
+                uint8_t onvalue = internal_sig_get_by_id(INTERN_SIG_ON);
                 int i;
             #ifdef FOTON_EMC_CHECK
                 static uint64_t s_time_back = 0;
@@ -4493,12 +4495,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
           
                 if (ft_inf && oneSec)
                 {
-                	uint8_t onvalue; 
-					unsigned int len = 1;
-
-				    st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
-                    //ERROR(" uptime:%llu, on:%u ", s_time, onvalue);
-
+                    
 #ifdef FOTON_DRIVE_BEHAVIOR
                     drb_set_onstate(onvalue);
 #endif
@@ -4541,30 +4538,24 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                             }
                         }
                     }
-                    // else
-                    // {
-                    //     foton_dynainfo_switchOFF();
-                    //     if(foton_dynainfo_determined() <= 0)
-                    //     {
-                    //         if(foton_dynainfo_getSwitch())
-                    //             log_o(LOG_FOTON, " foton_dynainfo_reset (due to not finish)");
-                            
-                    //         foton_dynainfo_reset();
-                    //     }
-                    // }
 
-					if((((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE]))
+                    if(ft_get_sms_allow_login() && (onvalue ))//delete canact condition
+                    {
+                        log_i(LOG_FOTON,"ft sms clean");
+                        ft_set_sms_allow_login(0);
+                    }
+                    if((((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE]))
                         && (0 < dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE])))
                         || onvalue ) && L5_cancat)
-					{
-						ft_is_allow_login = 1;
-						ft_allow_sleep = 0;
-						ft_data_periodic(ft_inf, ft_datintv, s_time);
-					}
-					else
-					{
-						ft_is_allow_login = 0;
-						if((i = can_sample_send_st()) != 0)
+                    {
+                        ft_is_allow_login = 1;
+                        ft_allow_sleep = 0;
+                        ft_data_periodic(ft_inf, ft_datintv, s_time);
+                    }
+                    else
+                    {
+                        ft_is_allow_login = 0;
+                        if((i = can_sample_send_st()) != 0)
                         {
                             cb_foton_lock(i-1);
                             if(can_sample_try_lock(i-1) == 0)
@@ -4575,8 +4566,15 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                             cb_foton_unlock(i-1);
                         }
                         ft_set_odo_flag(0);
-					}
+                    }
+
+                    if( (++infoCount == 10 ) )
+                    {
+                        ft_charge_info_collect_report( get_ft_state_st());
+                        infoCount = 0;
+                    }
                 }
+                on_last = onvalue;
             }
             break;
             
@@ -4690,11 +4688,6 @@ int ft_get_chg_state(void)
     return 0;
 }
 
-
-
-
-extern ft_stat_t state;
-extern int ft_charge_info_collect_report(ft_stat_t *state);
 extern int ft_total_elec_offset_std( ft_info_t *ftinf , unsigned int elec);
 
 #ifdef FUNC_CAR_38
