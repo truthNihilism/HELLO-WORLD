@@ -40,6 +40,7 @@ static FOTA_TBOX_UPG_PROGRESS_T fota_prog_info;//升级进度存储区
 static uint8_t fota_update_flag = 0;//升级标识 0:升级完成 1:开始同步升级标识
 static uint16_t  fota_ecuinfo_num = 0;//版本信息缓冲区数据包号
 static uint8_t kl15_last_st = 0xff;//上一次获取kl15状态
+static int pmst = PM_INVALID;
 
 
 int fota_allow_sleep_st(PM_EVT_ID id)
@@ -1264,6 +1265,15 @@ int fota_task_trigger(uint8_t *data, int len)
     return 0;
 }
 
+uint8_t recv_poweroff = 0;//因foton新增逻辑(pm_keep_alive)导致一次断主电多次收到REQPOWEROFF事件,新增补偿逻辑屏蔽多余REQPOWEROFF事件
+void set_fota_poweroff_st(uint8_t poweroff_st)
+{
+    recv_poweroff = poweroff_st;
+    if (recv_poweroff == 1 && PM_M_REQPOWEROFF == pmst)//内部收到且事件为REQPOWEROFF
+    {
+        manual_trigger(FOTA_TRIGGER_HMI);
+    }
+}
 
 static void check_pmst_trigger(int pmst) //检查PM变化类型,通知OTA状态改变
 {
@@ -1271,10 +1281,10 @@ static void check_pmst_trigger(int pmst) //检查PM变化类型,通知OTA状态�
     {
         manual_trigger(FOTA_TRIGGER_GOTO_SLEEP);
     }
-    else if (PM_M_REQPOWEROFF == pmst)
-    {
-        manual_trigger(FOTA_TRIGGER_HMI);
-    } 
+    // else if (PM_M_REQPOWEROFF == pmst && recv_poweroff)
+    // {
+    //     manual_trigger(FOTA_TRIGGER_HMI);
+    // } 
 }
 
 static void check_kl15_trigger(uint8_t kl15_st) //检查KL15变化,通知OTA状态改变
@@ -1406,7 +1416,7 @@ static FOTA_FUNC_T fota_func;
 static void task_FOTA(void)
 {
     static uint64_t sync_time = 0;
-    int pmst = PM_INVALID,last_pmst = PM_INVALID;
+    int last_pmst = PM_INVALID;
     uint8_t kl15_st;
 	int retval = -1;
     uint64_t sys_start_time = tm_get_time();

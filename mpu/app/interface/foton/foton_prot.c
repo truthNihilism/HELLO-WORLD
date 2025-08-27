@@ -7567,6 +7567,7 @@ static void *ft_main(void)
 
             case PM_MSG_OFF:
                 log_o(LOG_FOTON, "get POWER OFF message");
+                set_fota_poweroff_st(1);
                 ft_data_do_save();
                 ft_data_emergence(0);
                 ft_cache_save_all();                 
@@ -7588,6 +7589,7 @@ static void *ft_main(void)
                 
             case PM_MSG_RUNNING:
                 log_o(LOG_FOTON, "get RUNNING message");
+                set_fota_poweroff_st(0);
                 ft_data_emergence(0);
                 ft_init_self_check();
                 break;
