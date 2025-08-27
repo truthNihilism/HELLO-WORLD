@@ -89,7 +89,7 @@ extern int ft_dm1_confirm_wait(int cust_msgid, int flowid);
 extern ft_dm1_pack_t *ft_dm1_get_first_pack(list_t * list);
 extern void ft_dm1_ack_pack(list_t *node);
 extern void ft_dm1_wait_putback(ft_dm1_pack_t *pack);
-extern int ft_aebs_dwarn_trigger();
+extern int ft_aebs_dwarn_trigger(int *);
 extern int ft_aebs_dwarn_trigger_end();
 void ft_dm1_print_node_cnt(void);
 

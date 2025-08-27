@@ -2220,61 +2220,86 @@ void ft_aebs_dwarn_flush_realtm(void)
     AEBS_DWARN_UNLOCK();
 }
 
-int ft_aebs_dwarn_trigger()
+int ft_aebs_dwarn_trigger(int * isTimeOut)
 {
+    static unsigned long long lastUptime;
+    
     uint8_t aebs_status = 0;
     uint8_t r_side_alarm = 0;
-    uint8_t l_side_alarm = 0;   
+    uint8_t l_side_alarm = 0;
 
-    aebs_status = ft_inf->aebs_dwarn[FT_AEINF_AEBS_ST]  ? (!ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_AEBS_ST,FT_AEBS_DWARN_TMOUT) ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ST]) :0x0): 0x0;
-    r_side_alarm = ft_inf->aebs_dwarn[FT_AEINF_R_SIDE_ALARM] ? (!ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_R_SIDE_ALARM,FT_AEBS_DWARN_TMOUT) ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_R_SIDE_ALARM]) :0x0) :0x0;                 
-    l_side_alarm = ft_inf->aebs_dwarn[FT_AEINF_L_SIDE_ALARM] ? (!ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_L_SIDE_ALARM,FT_AEBS_DWARN_TMOUT) ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_L_SIDE_ALARM]) :0x0) :0x0;
+    uint8_t aebs_status_tmo = 0;
+    uint8_t r_side_alarm_tmo = 0;
+    uint8_t l_side_alarm_tmo = 0;
+
+    aebs_status = 0x0;
+    if(ft_inf && ft_inf->aebs_dwarn[FT_AEINF_AEBS_ST]){
+        if(!ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_AEBS_ST,FT_AEBS_DWARN_TMOUT)){
+            aebs_status = dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_AEBS_ST]);    
+        }else{
+            aebs_status_tmo = 1;
+        }
+    }
+
+    r_side_alarm = 0x0;
+    if(ft_inf && ft_inf->aebs_dwarn[FT_AEINF_R_SIDE_ALARM]){
+        if(!ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_R_SIDE_ALARM,FT_AEBS_DWARN_TMOUT)){
+            r_side_alarm = dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_R_SIDE_ALARM]);    
+        }else{
+            r_side_alarm_tmo = 1;
+        }
+    }
+
+    l_side_alarm = 0x0;
+    if(ft_inf && ft_inf->aebs_dwarn[FT_AEINF_L_SIDE_ALARM]){
+        if(!ft_aebs_dwarn_get_dbc_data_tm_diff(FT_AEINF_L_SIDE_ALARM,FT_AEBS_DWARN_TMOUT)){
+            l_side_alarm = dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_AEINF_L_SIDE_ALARM]);    
+        }else{
+            l_side_alarm_tmo = 1;
+        }
+    }
+
+    if(isTimeOut)
+        *isTimeOut = 0;
     
-    if (((aebs_status >= 0x5) && (aebs_status <= 0xB))||(r_side_alarm == 0x1)||(l_side_alarm == 0x1))
+    if (((aebs_status >= 0x5) && (aebs_status <= 0xB))||(r_side_alarm == 0x1)||(l_side_alarm == 0x1)){
+        lastUptime = tm_get_time();
         return 1;
-    else
-        return 0;
+    }else{
+        if(aebs_status_tmo && r_side_alarm_tmo && l_side_alarm_tmo){
+            if(isTimeOut)
+                *isTimeOut = 1;
+
+            return 0;
+        }
+
+        /* should time wrap, do time correction */
+        if(tm_get_time() < lastUptime){
+            lastUptime = tm_get_time();
+        }
+        
+        /* delay 800 ms */
+        if(!lastUptime || (tm_get_time() > lastUptime + 800)){
+            return 0;
+        }
+        
+        return 1;
+    }
 }
 
 int ft_aebs_dwarn_trigger_end()
 {
-#if 0
-    static int last_end_flag = 0;
-    unsigned int compenstate = 0; // compenstate one second
-    
-    if(last_end_flag == 0 && evt_end_flag)
-    {
-        if((triger_time >= 495) && (triger_time < 550))
-        {
-            log_i(LOG_FOTON,"compenstate once ++");
-            compenstate = 1;
-        }
-        log_i(LOG_FOTON,"compenstate trigger time %u", triger_time);
-    }
-    last_end_flag = evt_end_flag;
-
-    if (compenstate)
-    {
-        log_i(LOG_FOTON,"compenstate once --");
-        compenstate = 0;
-        return 1;
-    }
-    else if (evt_end_flag)
-        return 0;
-    else if (ft_aebs_dwarn_trigger())
-        return 1;
-    else
-        return 0;
-#else
-    return ft_aebs_dwarn_trigger();
-#endif
+    return ft_aebs_dwarn_trigger(NULL);
 }
 
 int ft_aebs_dwarn_can_cb(void)
 {
     static ft_aebs_dwarn_data_t ft_aebs_dwarn_data;
     static int evt_end_time;
+    static int delay_ticks;
     static long counter;
+    static int isTimeOut;
+    int sigTimeOut;
     
     if ( evt_report_enable && ft_inf )
 	{               
@@ -2283,27 +2308,57 @@ int ft_aebs_dwarn_can_cb(void)
             /*aebs�����ϱ�*/
             if (!evt_end_time)
             {
-                if(ft_aebs_dwarn_trigger()){
-                    if(!triger_time || (triger_time%100 == 0))
-                        log_o(LOG_FOTON,"[aebs] trigger %u ...", triger_time / 100);
+                if(ft_aebs_dwarn_trigger(&sigTimeOut)){
+                    if(!triger_time || (triger_time%100 == 0)){
+                        log_o(LOG_FOTON,"[aebs] triggering %u ... ", triger_time / 100);
+                    }
                     
-                    triger_time++;       
-
-                    if(triger_time == 1)
+                    triger_time++;
+                    
+                    if(triger_time == 1){
+                        delay_ticks = 99;
                         counter = 0;
+                    }
                 }else if(triger_time){
+                    log_o(LOG_FOTON,"[aebs] triggering na ... ");
+                    
                     evt_end_flag = 1;
+                    if(sigTimeOut)
+                        isTimeOut = 1;
+                    else
+                        isTimeOut = 0;
                 }
             }
-     
-            if ((evt_end_flag)||(triger_time >=5*100))
-            {
-                evt_end_time++;
-                evt_end_flag =1;
 
+            if ( evt_end_flag || (triger_time >= 5*100) )
+            {
+                int expected = 1;
+
+                if(triger_time >= 100){
+                    expected = triger_time / 100;
+                }
+
+                if(expected > 5)
+                    expected = 5;
+
+                evt_end_flag = 1;
+
+                if(delay_ticks && (foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue) >= expected)){
+                    log_o(LOG_FOTON,"[aebs] triggering reset delay_ticks ... get_len %d, expected %d", foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue), expected);
+                    delay_ticks = 0;
+                }
                 
-                if ((evt_end_time%100 == 0))
-                    log_i(LOG_FOTON,"[aebs] triger_time =%d,evt_end_time = %d,queue_len = %d!!!",triger_time,evt_end_time,foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue));                                      
+                if(delay_ticks){
+                    evt_end_time = 1;
+                    delay_ticks--;
+                    log_o(LOG_FOTON,"[aebs] counter %d, delay_ticks %d, get_len %d", counter, delay_ticks, foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue));
+                    goto increment;
+                }
+                
+                evt_end_time++;
+
+                if ((evt_end_time == 2) || (evt_end_time%100 == 0))
+                    log_o(LOG_FOTON,"[aebs] triger_time %d, evt_end_time %d, queue_len %d, counter %d",triger_time,evt_end_time,foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue),counter);                                      
      
                 if (evt_end_time  == 5*101)  /*aebs��ʼ�����ϱ�*/
                 {
@@ -2315,13 +2370,14 @@ int ft_aebs_dwarn_can_cb(void)
 
                     memset(ft_aebs_dwarn_data_array,0,sizeof(ft_aebs_dwarn_data_t)*4);
 
-                    log_i(LOG_FOTON,"aebs dwarn is now reporting,triger_time = %d ,queue_len =%d!!!",triger_time,foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue));
+                    log_o(LOG_FOTON,"[aebs] reporting, triger_time %d (expected 4+%d+5, actual 4+%d), queue_len %d, counter %d, istmo %d", \
+                    triger_time, expected, foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue), foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue), counter, isTimeOut);
                     
                     ft_aebs_content_cache_data_pack(ft_aebs_dwarn_data_array);
 
                     for (i = 0; i < 4; i++)
                     {
-                        log_i(LOG_FOTON,"aebs dwarn history data ,triger_time = %d",triger_time);
+                        log_o(LOG_FOTON,"[aebs] seq %u (dwarn history data)", seq);
 
                         #if 0
                         for (j=0;j<82;j++)
@@ -2329,30 +2385,27 @@ int ft_aebs_dwarn_can_cb(void)
                             log_i(LOG_FOTON,"ft_aebs_dwarn_data_array[%d].bitmap[%d] = %x",i,j,ft_aebs_dwarn_data_array[i].bitmap[j]);                 
                         }
                         #endif
-                        ft_aebs_dwarn_8301(&ft_aebs_dwarn_data_array[i],9+(int)((float)triger_time/100.0+0.8),seq++,ft_aebs_dwarn_get_event_id());
+                        ft_aebs_dwarn_8301(&ft_aebs_dwarn_data_array[i], 9 + expected, seq++, ft_aebs_dwarn_get_event_id());
                     }
-                 
-        //           while (foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue) > 5+(int)((float)triger_time/100.0 +0.9999))
-        //           foton_aebs_dwarn_dequeue(&aebs_dwarn_queue,&ft_aebs_dwarn_data_tmp,1); 
-         //           log_i(LOG_FOTON,"22222 queue_len =%d!!! real = %d",foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue),(5+(int)((float)triger_time/100.0 +0.8))); 
 
-                    while (foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue) < (5+(int)((float)triger_time/100.0 +0.8)))
+                    while (foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue) < (5 + expected)){
                          foton_aebs_dwarn_enqueue(&aebs_dwarn_queue,&ft_aebs_dwarn_data,1);
-                    
-                    while ((seq != 9+(int)((float)triger_time/100.0+0.8))&&(foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue)))
+                         log_o(LOG_FOTON,"[aebs] enqueue to len %d", foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue));
+                    }
+
+                    while ((seq != 9 + expected) && (foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue)))
                     {
-                        log_i(LOG_FOTON,"foton_aebs_dwarn_queue_get_len = %d",foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue));
+                        ft_aebs_content_t * pWarn = &ft_aebs_dwarn_data_tmp.ft_aebs_dwarn_data;
+                        
+                        log_o(LOG_FOTON,"[aebs] seq %u (get_len %d)", seq, foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue));
+                        
                         memset(&ft_aebs_dwarn_data_tmp,0,sizeof(ft_aebs_dwarn_data_tmp)); 
                         foton_aebs_dwarn_dequeue(&aebs_dwarn_queue,&ft_aebs_dwarn_data_tmp,1);    
                         
-                        log_i(LOG_FOTON,"foton_aebs_dwarn_dequeue %d-%d-%d  %d:%d:%d ",ft_aebs_dwarn_data_tmp.ft_aebs_dwarn_data.year,
-                            ft_aebs_dwarn_data_tmp.ft_aebs_dwarn_data.mon,
-                            ft_aebs_dwarn_data_tmp.ft_aebs_dwarn_data.day,
-                            ft_aebs_dwarn_data_tmp.ft_aebs_dwarn_data.hour,
-                            ft_aebs_dwarn_data_tmp.ft_aebs_dwarn_data.min,
-                            ft_aebs_dwarn_data_tmp.ft_aebs_dwarn_data.sec);
+                        log_o(LOG_FOTON,"[aebs] dequeue %d-%d-%d  %d:%d:%d, left len %d ", \
+                        pWarn->year + 1985,pWarn->mon,pWarn->day/4,pWarn->hour,pWarn->min,pWarn->sec/4,foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue));
                         
-                        ft_aebs_dwarn_8301(&ft_aebs_dwarn_data_tmp,9+(int)((float)triger_time/100.0 + 0.8),seq++,ft_aebs_dwarn_get_event_id());                    
+                        ft_aebs_dwarn_8301(&ft_aebs_dwarn_data_tmp, 9 + expected, seq++, ft_aebs_dwarn_get_event_id());                    
                     }
 
                     ft_aebs_dwarn_datafinish = 1;
@@ -2366,12 +2419,13 @@ int ft_aebs_dwarn_can_cb(void)
                     evt_end_flag = 0;
                     triger_time = 0;  
                     counter = 0;
-                    log_o(LOG_FOTON,"[aebs] trigger end ...");
+                    log_o(LOG_FOTON,"[aebs] triggering end.");
                 }                                                     
             }       
                                      
         }
 
+increment:
         counter++;
         
         
@@ -3751,18 +3805,8 @@ int ft_aebs_dwarn_can_cb(void)
                 }
                 
                 
-                    foton_aebs_dwarn_enqueue(&aebs_dwarn_queue,&ft_aebs_dwarn_data,1); 
-#if 0
-                    log_i(LOG_FOTON,"foton_aebs_dwarn_enqueue %d-%d-%d  %d:%d:%d queue_len = %d, ",ft_aebs_dwarn_data.ft_aebs_dwarn_data.year,
-                          ft_aebs_dwarn_data.ft_aebs_dwarn_data.mon,
-                          ft_aebs_dwarn_data.ft_aebs_dwarn_data.day,
-                          ft_aebs_dwarn_data.ft_aebs_dwarn_data.hour,
-                          ft_aebs_dwarn_data.ft_aebs_dwarn_data.min,
-                          ft_aebs_dwarn_data.ft_aebs_dwarn_data.sec,foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue)
-                          );
-            //    log_i(LOG_FOTON,"22222 ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[9].aebs_status = %d",ft_aebs_dwarn_data.ft_aebs_dwarn_data.aebs_alarm[9].aebs_status); 
-
-#endif
+                foton_aebs_dwarn_enqueue(&aebs_dwarn_queue,&ft_aebs_dwarn_data,1); 
+                log_o(LOG_FOTON,"[aebs] counter %d, delay_ticks %d, enqueue one, total len %d", counter, delay_ticks, foton_aebs_dwarn_queue_get_len(&aebs_dwarn_queue));
 
                 memset(&ft_aebs_dwarn_data,0,sizeof(ft_aebs_dwarn_data));  
                 memset(&ft_aebs_dwarn_data.ft_aebs_dwarn_data,0xFF,sizeof(ft_aebs_content_t));  

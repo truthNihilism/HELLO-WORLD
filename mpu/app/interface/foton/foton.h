@@ -514,7 +514,7 @@ extern int ft_aebs_dwarn_cache_save_all(void);
 extern void ft_aebs_dwarn_put_free(ft_aebs_dwarn_pack_t *rpt);
 extern ft_aebs_dwarn_pack_t *ft_aebs_dwarn_get_first_pack(list_t * list);
 extern int ft_handle_custcom_cmd(ft_stat_t *state, uint8_t *data, int len);
-extern int ft_aebs_dwarn_trigger();
+extern int ft_aebs_dwarn_trigger(int *);
 extern int ft_aebs_dwarn_trigger_end();
 
 extern int ft_handle_lock(ft_stat_t *state, uint8_t *data, int len);
