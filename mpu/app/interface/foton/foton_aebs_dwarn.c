@@ -55,12 +55,23 @@ extern ft_info_t *ft_inf;
 
 #define FT_BITMAP_EXTRA_OFFSET          1
 
-#define FT_GEN_INFO_BITMAP_MAX          22   //bitmap length 3 byte
-#define FT_GEN_INFO_BIT_NUM             170  //(0x3+0x3+0x6+0x6)       //protocol bitmap vaild number
-#define FT_GEN_INTO_OFFSET              0
+#define FT_GEN_INFO_BITMAP_MAX          22   //bitmap length
+#define FT_GEN_INFO_BIT_NUM_TOTAL       172  //protocol bitmap vaild number
 
-#define FT_GEN_INFO_BYTE_INDEX(in)      (in/8)
-#define FT_GEN_INFO_BIT_INDEX(in)       (in%8)
+#define FT_GEN_INFOR_SETBIT(bitmap,index)   \
+            ((bitmap)[(index) / 8] |= (1U << ((index) % 8)))
+#define FT_GEN_INFOR_SIGN_TIMECHECK(sign,time_max)  \
+            ( sign && (!ft_infocollect_get_dbc_data_tm_diff(sign,time_max)))
+#define FT_GEN_INFOR_U8_SIGNVALUE_GET(sign,Res,offset)         \
+            ( (sign)?(uint8_t)((dbc_get_signal_curr_value(sign)+offset)*Res):0)
+#define FT_GEN_INFOR_U16_SIGNVALUE_GET(sign,Res,offset)         \
+            ( (sign)?Reverse16((uint16_t)((dbc_get_signal_curr_value(sign)+offset)*Res)):0)
+#define FT_GEN_INFOR_CPYINBUFF(buf,para,len)    do {\
+            memcpy(buf + len , &para , sizeof(para));\
+            len+=sizeof(para);\
+    }while(0)
+
+#define FT_GEN_INTO_OFFSET              0
 
 #define FT_GEN_INFO_DATA_MIGRATION      ( 3 + FT_GEN_INFO_BITMAP_MAX)
 
@@ -81,35 +92,10 @@ list_t     ft_aebs_dwarn_trans_lst;	//�ȴ�ƽ̨Ӧ��ı���
 #define STBIT(a,b)				(a |= (1<<b))
 #define CLBIT(a,b)				(a &= ~(1<<b)) 
 
-
 typedef struct 
 {
-	uint8_t  block_id;          //数据块ID
-	uint16_t bitmap_sig_bit;    //位图有效位
-	uint8_t  bitmap_info;       //位图信息
-	uint16_t candata_info_len;
-	uint16_t candata_rpt_signal[3];
-	uint16_t soe;
-	uint8_t  readySig;
-	uint16_t PwrConsume;
-	uint8_t  hydrogenSoc;
-	uint8_t  fcRunningPower;
-	uint16_t fcSettingPower;
-	uint8_t  fcWorkstCode;
-	uint8_t  fcFaultRank;
-	uint16_t fcNpResistance;
-	uint8_t  soh;
-    uint8_t  energyRegenRank;
-    uint8_t  ebiSwitch;
-    uint8_t  energyRegenState;
-    uint16_t pbMaxAvailEnergy;
-	uint8_t  pbCurChgType;
-	uint8_t  mechLatch;
-	uint8_t DoorTouch;
-	uint8_t  ACCM_CmpsrOpVol; 
-	uint8_t  ACCM_CmpsrOpCrnt; 
-	uint8_t  ACCM_CmpsrSts;  
-	uint8_t  VCU_St_VehWeight; 
+    uint8_t  block_id;          //数据块ID
+    uint16_t bitmap_sig_bit;    //位图有效位
 }__attribute__ ((packed))data_block_info_t;
 
 typedef struct 
@@ -4126,12 +4112,7 @@ int get_car_type(void)
     return -1;
 }
 
-#define GEN_INFO_BITMAP_BYTE_MAX        22
-#define GEN_INFO_BITMAP_BIT_MAX         171
-#define GEN_INFOR_BITMAO_SET(bitmap,index)  ((bitmap)[(index) / 8] |= (1U << ((index) % 8)))
-#define GEN_INFOR_MEMCPY(buf,para,len)      {memcpy(buf + len , &para , sizeof(para));len+=sizeof(para);}
-
-static int ft_general_info_report_ex(ft_stat_t *state,int current_charge_time, int charge)
+static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int charge)
 {
     if( !ft_inf ) return -1;
 
@@ -4156,245 +4137,194 @@ static int ft_general_info_report_ex(ft_stat_t *state,int current_charge_time, i
     general_info_rpt.pkg_num = 1;
     general_info_rpt.pkg_num = Reverse16(general_info_rpt.pkg_num);
     general_info_rpt.data_group_total_num = 1;
-    memcpy(sdata+slen,&general_info_rpt,5);
-    slen += 5;
-
     general_info_rpt.data_group_info.data_group_snum = 1;
-    general_info_rpt.data_group_info.data_block_num = 1;
-    memcpy(sdata+slen, &general_info_rpt.data_group_info ,2);
-    slen += 2;
-
+    general_info_rpt.data_group_info.data_block_num  = 1;
     general_info_rpt.data_group_info.data_block_info.block_id = 0x1;
-    memcpy(sdata+slen, &general_info_rpt.data_group_info.data_block_info.block_id , 1);
-    slen += 1;
-
-    general_info_rpt.data_group_info.data_block_info.bitmap_sig_bit = GEN_INFO_BITMAP_BIT_MAX;
+    general_info_rpt.data_group_info.data_block_info.bitmap_sig_bit = FT_GEN_INFO_BIT_NUM_TOTAL;
     general_info_rpt.data_group_info.data_block_info.bitmap_sig_bit = Reverse16(general_info_rpt.data_group_info.data_block_info.bitmap_sig_bit);
-    memcpy(sdata+slen, &general_info_rpt.data_group_info.data_block_info.bitmap_sig_bit ,2);
-    slen += 2;
+    memcpy(sdata+slen,&general_info_rpt,sizeof(candata_collect_report_t));
+    slen += sizeof(candata_collect_report_t);
 
+    //bitmap infor
     bitmap = sdata + slen;
-    slen += GEN_INFO_BITMAP_BYTE_MAX;
+    slen += FT_GEN_INFO_BITMAP_MAX;
 
+    //CAN data infor length
     ex_pos = slen;
     slen += 2;
 
-    if(ft_inf->vehi.info[FT_VINF_BATY_THERMAL_WARN_STM] \
-            && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_BATY_THERMAL_WARN_STM],FT_INFOCOLLECT_TMOUT)))
+    if( FT_GEN_INFOR_SIGN_TIMECHECK( ft_inf->vehi.info[FT_VINF_BATY_THERMAL_WARN_STM] , FT_INFOCOLLECT_TMOUT ) )
     {
-        GEN_INFOR_BITMAO_SET( bitmap , 161 );
-        Byte_t = (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BATY_THERMAL_WARN_STM]));
-        ERROR(" 1 FT_VINF_BATY_THERMAL_WARN_STM byte %d",Byte_t);
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        FT_GEN_INFOR_SETBIT( bitmap , 161 );
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_BATY_THERMAL_WARN_STM],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
     }
 
-    ERROR(" 2 FT_VINF_BATY_THERMAL_WARN_STM byte %d", (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BATY_THERMAL_WARN_STM])));
-    
-    GEN_INFOR_BITMAO_SET( bitmap , 162 );
-    Byte_t = (internal_sig_get_by_id(INTERN_SIG_WAKESRC) & INTERN_WAKESRC_PW_BIT)? 1:0 ;
-    ERROR(" INTERN_SIG_WAKESRC byte %d",Byte_t);
-    GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+    FT_GEN_INFOR_SETBIT( bitmap , 162 );
+    Byte_t = (internal_sig_get_by_id(INTERN_SIG_WAKESRC) & INTERN_WAKESRC_PW_BIT)? 1:0;
+    FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-    if(ft_inf->vehi.info[FT_VINF_SLIPPERY_ROAD_WARN_STM] \
-            && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_SLIPPERY_ROAD_WARN_STM],FT_INFOCOLLECT_TMOUT)))
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_SLIPPERY_ROAD_WARN_STM], FT_INFOCOLLECT_TMOUT))
     {
-        GEN_INFOR_BITMAO_SET( bitmap , 163 );
-        Byte_t = (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_SLIPPERY_ROAD_WARN_STM]));
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        FT_GEN_INFOR_SETBIT( bitmap , 163 );
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_SLIPPERY_ROAD_WARN_STM],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
     }
 
-    if(ft_inf->vehi.info[FT_VINF_LIBMS_CHA_REQ] \
-            && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_LIBMS_CHA_REQ],FT_INFOCOLLECT_TMOUT)))
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_LIBMS_CHA_REQ],FT_INFOCOLLECT_TMOUT) )
     {
-        GEN_INFOR_BITMAO_SET( bitmap , 164 );
-        Byte_t = (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_CHA_REQ]));
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        FT_GEN_INFOR_SETBIT( bitmap , 164 );
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_CHA_REQ],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_FAU_STA])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_FAU_STA])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_FAU_STA],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_RECHARGE_STA])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_RECHARGE_STA])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_RECHARGE_STA],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_VOL])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_VOL])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_VOL],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        Word_t = (ft_inf->vehi.info[FT_VINF_LIBMS_CUR])?\
-            Reverse16((uint16_t)((dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_CUR])+2500)*10)):0;
-        GEN_INFOR_MEMCPY(sdata , Word_t ,slen);
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_CUR],10,2500);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
 
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_SOC])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_SOC])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_SOC],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_TEMP])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_TEMP]) + 40):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_TEMP],1,40);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_SOH])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_SOH])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_SOH],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_COUNTER])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_COUNTER])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_COUNTER],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_RMTALM_REQ])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_RMTALM_REQ])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_RMTALM_REQ],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
     }
 
-    if(ft_inf->vehi.info[FT_VINF_LIBMS_T1] \
-            && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_LIBMS_T1],FT_INFOCOLLECT_TMOUT)))
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_LIBMS_T1],FT_INFOCOLLECT_TMOUT) )
     {
-        GEN_INFOR_BITMAO_SET( bitmap , 165 );
-        Byte_t = (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_T1]) + 50);
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        FT_GEN_INFOR_SETBIT( bitmap , 165 );
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_T1],1,50);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        GEN_INFOR_BITMAO_SET( bitmap , 168 );
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_T2])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_T2]) + 50):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        FT_GEN_INFOR_SETBIT( bitmap , 168 );
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_T2],1,50);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_T_MOS])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_T_MOS])+50):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_T_MOS],1,50);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        Word_t = (ft_inf->vehi.info[FT_VINF_LIBMS_V_Out])?\
-            Reverse16((uint16_t)((dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_V_Out]))*10)):0;
-        GEN_INFOR_MEMCPY(sdata , Word_t ,slen);
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_V_Out],10,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
 
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_AlarmLowVolt])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmLowVolt])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmLowVolt],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_AlarmHighVolt])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmHighVolt])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmHighVolt],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_AlarmChgOverCur])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmChgOverCur])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmChgOverCur],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_AlarmChgHighTemp])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmChgHighTemp])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmDischgOverCur],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_AlarmDischgHighTemp])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmDischgHighTemp])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmChgHighTemp],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_State_ChgMOS])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_State_ChgMOS])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmDischgHighTemp],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_State_DischgMOS])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_State_DischgMOS])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_State_ChgMOS],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_State_HeatMOS])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_State_HeatMOS])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_State_DischgMOS],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_State_HeaterLoop])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_State_HeaterLoop])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_State_HeatMOS],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_AlarmLowVol_Total])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmLowVol_Total])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_State_HeaterLoop],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_AlarmChgLowTemp])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmChgLowTemp])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmLowVol_Total],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_AlarmDisChgLowTemp])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmDisChgLowTemp])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmChgLowTemp],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_AlarmHighVol_Total])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmHighVol_Total])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_AlarmMOSOverTemp])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmMOSOverTemp])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_AlarmHeat_OverCtrl])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmHeat_OverCtrl])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_FaultChgMOS])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_FaultChgMOS])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_FarltDisChgMOS])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_FarltDisChgMOS])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_Fault_HeatMOS])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_Fault_HeatMOS])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_State_Work])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_State_Work])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmDisChgLowTemp],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmHighVol_Total],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmMOSOverTemp],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmHeat_OverCtrl],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_FaultChgMOS],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_FarltDisChgMOS],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_Fault_HeatMOS],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_State_Work],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
     }
 
-    if(ft_inf->vehi.info[FT_VINF_LIBMS_V1] \
-            && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_LIBMS_V1],FT_INFOCOLLECT_TMOUT)))
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_LIBMS_V1],FT_INFOCOLLECT_TMOUT))
     {
-        GEN_INFOR_BITMAO_SET( bitmap , 169 );
-        Word_t = (ft_inf->vehi.info[FT_VINF_LIBMS_V1])?\
-            Reverse16((uint16_t)((dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_V1]))*10)):0;
-        GEN_INFOR_MEMCPY(sdata , Word_t ,slen);
-        Word_t = (ft_inf->vehi.info[FT_VINF_LIBMS_V2])?\
-            Reverse16((uint16_t)((dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_V2]))*10)):0;
-        GEN_INFOR_MEMCPY(sdata , Word_t ,slen);
-        Word_t = (ft_inf->vehi.info[FT_VINF_LIBMS_V3])?\
-            Reverse16((uint16_t)((dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_V3]))*10)):0;
-        GEN_INFOR_MEMCPY(sdata , Word_t ,slen);
-        Word_t = (ft_inf->vehi.info[FT_VINF_LIBMS_V4])?\
-            Reverse16((uint16_t)((dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_V4]))*10)):0;
-        GEN_INFOR_MEMCPY(sdata , Word_t ,slen);
+        FT_GEN_INFOR_SETBIT( bitmap , 169 );
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_V1],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+        Word_t =  FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_V2],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+        Word_t =  FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_V3],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+        Word_t =  FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_V4],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
     }
 
-    if(ft_inf->vehi.info[FT_VINF_LIBMS_V5] \
-            && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_LIBMS_V5],FT_INFOCOLLECT_TMOUT)))
+    if( FT_GEN_INFOR_SIGN_TIMECHECK( ft_inf->vehi.info[FT_VINF_LIBMS_V5] , FT_INFOCOLLECT_TMOUT ))
     {
-        GEN_INFOR_BITMAO_SET( bitmap , 170 );
-        Word_t = (ft_inf->vehi.info[FT_VINF_LIBMS_V5])?\
-            Reverse16((uint16_t)((dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_V5]))*10)):0;
-        GEN_INFOR_MEMCPY(sdata , Word_t ,slen);
-        Word_t = (ft_inf->vehi.info[FT_VINF_LIBMS_V6])?\
-            Reverse16((uint16_t)((dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_V6]))*10)):0;
-        GEN_INFOR_MEMCPY(sdata , Word_t ,slen);
-        Word_t = (ft_inf->vehi.info[FT_VINF_LIBMS_V7])?\
-            Reverse16((uint16_t)((dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_V7]))*10)):0;
-        GEN_INFOR_MEMCPY(sdata , Word_t ,slen);
-        Word_t = (ft_inf->vehi.info[FT_VINF_LIBMS_V8])?\
-            Reverse16((uint16_t)((dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_V8]))*10)):0;
-        GEN_INFOR_MEMCPY(sdata , Word_t ,slen);
+        FT_GEN_INFOR_SETBIT( bitmap , 170 );
+        Word_t =  FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_V5],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+        Word_t =  FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_V6],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+        Word_t =  FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_V7],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+        Word_t =  FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_V8],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
     }
 
     
-    if(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmDarkCur_ERR] \
-            && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmDarkCur_ERR],FT_INFOCOLLECT_TMOUT)))
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmDarkCur_ERR] , FT_INFOCOLLECT_TMOUT))
     {
-        GEN_INFOR_BITMAO_SET( bitmap , 171 );
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_AlarmDarkCur_ERR])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmDarkCur_ERR])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
-        Byte_t = (ft_inf->vehi.info[FT_VINF_LIBMS_AlarmPWR_OFF])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmPWR_OFF])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
-        Byte_t = (ft_inf->vehi.info[FT_VINF_AlarmLowSOC])?\
-            (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_AlarmLowSOC])):0;
-        GEN_INFOR_MEMCPY(sdata , Byte_t ,slen);
+        FT_GEN_INFOR_SETBIT( bitmap , 171 );
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_LIBMS_AlarmDarkCur_ERR], 1, 0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmPWR_OFF],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_AlarmLowSOC],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
     }
 
     sdata[ex_pos] = (slen - ex_pos - 2 ) >> 8;
     sdata[ex_pos+1] = (slen - ex_pos - 2 );
 
     uint16_t ulen = slen - 15;
-    sdata[w_pos++] = ulen>>8;
+    sdata[w_pos++] = ulen >> 8;
     sdata[w_pos++] = ulen;
     AEBS_DWARN_LOCK();
     ft_aebs_dwarn_pack_t *rpt;
@@ -4403,13 +4333,14 @@ static int ft_general_info_report_ex(ft_stat_t *state,int current_charge_time, i
     rpt->len = slen;
     rpt->ack = 0;
     rpt->flowid = flowid;
-    rpt->cust_msgid = 0x8103;
+    rpt->cust_msgid = FT_CANDATA_REPORT_MSGID;
     rpt->dir = 0xFE;
     AEBS_DWARN_UNLOCK();
 
     return 0;
 }
 
+#if 0
 static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int charge)
 {
     uint8_t sdata[1024] = {0};
@@ -4807,6 +4738,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
     AEBS_DWARN_UNLOCK();
     return 0;
 }
+#endif
 
 extern uint8_t ft_get_chg_confirmed_state(void);
 extern void ft_reset_chg_confirmed_state(void);
@@ -4832,8 +4764,7 @@ int ft_charge_info_collect_report(ft_stat_t *state)
     {
         current_charge_time = 0;
     }
-    ft_general_info_report_ex(state, current_charge_time, charge);
-    //ft_general_info_report(state, current_charge_time, charge);
+    ft_general_info_report(state, current_charge_time, charge);
     return 0;
 }
 

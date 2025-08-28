@@ -876,5 +876,7 @@ unsigned char ft_get_doorlock_rep_st();
 void ft_data_ctrl_onecycle_report(void);
 
 void ft_data_ctrl_onechange_report(uint8_t timingheat_staus, uint8_t timingheat_value);
+
+uint64_t ft_get_tm_time();
 #endif
 
