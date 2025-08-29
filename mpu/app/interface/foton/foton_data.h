@@ -406,7 +406,11 @@
 #define FT_AEINF_HOUR				    0x19	        //The hour 	
 #define FT_AEINF_MON				    0x1a	        //The month	
 #define FT_AEINF_DAY				    0x1b	        //The day 	
+#if 0
 #define FT_AEINF_YEAR				    0x1c	        //The year 	
+#else
+#define FT_AEINF_Trail_ReverseSw2_ST    0x1c
+#endif
 #define FT_AEINF_MIN_OFFSET				0x1d	        //The minute component of the offset between the UTC time and date and a local time zone time and date.	
 #define FT_AEINF_HOUR_OFFSET			0x1e	        //The hour component of the offset between the UTC (Universal Time Coordinate) time and date and a local time zone time	
 #define FT_AEINF_AEBS_ACTIVE_ST			0x1f	        //ABS激活状态	
