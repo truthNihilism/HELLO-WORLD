@@ -4286,10 +4286,12 @@ static uint8_t ft_warnlev3_trig_check(ft_info_t *ftinf)
 static int L5_cancat;
 static void ft_data_periodic(ft_info_t *ftinf, int intv, uint32_t uptime);
 static int ft_get_dbc_data_tm_diff(int id);
+extern int ft_charge_info_collect_report(ft_stat_t *state);
 
 static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
 {
     static ft_info_t *ft_rld = NULL;
+    static int infoCount = 0;
     int ret = 0;
     int i;
 
@@ -4499,7 +4501,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
 #ifdef FOTON_DRIVE_BEHAVIOR
                     drb_set_onstate(onvalue);
 #endif
-
+                    ft_ext_tire_press_canevtag( cur_time );//胎压监测
 #ifdef FOTON_DM1
                     J1939_can_callback_t();
                     ft_dm1_can_cb();
@@ -4510,33 +4512,14 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         //foton_dynainfo_switchON();
                         foton_dynainfo_chk(ft_inf);
 
-                        unsigned char cartype = ft_get_cartype();
-                        unsigned char car_odo_suffix = 0;
-                        switch( cartype )
+                        if(dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_ODO]))
                         {
-                            case FT_M4_EV_VEHICLE:
-                            case FT_M4_FUEL_VEHICLE:
-                            case FT_V1_VEHICLE:
-                            case FT_K1_VEHICLE:
-                                car_odo_suffix = FT_VINF_ODO;
-                            break;
-                            case FT_P202_VEHICLE:
-                                car_odo_suffix = FT_VINF_ODO_1;
-                            break;
-                            case FT_P203_EV_VEHICLE:
-                                car_odo_suffix = FT_VINF_ODO_THREE;
-                            break;
-                            case FT_VB2_EV_VEHICLE:
-                                car_odo_suffix = FT_VING_ODO_ICM;
-                            break;
-                        }
-                        if(dbc_get_signal_from_id(ft_inf->vehi.info[car_odo_suffix]))
-                        {
-                            if(dbc_get_signal_last_uptime(ft_inf->vehi.info[car_odo_suffix]))
+                            if(dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_ODO]))
                             {
                                 ft_set_odo_flag(1);
                             }
                         }
+                        
                     }
 
                     if(ft_get_sms_allow_login() && (onvalue ))//delete canact condition
@@ -4544,17 +4527,28 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         log_i(LOG_FOTON,"ft sms clean");
                         ft_set_sms_allow_login(0);
                     }
+
                     if((((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE]))
                         && (0 < dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE])))
                         || onvalue ) && L5_cancat)
                     {
                         ft_is_allow_login = 1;
                         ft_allow_sleep = 0;
+                        get_ft_state_st()->network = 1;
                         ft_data_periodic(ft_inf, ft_datintv, s_time);
                     }
                     else
                     {
-                        ft_is_allow_login = 0;
+                        if( internal_sig_NM_LogStCheck() )
+                        {
+                            ft_is_allow_login = 1;
+                            ft_allow_sleep = 0;
+                            get_ft_state_st()->network = 1;
+                        }
+                        else
+                        {
+                            ft_is_allow_login = 0;
+                        }
                         if((i = can_sample_send_st()) != 0)
                         {
                             cb_foton_lock(i-1);
@@ -4567,8 +4561,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         }
                         ft_set_odo_flag(0);
                     }
-
-                    if( (++infoCount == 10 ) )
+                    if( ft_is_allow_login && ++infoCount == 10)
                     {
                         ft_charge_info_collect_report( get_ft_state_st());
                         infoCount = 0;
@@ -5076,7 +5069,6 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
                         }
                     }  
                 }
-                ft_ext_tire_press_canevtag( current_time );
                 break;
             }
         case CANEV_DATA:

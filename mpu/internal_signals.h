@@ -48,5 +48,6 @@ double internal_sig_get_workvolt(void);
 extern int internal_sig_get_cl_rst(void);
 extern int internal_sig_get_by_id(unsigned int id);
 extern int internal_sig_get_wakesrc(void);
+extern int internal_sig_NM_LogStCheck(void);
 #endif
 
