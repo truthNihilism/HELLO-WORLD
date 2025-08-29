@@ -40,10 +40,10 @@ typedef enum
     FT_REMOTE_DIAG_MSG_SEND,
     FT_MSG_LCCTRL_BATTHEAT_RESULT,
     FT_MSG_LCCTRL_COLD_RESULT, 
-    FT_MSG_LCCTRL_TIMING_PREHEAT_RESULT,      //��ʱ���Ƚ��
-    FT_MSG_LCCTRL_CHARGE_KEEPWARM_RESULT,     //��籣�½��
-    FT_MSG_LCCTRL_BLUETOOTH_KEY_RESULT,       //����Կ�׻����������
-    AT_MSG_WAKETIMER_RESET,                   //�յ�mcu����Ϣ���û���ʵ��
+    FT_MSG_LCCTRL_TIMING_PREHEAT_RESULT,      //定时加热结果
+    FT_MSG_LCCTRL_CHARGE_KEEPWARM_RESULT,     //充电保温结果
+    FT_MSG_LCCTRL_BLUETOOTH_KEY_RESULT,       //蓝牙钥匙唤醒整车结果
+    AT_MSG_WAKETIMER_RESET,                   //收到mcu端信息重置唤醒实车
     FT_MSG_TIRE_PRESS_IMMLY_REPORT,
     FT_MSG_J1939_FLT,
 } FT_MSG_TYPE;
@@ -67,7 +67,7 @@ typedef enum
     FT_TYPE     = 0x87,
     FT_FN       = 0x88,
     FT_ICCID    = 0x89,
-    FT_PORT     = 0x8A,     //����ƽ̨�˿ں����
+    FT_PORT     = 0x8A,     //福田平台端口号序号
     GB1_TSP_STS     = 0x8B,
     GB1_TSP_URLLEN  = 0x8C,
     GB1_TSP_URL     = 0x8D,
@@ -81,7 +81,7 @@ typedef enum
     GB3_TSP_URL     = 0x96,
     GB3_PORT        = 0x97,
     FT_NUM,
-    //�������ն˲�����ѯ��չЭ��
+    //以下是终端参数查询扩展协议
     // FT_SW_VER   = 0x90,
     // FT_HW_VER   = 0x91,
     // FT_DBC_PATH = 0x92,
@@ -307,7 +307,7 @@ typedef struct
     uint8_t  data[10240];
     uint32_t len;
     uint32_t seq;
-    uint32_t type;			//�����־
+    uint32_t type;			//命令标志
     list_t *list;
     list_t  link;
 } ft_bigdata_pack_t;
@@ -343,7 +343,7 @@ typedef struct
     list_t  link;
 } ft_dm1_pack_t;
 
-//used to configuration word resolution//�����ָ�ʽ����ȡ
+//used to configuration word resolution//配置字格式化读取
 #define FT_PTF_CONFIG_WORD_LENGTH       80
 
 #ifdef FUNC_CAR_38
@@ -355,31 +355,31 @@ typedef struct
         struct
         {
             //byte 0
-            unsigned char FCW               : 1 ;//ǰ����ײԤ��
-            unsigned char LDW               : 1 ;//����ƫ�뱨��
-            unsigned char AEB               : 1 ;//�Զ������ƶ�
-            unsigned char LKA               : 1 ;//��������
-            unsigned char ACC               : 1 ;//����ӦѲ��
-            unsigned char SLIF              : 1 ;//��������
-            unsigned char SLI               : 1 ;//���ٽ�ͨ��־ʶ��
-            unsigned char IHBC              : 1 ;//����Զ���
+            unsigned char FCW               : 1 ;//前车碰撞预警
+            unsigned char LDW               : 1 ;//车道偏离报警
+            unsigned char AEB               : 1 ;//自动紧急制动
+            unsigned char LKA               : 1 ;//车道保持
+            unsigned char ACC               : 1 ;//自适应巡航
+            unsigned char SLIF              : 1 ;//限速提醒
+            unsigned char SLI               : 1 ;//车速交通标志识别
+            unsigned char IHBC              : 1 ;//智能远光灯
 
             //byte 1
-            unsigned char PWC               : 1 ;//������ײԤ��
+            unsigned char PWC               : 1 ;//行人碰撞预警
             unsigned char ADDW              : 1 ;//ADDW
-            unsigned char LCA               : 1 ;//���߸���
-            unsigned char SDA               : 1 ;//��ȫ���뱨��
+            unsigned char LCA               : 1 ;//并线辅助
+            unsigned char SDA               : 1 ;//安全距离报警
             unsigned char DVR               : 1 ;//DVR
-            unsigned char DMS               : 1 ;//��ʻԱƣ�ͼ��
-            unsigned char AVM               : 1 ;//360����
-            unsigned char BSD               : 1 ;//ä����
+            unsigned char DMS               : 1 ;//驾驶员疲劳监测
+            unsigned char AVM               : 1 ;//360环视
+            unsigned char BSD               : 1 ;//盲点监测
 
             //byte 2
-            unsigned char BCM_type          : 1 ;//BCM����
-            unsigned char TCU               : 1 ;//���������Ƶ�Ԫ
-            unsigned char bras_sys_type     : 1 ;//�ƶ�ϵͳ����
-            unsigned char bra_sys_vender    : 2 ;//�ƶ�ϵͳ����
-            unsigned char ESC               : 1 ;//�����ȶ�����
+            unsigned char BCM_type          : 1 ;//BCM类型
+            unsigned char TCU               : 1 ;//变速器控制单元
+            unsigned char bras_sys_type     : 1 ;//制动系统类型
+            unsigned char bra_sys_vender    : 2 ;//制动系统厂家
+            unsigned char ESC               : 1 ;//电子稳定控制
             unsigned char ISA               : 1 ;//ISA
             unsigned char EPB               : 1 ;//EPB
 
@@ -387,66 +387,66 @@ typedef struct
             unsigned char reserved_3        : 1 ;//Reserved
             unsigned char EAS               : 1 ;//ECAS
             unsigned char EHB               : 1 ;//EHB
-            unsigned char av_enter          : 2 ;//Ӱ������
+            unsigned char av_enter          : 2 ;//影音娱乐
             unsigned char MOIS              : 1 ;//MOIS
             unsigned char BSIS              : 1 ;//BSIS
             unsigned char DDAW              : 1 ;//DDAW
 
             //byte 4
-            unsigned char Anti_Pinch        : 2 ;//��������
-            unsigned char auto_lamp         : 1 ;//�Զ����
-            unsigned char auto_windscreen   : 1 ;//�Զ����
+            unsigned char Anti_Pinch        : 2 ;//车窗防夹
+            unsigned char auto_lamp         : 1 ;//自动大灯
+            unsigned char auto_windscreen   : 1 ;//自动雨刮
             unsigned char PEPS              : 2 ;//PEPS
             unsigned char reserved_4        : 1 ;//reserved
-            unsigned char corn_lamp         : 1 ;//ת���
+            unsigned char corn_lamp         : 1 ;//转弯灯
 
             //byte 5
-            unsigned char daytime_lamp      : 1 ;//���е�
+            unsigned char daytime_lamp      : 1 ;//昼行灯
             unsigned char reserved_5_2      : 1 ;//reserved
-            unsigned char eng_anti          : 1 ;//����������
-            unsigned char bak_radar         : 2 ;//�����״�
+            unsigned char eng_anti          : 1 ;//发动机防盗
+            unsigned char bak_radar         : 2 ;//倒车雷达
             unsigned char reserved_5_1      : 1 ;//reserved
 
             //byte 6
-            unsigned char front_fog_lamp    : 1 ;//ǰ����
-            unsigned char defst_rear_mirror : 1 ;//���Ӿ���˪
-            unsigned char bluetooth_key     : 1 ;//����Կ��6-2
-            unsigned char rear_com_lamp     : 1 ;//����ϵ�
-            unsigned char front_turn_lamp   : 1 ;//ǰת���
+            unsigned char front_fog_lamp    : 1 ;//前雾灯
+            unsigned char defst_rear_mirror : 1 ;//后视镜除霜
+            unsigned char bluetooth_key     : 1 ;//蓝牙钥匙6-2
+            unsigned char rear_com_lamp     : 1 ;//后组合灯
+            unsigned char front_turn_lamp   : 1 ;//前转向灯
             unsigned char reserved_6_1      : 3 ;//reserved
 
             //byte 7
-            unsigned char gateway           : 2 ;//����
-            unsigned char r_l_rudder        : 1 ;//���Ҷ�
-            unsigned char auto_speech       : 1 ;//����ʶ��
-            unsigned char navigation        : 1 ;//����
+            unsigned char gateway           : 2 ;//网关
+            unsigned char r_l_rudder        : 1 ;//左右舵
+            unsigned char auto_speech       : 1 ;//语音识别
+            unsigned char navigation        : 1 ;//导航
             unsigned char reserved_7_1      : 3 ;//reserved
 
             //byte 8
             unsigned char reserved_8;
 
             //byte 9
-            unsigned char logo_lamp         : 2 ;//logo ��
-            unsigned char TPMS              : 2 ;//���Ҷ�
+            unsigned char logo_lamp         : 2 ;//logo 灯
+            unsigned char TPMS              : 2 ;//左右舵
             unsigned char ARS               : 1 ;//ARS
-            unsigned char remote_cool       : 1 ;//Զ�̴���
-            unsigned char battery_preheat   : 1 ;//Զ�̵��Ԥ��
-            unsigned char battery_recharge  : 1 ;//��ѹ�������ܲ���
+            unsigned char remote_cool       : 1 ;//远程打冷
+            unsigned char battery_preheat   : 1 ;//远程电池预热
+            unsigned char battery_recharge  : 1 ;//低压蓄电池智能补电
 
             //byte 10
             unsigned char reserved_10       : 6 ;//reserved
-            unsigned char lamp_form         : 1 ;//ǰת��ƺ����е���ʽ
-            unsigned char EHP               : 1 ;//EHP�綯Һѹ������
+            unsigned char lamp_form         : 1 ;//前转向灯和昼行灯形式
+            unsigned char EHP               : 1 ;//EHP电动液压泵助力
 
             //byte 11
-            unsigned char dyna_type         : 3 ;//��������
+            unsigned char dyna_type         : 3 ;//动力类型
             unsigned char reserved_11       : 1 ;//reserved
-            unsigned char charge_keepwarm   : 1 ;//��籣��11-4
-            unsigned char timing_preheat    : 1 ;//��ʱ����11-5
+            unsigned char charge_keepwarm   : 1 ;//充电保温11-4
+            unsigned char timing_preheat    : 1 ;//定时加热11-5
             unsigned char tbox              : 2 ;//tbox
 
             //byte 12
-            unsigned char wheel_type;           //��̥�ͺ�
+            unsigned char wheel_type;           //轮胎型号
 
             //byte 13
             unsigned char reserved_13;
@@ -461,39 +461,39 @@ typedef struct
             unsigned char reserved_16;
 
             //byte 17
-            unsigned char veh_brand         : 5 ;//����Ʒ��
-            unsigned char PTO_type          : 3 ;//PTO����
+            unsigned char veh_brand         : 5 ;//车辆品牌
+            unsigned char PTO_type          : 3 ;//PTO类型
 
             //byte 18
-            unsigned char container_width   : 5 ;//�����ڲ�����
+            unsigned char container_width   : 5 ;//货箱内部宽度
             unsigned char reserved_18       : 3 ;//reserved
 
             //byte 19
-            unsigned char cab_form          : 5 ;//��ʻ����ʽ
+            unsigned char cab_form          : 5 ;//驾驶室型式
             unsigned char reserved_19       : 3 ;//reserved
 
             //byte 20
-            unsigned char country;              //����/����
+            unsigned char country;              //国家/地区
 
             //byte 21
-            unsigned char cartype_plat;         //����ƽ̨
+            unsigned char cartype_plat;         //车型平台
 
             //byte 22
-            unsigned char copliot_safe      : 1 ;//���ݰ�ȫ��Ԥ������
-            unsigned char driver_safe       : 1 ;//���ݰ�ȫ��Ԥ������
-            unsigned char right_rfont_SRS   : 1 ;//�Ҳలȫ����
-            unsigned char left_front_SRS    : 1 ;//��లȫ����
-            unsigned char wheel_base        : 4 ;//���
+            unsigned char copliot_safe      : 1 ;//副驾安全带预紧功能
+            unsigned char driver_safe       : 1 ;//主驾安全带预紧功能
+            unsigned char right_rfont_SRS   : 1 ;//右侧安全气囊
+            unsigned char left_front_SRS    : 1 ;//左侧安全气囊
+            unsigned char wheel_base        : 4 ;//轴距
 
             //byte 23
-            unsigned char veh_use           : 6 ;//������;
-            unsigned char veh_type          : 2 ;//��������
+            unsigned char veh_use           : 6 ;//车辆用途
+            unsigned char veh_type          : 2 ;//车辆类型
         }pt_M4L;
     };
 }__attribute__ ((packed))platfrom_st;
 #else //L5
 #define FT_PTF_CONFIG_WORD_BT_BYTE_OFFSET   9
-#define FT_PTF_CONFIG_WORD_BT_BITMASK       0X40    //bit6  ����Կ�� [ 0x0��not configured 0x1��configured]
+#define FT_PTF_CONFIG_WORD_BT_BITMASK       0X40    //bit6  蓝牙钥匙 [ 0x0：not configured 0x1：configured]
 #endif
 
 extern int ft_platform_init();
