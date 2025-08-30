@@ -4843,7 +4843,7 @@ unsigned int get_certificate_vin(unsigned char * buf, unsigned int *slen)
 
   sn_len = sizeof(dev_sn);   
   vin_len = sizeof(dev_vin);
-  cfg_get_eol_para(EOL_CFG_ITEM_SN_NUM, dev_sn, &sn_len);
+  cfg_get_eol_para(EOL_CFG_ITEM_FT_DEV_SN, dev_sn, &sn_len);
   cfg_get_eol_para(EOL_CFG_ITEM_FOTON_VIN, dev_vin, &vin_len);
 
   sprintf(tmpbuf,"%s-%s",dev_sn,dev_vin);
