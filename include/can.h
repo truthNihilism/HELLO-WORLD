@@ -54,7 +54,9 @@ enum {
 从CAN事件的参数得到一个报文地址。 */
 #define CAN_ARGV_PDU(_arg)      ((canpdu_t*)(_arg))
 
-#define CAN_FD_FLAG 0x40000000
+#define CAN_FD_FLAG     (0x40000000)
+#define CAN_EXTEND_FLAG (0x80000000)
+#define CAN_DEFINE_FLAG (0x1FFFFFFF)
 
 typedef struct {
     uint32_t msid;

@@ -40,11 +40,12 @@ typedef enum
     FT_REMOTE_DIAG_MSG_SEND,
     FT_MSG_LCCTRL_BATTHEAT_RESULT,
     FT_MSG_LCCTRL_COLD_RESULT, 
-    FT_MSG_LCCTRL_TIMING_PREHEAT_RESULT,      //¶¨Ê±¼ÓÈÈ½á¹û
-    FT_MSG_LCCTRL_CHARGE_KEEPWARM_RESULT,     //³äµç±£ÎÂ½á¹û
-    FT_MSG_LCCTRL_BLUETOOTH_KEY_RESULT,       //À¶ÑÀÔ¿³×»½ĞÑÕû³µ½á¹û
-    AT_MSG_WAKETIMER_RESET,                   //ÊÕµ½mcu¶ËĞÅÏ¢ÖØÖÃ»½ĞÑÊµ³µ
-    FT_MSG_J1939_FLT
+    FT_MSG_LCCTRL_TIMING_PREHEAT_RESULT,      //å®šæ—¶åŠ çƒ­ç»“æœ
+    FT_MSG_LCCTRL_CHARGE_KEEPWARM_RESULT,     //å……ç”µä¿æ¸©ç»“æœ
+    FT_MSG_LCCTRL_BLUETOOTH_KEY_RESULT,       //è“ç‰™é’¥åŒ™å”¤é†’æ•´è½¦ç»“æœ
+    AT_MSG_WAKETIMER_RESET,                   //æ”¶åˆ°mcuç«¯ä¿¡æ¯é‡ç½®å”¤é†’å®è½¦
+    FT_MSG_TIRE_PRESS_IMMLY_REPORT,
+    FT_MSG_J1939_FLT,
 } FT_MSG_TYPE;
 
 typedef enum
@@ -66,7 +67,7 @@ typedef enum
     FT_TYPE     = 0x87,
     FT_FN       = 0x88,
     FT_ICCID    = 0x89,
-    FT_PORT     = 0x8A,     //¸£ÌïÆ½Ì¨¶Ë¿ÚºÅĞòºÅ
+    FT_PORT     = 0x8A,     //ç¦ç”°å¹³å°ç«¯å£å·åºå·
     GB1_TSP_STS     = 0x8B,
     GB1_TSP_URLLEN  = 0x8C,
     GB1_TSP_URL     = 0x8D,
@@ -80,7 +81,7 @@ typedef enum
     GB3_TSP_URL     = 0x96,
     GB3_PORT        = 0x97,
     FT_NUM,
-    //ÒÔÏÂÊÇÖÕ¶Ë²ÎÊı²éÑ¯À©Õ¹Ğ­Òé
+    //ä»¥ä¸‹æ˜¯ç»ˆç«¯å‚æ•°æŸ¥è¯¢æ‰©å±•åè®®
     // FT_SW_VER   = 0x90,
     // FT_HW_VER   = 0x91,
     // FT_DBC_PATH = 0x92,
@@ -306,7 +307,7 @@ typedef struct
     uint8_t  data[10240];
     uint32_t len;
     uint32_t seq;
-    uint32_t type;			//ÃüÁî±êÖ¾
+    uint32_t type;			//å‘½ä»¤æ ‡å¿—
     list_t *list;
     list_t  link;
 } ft_bigdata_pack_t;
@@ -342,7 +343,7 @@ typedef struct
     list_t  link;
 } ft_dm1_pack_t;
 
-//used to configuration word resolution//ÅäÖÃ×Ö¸ñÊ½»¯¶ÁÈ¡
+//used to configuration word resolution//é…ç½®å­—æ ¼å¼åŒ–è¯»å–
 #define FT_PTF_CONFIG_WORD_LENGTH       80
 
 #ifdef FUNC_CAR_38
@@ -354,31 +355,31 @@ typedef struct
         struct
         {
             //byte 0
-            unsigned char FCW               : 1 ;//Ç°³µÅö×²Ô¤¾¯
-            unsigned char LDW               : 1 ;//³µµÀÆ«Àë±¨¾¯
-            unsigned char AEB               : 1 ;//×Ô¶¯½ô¼±ÖÆ¶¯
-            unsigned char LKA               : 1 ;//³µµÀ±£³Ö
-            unsigned char ACC               : 1 ;//×ÔÊÊÓ¦Ñ²º½
-            unsigned char SLIF              : 1 ;//ÏŞËÙÌáĞÑ
-            unsigned char SLI               : 1 ;//³µËÙ½»Í¨±êÖ¾Ê¶±ğ
-            unsigned char IHBC              : 1 ;//ÖÇÄÜÔ¶¹âµÆ
+            unsigned char FCW               : 1 ;//å‰è½¦ç¢°æ’é¢„è­¦
+            unsigned char LDW               : 1 ;//è½¦é“åç¦»æŠ¥è­¦
+            unsigned char AEB               : 1 ;//è‡ªåŠ¨ç´§æ€¥åˆ¶åŠ¨
+            unsigned char LKA               : 1 ;//è½¦é“ä¿æŒ
+            unsigned char ACC               : 1 ;//è‡ªé€‚åº”å·¡èˆª
+            unsigned char SLIF              : 1 ;//é™é€Ÿæé†’
+            unsigned char SLI               : 1 ;//è½¦é€Ÿäº¤é€šæ ‡å¿—è¯†åˆ«
+            unsigned char IHBC              : 1 ;//æ™ºèƒ½è¿œå…‰ç¯
 
             //byte 1
-            unsigned char PWC               : 1 ;//ĞĞÈËÅö×²Ô¤¾¯
+            unsigned char PWC               : 1 ;//è¡Œäººç¢°æ’é¢„è­¦
             unsigned char ADDW              : 1 ;//ADDW
-            unsigned char LCA               : 1 ;//²¢Ïß¸¨Öú
-            unsigned char SDA               : 1 ;//°²È«¾àÀë±¨¾¯
+            unsigned char LCA               : 1 ;//å¹¶çº¿è¾…åŠ©
+            unsigned char SDA               : 1 ;//å®‰å…¨è·ç¦»æŠ¥è­¦
             unsigned char DVR               : 1 ;//DVR
-            unsigned char DMS               : 1 ;//¼İÊ»Ô±Æ£ÀÍ¼à²â
-            unsigned char AVM               : 1 ;//360»·ÊÓ
-            unsigned char BSD               : 1 ;//Ã¤µã¼à²â
+            unsigned char DMS               : 1 ;//é©¾é©¶å‘˜ç–²åŠ³ç›‘æµ‹
+            unsigned char AVM               : 1 ;//360ç¯è§†
+            unsigned char BSD               : 1 ;//ç›²ç‚¹ç›‘æµ‹
 
             //byte 2
-            unsigned char BCM_type          : 1 ;//BCMÀàĞÍ
-            unsigned char TCU               : 1 ;//±äËÙÆ÷¿ØÖÆµ¥Ôª
-            unsigned char bras_sys_type     : 1 ;//ÖÆ¶¯ÏµÍ³ÀàĞÍ
-            unsigned char bra_sys_vender    : 2 ;//ÖÆ¶¯ÏµÍ³³§¼Ò
-            unsigned char ESC               : 1 ;//µç×ÓÎÈ¶¨¿ØÖÆ
+            unsigned char BCM_type          : 1 ;//BCMç±»å‹
+            unsigned char TCU               : 1 ;//å˜é€Ÿå™¨æ§åˆ¶å•å…ƒ
+            unsigned char bras_sys_type     : 1 ;//åˆ¶åŠ¨ç³»ç»Ÿç±»å‹
+            unsigned char bra_sys_vender    : 2 ;//åˆ¶åŠ¨ç³»ç»Ÿå‚å®¶
+            unsigned char ESC               : 1 ;//ç”µå­ç¨³å®šæ§åˆ¶
             unsigned char ISA               : 1 ;//ISA
             unsigned char EPB               : 1 ;//EPB
 
@@ -386,66 +387,66 @@ typedef struct
             unsigned char reserved_3        : 1 ;//Reserved
             unsigned char EAS               : 1 ;//ECAS
             unsigned char EHB               : 1 ;//EHB
-            unsigned char av_enter          : 2 ;//Ó°ÒôÓéÀÖ
+            unsigned char av_enter          : 2 ;//å½±éŸ³å¨±ä¹
             unsigned char MOIS              : 1 ;//MOIS
             unsigned char BSIS              : 1 ;//BSIS
             unsigned char DDAW              : 1 ;//DDAW
 
             //byte 4
-            unsigned char Anti_Pinch        : 2 ;//³µ´°·À¼Ğ
-            unsigned char auto_lamp         : 1 ;//×Ô¶¯´óµÆ
-            unsigned char auto_windscreen   : 1 ;//×Ô¶¯Óê¹Î
+            unsigned char Anti_Pinch        : 2 ;//è½¦çª—é˜²å¤¹
+            unsigned char auto_lamp         : 1 ;//è‡ªåŠ¨å¤§ç¯
+            unsigned char auto_windscreen   : 1 ;//è‡ªåŠ¨é›¨åˆ®
             unsigned char PEPS              : 2 ;//PEPS
             unsigned char reserved_4        : 1 ;//reserved
-            unsigned char corn_lamp         : 1 ;//×ªÍäµÆ
+            unsigned char corn_lamp         : 1 ;//è½¬å¼¯ç¯
 
             //byte 5
-            unsigned char daytime_lamp      : 1 ;//ÖçĞĞµÆ
+            unsigned char daytime_lamp      : 1 ;//æ˜¼è¡Œç¯
             unsigned char reserved_5_2      : 1 ;//reserved
-            unsigned char eng_anti          : 1 ;//·¢¶¯»ú·ÀµÁ
-            unsigned char bak_radar         : 2 ;//µ¹³µÀ×´ï
+            unsigned char eng_anti          : 1 ;//å‘åŠ¨æœºé˜²ç›—
+            unsigned char bak_radar         : 2 ;//å€’è½¦é›·è¾¾
             unsigned char reserved_5_1      : 1 ;//reserved
 
             //byte 6
-            unsigned char front_fog_lamp    : 1 ;//Ç°ÎíµÆ
-            unsigned char defst_rear_mirror : 1 ;//ºóÊÓ¾µ³ıËª
-            unsigned char bluetooth_key     : 1 ;//À¶ÑÀÔ¿³×6-2
-            unsigned char rear_com_lamp     : 1 ;//ºó×éºÏµÆ
-            unsigned char front_turn_lamp   : 1 ;//Ç°×ªÏòµÆ
+            unsigned char front_fog_lamp    : 1 ;//å‰é›¾ç¯
+            unsigned char defst_rear_mirror : 1 ;//åè§†é•œé™¤éœœ
+            unsigned char bluetooth_key     : 1 ;//è“ç‰™é’¥åŒ™6-2
+            unsigned char rear_com_lamp     : 1 ;//åç»„åˆç¯
+            unsigned char front_turn_lamp   : 1 ;//å‰è½¬å‘ç¯
             unsigned char reserved_6_1      : 3 ;//reserved
 
             //byte 7
-            unsigned char gateway           : 2 ;//Íø¹Ø
-            unsigned char r_l_rudder        : 1 ;//×óÓÒ¶æ
-            unsigned char auto_speech       : 1 ;//ÓïÒôÊ¶±ğ
-            unsigned char navigation        : 1 ;//µ¼º½
+            unsigned char gateway           : 2 ;//ç½‘å…³
+            unsigned char r_l_rudder        : 1 ;//å·¦å³èˆµ
+            unsigned char auto_speech       : 1 ;//è¯­éŸ³è¯†åˆ«
+            unsigned char navigation        : 1 ;//å¯¼èˆª
             unsigned char reserved_7_1      : 3 ;//reserved
 
             //byte 8
             unsigned char reserved_8;
 
             //byte 9
-            unsigned char logo_lamp         : 2 ;//logo µÆ
-            unsigned char TPMS              : 2 ;//×óÓÒ¶æ
+            unsigned char logo_lamp         : 2 ;//logo ç¯
+            unsigned char TPMS              : 2 ;//å·¦å³èˆµ
             unsigned char ARS               : 1 ;//ARS
-            unsigned char remote_cool       : 1 ;//Ô¶³Ì´òÀä
-            unsigned char battery_preheat   : 1 ;//Ô¶³Ìµç³ØÔ¤ÈÈ
-            unsigned char battery_recharge  : 1 ;//µÍÑ¹Ğîµç³ØÖÇÄÜ²¹µç
+            unsigned char remote_cool       : 1 ;//è¿œç¨‹æ‰“å†·
+            unsigned char battery_preheat   : 1 ;//è¿œç¨‹ç”µæ± é¢„çƒ­
+            unsigned char battery_recharge  : 1 ;//ä½å‹è“„ç”µæ± æ™ºèƒ½è¡¥ç”µ
 
             //byte 10
             unsigned char reserved_10       : 6 ;//reserved
-            unsigned char lamp_form         : 1 ;//Ç°×ªÏòµÆºÍÖçĞĞµÆĞÎÊ½
-            unsigned char EHP               : 1 ;//EHPµç¶¯ÒºÑ¹±ÃÖúÁ¦
+            unsigned char lamp_form         : 1 ;//å‰è½¬å‘ç¯å’Œæ˜¼è¡Œç¯å½¢å¼
+            unsigned char EHP               : 1 ;//EHPç”µåŠ¨æ¶²å‹æ³µåŠ©åŠ›
 
             //byte 11
-            unsigned char dyna_type         : 3 ;//¶¯Á¦ÀàĞÍ
+            unsigned char dyna_type         : 3 ;//åŠ¨åŠ›ç±»å‹
             unsigned char reserved_11       : 1 ;//reserved
-            unsigned char charge_keepwarm   : 1 ;//³äµç±£ÎÂ11-4
-            unsigned char timing_preheat    : 1 ;//¶¨Ê±¼ÓÈÈ11-5
+            unsigned char charge_keepwarm   : 1 ;//å……ç”µä¿æ¸©11-4
+            unsigned char timing_preheat    : 1 ;//å®šæ—¶åŠ çƒ­11-5
             unsigned char tbox              : 2 ;//tbox
 
             //byte 12
-            unsigned char wheel_type;           //ÂÖÌ¥ĞÍºÅ
+            unsigned char wheel_type;           //è½®èƒå‹å·
 
             //byte 13
             unsigned char reserved_13;
@@ -460,39 +461,39 @@ typedef struct
             unsigned char reserved_16;
 
             //byte 17
-            unsigned char veh_brand         : 5 ;//³µÁ¾Æ·ÅÆ
-            unsigned char PTO_type          : 3 ;//PTOÀàĞÍ
+            unsigned char veh_brand         : 5 ;//è½¦è¾†å“ç‰Œ
+            unsigned char PTO_type          : 3 ;//PTOç±»å‹
 
             //byte 18
-            unsigned char container_width   : 5 ;//»õÏäÄÚ²¿¿í¶È
+            unsigned char container_width   : 5 ;//è´§ç®±å†…éƒ¨å®½åº¦
             unsigned char reserved_18       : 3 ;//reserved
 
             //byte 19
-            unsigned char cab_form          : 5 ;//¼İÊ»ÊÒĞÍÊ½
+            unsigned char cab_form          : 5 ;//é©¾é©¶å®¤å‹å¼
             unsigned char reserved_19       : 3 ;//reserved
 
             //byte 20
-            unsigned char country;              //¹ú¼Ò/µØÇø
+            unsigned char country;              //å›½å®¶/åœ°åŒº
 
             //byte 21
-            unsigned char cartype_plat;         //³µĞÍÆ½Ì¨
+            unsigned char cartype_plat;         //è½¦å‹å¹³å°
 
             //byte 22
-            unsigned char copliot_safe      : 1 ;//¸±¼İ°²È«´øÔ¤½ô¹¦ÄÜ
-            unsigned char driver_safe       : 1 ;//Ö÷¼İ°²È«´øÔ¤½ô¹¦ÄÜ
-            unsigned char right_rfont_SRS   : 1 ;//ÓÒ²à°²È«ÆøÄÒ
-            unsigned char left_front_SRS    : 1 ;//×ó²à°²È«ÆøÄÒ
-            unsigned char wheel_base        : 4 ;//Öá¾à
+            unsigned char copliot_safe      : 1 ;//å‰¯é©¾å®‰å…¨å¸¦é¢„ç´§åŠŸèƒ½
+            unsigned char driver_safe       : 1 ;//ä¸»é©¾å®‰å…¨å¸¦é¢„ç´§åŠŸèƒ½
+            unsigned char right_rfont_SRS   : 1 ;//å³ä¾§å®‰å…¨æ°”å›Š
+            unsigned char left_front_SRS    : 1 ;//å·¦ä¾§å®‰å…¨æ°”å›Š
+            unsigned char wheel_base        : 4 ;//è½´è·
 
             //byte 23
-            unsigned char veh_use           : 6 ;//³µÁ¾ÓÃÍ¾
-            unsigned char veh_type          : 2 ;//³µÁ¾ÀàĞÍ
+            unsigned char veh_use           : 6 ;//è½¦è¾†ç”¨é€”
+            unsigned char veh_type          : 2 ;//è½¦è¾†ç±»å‹
         }pt_M4L;
     };
 }__attribute__ ((packed))platfrom_st;
 #else //L5
 #define FT_PTF_CONFIG_WORD_BT_BYTE_OFFSET   9
-#define FT_PTF_CONFIG_WORD_BT_BITMASK       0X40    //bit6  À¶ÑÀÔ¿³× [ 0x0£ºnot configured 0x1£ºconfigured]
+#define FT_PTF_CONFIG_WORD_BT_BITMASK       0X40    //bit6  è“ç‰™é’¥åŒ™ [ 0x0ï¼šnot configured 0x1ï¼šconfigured]
 #endif
 
 extern int ft_platform_init();
@@ -613,4 +614,6 @@ extern int ft_get_logint_st();
 int ft_config_ioTSecuSrv(void);
 extern gl20_prot_t *gl20_get_prot_ptr(void);
 uint64_t ft_get_cantag_uptime_by_mcu(void);
+
+extern ft_stat_t* get_ft_state_st();
 #endif

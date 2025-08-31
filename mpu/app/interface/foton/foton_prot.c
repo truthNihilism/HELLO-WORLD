@@ -368,6 +368,11 @@ typedef struct
 
 L5_login_version versions;
 
+ft_stat_t* get_ft_state_st()
+{
+    return &state;
+}
+
 int get_allow_logout(void)
 {
     return ft_allow_rptdata;
@@ -421,7 +426,6 @@ char * ft_getvin()
     param_get_by_id_string(PARA_CFG_ID_VIN, ft_vin, sizeof(ft_vin));
     return ft_vin;
 }
-
 
 char * ft_geticcid()
 {
@@ -7788,6 +7792,13 @@ static void *ft_main(void)
                     default:
                         log_e(LOG_FOTON, "get xml message: unknown event");
                         break;
+                }
+                break;
+                case FT_MSG_TIRE_PRESS_IMMLY_REPORT:
+                {
+                    INFOR("tire press immly report");
+                    ft_ext_tire_info_immly_report(&state);
+                    ft_ext_set_tire_immly_report_st(1);
                 }
                 break;
         }

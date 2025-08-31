@@ -188,6 +188,7 @@ void XPCCALL_Thread_Create(void *(*func)(void *))
 int gl20_can_fitter(uint32_t id)
 {
     if(!canmess_fitter(id))return 0;
+    if(id == (0x18FEF433|CAN_EXTEND_FLAG))return 0;//tire press check ,TPMS1
     if(id == 0x6E7)return 0;
     if(id == 0x111)return 0;
     if(id == auth_msgid) return 0;
