@@ -487,7 +487,7 @@ void ext_over_spd_reset(void * p)
 /* BLOCK ID 3 */
 DRB_RET rapid_brake_entry(void * p)
 {
-#if 1
+#if 0
     static uint32_t timeGridCnt;
     static uint32_t brakeCnt;
     static double lastSpd;
@@ -658,7 +658,7 @@ void rapid_brake_reset(void * p)
 /* BLOCK ID 4 */
 DRB_RET rapid_acc_entry(void * p)
 {
-#if 1
+#if 0
     static uint32_t timeGridCnt;
     static uint32_t accCnt;
     static double lastSpd;
