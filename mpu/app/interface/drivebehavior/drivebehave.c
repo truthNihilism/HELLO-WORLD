@@ -300,6 +300,25 @@ DRB_RET over_spd_exit(void * p)
         if(op->blocks[0]){
             uint8_t * pData = op->blocks[0]->data;
             fill_word(pData + 8, (uint32_t)op->mileage);
+
+            if(op->mileageInEntry){
+                /* minimal speed */
+                if(op->minspdInEntry){
+                    fill_dword(pData, op->minspdInEntry);
+                    op->minspdInEntry = 0;
+                }
+
+                /* maximal speed */
+                if(op->maxspdInEntry){
+                    fill_dword(pData + 4, op->maxspdInEntry);
+                    op->maxspdInEntry = 0;
+                }
+
+                /* mileage */
+                op->mileage = op->mileageInEntry;
+                op->mileageInEntry = 0;
+                fill_word(pData + 8, (uint32_t)op->mileage);
+            }
         }
 
         refresh_start(p, 5);
@@ -417,6 +436,25 @@ DRB_RET ext_over_spd_exit(void * p)
         if(op->blocks[0]){
             uint8_t * pData = op->blocks[0]->data;
             fill_word(pData + 8, (uint32_t)op->mileage);
+
+            if(op->mileageInEntry){
+                /* minimal speed */
+                if(op->minspdInEntry){
+                    fill_dword(pData, op->minspdInEntry);
+                    op->minspdInEntry = 0;
+                }
+
+                /* maximal speed */
+                if(op->maxspdInEntry){
+                    fill_dword(pData + 4, op->maxspdInEntry);
+                    op->maxspdInEntry = 0;
+                }
+
+                /* mileage */
+                op->mileage = op->mileageInEntry;
+                op->mileageInEntry = 0;
+                fill_word(pData + 8, (uint32_t)op->mileage);
+            }
         }
 
         refresh_start(p, 5);
@@ -487,7 +525,7 @@ void ext_over_spd_reset(void * p)
 /* BLOCK ID 3 */
 DRB_RET rapid_brake_entry(void * p)
 {
-#if 1
+#if 0
     static uint32_t timeGridCnt;
     static uint32_t brakeCnt;
     static double lastSpd;
@@ -658,7 +696,7 @@ void rapid_brake_reset(void * p)
 /* BLOCK ID 4 */
 DRB_RET rapid_acc_entry(void * p)
 {
-#if 1
+#if 0
     static uint32_t timeGridCnt;
     static uint32_t accCnt;
     static double lastSpd;
