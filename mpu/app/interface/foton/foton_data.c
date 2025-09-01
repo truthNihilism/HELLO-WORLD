@@ -401,7 +401,7 @@ int ft_poweron_diag_ready_check()
     int sign_value = 0;
     unsigned long long change = 0;
 
-    if ((ft_inf != NULL) && (sig = dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_READY])) != NULL)
+    if ((ft_inf != NULL) && (sig = dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_READY_2])) != NULL)
     {
         sign_value = sig->curr_val;
         change = SIG_LAST_UPTIME(sig);
