@@ -56,9 +56,9 @@ static int ft_bigdata_index_get_flag = 0;
 
 static ft_bigdata_pack_t  ft_bigdatamem[FT_MAX_BIGDATA_NODE];
 static list_t     ft_bigdata_free_lst;
-static list_t     ft_bigdata_realtm_lst;	//¸Õ´ò°üµÄÊµÊ±Êý¾Ý(·¢ËÍ±¨ÎÄ)
-static list_t     ft_bigdata_delay_lst;		//²¹·¢Á´±í(´æ·Å²¹·¢Êý¾Ý)(·¢ËÍ±¨ÎÄ)
-static list_t     ft_bigdata_trans_lst;		//µÈ´ýÆ½Ì¨Ó¦´ðµÄ±¨ÎÄ
+static list_t     ft_bigdata_realtm_lst;	//ï¿½Õ´ï¿½ï¿½ï¿½ï¿½ÊµÊ±ï¿½ï¿½ï¿½ï¿½(ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½)
+static list_t     ft_bigdata_delay_lst;		//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½(ï¿½ï¿½Å²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½)(ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½)
+static list_t     ft_bigdata_trans_lst;		//ï¿½È´ï¿½Æ½Ì¨Ó¦ï¿½ï¿½Ä±ï¿½ï¿½ï¿½
 
 static pthread_mutex_t ft_bigdatamtx;
 
@@ -82,14 +82,14 @@ static int charge_heat_amb_calc_fail_flag = 0;
 static int trip_amb_flag = 0;
 static int trip_amb_calc_fail_flag = 0;
 
-static uint16_t tripintv = 0;	//ÐÐ³ÌÊý¾Ý±¨ÎÄÉÏ±¨¼ä¸ô
+static uint16_t tripintv = 0;	//ï¿½Ð³ï¿½ï¿½ï¿½ï¿½Ý±ï¿½ï¿½ï¿½ï¿½Ï±ï¿½ï¿½ï¿½ï¿½
 
-static uint16_t no_report_data_time = 0;	//²»ÉÏ±¨Êý¾ÝÊ±¼ä
+static uint16_t no_report_data_time = 0;	//ï¿½ï¿½ï¿½Ï±ï¿½ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½
 
 
-static uint16_t averambtemperintv = 0;	//Æ½¾ù»·¾³ÎÂ¶È²É¼¯Ê±¼ä¼ä¸ô	
+static uint16_t averambtemperintv = 0;	//Æ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Â¶È²É¼ï¿½Ê±ï¿½ï¿½ï¿½ï¿½	
 
-static uint16_t tripaverambtemperintv = 0;	//¾àÀëÉÏ´ÎÐÐ³Ì½áÊøÆ½¾ù»·¾³ÎÂ¶È²É¼¯Ê±¼ä¼ä¸ô	
+static uint16_t tripaverambtemperintv = 0;	//ï¿½ï¿½ï¿½ï¿½ï¿½Ï´ï¿½ï¿½Ð³Ì½ï¿½ï¿½ï¿½Æ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Â¶È²É¼ï¿½Ê±ï¿½ï¿½ï¿½ï¿½	
 
 int  ft_bigdata_igoff_datafinish = 1;
 int  ft_bigdata_readyoff_datafinish = 1;
@@ -106,46 +106,46 @@ typedef enum
 
 typedef enum
 {
-    FT_EVENT_DATA = 0x0001,	//ÊÂ¼þÐÍÊý¾Ý
-    FT_TRIP_DATA,			//ÐÐ³ÌÊý¾Ý
-    FT_CHARGE_DATA,			//³äµçÌØÐÔ	
-    FT_DIST_DATA,			//·Ö²¼Êý¾Ý
-    FT_FREQ_DATA,			//Æµ´ÎÍ³¼Æ
-    FT_FAULT_DATA,			//¹ÊÕÏ²É¼¯
+    FT_EVENT_DATA = 0x0001,	//ï¿½Â¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+    FT_TRIP_DATA,			//ï¿½Ð³ï¿½ï¿½ï¿½ï¿½ï¿½
+    FT_CHARGE_DATA,			//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½	
+    FT_DIST_DATA,			//ï¿½Ö²ï¿½ï¿½ï¿½ï¿½ï¿½
+    FT_FREQ_DATA,			//Æµï¿½ï¿½Í³ï¿½ï¿½
+    FT_FAULT_DATA,			//ï¿½ï¿½ï¿½Ï²É¼ï¿½
 } FT_BIGDATA_EVENT_TYPE;
 
 typedef enum
 {
-    FT_GEAR_SPEED = 0x01,		//µµÎ»/×ªËÙ·Ö²¼
-    FT_GEAR_TROQUE,				//µµÎ»/Å¤¾Ø·Ö²¼
-    FT_SPEED_TORQUE,			//×ªËÙ/Å¤¾Ø·Ö²¼£¨Ê±¼ä£©
-    FT_SPEED_POWER,				//×ªËÙ/¹¦ÂÊ·Ö²¼£¨Ê±¼ä£©
-    FT_SPEED_INSTPOWER,			//³µËÙ/Ë²Ê±¹¦ÂÊ·Ö²¼£¨Ê±¼ä£©
-    FT_POWER_CTRL_TEMP,			//µç»ú¹¦ÂÊ/µç»ú¿ØÖÆÆ÷ÎÂÉý·Ö²¼
-    FT_POWER_MOTOR_TEMP,		//µç»ú¹¦ÂÊ/µç»úÎÂÉý·Ö²¼
-    FT_TROQUE_MOTOR_TEMP,		//µç»úÅ¤¾Ø/µç»úÎÂÉý·Ö²¼
-    FT_POWER_BATT_TEMP,			//¶¯Á¦µç³Ø¹¦ÂÊ/¶¯Á¦µç³ØÎÂÉý·Ö²¼
-    FT_POWER_DCDC_TEMP,			//DCDCÄ£¿é¹¦ÂÊ/DCDCÄ£¿éÎÂÉý·Ö²¼
-//  FT_CUR_CHARGESOCK_TEMP ,	//³äµçµçÁ÷/³äµç²å×ùÎÂÉý·Ö²¼
-    FT_SPEED_DISTRB= 0x0c,		//³µËÙ·Ö²¼£¨Ê±³¤/Àï³Ì£©
-    FT_ACCPAD_DISTRB,			//¼ÓËÙÌ¤°å¿ª¶È·Ö²¼£¨Ê±³¤/Àï³Ì£©
-    FT_GEAR_DISTRB,				//µµÎ»·Ö²¼£¨Ê±³¤/Àï³Ì£©
-    FT_ALTITUBE_DISTRB,			//º£°Î·Ö²¼£¨Ê±³¤/Àï³Ì£©
-} FT_BIGDATA_DISTB_TYPE;		//·Ö²¼Êý¾Ý
+    FT_GEAR_SPEED = 0x01,		//ï¿½ï¿½Î»/×ªï¿½Ù·Ö²ï¿½
+    FT_GEAR_TROQUE,				//ï¿½ï¿½Î»/Å¤ï¿½Ø·Ö²ï¿½
+    FT_SPEED_TORQUE,			//×ªï¿½ï¿½/Å¤ï¿½Ø·Ö²ï¿½ï¿½ï¿½Ê±ï¿½ä£©
+    FT_SPEED_POWER,				//×ªï¿½ï¿½/ï¿½ï¿½ï¿½Ê·Ö²ï¿½ï¿½ï¿½Ê±ï¿½ä£©
+    FT_SPEED_INSTPOWER,			//ï¿½ï¿½ï¿½ï¿½/Ë²Ê±ï¿½ï¿½ï¿½Ê·Ö²ï¿½ï¿½ï¿½Ê±ï¿½ä£©
+    FT_POWER_CTRL_TEMP,			//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½/ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö²ï¿½
+    FT_POWER_MOTOR_TEMP,		//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½/ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö²ï¿½
+    FT_TROQUE_MOTOR_TEMP,		//ï¿½ï¿½ï¿½Å¤ï¿½ï¿½/ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö²ï¿½
+    FT_POWER_BATT_TEMP,			//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ø¹ï¿½ï¿½ï¿½/ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö²ï¿½
+    FT_POWER_DCDC_TEMP,			//DCDCÄ£ï¿½é¹¦ï¿½ï¿½/DCDCÄ£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö²ï¿½
+//  FT_CUR_CHARGESOCK_TEMP ,	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½/ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö²ï¿½
+    FT_SPEED_DISTRB= 0x0c,		//ï¿½ï¿½ï¿½Ù·Ö²ï¿½ï¿½ï¿½Ê±ï¿½ï¿½/ï¿½ï¿½Ì£ï¿½
+    FT_ACCPAD_DISTRB,			//ï¿½ï¿½ï¿½ï¿½Ì¤ï¿½å¿ªï¿½È·Ö²ï¿½ï¿½ï¿½Ê±ï¿½ï¿½/ï¿½ï¿½Ì£ï¿½
+    FT_GEAR_DISTRB,				//ï¿½ï¿½Î»ï¿½Ö²ï¿½ï¿½ï¿½Ê±ï¿½ï¿½/ï¿½ï¿½Ì£ï¿½
+    FT_ALTITUBE_DISTRB,			//ï¿½ï¿½ï¿½Î·Ö²ï¿½ï¿½ï¿½Ê±ï¿½ï¿½/ï¿½ï¿½Ì£ï¿½
+} FT_BIGDATA_DISTB_TYPE;		//ï¿½Ö²ï¿½ï¿½ï¿½ï¿½ï¿½
 
 typedef enum
 {
-	FT_ST_HIGH_BEAM = 0x01,	//Ô¶¹âµÆ×´Ì¬
-	FT_ST_LOW_BEAM,			//½ü¹âµÆ×´Ì¬
-	FT_ST_SEAT_BELT,		//°²È«´ø×´Ì¬
-	FT_ST_BRAK,				//É²³µÖÆ¶¯×´Ì¬
-	FT_ST_L_GLASS_LIFTER,	//×ó²à²£Á§Éý½µÆ÷×´Ì¬
-	FT_ST_R_GLASS_LIFTER,	//ÓÒ²à²£Á§Éý½µÆ÷×´Ì¬
-	FT_ST_DRV_SIDE_DOOR,	//¼ÝÊ»²à³µÃÅ×´Ì¬
-	FT_ST_PASS_SIDE_DOOR,	//³Ë¿Í²à³µÃÅ×´Ì¬
-	FT_ST_SPEAK,			//À®°È×´Ì¬
-	FT_ST_WIPER,			//Óê¹Î×´Ì¬
-	FT_ST_GEAR,				//Êµ¼ÊµµÎ»
+	FT_ST_HIGH_BEAM = 0x01,	//Ô¶ï¿½ï¿½ï¿½×´Ì¬
+	FT_ST_LOW_BEAM,			//ï¿½ï¿½ï¿½ï¿½ï¿½×´Ì¬
+	FT_ST_SEAT_BELT,		//ï¿½ï¿½È«ï¿½ï¿½×´Ì¬
+	FT_ST_BRAK,				//É²ï¿½ï¿½ï¿½Æ¶ï¿½×´Ì¬
+	FT_ST_L_GLASS_LIFTER,	//ï¿½ï¿½à²£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½×´Ì¬
+	FT_ST_R_GLASS_LIFTER,	//ï¿½Ò²à²£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½×´Ì¬
+	FT_ST_DRV_SIDE_DOOR,	//ï¿½ï¿½Ê»ï¿½à³µï¿½ï¿½×´Ì¬
+	FT_ST_PASS_SIDE_DOOR,	//ï¿½Ë¿Í²à³µï¿½ï¿½×´Ì¬
+	FT_ST_SPEAK,			//ï¿½ï¿½ï¿½ï¿½×´Ì¬
+	FT_ST_WIPER,			//ï¿½ï¿½ï¿½×´Ì¬
+	FT_ST_GEAR,				//Êµï¿½Êµï¿½Î»
 }FT_BIGDATA_FREQUENCY_TYPE;
 
 #if 0
@@ -214,136 +214,136 @@ typedef struct
 
 
 
-/************************´óÊý¾Ý************************/
-/* ÖÆ¶¯Êý¾Ý */
+/************************ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½************************/
+/* ï¿½Æ¶ï¿½ï¿½ï¿½ï¿½ï¿½ */
 typedef struct
 {
-	BIGDATA_TIME start_time;		//¿ªÊ¼Ê±¼ä
-	BIGDATA_TIME end_time;			//½áÊøÊ±¼ä
-	int start_longitude;			//¿ªÊ¼¾­¶È
-	int start_latitude;				//¿ªÊ¼Î³¶È
-	int end_longitude;				//½áÊø¾­¶È
-	int end_latitude;				//½áÊøÎ³¶È
-	uint16_t odo;					//³ÖÐøÀï³Ì
-	uint16_t start_speed;			//³õÊ¼ËÙ¶È
-	uint16_t end_speed;				//½áÊøËÙ¶È
-	uint8_t aver_deceleration;		//Æ½¾ù¼õËÙ¶È
-	uint16_t altitude;				//º£°Î¸ß¶È
+	BIGDATA_TIME start_time;		//ï¿½ï¿½Ê¼Ê±ï¿½ï¿½
+	BIGDATA_TIME end_time;			//ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½
+	int start_longitude;			//ï¿½ï¿½Ê¼ï¿½ï¿½ï¿½ï¿½
+	int start_latitude;				//ï¿½ï¿½Ê¼Î³ï¿½ï¿½
+	int end_longitude;				//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	int end_latitude;				//ï¿½ï¿½ï¿½ï¿½Î³ï¿½ï¿½
+	uint16_t odo;					//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	uint16_t start_speed;			//ï¿½ï¿½Ê¼ï¿½Ù¶ï¿½
+	uint16_t end_speed;				//ï¿½ï¿½ï¿½ï¿½ï¿½Ù¶ï¿½
+	uint8_t aver_deceleration;		//Æ½ï¿½ï¿½ï¿½ï¿½ï¿½Ù¶ï¿½
+	uint16_t altitude;				//ï¿½ï¿½ï¿½Î¸ß¶ï¿½
 }__attribute__ ((packed)) ft_brak_t;
 
-/* ¼±¼Ó/¼õËÙ */
+/* ï¿½ï¿½ï¿½ï¿½/ï¿½ï¿½ï¿½ï¿½ */
 typedef struct
 {
-	char evt;						//ÊÂ¼þÀàÐÍ
-	BIGDATA_TIME start_time;		//¿ªÊ¼Ê±¼ä
-	BIGDATA_TIME end_time;			//½áÊøÊ±¼ä
-	int start_longitude;			//¿ªÊ¼¾­¶È
-	int start_latitude;				//¿ªÊ¼Î³¶È
-	int end_longitude;				//½áÊø¾­¶È
-	int end_latitude;				//½áÊøÎ³¶È
-	uint16_t min_speed;				//×î´óËÙ¶È
-	uint16_t max_speed;				//×îÐ¡ËÙ¶È
-	uint16_t odo;					//³ÖÐøÀï³Ì
+	char evt;						//ï¿½Â¼ï¿½ï¿½ï¿½ï¿½ï¿½
+	BIGDATA_TIME start_time;		//ï¿½ï¿½Ê¼Ê±ï¿½ï¿½
+	BIGDATA_TIME end_time;			//ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½
+	int start_longitude;			//ï¿½ï¿½Ê¼ï¿½ï¿½ï¿½ï¿½
+	int start_latitude;				//ï¿½ï¿½Ê¼Î³ï¿½ï¿½
+	int end_longitude;				//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	int end_latitude;				//ï¿½ï¿½ï¿½ï¿½Î³ï¿½ï¿½
+	uint16_t min_speed;				//ï¿½ï¿½ï¿½ï¿½Ù¶ï¿½
+	uint16_t max_speed;				//ï¿½ï¿½Ð¡ï¿½Ù¶ï¿½
+	uint16_t odo;					//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 }__attribute__ ((packed)) ft_acc_decele_t;
 
-/* ³äµçÌØÐÔ */
+/* ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ */
 typedef struct
 {
-	char evt;								//³äµç·½Ê½		0x0£ºÂý³ä   0x1£º¿ì³ä  
-	BIGDATA_TIME heat_start_time;			//µç³Ø¼ÓÈÈ¿ªÊ¼Ê±¼ä
-	BIGDATA_TIME heat_end_time;				//µç³Ø¼ÓÈÈ½áÊøÊ±¼ä
-	BIGDATA_TIME charge_start_time;			//¿ªÊ¼³äµçÊ±¼ä
-	BIGDATA_TIME charge_end_time;			//½áÊø³äµçÊ±¼ä
-	uint16_t init_remain_energy;			//³õÊ¼Ê£ÓàÄÜÁ¿
-	uint16_t term_remain_energy;			//ÖÕÖ¹Ê£ÓàÄÜÁ¿
-	uint16_t actual_charge;					//Êµ¼Ê³äµçÁ¿
-	uint16_t input_power;					//ÊäÈëµçÁ¿
-	uint8_t charge_effic;					//³äµçÐ§ÂÊ
-	uint8_t aver_amb_temp;					//Æ½¾ù»·¾³ÎÂ¶È
-	uint16_t max_aver_charge_curr;			//×î´óÆ½¾ù³äµçµçÁ÷
-	uint8_t max_aver_charge_socket_temper;	//³äµç²å×ù×î´óÆ½¾ùÎÂÉý
-	uint16_t aver_fast_charge_power;		//¿ì³ä¶¯Á¦µç³ØÆ½¾ù¹¦ÂÊ
-	uint8_t aver_fast_charge_temper;		//¿ì³ä¶¯Á¦µç³ØÎÂÉý
+	char evt;								//ï¿½ï¿½ç·½Ê½		0x0ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½   0x1ï¿½ï¿½ï¿½ï¿½ï¿½  
+	BIGDATA_TIME heat_start_time;			//ï¿½ï¿½Ø¼ï¿½ï¿½È¿ï¿½Ê¼Ê±ï¿½ï¿½
+	BIGDATA_TIME heat_end_time;				//ï¿½ï¿½Ø¼ï¿½ï¿½È½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½
+	BIGDATA_TIME charge_start_time;			//ï¿½ï¿½Ê¼ï¿½ï¿½ï¿½Ê±ï¿½ï¿½
+	BIGDATA_TIME charge_end_time;			//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½
+	uint16_t init_remain_energy;			//ï¿½ï¿½Ê¼Ê£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	uint16_t term_remain_energy;			//ï¿½ï¿½Ö¹Ê£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	uint16_t actual_charge;					//Êµï¿½Ê³ï¿½ï¿½ï¿½ï¿½
+	uint16_t input_power;					//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	uint8_t charge_effic;					//ï¿½ï¿½ï¿½Ð§ï¿½ï¿½
+	uint8_t aver_amb_temp;					//Æ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Â¶ï¿½
+	uint16_t max_aver_charge_curr;			//ï¿½ï¿½ï¿½Æ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	uint8_t max_aver_charge_socket_temper;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	uint16_t aver_fast_charge_power;		//ï¿½ï¿½ä¶¯ï¿½ï¿½ï¿½ï¿½ï¿½Æ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	uint8_t aver_fast_charge_temper;		//ï¿½ï¿½ä¶¯ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 }__attribute__ ((packed)) ft_charge_t;
 
-/* °Ù¹«ÀïÄÜºÄ */
+/* ï¿½Ù¹ï¿½ï¿½ï¿½ï¿½Üºï¿½ */
 typedef struct
 {
-	BIGDATA_TIME start_time;				//¿ªÊ¼Ê±¼ä
-	BIGDATA_TIME end_time;					//½áÊøÊ±¼ä
-	uint16_t init_remain_energy;			//³õÊ¼Ê£ÓàÄÜÁ¿
-	uint16_t term_remain_energy;			//ÖÕÖ¹Ê£ÓàÄÜÁ¿
-	uint32_t init_mile;						//³õÊ¼Àï³Ì
-	uint32_t term_mile;						//½áÊøÀï³Ì
-	uint16_t hundred_km_energy;				//×ÛºÏ°Ù¹«ÀïÄÜºÄ
-	uint16_t normal_time;					//²»µ÷ÎÂÊ±³¤
-	uint16_t normal_energy;					//²»µ÷ÎÂÄÜºÄ
-	uint16_t normal_mile;					//²»µ÷ÎÂ×ÜÀï³Ì
-	uint16_t normal_hundred_km_energy;		//²»µ÷ÎÂ°Ù¹«ÀïÄÜºÄ
-	uint16_t cold_time;						//ÖÆÀä×ÜÊ±³¤
-	uint16_t cold_energy;					//ÖÆÀä×ÜÄÜºÄ
-	uint16_t cold_mile;						//ÖÆÀä×ÜÀï³Ì
-	uint16_t cold_hundred_km_energy;		//ÖÆÀä°Ù¹«ÀïÄÜºÄ
-	uint16_t heat_time;						//ÖÆÈÈ×ÜÊ±³¤
-	uint16_t heat_energy;					//ÖÆÈÈ×ÜÄÜºÄ
-	uint16_t heat_mile;						//ÖÆÈÈ×ÜÀï³Ì
-	uint16_t heat_hundred_km_energy;		//ÖÆÈÈ°Ù¹«ÀïÄÜºÄ
-	uint8_t aver_amb_temp;					//Æ½¾ù»·¾³ÎÂ¶È
+	BIGDATA_TIME start_time;				//ï¿½ï¿½Ê¼Ê±ï¿½ï¿½
+	BIGDATA_TIME end_time;					//ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½
+	uint16_t init_remain_energy;			//ï¿½ï¿½Ê¼Ê£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	uint16_t term_remain_energy;			//ï¿½ï¿½Ö¹Ê£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	uint32_t init_mile;						//ï¿½ï¿½Ê¼ï¿½ï¿½ï¿½
+	uint32_t term_mile;						//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	uint16_t hundred_km_energy;				//ï¿½ÛºÏ°Ù¹ï¿½ï¿½ï¿½ï¿½Üºï¿½
+	uint16_t normal_time;					//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½
+	uint16_t normal_energy;					//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Üºï¿½
+	uint16_t normal_mile;					//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	uint16_t normal_hundred_km_energy;		//ï¿½ï¿½ï¿½ï¿½ï¿½Â°Ù¹ï¿½ï¿½ï¿½ï¿½Üºï¿½
+	uint16_t cold_time;						//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½
+	uint16_t cold_energy;					//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Üºï¿½
+	uint16_t cold_mile;						//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	uint16_t cold_hundred_km_energy;		//ï¿½ï¿½ï¿½ï¿½Ù¹ï¿½ï¿½ï¿½ï¿½Üºï¿½
+	uint16_t heat_time;						//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½
+	uint16_t heat_energy;					//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Üºï¿½
+	uint16_t heat_mile;						//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	uint16_t heat_hundred_km_energy;		//ï¿½ï¿½ï¿½È°Ù¹ï¿½ï¿½ï¿½ï¿½Üºï¿½
+	uint8_t aver_amb_temp;					//Æ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Â¶ï¿½
 }__attribute__ ((packed)) ft_hundred_km_energy_t;
 
 typedef struct 
 {
-	int32_t motor_temper;	//µç»úÎÂ¶È
-	int32_t motor_ctrl_temper;//µç»ú¿ØÖÆÆ÷ÎÂ¶È
+	int32_t motor_temper;	//ï¿½ï¿½ï¿½ï¿½Â¶ï¿½
+	int32_t motor_ctrl_temper;//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Â¶ï¿½
 }ft_aver_amb_temper_t;
 
 typedef struct		
 {
-	uint16_t sec;				//×ÜÊ±³¤
-	uint32_t mile:24;		//×ÜÀï³Ì	24Î»
+	uint16_t sec;				//ï¿½ï¿½Ê±ï¿½ï¿½
+	uint32_t mile:24;		//ï¿½ï¿½ï¿½ï¿½ï¿½	24Î»
 	uint8_t tag1;
 	uint8_t tag2;
 	
-}__attribute__ ((packed))ft_time_mile_t;		//Ê±¼äÀï³Ì½á¹¹Ìå	
+}__attribute__ ((packed))ft_time_mile_t;		//Ê±ï¿½ï¿½ï¿½ï¿½Ì½á¹¹ï¿½ï¿½	
 
 typedef struct		
 {
-	uint16_t sec;				//×ÜÊ±³¤
+	uint16_t sec;				//ï¿½ï¿½Ê±ï¿½ï¿½
 	uint8_t tag1;
 	uint8_t tag2;
-}__attribute__ ((packed))ft_time_t;		//Ê±¼ä½á¹¹Ìå	
+}__attribute__ ((packed))ft_time_t;		//Ê±ï¿½ï¿½á¹¹ï¿½ï¿½	
 
 
 typedef struct		
 {
-	uint16_t power;		//¹¦ÂÊ
-	uint8_t temper;		//ÎÂ¶È
-}__attribute__ ((packed))ft_power_temper_t;		//¹¦ÂÊÎÂ¶È½á¹¹Ìå	
+	uint16_t power;		//ï¿½ï¿½ï¿½ï¿½
+	uint8_t temper;		//ï¿½Â¶ï¿½
+}__attribute__ ((packed))ft_power_temper_t;		//ï¿½ï¿½ï¿½ï¿½ï¿½Â¶È½á¹¹ï¿½ï¿½	
 
 typedef struct		
 {
-	uint16_t torque;		//Å¤¾Ø
-	uint8_t temper;			//ÎÂ¶È
-}__attribute__ ((packed))ft_power_torque_t;		//Å¤¾ØÎÂ¶È½á¹¹Ìå	
+	uint16_t torque;		//Å¤ï¿½ï¿½
+	uint8_t temper;			//ï¿½Â¶ï¿½
+}__attribute__ ((packed))ft_power_torque_t;		//Å¤ï¿½ï¿½ï¿½Â¶È½á¹¹ï¿½ï¿½	
 
 typedef struct		
 {
-	uint16_t power;		//¹¦ÂÊ
-	uint8_t temper;		//ÎÂ¶È
-}__attribute__ ((packed))ft_dcdc_power_temper_t;		//dcdc¹¦ÂÊÎÂ¶È½á¹¹Ìå	
+	uint16_t power;		//ï¿½ï¿½ï¿½ï¿½
+	uint8_t temper;		//ï¿½Â¶ï¿½
+}__attribute__ ((packed))ft_dcdc_power_temper_t;		//dcdcï¿½ï¿½ï¿½ï¿½ï¿½Â¶È½á¹¹ï¿½ï¿½	
 
 typedef struct		
 {
-	uint16_t curr;		//µçÁ÷
-	uint8_t temper;		//ÎÂ¶È
-}__attribute__ ((packed))ft_charge_curr_temper_t;		//³äµçµçÁ÷/³äµç²å×ùÎÂÉý·Ö²¼
+	uint16_t curr;		//ï¿½ï¿½ï¿½ï¿½
+	uint8_t temper;		//ï¿½Â¶ï¿½
+}__attribute__ ((packed))ft_charge_curr_temper_t;		//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½/ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö²ï¿½
 
 typedef struct		
 {
-	uint16_t sec;				//×ÜÊ±³¤
-	uint32_t mile:24;		//×ÜÀï³Ì	24Î»
+	uint16_t sec;				//ï¿½ï¿½Ê±ï¿½ï¿½
+	uint32_t mile:24;		//ï¿½ï¿½ï¿½ï¿½ï¿½	24Î»
 	uint8_t tag1;	
-}__attribute__ ((packed))ft_time_mile_single_t;		//Ê±¼äÀï³Ì½á¹¹Ìå	
+}__attribute__ ((packed))ft_time_mile_single_t;		//Ê±ï¿½ï¿½ï¿½ï¿½Ì½á¹¹ï¿½ï¿½	
 
 
 typedef struct 
@@ -359,47 +359,47 @@ typedef struct
 
 typedef struct
 {
-	ft_time_mile_t gear_speed[9][18];			//µµÎ»×ªËÙ·Ö²¼
-	ft_time_mile_t gear_troque[9][20];			//µµÎ»/Å¤¾Ø·Ö²¼
-	ft_time_t speed_troque[18][20];				//×ªËÙ/Å¤¾Ø·Ö²¼£¨Ê±¼ä£©
-	ft_time_t speed_power[18][14];				//×ªËÙ/¹¦ÂÊ·Ö²¼£¨Ê±¼ä£©
-	ft_time_t speed_instant_power[13][17];		//³µËÙ/Ë²Ê±¹¦ÂÊ·Ö²¼£¨Ê±¼ä£©
-	ft_power_temper_t motor_power_ctrltemper;	//µç»ú¹¦ÂÊ/µç»ú¿ØÖÆÆ÷ÎÂÉý·Ö²¼
-	ft_power_temper_t motor_power_temper;		//µç»ú¹¦ÂÊ/µç»úÎÂÉý·Ö²¼
-	ft_power_torque_t motor_torque_temper;		//µç»úÅ¤¾Ø/µç»úÎÂÉý·Ö²¼
-	ft_power_temper_t batt_power_temper;		//¶¯Á¦µç³Ø¹¦ÂÊ/¶¯Á¦µç³ØÎÂÉý·Ö²¼
-	ft_dcdc_power_temper_t 	dcdc_power_temper;	//DCDCÄ£¿é¹¦ÂÊ/DCDCÄ£¿éÎÂÉý·Ö²¼
-//	ft_charge_curr_temper_t	charge_curr_temper;	//³äµçµçÁ÷/³äµç²å×ùÎÂÉý·Ö²¼
-	ft_time_mile_single_t speed[13];				//³µËÙ·Ö²¼£¨Ê±³¤/Àï³Ì£©
-	ft_time_mile_single_t accpad[11];				//¼ÓËÙÌ¤°å¿ª¶È·Ö²¼£¨Ê±³¤/Àï³Ì£©
-	ft_time_mile_single_t gear[9];					//µµÎ»·Ö²¼£¨Ê±³¤/Àï³Ì£©
-	ft_time_mile_single_t altitudebak[9];			//º£°Î·Ö²¼£¨Ê±³¤/Àï³Ì£©
-}__attribute__ ((packed))ft_distrib_data_t;		//·Ö²¼Êý¾Ý
+	ft_time_mile_t gear_speed[9][18];			//ï¿½ï¿½Î»×ªï¿½Ù·Ö²ï¿½
+	ft_time_mile_t gear_troque[9][20];			//ï¿½ï¿½Î»/Å¤ï¿½Ø·Ö²ï¿½
+	ft_time_t speed_troque[18][20];				//×ªï¿½ï¿½/Å¤ï¿½Ø·Ö²ï¿½ï¿½ï¿½Ê±ï¿½ä£©
+	ft_time_t speed_power[18][14];				//×ªï¿½ï¿½/ï¿½ï¿½ï¿½Ê·Ö²ï¿½ï¿½ï¿½Ê±ï¿½ä£©
+	ft_time_t speed_instant_power[13][17];		//ï¿½ï¿½ï¿½ï¿½/Ë²Ê±ï¿½ï¿½ï¿½Ê·Ö²ï¿½ï¿½ï¿½Ê±ï¿½ä£©
+	ft_power_temper_t motor_power_ctrltemper;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½/ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö²ï¿½
+	ft_power_temper_t motor_power_temper;		//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½/ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö²ï¿½
+	ft_power_torque_t motor_torque_temper;		//ï¿½ï¿½ï¿½Å¤ï¿½ï¿½/ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö²ï¿½
+	ft_power_temper_t batt_power_temper;		//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ø¹ï¿½ï¿½ï¿½/ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö²ï¿½
+	ft_dcdc_power_temper_t 	dcdc_power_temper;	//DCDCÄ£ï¿½é¹¦ï¿½ï¿½/DCDCÄ£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö²ï¿½
+//	ft_charge_curr_temper_t	charge_curr_temper;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½/ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö²ï¿½
+	ft_time_mile_single_t speed[13];				//ï¿½ï¿½ï¿½Ù·Ö²ï¿½ï¿½ï¿½Ê±ï¿½ï¿½/ï¿½ï¿½Ì£ï¿½
+	ft_time_mile_single_t accpad[11];				//ï¿½ï¿½ï¿½ï¿½Ì¤ï¿½å¿ªï¿½È·Ö²ï¿½ï¿½ï¿½Ê±ï¿½ï¿½/ï¿½ï¿½Ì£ï¿½
+	ft_time_mile_single_t gear[9];					//ï¿½ï¿½Î»ï¿½Ö²ï¿½ï¿½ï¿½Ê±ï¿½ï¿½/ï¿½ï¿½Ì£ï¿½
+	ft_time_mile_single_t altitudebak[9];			//ï¿½ï¿½ï¿½Î·Ö²ï¿½ï¿½ï¿½Ê±ï¿½ï¿½/ï¿½ï¿½Ì£ï¿½
+}__attribute__ ((packed))ft_distrib_data_t;		//ï¿½Ö²ï¿½ï¿½ï¿½ï¿½ï¿½
 
 typedef struct
 {
-	float gear_speed_mile[9][18];			//µµÎ»×ªËÙ·ÖÀï³Ì
-	float gear_troque_mile[9][20];			//µµÎ»/Å¤¾Ø·Ö²¼
-	float speed_mile[13];				//³µËÙ·Ö²¼£¨Ê±³¤/Àï³Ì£©
-	float accpad_mile[11];				//¼ÓËÙÌ¤°å¿ª¶È·Ö²¼£¨Ê±³¤/Àï³Ì£©
-	float gear_mile[9];					//µµÎ»·Ö²¼£¨Ê±³¤/Àï³Ì£©
-	float altitudebak_mile[9];			//º£°Î·Ö²¼£¨Ê±³¤/Àï³Ì£©
-}__attribute__ ((packed))ft_distrib_mile_t;		//·Ö²¼Àï³ÌÊý¾Ý
+	float gear_speed_mile[9][18];			//ï¿½ï¿½Î»×ªï¿½Ù·ï¿½ï¿½ï¿½ï¿½
+	float gear_troque_mile[9][20];			//ï¿½ï¿½Î»/Å¤ï¿½Ø·Ö²ï¿½
+	float speed_mile[13];				//ï¿½ï¿½ï¿½Ù·Ö²ï¿½ï¿½ï¿½Ê±ï¿½ï¿½/ï¿½ï¿½Ì£ï¿½
+	float accpad_mile[11];				//ï¿½ï¿½ï¿½ï¿½Ì¤ï¿½å¿ªï¿½È·Ö²ï¿½ï¿½ï¿½Ê±ï¿½ï¿½/ï¿½ï¿½Ì£ï¿½
+	float gear_mile[9];					//ï¿½ï¿½Î»ï¿½Ö²ï¿½ï¿½ï¿½Ê±ï¿½ï¿½/ï¿½ï¿½Ì£ï¿½
+	float altitudebak_mile[9];			//ï¿½ï¿½ï¿½Î·Ö²ï¿½ï¿½ï¿½Ê±ï¿½ï¿½/ï¿½ï¿½Ì£ï¿½
+}__attribute__ ((packed))ft_distrib_mile_t;		//ï¿½Ö²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 
 
 typedef struct 
 {
-	float motor_output_power;		//µç»ú¹¦ÂÊ
-	uint32_t motor_ctrl_temper;		//µç»ú¿ØÖÆÆ÷ÎÂÉý
-	float motor_output_power_2;		//µç»úÎÂÉýÀïÃæµÄµç»ú¹¦ÂÊ
-	uint32_t motor_temper;			//µç»úÎÂÉý
-	float motor_torque;				//µç»úÅ¤¾Ø
-	float batt_power;				//¶¯Á¦µç³Ø¹¦ÂÊ
-	uint32_t single_cell_temper;	//µ¥ÌåµçÐ¾Æ½¾ùÎÂ¶È
-	float dcdc_power;				//DCDCÄ£¿é¹¦ÂÊ
-	uint32_t dcdc_temper;			//DCDCÄ£¿éÎÂÉý·Ö²¼
-//	uint32_t charge_curr;			//³äµçµçÁ÷
-//	uint32_t charge_sock_temper;	//³äµç²å×ùÎÂ¶È
+	float motor_output_power;		//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	uint32_t motor_ctrl_temper;		//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	float motor_output_power_2;		//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Äµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	uint32_t motor_temper;			//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	float motor_torque;				//ï¿½ï¿½ï¿½Å¤ï¿½ï¿½
+	float batt_power;				//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ø¹ï¿½ï¿½ï¿½
+	uint32_t single_cell_temper;	//ï¿½ï¿½ï¿½ï¿½ï¿½Ð¾Æ½ï¿½ï¿½ï¿½Â¶ï¿½
+	float dcdc_power;				//DCDCÄ£ï¿½é¹¦ï¿½ï¿½
+	uint32_t dcdc_temper;			//DCDCÄ£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö²ï¿½
+//	uint32_t charge_curr;			//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+//	uint32_t charge_sock_temper;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Â¶ï¿½
 }ft_temperup_t;
 
 typedef struct 
@@ -411,8 +411,8 @@ typedef struct
 
 typedef struct 
 {
-	float charge_curr;				//³äµçµçÁ÷
-	uint32_t charge_sock_temper;	//³äµç²å×ùÎÂ¶È
+	float charge_curr;				//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	uint32_t charge_sock_temper;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Â¶ï¿½
 }ft_chargetemper_t;
 
 
@@ -421,7 +421,7 @@ typedef struct
 	uint8_t id;
 	BIGDATA_TIME start_time;
 	uint8_t data;
-}__attribute__ ((packed))ft_frequency_data_t;		//Æµ´ÎÊý¾ÝÍ³¼Æ
+}__attribute__ ((packed))ft_frequency_data_t;		//Æµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Í³ï¿½ï¿½
 
 typedef struct		
 {
@@ -429,7 +429,7 @@ typedef struct
 	uint8_t seq;
 	uint8_t time_offset;
 	uint8_t state;
-}__attribute__ ((packed))ft_errcode_data_t;		//¹ÊÕÏ±¨¾¯
+}__attribute__ ((packed))ft_errcode_data_t;		//ï¿½ï¿½ï¿½Ï±ï¿½ï¿½ï¿½
 
 
 
@@ -541,11 +541,11 @@ static int ft_bigdata_get_dbc_data_tm_diff(int id,uint32_t time)
 		{
 			if (ft_get_cantag_uptime_by_mcu() > dbc_get_signal_last_uptime(id) + time)
 			{
-		        return 1;			//³¬Ê±£¬Ã»ÊÕµ½±¨ÎÄ
+		        return 1;			//ï¿½ï¿½Ê±ï¿½ï¿½Ã»ï¿½Õµï¿½ï¿½ï¿½ï¿½ï¿½
 		    }
 		    else 
 		    {
-		        return 0;		    //ÓÐ±¨ÎÄ
+		        return 0;		    //ï¿½Ð±ï¿½ï¿½ï¿½
 		    }
 		}
 	}
@@ -1053,13 +1053,13 @@ int ft_bigdata_cache_save_all(void)
 }
 
 
-//´óÊý¾ÝÄ£ÐÍµÄÊý¾Ý¸ñÊ½°üÍ·
+//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä£ï¿½Íµï¿½ï¿½ï¿½ï¿½Ý¸ï¿½Ê½ï¿½ï¿½Í·
 static int  ft_bigdata_pack_head(uint8_t *buf,uint32_t uptime)
 {
 	RTCTIME time;
 	uint32_t len = 0;
 
-	//Êý¾ÝÉÏ±¨Ê±¼ä
+	//ï¿½ï¿½ï¿½ï¿½ï¿½Ï±ï¿½Ê±ï¿½ï¿½
     can_get_time(uptime, &time);
 
     buf[len++] = time.year - 2000;
@@ -1069,19 +1069,19 @@ static int  ft_bigdata_pack_head(uint8_t *buf,uint32_t uptime)
     buf[len++] = time.min;
     buf[len++] = time.sec;
 	
-	buf[len++] = FT_BIGDATA_VERSION;	//Ð­Òé°æ±¾ºÅ
+	buf[len++] = FT_BIGDATA_VERSION;	//Ð­ï¿½ï¿½æ±¾ï¿½ï¿½
 
 	return len;
 
 }
 
-//´óÊý¾ÝÄ£ÐÍµÄÊý¾Ý¸ñÊ½°üÍ·
+//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä£ï¿½Íµï¿½ï¿½ï¿½ï¿½Ý¸ï¿½Ê½ï¿½ï¿½Í·
 static int  ft_bigdata_pack_head_abstime(uint8_t *buf)
 {
 	RTCTIME time;
 	uint32_t len = 0;
 
-	//Êý¾ÝÉÏ±¨Ê±¼ä
+	//ï¿½ï¿½ï¿½ï¿½ï¿½Ï±ï¿½Ê±ï¿½ï¿½
 //    can_get_time(uptime, &time);
 	tm_get_abstime(&time);
 
@@ -1092,7 +1092,7 @@ static int  ft_bigdata_pack_head_abstime(uint8_t *buf)
     buf[len++] = time.min;
     buf[len++] = time.sec;
 	
-	buf[len++] = FT_BIGDATA_VERSION;	//Ð­Òé°æ±¾ºÅ
+	buf[len++] = FT_BIGDATA_VERSION;	//Ð­ï¿½ï¿½æ±¾ï¿½ï¿½
 
 	return len;
 
@@ -1115,11 +1115,11 @@ static uint32_t ft_bigdata_save_brake(ft_brak_t *ft_brak_info, uint32_t uptime)
 		rpt->data[len++] = FT_EVENT_DATA>>8;
 		rpt->data[len++] = FT_EVENT_DATA;
 		rpt->data[len++] = (4 + sizeof(ft_brak_t)) >> 8;
-		rpt->data[len++] = 4 + sizeof(ft_brak_t);	//±àÂëÀàÐÍÖÐÊý¾ÝÌå³¤¶È
+		rpt->data[len++] = 4 + sizeof(ft_brak_t);	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 
-		//±àÂëÀàÐÍÊý¾ÝÌå	
-		rpt->data[len++] = 1;				//Êý¾ÝID¸öÊý
-		rpt->data[len++] = 0x1;				//Êý¾ÝID
+		//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½	
+		rpt->data[len++] = 1;				//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½
+		rpt->data[len++] = 0x1;				//ï¿½ï¿½ï¿½ï¿½ID
 		rpt->data[len++] = sizeof(ft_brak_t) >> 8;
 		rpt->data[len++] = sizeof(ft_brak_t);
 
@@ -1156,11 +1156,11 @@ static uint32_t ft_bigdata_save_acc_decele(ft_acc_decele_t *ft_acc_decele_info, 
 		rpt->data[len++] = FT_EVENT_DATA >>8;
 		rpt->data[len++] = FT_EVENT_DATA;
 		rpt->data[len++] = (4 + sizeof(ft_acc_decele_t)) >> 8;
-		rpt->data[len++] = 4 + sizeof(ft_acc_decele_t);	//±àÂëÀàÐÍÖÐÊý¾ÝÌå³¤¶È
+		rpt->data[len++] = 4 + sizeof(ft_acc_decele_t);	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 
-		//±àÂëÀàÐÍÊý¾ÝÌå	
-		rpt->data[len++] = 1;				//Êý¾ÝID¸öÊý
-		rpt->data[len++] = 0x2;				//Êý¾ÝID
+		//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½	
+		rpt->data[len++] = 1;				//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½
+		rpt->data[len++] = 0x2;				//ï¿½ï¿½ï¿½ï¿½ID
 		rpt->data[len++] = sizeof(ft_acc_decele_t) >> 8;
 		rpt->data[len++] = sizeof(ft_acc_decele_t);
 
@@ -1191,18 +1191,18 @@ static uint32_t ft_bigdata_save_charge(ft_charge_t *ft_charge_info, uint32_t upt
 
 
 		len = ft_bigdata_pack_head(rpt->data,uptime);
-		rpt->data[len++] = 1;				//ÀàÐÍ±àÂë¸öÊý
+		rpt->data[len++] = 1;				//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 		rpt->data[len++] = FT_CHARGE_DATA >> 8;
-		rpt->data[len++] = FT_CHARGE_DATA;	//ÀàÐÍ±àÂë
-		rpt->data[len++] = (4 + sizeof(ft_charge_t)) >> 8;	//±àÂëÀàÐÍÖÐÊý¾ÝÌå³¤¶È
+		rpt->data[len++] = FT_CHARGE_DATA;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+		rpt->data[len++] = (4 + sizeof(ft_charge_t)) >> 8;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 		rpt->data[len++] = 4 + sizeof(ft_charge_t);
 
 
-		//±àÂëÀàÐÍÊý¾ÝÌå	
-		rpt->data[len++] = 1;				//Êý¾ÝID¸öÊý
-		rpt->data[len++] = 0x1;				//Êý¾ÝID
+		//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½	
+		rpt->data[len++] = 1;				//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½
+		rpt->data[len++] = 0x1;				//ï¿½ï¿½ï¿½ï¿½ID
 		rpt->data[len++] = sizeof(ft_charge_t) >> 8;
-		rpt->data[len++] = sizeof(ft_charge_t);		//Êý¾ÝIDÖÐÊý¾ÝÌå³¤¶È
+		rpt->data[len++] = sizeof(ft_charge_t);		//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 
 		rpt->len = len + sizeof(ft_charge_t);
 		
@@ -1212,7 +1212,7 @@ static uint32_t ft_bigdata_save_charge(ft_charge_t *ft_charge_info, uint32_t upt
 		ft_charge_info->input_power = Reverse16(ft_charge_info->input_power);
 		ft_charge_info->max_aver_charge_curr = Reverse16(ft_charge_info->max_aver_charge_curr);
 		ft_charge_info->aver_fast_charge_power = Reverse16(ft_charge_info->aver_fast_charge_power);
-		memcpy((rpt->data)+len ,ft_charge_info,sizeof(ft_charge_t));				//³äµçÊý¾ÝÊý¾ÝÌå
+		memcpy((rpt->data)+len ,ft_charge_info,sizeof(ft_charge_t));				//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 			}
 	return len;
 }
@@ -1230,26 +1230,26 @@ static uint32_t ft_bigdata_save_trip(ft_hundred_km_energy_t *ft_trip_info, uint3
 
 		len = ft_bigdata_pack_head(rpt->data,uptime);
 		
-		rpt->data[len++] = 1;				//ÀàÐÍ±àÂë¸öÊý
-		rpt->data[len++] = FT_TRIP_DATA >> 8;	//ÀàÐÍ±àÂë
-		rpt->data[len++] = FT_TRIP_DATA;	//ÀàÐÍ±àÂë
-		rpt->data[len++] = (9 + sizeof(ft_hundred_km_energy_t)) >> 8;	//±àÂëÀàÐÍÖÐÊý¾ÝÌå³¤¶È
+		rpt->data[len++] = 1;				//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+		rpt->data[len++] = FT_TRIP_DATA >> 8;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+		rpt->data[len++] = FT_TRIP_DATA;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+		rpt->data[len++] = (9 + sizeof(ft_hundred_km_energy_t)) >> 8;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 		rpt->data[len++] = 9 + sizeof(ft_hundred_km_energy_t);
 
-		//ÐÐ³Ì±àºÅ
+		//ï¿½Ð³Ì±ï¿½ï¿½
 		rpt->data[len++] = bdctriptourno[0];
 		rpt->data[len++] = bdctriptourno[1];
 		rpt->data[len++] = bdctriptourno[2];
 		rpt->data[len++] = triptourno;
-		//ÐÐ³ÌÄÚÐòºÅ
+		//ï¿½Ð³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 		rpt->data[len++] = tourserino;
 
 
-		//±àÂëÀàÐÍÊý¾ÝÌå 
-		rpt->data[len++] = 1;				//Êý¾ÝID¸öÊý
-		rpt->data[len++] = 0x1; 			//Êý¾ÝID
+		//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 
+		rpt->data[len++] = 1;				//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½
+		rpt->data[len++] = 0x1; 			//ï¿½ï¿½ï¿½ï¿½ID
 		rpt->data[len++] = sizeof(ft_hundred_km_energy_t) >> 8;
-		rpt->data[len++] = sizeof(ft_hundred_km_energy_t); 	//Êý¾ÝIDÖÐÊý¾ÝÌå³¤¶È
+		rpt->data[len++] = sizeof(ft_hundred_km_energy_t); 	//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 
 		rpt->len = len + sizeof(ft_hundred_km_energy_t);
 
@@ -1272,7 +1272,7 @@ static uint32_t ft_bigdata_save_trip(ft_hundred_km_energy_t *ft_trip_info, uint3
 		ft_trip_info->heat_hundred_km_energy = Reverse16(ft_trip_info->heat_hundred_km_energy);
 		
 		
-		memcpy((rpt->data)+len ,ft_trip_info,sizeof(ft_hundred_km_energy_t));				//³äµçÊý¾ÝÊý¾ÝÌå
+		memcpy((rpt->data)+len ,ft_trip_info,sizeof(ft_hundred_km_energy_t));				//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 
 	    ft_trip_info->init_remain_energy = Reverse16(ft_trip_info->init_remain_energy);
 		ft_trip_info->term_remain_energy = Reverse16(ft_trip_info->term_remain_energy);
@@ -1389,31 +1389,31 @@ static uint32_t ft_bigdata_save_gear_speed(ft_distrib_data_t *ft_distrib_info,ui
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//ÀàÐÍ±àÂë¸öÊý
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//ÀàÐÍ±àÂë
-	rpt->data[len++] = FT_DIST_DATA;	//ÀàÐÍ±àÂë
+	rpt->data[len++] = 1;				//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
 	code_len_pos = len;
-//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->gear_speed)) >> 8;	//±àÂëÀàÐÍÖÐÊý¾ÝÌå³¤¶È
+//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->gear_speed)) >> 8;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 //	rpt->data[len++] = (9 + sizeof(ft_distrib_info->gear_speed))&0xFF;
 	len +=2;
-	//ÐÐ³Ì±àºÅ
+	//ï¿½Ð³Ì±ï¿½ï¿½
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//ÐÐ³ÌÄÚÐòºÅ
+	//ï¿½Ð³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	rpt->data[len++] = tourserino;
 
 
-	//±àÂëÀàÐÍÊý¾ÝÌå 
-	rpt->data[len++] = 0x1;				//Êý¾ÝID¸öÊý
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 
+	rpt->data[len++] = 0x1;				//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½
 	
 
-	rpt->data[len++] = FT_GEAR_SPEED; 			//Êý¾ÝID
+	rpt->data[len++] = FT_GEAR_SPEED; 			//ï¿½ï¿½ï¿½ï¿½ID
 	data_len_pos = len;
 	len +=2;
 //	rpt->data[len++] = sizeof(ft_distrib_info->gear_speed) >> 8;
-//	rpt->data[len++] = sizeof(ft_distrib_info->gear_speed)&0xff;	//Êý¾ÝIDÖÐÊý¾ÝÌå³¤¶È
+//	rpt->data[len++] = sizeof(ft_distrib_info->gear_speed)&0xff;	//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 
 //	rpt->len = len + sizeof(ft_distrib_info->gear_speed);
 
@@ -1451,33 +1451,33 @@ static uint32_t ft_bigdata_save_gear_torque(ft_distrib_data_t *ft_distrib_info,u
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//ÀàÐÍ±àÂë¸öÊý
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//ÀàÐÍ±àÂë
-	rpt->data[len++] = FT_DIST_DATA;	//ÀàÐÍ±àÂë
+	rpt->data[len++] = 1;				//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
 	code_len_pos = len;
-//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->gear_troque)) >> 8;	//±àÂëÀàÐÍÖÐÊý¾ÝÌå³¤¶È
+//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->gear_troque)) >> 8;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 //	rpt->data[len++] = (9 + sizeof(ft_distrib_info->gear_troque))&0xFF;
 	len +=2;
 
 
-	//ÐÐ³Ì±àºÅ
+	//ï¿½Ð³Ì±ï¿½ï¿½
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//ÐÐ³ÌÄÚÐòºÅ
+	//ï¿½Ð³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	rpt->data[len++] = tourserino;
 
 
-	//±àÂëÀàÐÍÊý¾ÝÌå 
-	rpt->data[len++] = 0x1;				//Êý¾ÝID¸öÊý
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 
+	rpt->data[len++] = 0x1;				//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½
 	
 
-	rpt->data[len++] = FT_GEAR_TROQUE; 			//Êý¾ÝID
+	rpt->data[len++] = FT_GEAR_TROQUE; 			//ï¿½ï¿½ï¿½ï¿½ID
 	data_len_pos = len;
 	len +=2;
 //	rpt->data[len++] = sizeof(ft_distrib_info->gear_troque) >> 8;
-//	rpt->data[len++] = sizeof(ft_distrib_info->gear_troque)&0xff;	//Êý¾ÝIDÖÐÊý¾ÝÌå³¤¶È
+//	rpt->data[len++] = sizeof(ft_distrib_info->gear_troque)&0xff;	//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 //	rpt->len = len + sizeof(ft_distrib_info->gear_troque);
 
 	for (i = 0;i <9; i++)
@@ -1515,32 +1515,32 @@ static uint32_t ft_bigdata_save_speed_torque(ft_distrib_data_t *ft_distrib_info,
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//ÀàÐÍ±àÂë¸öÊý
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//ÀàÐÍ±àÂë
-	rpt->data[len++] = FT_DIST_DATA;	//ÀàÐÍ±àÂë
+	rpt->data[len++] = 1;				//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
 	code_len_pos = len;
 	len +=2;
-//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed_troque)) >> 8;	//±àÂëÀàÐÍÖÐÊý¾ÝÌå³¤¶È
+//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed_troque)) >> 8;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 //	rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed_troque))&0xFF;
 
-	//ÐÐ³Ì±àºÅ
+	//ï¿½Ð³Ì±ï¿½ï¿½
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//ÐÐ³ÌÄÚÐòºÅ
+	//ï¿½Ð³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	rpt->data[len++] = tourserino;
 
 
-	//±àÂëÀàÐÍÊý¾ÝÌå 
-	rpt->data[len++] = 0x1;				//Êý¾ÝID¸öÊý
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 
+	rpt->data[len++] = 0x1;				//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½
 	
 
-	rpt->data[len++] = FT_SPEED_TORQUE; 			//Êý¾ÝID
+	rpt->data[len++] = FT_SPEED_TORQUE; 			//ï¿½ï¿½ï¿½ï¿½ID
 	data_len_pos = len;
 	len +=2;
 	//rpt->data[len++] = sizeof(ft_distrib_info->speed_troque) >> 8;
-	//rpt->data[len++] = sizeof(ft_distrib_info->speed_troque)&0xff;	//Êý¾ÝIDÖÐÊý¾ÝÌå³¤¶È
+	//rpt->data[len++] = sizeof(ft_distrib_info->speed_troque)&0xff;	//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 
 	//rpt->len = len + sizeof(ft_distrib_info->speed_troque);
 	
@@ -1578,32 +1578,32 @@ static uint32_t ft_bigdata_save_speed_power(ft_distrib_data_t *ft_distrib_info,u
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//ÀàÐÍ±àÂë¸öÊý
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//ÀàÐÍ±àÂë
-	rpt->data[len++] = FT_DIST_DATA;	//ÀàÐÍ±àÂë
+	rpt->data[len++] = 1;				//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
 	code_len_pos = len;
 	len +=2;
-	//rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed_power)) >> 8;	//±àÂëÀàÐÍÖÐÊý¾ÝÌå³¤¶È
+	//rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed_power)) >> 8;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 	//rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed_power))&0xFF;
 
-	//ÐÐ³Ì±àºÅ
+	//ï¿½Ð³Ì±ï¿½ï¿½
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//ÐÐ³ÌÄÚÐòºÅ
+	//ï¿½Ð³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	rpt->data[len++] = tourserino;
 
 
-	//±àÂëÀàÐÍÊý¾ÝÌå 
-	rpt->data[len++] = 0x1;				//Êý¾ÝID¸öÊý
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 
+	rpt->data[len++] = 0x1;				//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½
 	
 
-	rpt->data[len++] = FT_SPEED_POWER; 			//Êý¾ÝID
+	rpt->data[len++] = FT_SPEED_POWER; 			//ï¿½ï¿½ï¿½ï¿½ID
 	data_len_pos = len;
 	len +=2;
 	//rpt->data[len++] = sizeof(ft_distrib_info->speed_power) >> 8;
-	//rpt->data[len++] = sizeof(ft_distrib_info->speed_power)&0xff;	//Êý¾ÝIDÖÐÊý¾ÝÌå³¤¶È
+	//rpt->data[len++] = sizeof(ft_distrib_info->speed_power)&0xff;	//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 	//rpt->len = len + sizeof(ft_distrib_info->speed_power);
 	//memcpy((rpt->data)+len ,ft_distrib_info->speed_power,sizeof(ft_distrib_info->speed_power));		
 
@@ -1642,34 +1642,34 @@ static uint32_t ft_bigdata_save_speed_instpower(ft_distrib_data_t *ft_distrib_in
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//ÀàÐÍ±àÂë¸öÊý
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//ÀàÐÍ±àÂë
-	rpt->data[len++] = FT_DIST_DATA;	//ÀàÐÍ±àÂë
+	rpt->data[len++] = 1;				//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
 	code_len_pos = len;
 	len +=2;
 	
-//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed_instant_power)) >> 8;	//±àÂëÀàÐÍÖÐÊý¾ÝÌå³¤¶È
+//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed_instant_power)) >> 8;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 //	rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed_instant_power))&0xFF;
 
-	//ÐÐ³Ì±àºÅ
+	//ï¿½Ð³Ì±ï¿½ï¿½
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//ÐÐ³ÌÄÚÐòºÅ
+	//ï¿½Ð³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	rpt->data[len++] = tourserino;
 
 
-	//±àÂëÀàÐÍÊý¾ÝÌå 
-	rpt->data[len++] = 0x1;				//Êý¾ÝID¸öÊý
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 
+	rpt->data[len++] = 0x1;				//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½
 	
 
-	rpt->data[len++] = FT_SPEED_INSTPOWER; 			//Êý¾ÝID
+	rpt->data[len++] = FT_SPEED_INSTPOWER; 			//ï¿½ï¿½ï¿½ï¿½ID
 	data_len_pos = len;
 	len +=2;
 	
 /*	rpt->data[len++] = sizeof(ft_distrib_info->speed_instant_power) >> 8;
-	rpt->data[len++] = sizeof(ft_distrib_info->speed_instant_power)&0xff;	//Êý¾ÝIDÖÐÊý¾ÝÌå³¤¶È
+	rpt->data[len++] = sizeof(ft_distrib_info->speed_instant_power)&0xff;	//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 
 	rpt->len = len + sizeof(ft_distrib_info->speed_instant_power);
 	
@@ -1709,28 +1709,28 @@ static uint32_t ft_bigdata_save_power_ctrltemp(ft_distrib_data_t *ft_distrib_inf
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//ÀàÐÍ±àÂë¸öÊý
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//ÀàÐÍ±àÂë
-	rpt->data[len++] = FT_DIST_DATA;	//ÀàÐÍ±àÂë
-	rpt->data[len++] = (9 + sizeof(ft_distrib_info->motor_power_ctrltemper)) >> 8;	//±àÂëÀàÐÍÖÐÊý¾ÝÌå³¤¶È
+	rpt->data[len++] = 1;				//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+	rpt->data[len++] = (9 + sizeof(ft_distrib_info->motor_power_ctrltemper)) >> 8;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 	rpt->data[len++] = (9 + sizeof(ft_distrib_info->motor_power_ctrltemper))&0xFF;
 
-	//ÐÐ³Ì±àºÅ
+	//ï¿½Ð³Ì±ï¿½ï¿½
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//ÐÐ³ÌÄÚÐòºÅ
+	//ï¿½Ð³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	rpt->data[len++] = tourserino;
 
 
-	//±àÂëÀàÐÍÊý¾ÝÌå 
-	rpt->data[len++] = 0x1;				//Êý¾ÝID¸öÊý
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 
+	rpt->data[len++] = 0x1;				//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½
 	
 
-	rpt->data[len++] = FT_POWER_CTRL_TEMP; 			//Êý¾ÝID
+	rpt->data[len++] = FT_POWER_CTRL_TEMP; 			//ï¿½ï¿½ï¿½ï¿½ID
 	rpt->data[len++] = sizeof(ft_distrib_info->motor_power_ctrltemper) >> 8;
-	rpt->data[len++] = sizeof(ft_distrib_info->motor_power_ctrltemper)&0xff;	//Êý¾ÝIDÖÐÊý¾ÝÌå³¤¶È
+	rpt->data[len++] = sizeof(ft_distrib_info->motor_power_ctrltemper)&0xff;	//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 
 	rpt->len = len + sizeof(ft_distrib_info->motor_power_ctrltemper);
 	
@@ -1751,28 +1751,28 @@ static uint32_t ft_bigdata_save_power_motortemp(ft_distrib_data_t *ft_distrib_in
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//ÀàÐÍ±àÂë¸öÊý
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//ÀàÐÍ±àÂë
-	rpt->data[len++] = FT_DIST_DATA;	//ÀàÐÍ±àÂë
-	rpt->data[len++] = (9 + sizeof(ft_distrib_info->motor_power_temper)) >> 8;	//±àÂëÀàÐÍÖÐÊý¾ÝÌå³¤¶È
+	rpt->data[len++] = 1;				//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+	rpt->data[len++] = (9 + sizeof(ft_distrib_info->motor_power_temper)) >> 8;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 	rpt->data[len++] = (9 + sizeof(ft_distrib_info->motor_power_temper))&0xFF;
 
-	//ÐÐ³Ì±àºÅ
+	//ï¿½Ð³Ì±ï¿½ï¿½
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//ÐÐ³ÌÄÚÐòºÅ
+	//ï¿½Ð³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	rpt->data[len++] = tourserino;
 
 
-	//±àÂëÀàÐÍÊý¾ÝÌå 
-	rpt->data[len++] = 0x1;				//Êý¾ÝID¸öÊý
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 
+	rpt->data[len++] = 0x1;				//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½
 	
 
-	rpt->data[len++] = FT_POWER_MOTOR_TEMP; 			//Êý¾ÝID
+	rpt->data[len++] = FT_POWER_MOTOR_TEMP; 			//ï¿½ï¿½ï¿½ï¿½ID
 	rpt->data[len++] = sizeof(ft_distrib_info->motor_power_temper) >> 8;
-	rpt->data[len++] = sizeof(ft_distrib_info->motor_power_temper)&0xff;	//Êý¾ÝIDÖÐÊý¾ÝÌå³¤¶È
+	rpt->data[len++] = sizeof(ft_distrib_info->motor_power_temper)&0xff;	//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 
 	rpt->len = len + sizeof(ft_distrib_info->motor_power_temper);
 	
@@ -1793,28 +1793,28 @@ static uint32_t ft_bigdata_save_torque_motortemp(ft_distrib_data_t *ft_distrib_i
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//ÀàÐÍ±àÂë¸öÊý
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//ÀàÐÍ±àÂë
-	rpt->data[len++] = FT_DIST_DATA;	//ÀàÐÍ±àÂë
-	rpt->data[len++] = (9 + sizeof(ft_distrib_info->motor_torque_temper)) >> 8;	//±àÂëÀàÐÍÖÐÊý¾ÝÌå³¤¶È
+	rpt->data[len++] = 1;				//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+	rpt->data[len++] = (9 + sizeof(ft_distrib_info->motor_torque_temper)) >> 8;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 	rpt->data[len++] = (9 + sizeof(ft_distrib_info->motor_torque_temper))&0xFF;
 
-	//ÐÐ³Ì±àºÅ
+	//ï¿½Ð³Ì±ï¿½ï¿½
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//ÐÐ³ÌÄÚÐòºÅ
+	//ï¿½Ð³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	rpt->data[len++] = tourserino;
 
 
-	//±àÂëÀàÐÍÊý¾ÝÌå 
-	rpt->data[len++] = 0x1;								//Êý¾ÝID¸öÊý
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 
+	rpt->data[len++] = 0x1;								//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½
 	
 
-	rpt->data[len++] = FT_TROQUE_MOTOR_TEMP; 			//Êý¾ÝID
+	rpt->data[len++] = FT_TROQUE_MOTOR_TEMP; 			//ï¿½ï¿½ï¿½ï¿½ID
 	rpt->data[len++] = sizeof(ft_distrib_info->motor_torque_temper) >> 8;
-	rpt->data[len++] = sizeof(ft_distrib_info->motor_torque_temper)&0xff;	//Êý¾ÝIDÖÐÊý¾ÝÌå³¤¶È
+	rpt->data[len++] = sizeof(ft_distrib_info->motor_torque_temper)&0xff;	//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 
 	rpt->len = len + sizeof(ft_distrib_info->motor_torque_temper);
 	
@@ -1835,28 +1835,28 @@ static uint32_t ft_bigdata_save_power_batttemp(ft_distrib_data_t *ft_distrib_inf
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//ÀàÐÍ±àÂë¸öÊý
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//ÀàÐÍ±àÂë
-	rpt->data[len++] = FT_DIST_DATA;	//ÀàÐÍ±àÂë
-	rpt->data[len++] = (9 + sizeof(ft_distrib_info->batt_power_temper)) >> 8;	//±àÂëÀàÐÍÖÐÊý¾ÝÌå³¤¶È
+	rpt->data[len++] = 1;				//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+	rpt->data[len++] = (9 + sizeof(ft_distrib_info->batt_power_temper)) >> 8;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 	rpt->data[len++] = (9 + sizeof(ft_distrib_info->batt_power_temper))&0xFF;
 
-	//ÐÐ³Ì±àºÅ
+	//ï¿½Ð³Ì±ï¿½ï¿½
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//ÐÐ³ÌÄÚÐòºÅ
+	//ï¿½Ð³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	rpt->data[len++] = tourserino;
 
 
-	//±àÂëÀàÐÍÊý¾ÝÌå 
-	rpt->data[len++] = 0x1;				//Êý¾ÝID¸öÊý
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 
+	rpt->data[len++] = 0x1;				//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½
 	
 
-	rpt->data[len++] = FT_POWER_BATT_TEMP; 			//Êý¾ÝID
+	rpt->data[len++] = FT_POWER_BATT_TEMP; 			//ï¿½ï¿½ï¿½ï¿½ID
 	rpt->data[len++] = sizeof(ft_distrib_info->batt_power_temper) >> 8;
-	rpt->data[len++] = sizeof(ft_distrib_info->batt_power_temper)&0xff;	//Êý¾ÝIDÖÐÊý¾ÝÌå³¤¶È
+	rpt->data[len++] = sizeof(ft_distrib_info->batt_power_temper)&0xff;	//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 
 	rpt->len = len + sizeof(ft_distrib_info->batt_power_temper);
 	
@@ -1877,28 +1877,28 @@ static uint32_t ft_bigdata_save_power_dcdctemp(ft_distrib_data_t *ft_distrib_inf
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//ÀàÐÍ±àÂë¸öÊý
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//ÀàÐÍ±àÂë
-	rpt->data[len++] = FT_DIST_DATA;	//ÀàÐÍ±àÂë
-	rpt->data[len++] = (9 + sizeof(ft_distrib_info->dcdc_power_temper)) >> 8;	//±àÂëÀàÐÍÖÐÊý¾ÝÌå³¤¶È
+	rpt->data[len++] = 1;				//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+	rpt->data[len++] = (9 + sizeof(ft_distrib_info->dcdc_power_temper)) >> 8;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 	rpt->data[len++] = (9 + sizeof(ft_distrib_info->dcdc_power_temper))&0xFF;
 
-	//ÐÐ³Ì±àºÅ
+	//ï¿½Ð³Ì±ï¿½ï¿½
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//ÐÐ³ÌÄÚÐòºÅ
+	//ï¿½Ð³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	rpt->data[len++] = tourserino;
 
 
-	//±àÂëÀàÐÍÊý¾ÝÌå 
-	rpt->data[len++] = 0x1;				//Êý¾ÝID¸öÊý
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 
+	rpt->data[len++] = 0x1;				//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½
 	
 
-	rpt->data[len++] = FT_POWER_DCDC_TEMP; 			//Êý¾ÝID
+	rpt->data[len++] = FT_POWER_DCDC_TEMP; 			//ï¿½ï¿½ï¿½ï¿½ID
 	rpt->data[len++] = sizeof(ft_distrib_info->dcdc_power_temper) >> 8;
-	rpt->data[len++] = sizeof(ft_distrib_info->dcdc_power_temper)&0xff;	//Êý¾ÝIDÖÐÊý¾ÝÌå³¤¶È
+	rpt->data[len++] = sizeof(ft_distrib_info->dcdc_power_temper)&0xff;	//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 
 	rpt->len = len + sizeof(ft_distrib_info->dcdc_power_temper);
 	
@@ -1921,34 +1921,34 @@ static uint32_t ft_bigdata_save_speed_distrb(ft_distrib_data_t *ft_distrib_info,
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//ÀàÐÍ±àÂë¸öÊý
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//ÀàÐÍ±àÂë
-	rpt->data[len++] = FT_DIST_DATA;	//ÀàÐÍ±àÂë
+	rpt->data[len++] = 1;				//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
 	code_len_pos = len;
 	len +=2;
-	//rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed)) >> 8;	//±àÂëÀàÐÍÖÐÊý¾ÝÌå³¤¶È
+	//rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed)) >> 8;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 	//rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed))&0xFF;
 
-	//ÐÐ³Ì±àºÅ
+	//ï¿½Ð³Ì±ï¿½ï¿½
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//ÐÐ³ÌÄÚÐòºÅ
+	//ï¿½Ð³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	rpt->data[len++] = tourserino;
 
 
-	//±àÂëÀàÐÍÊý¾ÝÌå 
-	rpt->data[len++] = 0x1;				//Êý¾ÝID¸öÊý
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 
+	rpt->data[len++] = 0x1;				//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½
 	
 
-	rpt->data[len++] = FT_SPEED_DISTRB; 			//Êý¾ÝID
+	rpt->data[len++] = FT_SPEED_DISTRB; 			//ï¿½ï¿½ï¿½ï¿½ID
 
 	data_len_pos = len;
 	len +=2;
 	
 /*	rpt->data[len++] = sizeof(ft_distrib_info->speed) >> 8;
-	rpt->data[len++] = sizeof(ft_distrib_info->speed)&0xff;	//Êý¾ÝIDÖÐÊý¾ÝÌå³¤¶È
+	rpt->data[len++] = sizeof(ft_distrib_info->speed)&0xff;	//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 
 	rpt->len = len + sizeof(ft_distrib_info->speed);
 	
@@ -1989,32 +1989,32 @@ static uint32_t ft_bigdata_save_accpad_distrb(ft_distrib_data_t *ft_distrib_info
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//ÀàÐÍ±àÂë¸öÊý
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//ÀàÐÍ±àÂë
-	rpt->data[len++] = FT_DIST_DATA;	//ÀàÐÍ±àÂë
+	rpt->data[len++] = 1;				//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
 	code_len_pos = len;
 	len +=2;
-//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->accpad)) >> 8;	//±àÂëÀàÐÍÖÐÊý¾ÝÌå³¤¶È
+//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->accpad)) >> 8;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 //	rpt->data[len++] = (9 + sizeof(ft_distrib_info->accpad))&0xFF;
 
-	//ÐÐ³Ì±àºÅ
+	//ï¿½Ð³Ì±ï¿½ï¿½
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//ÐÐ³ÌÄÚÐòºÅ
+	//ï¿½Ð³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	rpt->data[len++] = tourserino;
 
 
-	//±àÂëÀàÐÍÊý¾ÝÌå 
-	rpt->data[len++] = 0x1;				//Êý¾ÝID¸öÊý
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 
+	rpt->data[len++] = 0x1;				//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½
 	
 
-	rpt->data[len++] = FT_ACCPAD_DISTRB; 			//Êý¾ÝID
+	rpt->data[len++] = FT_ACCPAD_DISTRB; 			//ï¿½ï¿½ï¿½ï¿½ID
 	data_len_pos = len;
 	len +=2;
 /*	rpt->data[len++] = sizeof(ft_distrib_info->accpad) >> 8;
-	rpt->data[len++] = sizeof(ft_distrib_info->accpad)&0xff;	//Êý¾ÝIDÖÐÊý¾ÝÌå³¤¶È
+	rpt->data[len++] = sizeof(ft_distrib_info->accpad)&0xff;	//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 
 	rpt->len = len + sizeof(ft_distrib_info->accpad);
 	
@@ -2055,32 +2055,32 @@ static uint32_t ft_bigdata_save_gear_distrb(ft_distrib_data_t *ft_distrib_info,u
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//ÀàÐÍ±àÂë¸öÊý
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//ÀàÐÍ±àÂë
-	rpt->data[len++] = FT_DIST_DATA;	//ÀàÐÍ±àÂë
+	rpt->data[len++] = 1;				//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
 	code_len_pos = len;
 	len +=2;
-//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->gear)) >> 8;	//±àÂëÀàÐÍÖÐÊý¾ÝÌå³¤¶È
+//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->gear)) >> 8;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 //	rpt->data[len++] = (9 + sizeof(ft_distrib_info->gear))&0xFF;
 
-	//ÐÐ³Ì±àºÅ
+	//ï¿½Ð³Ì±ï¿½ï¿½
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//ÐÐ³ÌÄÚÐòºÅ
+	//ï¿½Ð³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	rpt->data[len++] = tourserino;
 
 
-	//±àÂëÀàÐÍÊý¾ÝÌå 
-	rpt->data[len++] = 0x1;				//Êý¾ÝID¸öÊý
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 
+	rpt->data[len++] = 0x1;				//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½
 	
 
-	rpt->data[len++] = FT_GEAR_DISTRB; 			//Êý¾ÝID
+	rpt->data[len++] = FT_GEAR_DISTRB; 			//ï¿½ï¿½ï¿½ï¿½ID
 	data_len_pos = len;
 	len +=2;
 /*	rpt->data[len++] = sizeof(ft_distrib_info->gear) >> 8;
-	rpt->data[len++] = sizeof(ft_distrib_info->gear)&0xff;	//Êý¾ÝIDÖÐÊý¾ÝÌå³¤¶È
+	rpt->data[len++] = sizeof(ft_distrib_info->gear)&0xff;	//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 
 	rpt->len = len + sizeof(ft_distrib_info->gear);
 	
@@ -2121,32 +2121,32 @@ static uint32_t ft_bigdata_save_altitude_distrb(ft_distrib_data_t *ft_distrib_in
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//ÀàÐÍ±àÂë¸öÊý
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//ÀàÐÍ±àÂë
-	rpt->data[len++] = FT_DIST_DATA;	//ÀàÐÍ±àÂë
+	rpt->data[len++] = 1;				//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+	rpt->data[len++] = FT_DIST_DATA;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
 	code_len_pos = len;
 	len +=2;
-//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->altitudebak)) >> 8;	//±àÂëÀàÐÍÖÐÊý¾ÝÌå³¤¶È
+//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->altitudebak)) >> 8;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 //	rpt->data[len++] = (9 + sizeof(ft_distrib_info->altitudebak))&0xFF;
 
-	//ÐÐ³Ì±àºÅ
+	//ï¿½Ð³Ì±ï¿½ï¿½
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//ÐÐ³ÌÄÚÐòºÅ
+	//ï¿½Ð³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	rpt->data[len++] = tourserino;
 
 
-	//±àÂëÀàÐÍÊý¾ÝÌå 
-	rpt->data[len++] = 0x1;				//Êý¾ÝID¸öÊý
+	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 
+	rpt->data[len++] = 0x1;				//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½
 	
 
-	rpt->data[len++] = FT_ALTITUBE_DISTRB; 			//Êý¾ÝID
+	rpt->data[len++] = FT_ALTITUBE_DISTRB; 			//ï¿½ï¿½ï¿½ï¿½ID
 	data_len_pos = len;
 	len +=2;
 /*	rpt->data[len++] = sizeof(ft_distrib_info->altitudebak) >> 8;
-	rpt->data[len++] = sizeof(ft_distrib_info->altitudebak)&0xff;	//Êý¾ÝIDÖÐÊý¾ÝÌå³¤¶È
+	rpt->data[len++] = sizeof(ft_distrib_info->altitudebak)&0xff;	//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 
 	rpt->len = len + sizeof(ft_distrib_info->altitudebak);
 	
@@ -2244,19 +2244,19 @@ static uint32_t ft_bigdata_save_frequency(ft_frequency_data_t *ft_frequency_info
 
 
 		len = ft_bigdata_pack_head_abstime(rpt->data);
-		rpt->data[len++] = 1;				//ÀàÐÍ±àÂë¸öÊý
+		rpt->data[len++] = 1;				//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 		rpt->data[len++] = FT_FREQ_DATA >> 8;
-		rpt->data[len++] = FT_FREQ_DATA;	//ÀàÐÍ±àÂë
-		rpt->data[len++] = (1 + sizeof(ft_frequency_data_t)*sum) >> 8;	//±àÂëÀàÐÍÖÐÊý¾ÝÌå³¤¶È
+		rpt->data[len++] = FT_FREQ_DATA;	//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+		rpt->data[len++] = (1 + sizeof(ft_frequency_data_t)*sum) >> 8;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 		rpt->data[len++] = 1 + sizeof(ft_frequency_data_t)*sum;
 
 
-		//±àÂëÀàÐÍÊý¾ÝÌå	
-		rpt->data[len++] = sum;				//Êý¾ÝID¸öÊý
+		//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½	
+		rpt->data[len++] = sum;				//ï¿½ï¿½ï¿½ï¿½IDï¿½ï¿½ï¿½ï¿½
 
 		for (i=0; i<sum; i++)
 		{	
-			memcpy((rpt->data)+len ,&ft_frequency_info[i],sizeof(ft_frequency_data_t));				//Æµ´ÎÊý¾ÝÌå
+			memcpy((rpt->data)+len ,&ft_frequency_info[i],sizeof(ft_frequency_data_t));				//Æµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 			len += sizeof(ft_frequency_data_t);
 		}
 		
@@ -2278,20 +2278,20 @@ static uint32_t ft_bigdata_save_errcode(ft_errcode_data_t *ft_errcode_info, int 
 
 
 		len = ft_bigdata_pack_head_abstime(rpt->data);
-		rpt->data[len++] = 1;							//ÀàÐÍ±àÂë¸öÊý
+		rpt->data[len++] = 1;							//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 		rpt->data[len++] = FT_FAULT_DATA >> 8;
-		rpt->data[len++] = FT_FAULT_DATA;				//ÀàÐÍ±àÂë
-		rpt->data[len++] = (3 + sizeof(ft_errcode_data_t)*sum) >> 8;	//±àÂëÀàÐÍÖÐÊý¾ÝÌå³¤¶È
+		rpt->data[len++] = FT_FAULT_DATA;				//ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½
+		rpt->data[len++] = (3 + sizeof(ft_errcode_data_t)*sum) >> 8;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å³¤ï¿½ï¿½
 		rpt->data[len++] = 3 + sizeof(ft_errcode_data_t)*sum;
 
-		//±àÂëÀàÐÍÊý¾ÝÌå 
-		rpt->data[len++] = state; 			//ÉÏ±¨×´Ì¬	
-		rpt->data[len++] = sum >> 8;		//¹ÊÕÏÂë¸öÊý
+		//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 
+		rpt->data[len++] = state; 			//ï¿½Ï±ï¿½×´Ì¬	
+		rpt->data[len++] = sum >> 8;		//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 		rpt->data[len++] = sum; 	
 
 		for (i=0; i<sum; i++)
 		{	
-			memcpy((rpt->data)+len ,&ft_errcode_info[i],sizeof(ft_errcode_data_t));				//Æµ´ÎÊý¾ÝÌå
+			memcpy((rpt->data)+len ,&ft_errcode_info[i],sizeof(ft_errcode_data_t));				//Æµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 			len += sizeof(ft_errcode_data_t);
 		}
 		
@@ -2358,7 +2358,7 @@ void ft_bigdata_flush_sending(void)
     BIGDAT_UNLOCK();
 }
 
-//½«ÊµÊ±Êý¾Ý´æÈë²¹·¢Á´±íÖÐÈ¥£¬±ä³ÉÀúÊ·Êý¾Ý;
+//ï¿½ï¿½ÊµÊ±ï¿½ï¿½ï¿½Ý´ï¿½ï¿½ë²¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¥ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê·ï¿½ï¿½ï¿½ï¿½;
 void ft_bigdata_flush_realtm(void)
 {
     list_t *node;
@@ -2377,19 +2377,19 @@ void ft_bigdata_flush_realtm(void)
 }
 
 
-//³äµçÌØÐÔ
+//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 static int ft_bigdata_charge()
 {
 	uint32_t  charge = 0;
-	float  realcurr = 0;		    //ÊµÊ±µçÁ÷
-	static float  charge_curr = 0;	//³äµçµçÁ÷
-	static float  charge_vol = 0;	//³äµçµçÑ¹
-	static float input_power = 0;   //ÊäÈëµçÑ¹
+	float  realcurr = 0;		    //ÊµÊ±ï¿½ï¿½ï¿½ï¿½
+	static float  charge_curr = 0;	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	static float  charge_vol = 0;	//ï¿½ï¿½ï¿½ï¿½Ñ¹
+	static float input_power = 0;   //ï¿½ï¿½ï¿½ï¿½ï¿½Ñ¹
 	uint32_t  heat = 0;
-	static int chargeflag = 0;	    //³äµç¿ªÊ¼±êÖ¾
+	static int chargeflag = 0;	    //ï¿½ï¿½ç¿ªÊ¼ï¿½ï¿½Ö¾
 	static int chargeheatcnt = 0;
 	
-	static int heatflag = 0;	    //¼ÓÈÈ¿ªÊ¼±êÖ¾
+	static int heatflag = 0;	    //ï¿½ï¿½ï¿½È¿ï¿½Ê¼ï¿½ï¿½Ö¾
 
 	static uint32_t charge_temper_cnt = 0;
 	static uint32_t  chargetemper[8] = {0};	
@@ -2408,7 +2408,7 @@ static int ft_bigdata_charge()
     static uint64_t chargetime = 0;
     static uint32_t uptimep2 = 0;
 
-    static uint16_t termenergy_berfore_chargeoff = 0;						//ÏÂonµ²Ö®Ç°µÄ½áÊøÀï³Ì
+    static uint16_t termenergy_berfore_chargeoff = 0;						//ï¿½ï¿½onï¿½ï¿½Ö®Ç°ï¿½Ä½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 
 	static float sum_fast_charge_power = 0;
 
@@ -2423,7 +2423,7 @@ static int ft_bigdata_charge()
 	
 	if (charge == 1)
 	{
-		//ÅÐ¶Ï³äµç¿ªÊ¼Ìõ¼þ»òÕß¼ÓÈÈ¿ªÊ¼Ìõ¼þ
+		//ï¿½Ð¶Ï³ï¿½ç¿ªÊ¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ß¼ï¿½ï¿½È¿ï¿½Ê¼ï¿½ï¿½ï¿½ï¿½
 		if (((realcurr < -3)&& (heat != 0x01))||((realcurr < -3)&&(heat == 0x01)))
 		{		
 			RTCTIME timep;
@@ -2469,7 +2469,7 @@ static int ft_bigdata_charge()
                                     
 				can_get_time(uptimep2, &timep);
                 
-				if ((realcurr < -3)&& (heat != 0x01))  //³äµç¿ªÊ¼
+				if ((realcurr < -3)&& (heat != 0x01))  //ï¿½ï¿½ç¿ªÊ¼
                 {            
                     bigdata_get_time(&ft_bigdata_info.charge_info.charge_start_time,timep); 				
     				log_i(LOG_FOTON, "Charge start at %d-%d-%d,%d:%d:%d",ft_bigdata_info.charge_info.charge_start_time.year,ft_bigdata_info.charge_info.charge_start_time.mon,ft_bigdata_info.charge_info.charge_start_time.mday,\
@@ -2478,7 +2478,7 @@ static int ft_bigdata_charge()
                     chargeflag = 1;
                     ft_bigdata_charge_evt_flag =1;
                 }
-                else if((realcurr < -3)&&(heat == 0x01)) //¼ÓÈÈ¿ªÊ¼
+                else if((realcurr < -3)&&(heat == 0x01)) //ï¿½ï¿½ï¿½È¿ï¿½Ê¼
                 {
                     heatflag = 1;
                     ft_bigdata_charge_evt_flag =1;
@@ -2530,7 +2530,7 @@ static int ft_bigdata_charge()
 				
 			}	
 
-			if ((ft_bigdata_info.charge_info.evt == 0x1)&&((realcurr < -3)&& (heat != 0x01)))//¿ì³ä¿ªÊ¼µÄÌõ¼þ
+			if ((ft_bigdata_info.charge_info.evt == 0x1)&&((realcurr < -3)&& (heat != 0x01)))//ï¿½ï¿½ä¿ªÊ¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 			{
 				int32_t temp = 0;
 				
@@ -2579,7 +2579,7 @@ static int ft_bigdata_charge()
             }
             
 		
-			if ((charge_temper_cnt == 10)||(charge_temper_cnt == 0))	//Ã¿¸ô10s²É¼¯Ò»´Î
+			if ((charge_temper_cnt == 10)||(charge_temper_cnt == 0))	//Ã¿ï¿½ï¿½10sï¿½É¼ï¿½Ò»ï¿½ï¿½
 			{
 				int id = 0;
 				id = charge_temper_id;
@@ -2587,7 +2587,7 @@ static int ft_bigdata_charge()
 				len = sizeof(uint32_t);
 				cfg_get_para(CFG_ITEM_FTBIGDATA_AVER_AMB_TEMPER_TIME, &flash_aver_amb_temp_time, &len);
 			
-				if ((nowtime.tv_sec - flash_aver_amb_temp_time) > (7*24*3600))	//Èç¹û»·¾³ÎÂ¶È´óÓÚ7ÌìÎÞÐ§µÄ»°£¬²»¼ÇÂ¼´ËÖ¡Êý¾Ý
+				if ((nowtime.tv_sec - flash_aver_amb_temp_time) > (7*24*3600))	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Â¶È´ï¿½ï¿½ï¿½7ï¿½ï¿½ï¿½ï¿½Ð§ï¿½Ä»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Â¼ï¿½ï¿½Ö¡ï¿½ï¿½ï¿½ï¿½
 				{
 					charge_temper_id--;
 				}
@@ -2629,7 +2629,7 @@ static int ft_bigdata_charge()
 				}
 				
 
-				if (charge_temper_start_calc_flag == 1)		//¿ªÊ¼¼ÆËãÆ½¾ùÎÂ²î
+				if (charge_temper_start_calc_flag == 1)		//ï¿½ï¿½Ê¼ï¿½ï¿½ï¿½ï¿½Æ½ï¿½ï¿½ï¿½Â²ï¿½
 				{
 					int i;
 					uint32_t sum_charge_sock_temper = 0,aver_charge_sock_temper_tmp = 0;
@@ -2658,7 +2658,7 @@ static int ft_bigdata_charge()
 					charge_curr_start_calc_flag = 1;
 				}
 				
-				if (charge_curr_start_calc_flag == 1)  //¿ªÊ¼¼ÆËã×î´óÆ½¾ù³äµçµçÁ÷
+				if (charge_curr_start_calc_flag == 1)  //ï¿½ï¿½Ê¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 				{
 					int i;
 					float sum_charge_curr = 0,aver_charge_curr_tmp = 0;
@@ -2684,7 +2684,7 @@ static int ft_bigdata_charge()
 		}
 	}
     
-    if (((chargeflag == 1)&&(charge == 0))||((heatflag == 1)&&(((charge == 1)&&(realcurr < -3)&&(heat != 0x01))||(charge == 0))))//³äµç½áÊø»òÕß¼ÓÈÈ½áÊøµÄ»°   
+    if (((chargeflag == 1)&&(charge == 0))||((heatflag == 1)&&(((charge == 1)&&(realcurr < -3)&&(heat != 0x01))||(charge == 0))))//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ß¼ï¿½ï¿½È½ï¿½ï¿½ï¿½ï¿½Ä»ï¿½   
 	{
 		RTCTIME timep;
 		uint32_t uptimep;
@@ -2698,7 +2698,7 @@ static int ft_bigdata_charge()
         can_get_time(uptimep, &timep);
 
         
-        //ÓÐ¡°³äµçÐèÇó¡±ÇÒ³äµçµçÁ÷¾ø¶ÔÖµ´óÓÚ3A£¬ÇÒÎÞ¡°½ö¼ÓÈÈ¡±ÐèÇó  ,ËµÃ÷¼ÓÈÈ½áÊøºó»áÁ¢¼´³äµç              
+        //ï¿½Ð¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Öµï¿½ï¿½ï¿½ï¿½3Aï¿½ï¿½ï¿½ï¿½ï¿½Þ¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È¡ï¿½ï¿½ï¿½ï¿½ï¿½  ,Ëµï¿½ï¿½ï¿½ï¿½ï¿½È½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½              
         if ((charge == 1)&&(realcurr < -3)&&(heat != 0x01)&&(heatflag == 1))
         {
     		log_i(LOG_FOTON, "Heat end !!!,then start charge");
@@ -2717,14 +2717,14 @@ static int ft_bigdata_charge()
         else
         {
 
-            if ((charge == 0)&&(heatflag == 1))  //¼ÓÈÈÖ±½Ó½áÊø,Ã»ÓÐ³äµç
+            if ((charge == 0)&&(heatflag == 1))  //ï¿½ï¿½ï¿½ï¿½Ö±ï¿½Ó½ï¿½ï¿½ï¿½,Ã»ï¿½Ð³ï¿½ï¿½
             {
                 log_i(LOG_FOTON, "Heat end !!!,No charge");
                         
                 bigdata_get_time(&ft_bigdata_info.charge_info.heat_end_time,timep);
             }
 
-            if ((chargeflag == 1)&&(charge == 0))//³äµç½áÊø
+            if ((chargeflag == 1)&&(charge == 0))//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
             {
                 bigdata_get_time(&ft_bigdata_info.charge_info.charge_end_time,timep);
             
@@ -2740,7 +2740,7 @@ static int ft_bigdata_charge()
     		ft_bigdata_info.charge_info.actual_charge =  (((ft_bigdata_info.charge_info.term_remain_energy - ft_bigdata_info.charge_info.init_remain_energy) >=0)&&(ft_bigdata_info.charge_info.term_remain_energy!=0xfffe)&&(ft_bigdata_info.charge_info.init_remain_energy!=0xfffe)) ?  \
     			(ft_bigdata_info.charge_info.term_remain_energy - ft_bigdata_info.charge_info.init_remain_energy) : 0xfffe;
    
-    		ft_bigdata_info.charge_info.input_power = abs((int)(input_power/36000.0)) ;  //1Ç§Íß?Ê±(kW?h)=3600000½¹¶ú(J)
+    		ft_bigdata_info.charge_info.input_power = abs((int)(input_power/36000.0)) ;  //1Ç§ï¿½ï¿½?Ê±(kW?h)=3600000ï¿½ï¿½ï¿½ï¿½(J)
 
             if (ft_bigdata_info.charge_info.input_power == 0)
             {
@@ -2928,12 +2928,12 @@ unsigned int bigdata_carodo_type(void)
 
 
 
-//ÐÐ³ÌÍ³¼Æ
+//ï¿½Ð³ï¿½Í³ï¿½ï¿½
 static int ft_bigdata_trip()
 {
 	static uint16_t tourno = 0;
-	static int tourserino = 0;  //ÐÐ³Ì±àºÅ
-	static int tripflag = 0;	//ÐÐ³Ì¿ªÊ¼±êÖ¾
+	static int tourserino = 0;  //ï¿½Ð³Ì±ï¿½ï¿½
+	static int tripflag = 0;	//ï¿½Ð³Ì¿ï¿½Ê¼ï¿½ï¿½Ö¾
 	unsigned int cartype;
     unsigned int odo_cartype;
 
@@ -2943,7 +2943,7 @@ static int ft_bigdata_trip()
 	static uint32_t tripcurstarttime  = 0;
 	static uint32_t triplastendtime  = 0;
 	static int tripcnt = 0;
-	static int crossdaytripflag = 0;	//¿çÌìÊ±ÊÇ·ñÓÐÐÐ³Ì±êÖ¾
+	static int crossdaytripflag = 0;	//ï¿½ï¿½ï¿½ï¿½Ê±ï¿½Ç·ï¿½ï¿½ï¿½ï¿½Ð³Ì±ï¿½Ö¾
 	
 	static char bdctriptourno[3] = {0};
     char strbdctriptournotmp[7] = {0};
@@ -2954,7 +2954,7 @@ static int ft_bigdata_trip()
     char flashbdctriptourno[4] = {0};
     char flashstrbdctriptourno[9] = {0};
 
-	static int temper = 0;	//µ÷ÎÂ±êÖ¾  0Îª²»¹¤×÷£¬1ÎªÖÆÀä£¬2ÎªÖÆÈÈ
+	static int temper = 0;	//ï¿½ï¿½ï¿½Â±ï¿½Ö¾  0Îªï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½1Îªï¿½ï¿½ï¿½ä£¬2Îªï¿½ï¿½ï¿½ï¿½
 
 	static uint32_t coldtime = 0;
 	static uint32_t coldstartmile= 0;
@@ -2986,10 +2986,10 @@ static int ft_bigdata_trip()
 	uint32_t  len = 0;
 
 
-    static uint16_t accoff_berfore_term_remain_energy =0;			    //ÏÂonµ²Ö®Ç°µÄÖÕÖ¹Ê£ÓàÄÜÁ¿
-	static uint32_t accoff_berfore_term_mile = 0;						//ÏÂonµ²Ö®Ç°µÄ½áÊøÀï³Ì
+    static uint16_t accoff_berfore_term_remain_energy =0;			    //ï¿½ï¿½onï¿½ï¿½Ö®Ç°ï¿½ï¿½ï¿½ï¿½Ö¹Ê£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+	static uint32_t accoff_berfore_term_mile = 0;						//ï¿½ï¿½onï¿½ï¿½Ö®Ç°ï¿½Ä½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 
-	//·Ö²¿Êý¾Ý
+	//ï¿½Ö²ï¿½ï¿½ï¿½ï¿½ï¿½
 	uint32_t  gear = 0;
     uint8_t sft = 0;
 	int32_t   motor_speed = 0;	
@@ -3058,7 +3058,7 @@ static int ft_bigdata_trip()
 
 	sig_ready = ft_inf->vehi.info[FT_VINF_READY] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_READY],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_READY]) :0x0): 0x0;
 
-	//ÐÐ³Ì¿ªÊ¼
+	//ï¿½Ð³Ì¿ï¿½Ê¼
 	if ((charge == 0)&&(sig_ready == 1))
 	{
 		
@@ -3092,7 +3092,7 @@ static int ft_bigdata_trip()
         sum_energy += tm_curr * tm_vol;
 		 
 
-		if ((cold > 0)&&(temper != 2))	//ÖÆÀä¿ªÊ¼
+		if ((cold > 0)&&(temper != 2))	//ï¿½ï¿½ï¿½ä¿ªÊ¼
 		{
 			temper = 1;
 			coldtime ++;
@@ -3113,7 +3113,7 @@ static int ft_bigdata_trip()
             sum_coldenergy += tm_curr * tm_vol;
             
 		}
-		else if ((cold == 0)&&(temper == 1)) //ÖÆÀä½áÊø
+		else if ((cold == 0)&&(temper == 1)) //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 		{
             if(odo_cartype == 1)
                 coldendmile = ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0x0;
@@ -3143,7 +3143,7 @@ static int ft_bigdata_trip()
 
 		}
 
-		if ((heat > 0)&&(temper != 1))	//ÖÆÈÈ¿ªÊ¼
+		if ((heat > 0)&&(temper != 1))	//ï¿½ï¿½ï¿½È¿ï¿½Ê¼
 		{
 			temper = 2;
 			heattime ++;
@@ -3166,7 +3166,7 @@ static int ft_bigdata_trip()
 
             
 		}	
-		else if ((heat == 0)&&(temper == 2)) //ÖÆÈÈ½áÊø
+		else if ((heat == 0)&&(temper == 2)) //ï¿½ï¿½ï¿½È½ï¿½ï¿½ï¿½
 		{
 			if(odo_cartype == 1)
                 heatendmile = ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0x0;
@@ -3232,7 +3232,7 @@ static int ft_bigdata_trip()
 	
 			str_to_bcd(cfgtriptourno,sizeof(cfgtriptourno),strcfgtriptourno,cfglen-1);
 		
-			//Èç¹ûcfgÀïÃæ±£´æÐÐ³Ì±àºÅµÄÊÇµ±ÌìµÄ»°
+			//ï¿½ï¿½ï¿½cfgï¿½ï¿½ï¿½æ±£ï¿½ï¿½ï¿½Ð³Ì±ï¿½Åµï¿½ï¿½Çµï¿½ï¿½ï¿½Ä»ï¿½
 			if ((cfgtriptourno[0]== trip_start_time.year)&&(cfgtriptourno[1]== trip_start_time.mon)&&(cfgtriptourno[2]== trip_start_time.mday))
 			{
 				 tourno = cfgtriptourno[3];	
@@ -3331,7 +3331,7 @@ static int ft_bigdata_trip()
           }
 
 				  
-			/****************************************************·Ö²¼Êý¾Ý***************************************************************/
+			/****************************************************ï¿½Ö²ï¿½ï¿½ï¿½ï¿½ï¿½***************************************************************/
 
     			 
     	  if (0 == ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_SING_CELL_AVER_TMP],2000))
@@ -3410,7 +3410,7 @@ static int ft_bigdata_trip()
               break;
         }
       
-		if (gps_get_fix_status() == 2)			//Èç¹û¶¨Î»³É¹¦
+		if (gps_get_fix_status() == 2)			//ï¿½ï¿½ï¿½ï¿½ï¿½Î»ï¿½É¹ï¿½
 		{
 			GPS_DATA gpsdata;        
 			gps_get_snap(&gpsdata); 
@@ -4521,7 +4521,7 @@ static int ft_bigdata_trip()
                 {
                     ft_bigdata_save_trip(&ft_bigdata_info.hundred_km_energy_info,uptimep,bdctriptournotmp,triptourno,tourserino);
 
-        			//·Ö²¼Êý¾ÝÉÏ±¨    		
+        			//ï¿½Ö²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï±ï¿½    		
         			ft_bigdata_save_distrib(&ft_bigdata_info.distrib_info,uptimep,bdctriptournotmp,triptourno,tourserino);
                 }
 				
@@ -4539,7 +4539,7 @@ static int ft_bigdata_trip()
 
 	}
 
-	//ÐÐ³Ì½áÊø
+	//ï¿½Ð³Ì½ï¿½ï¿½ï¿½
 	if ((sig_ready == 0)&&(tripflag== 1))
 	{
 
@@ -4726,12 +4726,12 @@ normal_time = %d\nnormal_energy = %d\nnormal_mile = %d\nnormal_hundred_km_energy
 		bcd_to_str(strbdctriptournotmp,bdctriptourno,cfglen);
         ft_str_to_bcd(bdctriptournotmp, strbdctriptournotmp,6);
 
-        //ÈôÐÐ³Ì¿ªÊ¼µ½ÐÐ³Ì½áÊøµÄÊ±¼äÐ¡ÓÚ5min£¬Ôò²»ÉÏ±¨°Ù¹«ÀïÄÜºÄµÄÏà¹ØÊý¾Ý
+        //ï¿½ï¿½ï¿½Ð³Ì¿ï¿½Ê¼ï¿½ï¿½ï¿½Ð³Ì½ï¿½ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½Ð¡ï¿½ï¿½5minï¿½ï¿½ï¿½ï¿½ï¿½Ï±ï¿½ï¿½Ù¹ï¿½ï¿½ï¿½ï¿½ÜºÄµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
         if ((uptimep - tripstarttime)/100.0  >= no_report_data_time)     
         {    
             ft_bigdata_save_trip(&ft_bigdata_info.hundred_km_energy_info,uptimep,bdctriptournotmp,triptourno,tourserino);       
  	
-    		//·Ö²¼Êý¾ÝÉÏ±¨					
+    		//ï¿½Ö²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï±ï¿½					
     		ft_bigdata_save_distrib(&ft_bigdata_info.distrib_info,uptimep,bdctriptournotmp,triptourno,tourserino);
         }
 
@@ -4818,7 +4818,7 @@ normal_time = %d\nnormal_energy = %d\nnormal_mile = %d\nnormal_hundred_km_energy
 
 	}
 	
-	if((timenow.tm_mday != timebefore.tm_mday)&&(timebefore.tm_mday!=0))	//¿çÌìÉÏ±¨Ò»´Î
+	if((timenow.tm_mday != timebefore.tm_mday)&&(timebefore.tm_mday!=0))	//ï¿½ï¿½ï¿½ï¿½ï¿½Ï±ï¿½Ò»ï¿½ï¿½
 	{
 	
 		if (tripflag== 1)
@@ -4845,7 +4845,7 @@ normal_time = %d\nnormal_energy = %d\nnormal_mile = %d\nnormal_hundred_km_energy
 		    timep.min  = crossdaytimeinfo.tm_min;
 		    timep.sec  = crossdaytimeinfo.tm_sec;
 			
-			//±£ÁôÉÏÒ»ÌìµÄÄêÔÂÈÕ
+			//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 			timecrossdaytrip.tm_year = timebefore.tm_year;
 			timecrossdaytrip.tm_mon =  timebefore.tm_mon;
 			timecrossdaytrip.tm_mday = timebefore.tm_mday;
@@ -4991,7 +4991,7 @@ normal_time = %d\nnormal_energy = %d\nnormal_mile = %d\nnormal_hundred_km_energy
 				ft_bigdata_info.hundred_km_energy_info.normal_mile,ft_bigdata_info.hundred_km_energy_info.normal_hundred_km_energy,ft_bigdata_info.hundred_km_energy_info.aver_amb_temp);
 	
 
-			//¿çÌìÊ±ÒªÔÚµ±Ìì½áÊøÊ±ÉÏ±¨Ò»´Î	
+			//ï¿½ï¿½ï¿½ï¿½Ê±Òªï¿½Úµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê±ï¿½Ï±ï¿½Ò»ï¿½ï¿½	
 			bcd_to_str(strbdctriptournotmp,bdctriptourno,sizeof(bdctriptourno));
             ft_str_to_bcd(bdctriptournotmp, strbdctriptournotmp,6);
 
@@ -4999,7 +4999,7 @@ normal_time = %d\nnormal_energy = %d\nnormal_mile = %d\nnormal_hundred_km_energy
 			{
 			    ft_bigdata_save_trip(&ft_bigdata_info.hundred_km_energy_info,uptimep,bdctriptournotmp,triptourno,tourserino);			
 
-    			//·Ö²¼Êý¾ÝÉÏ±¨			
+    			//ï¿½Ö²ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï±ï¿½			
     			ft_bigdata_save_distrib(&ft_bigdata_info.distrib_info,uptimep,bdctriptournotmp,triptourno,tourserino);
             }
 			
@@ -5032,17 +5032,17 @@ normal_time = %d\nnormal_energy = %d\nnormal_mile = %d\nnormal_hundred_km_energy
 
 #if 1
 /*{
-	FT_ST_HIGH_BEAM = 0x01,	//Ô¶¹âµÆ×´Ì¬
-	FT_ST_LOW_BEAM,			//½ü¹âµÆ×´Ì¬
-	FT_ST_SEAT_BELT,		//°²È«´ø×´Ì¬
-	FT_ST_BRAK,				//É²³µÖÆ¶¯×´Ì¬
-	FT_ST_L_GLASS_LIFTER,	//×ó²à²£Á§Éý½µÆ÷×´Ì¬
-	FT_ST_R_GLASS_LIFTER,	//ÓÒ²à²£Á§Éý½µÆ÷×´Ì¬
-	FT_ST_DRV_SIDE_DOOR,	//¼ÝÊ»²à³µÃÅ×´Ì¬
-	FT_ST_PASS_SIDE_DOOR,	//³Ë¿Í²à³µÃÅ×´Ì¬
-	FT_ST_SPEAK,			//À®°È×´Ì¬
-	FT_ST_WIPER,			//Óê¹Î×´Ì¬
-	FT_ST_GEAR,				//Êµ¼ÊµµÎ»
+	FT_ST_HIGH_BEAM = 0x01,	//Ô¶ï¿½ï¿½ï¿½×´Ì¬
+	FT_ST_LOW_BEAM,			//ï¿½ï¿½ï¿½ï¿½ï¿½×´Ì¬
+	FT_ST_SEAT_BELT,		//ï¿½ï¿½È«ï¿½ï¿½×´Ì¬
+	FT_ST_BRAK,				//É²ï¿½ï¿½ï¿½Æ¶ï¿½×´Ì¬
+	FT_ST_L_GLASS_LIFTER,	//ï¿½ï¿½à²£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½×´Ì¬
+	FT_ST_R_GLASS_LIFTER,	//ï¿½Ò²à²£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½×´Ì¬
+	FT_ST_DRV_SIDE_DOOR,	//ï¿½ï¿½Ê»ï¿½à³µï¿½ï¿½×´Ì¬
+	FT_ST_PASS_SIDE_DOOR,	//ï¿½Ë¿Í²à³µï¿½ï¿½×´Ì¬
+	FT_ST_SPEAK,			//ï¿½ï¿½ï¿½ï¿½×´Ì¬
+	FT_ST_WIPER,			//ï¿½ï¿½ï¿½×´Ì¬
+	FT_ST_GEAR,				//Êµï¿½Êµï¿½Î»
 }FT_BIGDATA_FREQUENCY_TYPE;*/
 static int ft_bigdata_frequency()
 {
@@ -5091,8 +5091,8 @@ static int ft_bigdata_frequency()
     unsigned int frequency_car_type = 0;
 
 	uint8_t onvalue = 0;
-	static uint32_t onvalue_flag = 0;	//Îª1ÊÇ¿ªÊ¼ÉÏµç±êÖ¾
-	static uint32_t offvalue_flag = 0;	//Îª1ÊÇ¿ªÊ¼ÏÂµç±êÖ¾
+	static uint32_t onvalue_flag = 0;	//Îª1ï¿½Ç¿ï¿½Ê¼ï¿½Ïµï¿½ï¿½Ö¾
+	static uint32_t offvalue_flag = 0;	//Îª1ï¿½Ç¿ï¿½Ê¼ï¿½Âµï¿½ï¿½Ö¾
 #ifdef FUNC_CAR_38 
 	unsigned int len = 1;
 	st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
@@ -5439,7 +5439,7 @@ static int ft_bigdata_frequency()
 		}
 	}
 	
-	if ((cnt == 30)||(onvalue_flag == FT_BIGDATA_FREQ_TMOUT)||(offvalue_flag == 1))		//¿ªÊ¼Æµ´ÎÊý¾ÝÉÏ±¨
+	if ((cnt == 30)||(onvalue_flag == FT_BIGDATA_FREQ_TMOUT)||(offvalue_flag == 1))		//ï¿½ï¿½Ê¼Æµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï±ï¿½
 	{
 		if (id || offvalue_flag == 1)	
 			ft_bigdata_save_frequency(ft_bigdata_info.frequency_info,id);
@@ -5535,10 +5535,10 @@ static int ft_bigdata_errcode()
       //10 ~14
         ft_errcode_var[var++].errcode = ft_inf->warn[1][FT_WINF_BATTSIGDIFF] ? dbc_get_signal_curr_value(ft_inf->warn[1][FT_WINF_BATTSIGDIFF]) : 0xffff;
 		ft_errcode_var[var++].errcode = ft_inf->warn[2][FT_WINF_INSULATION] ? dbc_get_signal_curr_value(ft_inf->warn[2][FT_WINF_INSULATION]) : 0xffff;
-        //DC/DC¹ýÎÂ¹ÊÕÏÒ»¼¶É¾³ý
+        //DC/DCï¿½ï¿½ï¿½Â¹ï¿½ï¿½ï¿½Ò»ï¿½ï¿½É¾ï¿½ï¿½
 		//ft_errcode_var[var++].errcode = ft_inf->warn[0][FT_WINF_DCDCTEMP] ? dbc_get_signal_curr_value(ft_inf->warn[0][FT_WINF_DCDCTEMP]) : 0xffff;
         ft_errcode_var[var++].errcode = ft_inf->warn[1][FT_WINF_MOTORCTRLTEMP] ? dbc_get_signal_curr_value(ft_inf->warn[1][FT_WINF_MOTORCTRLTEMP]) : 0xffff;
-        //7110¸ßÑ¹»¥Ëø×´Ì¬±¨¾¯
+        //7110ï¿½ï¿½Ñ¹ï¿½ï¿½ï¿½ï¿½×´Ì¬ï¿½ï¿½ï¿½ï¿½
         car_type = ((did == 4)?(1):(0));
         ft_errcode_var[var++].errcode = ft_inf->warn[car_type][FT_WINF_HIGHVLTLOCK] ? dbc_get_signal_curr_value(ft_inf->warn[car_type][FT_WINF_HIGHVLTLOCK]) : 0xffff;
         ft_errcode_var[var++].errcode = ft_inf->warn[1][FT_WINF_MOTORTMEP] ? dbc_get_signal_curr_value(ft_inf->warn[1][FT_WINF_MOTORTMEP]) : 0xffff;
@@ -5548,7 +5548,7 @@ static int ft_bigdata_errcode()
         ft_errcode_var[var++].errcode = ft_inf->warn[car_type][FT_WINF_BATTOVERCHARGE] ? dbc_get_signal_curr_value(ft_inf->warn[car_type][FT_WINF_BATTOVERCHARGE]) : 0xffff;
         //ft_errcode_var[var++].errcode = ft_inf->warn[1][FT_WINF_BRAK_SYS] ? dbc_get_signal_curr_value(ft_inf->warn[1][FT_WINF_BRAK_SYS]) : 0xffff;
         ft_errcode_var[var++].errcode = ft_inf->bigdata_warn[0][FT_BWINF_BREAK_SYS_FAIL] ? dbc_get_signal_curr_value(ft_inf->bigdata_warn[0][FT_BWINF_BREAK_SYS_FAIL]) : 0xffff;
-        //DC/DCµ±Ç°×´Ì¬ É¾³ý
+        //DC/DCï¿½ï¿½Ç°×´Ì¬ É¾ï¿½ï¿½
         //ft_errcode_var[var++].errcode = ft_inf->vehi.info[FT_VINF_DCDC] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_DCDC]) : 0xffff;
 
         mcuspeed = ft_inf->bigdata_warn[0][FT_BWINF_MCUSPEED] ? dbc_get_signal_curr_value(ft_inf->bigdata_warn[0][FT_BWINF_MCUSPEED]) : 0xffff;
@@ -5559,12 +5559,12 @@ static int ft_bigdata_errcode()
 
 		if (mcuspeed <=2)
 		{
-			ft_errcode_var[FT_BIGDATA_ERRCODE_MAX-2].errcode = ft_inf->warn[3][FT_WINF_HIGHVLTLOCK] ? dbc_get_signal_curr_value(ft_inf->warn[3][FT_WINF_HIGHVLTLOCK]) : 0xffff;	//ÉÏ±¨¸ßÑ¹»¥Ëø¹ÊÕÏÇÒ³µËÙ<=2km/hÎª1¼¶
+			ft_errcode_var[FT_BIGDATA_ERRCODE_MAX-2].errcode = ft_inf->warn[3][FT_WINF_HIGHVLTLOCK] ? dbc_get_signal_curr_value(ft_inf->warn[3][FT_WINF_HIGHVLTLOCK]) : 0xffff;	//ï¿½Ï±ï¿½ï¿½ï¿½Ñ¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò³ï¿½ï¿½ï¿½<=2km/hÎª1ï¿½ï¿½
             ft_errcode_var[FT_BIGDATA_ERRCODE_MAX-1].errcode = ft_inf->warn[3][FT_WINF_HIGHVLTLOCK] ? 0 : 0xffff;
         }
         else
         {
-			ft_errcode_var[FT_BIGDATA_ERRCODE_MAX-1].errcode =ft_inf->warn[3][FT_WINF_HIGHVLTLOCK] ? dbc_get_signal_curr_value(ft_inf->warn[3][FT_WINF_HIGHVLTLOCK]) : 0xffff;	//ÉÏ±¨¸ßÑ¹»¥Ëø¹ÊÕÏÇÒ³µËÙ>2km/hÎª2¼¶
+			ft_errcode_var[FT_BIGDATA_ERRCODE_MAX-1].errcode =ft_inf->warn[3][FT_WINF_HIGHVLTLOCK] ? dbc_get_signal_curr_value(ft_inf->warn[3][FT_WINF_HIGHVLTLOCK]) : 0xffff;	//ï¿½Ï±ï¿½ï¿½ï¿½Ñ¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ò³ï¿½ï¿½ï¿½>2km/hÎª2ï¿½ï¿½
             ft_errcode_var[FT_BIGDATA_ERRCODE_MAX-2].errcode = ft_inf->warn[3][FT_WINF_HIGHVLTLOCK] ? 0 : 0xffff;
         }
 
@@ -5599,7 +5599,7 @@ static int ft_bigdata_errcode()
 		
 			for (var = 0; var < FT_BIGDATA_ERRCODE_MAX; var++)
 			{
-				if (ft_errcode_var[var].errcode_cnt == 5)//¿ªÊ¼ÉÏ±¨
+				if (ft_errcode_var[var].errcode_cnt == 5)//ï¿½ï¿½Ê¼ï¿½Ï±ï¿½
 				{
 					int i = id;		
 					ft_bigdata_info.errcode_info[i].code = Reverse32(bigdata_errcodeno[var]);
@@ -5627,7 +5627,7 @@ static int ft_bigdata_errcode()
 		}
 		
 
-		if (cnt == FT_BIGDATA_ERRCODE_TMOUT)		//ÉÏONµµÖ®ºó20sÊ±ÉÏ±¨Ò»´Îµ±Ç°³µÁ¾´æÔÚËùÓÐ¹ÊÕÏÐÅÏ¢
+		if (cnt == FT_BIGDATA_ERRCODE_TMOUT)		//ï¿½ï¿½ONï¿½ï¿½Ö®ï¿½ï¿½20sÊ±ï¿½Ï±ï¿½Ò»ï¿½Îµï¿½Ç°ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð¹ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢
 		{
 		
 			for (var = 0; var < FT_BIGDATA_ERRCODE_MAX; var++)
@@ -5691,31 +5691,31 @@ static int ft_big_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 		float  speed = 0;
 		static float last_speed = 0;
 		static uint32_t last_speed_time = 0;
-		static uint32_t braktime = 0;			//ÖÆ¶¯ÅÐ¶ÏÐèÒªµÄ±êÖ¾
-		static uint32_t brak_start_time = 0;	//ÖÆ¶¯¿ªÊ¼Ê±¼ä		
+		static uint32_t braktime = 0;			//ï¿½Æ¶ï¿½ï¿½Ð¶ï¿½ï¿½ï¿½Òªï¿½Ä±ï¿½Ö¾
+		static uint32_t brak_start_time = 0;	//ï¿½Æ¶ï¿½ï¿½ï¿½Ê¼Ê±ï¿½ï¿½		
 		static int brakflag = 0;
-//		static int barkendflag = 0;			//´ú±íÎ´ÖÆ¶¯»òÕßÖÆ¶¯½áÊø
-		static float brak_end_speed = 0;	//ÖÆ¶¯½áÊøËÙ¶È
+//		static int barkendflag = 0;			//ï¿½ï¿½ï¿½ï¿½Î´ï¿½Æ¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ¶ï¿½ï¿½ï¿½ï¿½ï¿½
+		static float brak_end_speed = 0;	//ï¿½Æ¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ù¶ï¿½
 		static int barkcnt = 0;
 		static float sum_barkdec = 0;
 		static float aver_barkdec = 0;
 		static float  brak_startspeed = 0;
 		
-		static uint32_t accpadtime = 0;		//¼±¼ÓËÙÅÐ¶ÏÐèÒªµÄ±êÖ¾
-		static int accpadflag = 0;			//¼±¼ÓËÙ¿ªÊ¼±êÖ¾
-		static uint32_t acc_start_time = 0;	//¼±¼ÓËÙ¿ªÊ¼Ê±¼ä
-		static float acc_aver_acceleration = 0;   //¼±¼ÓËÙÆ½¾ù¼ÓËÙ¶È
-		static float acc_start_speed = 0;			//¼±¼ÓËÙ¿ªÊ¼ËÙ¶È
+		static uint32_t accpadtime = 0;		//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð¶ï¿½ï¿½ï¿½Òªï¿½Ä±ï¿½Ö¾
+		static int accpadflag = 0;			//ï¿½ï¿½ï¿½ï¿½ï¿½Ù¿ï¿½Ê¼ï¿½ï¿½Ö¾
+		static uint32_t acc_start_time = 0;	//ï¿½ï¿½ï¿½ï¿½ï¿½Ù¿ï¿½Ê¼Ê±ï¿½ï¿½
+		static float acc_aver_acceleration = 0;   //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ½ï¿½ï¿½ï¿½ï¿½ï¿½Ù¶ï¿½
+		static float acc_start_speed = 0;			//ï¿½ï¿½ï¿½ï¿½ï¿½Ù¿ï¿½Ê¼ï¿½Ù¶ï¿½
 		static uint64_t acccnt = 0;
         static uint64_t accnt_no_start = 0;
         
 		static float sum_acceleration = 0;
 		
-		static uint32_t deceletime = 0;				//¼±¼õËÙÅÐ¶ÏÐèÒªµÄ±êÖ¾
-		static int deceleflag = 0;					//¼±¼õËÙ¿ªÊ¼±êÖ¾
-		static uint32_t dec_start_time = 0;			//¼±¼õËÙ¿ªÊ¼Ê±¼ä
-		static float dec_aver_deceleration = 0;   	//¼±¼õËÙÆ½¾ù¼õËÙ¶È
-		static float dec_start_speed = 0;			//¼±¼õËÙ¿ªÊ¼ËÙ¶È
+		static uint32_t deceletime = 0;				//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð¶ï¿½ï¿½ï¿½Òªï¿½Ä±ï¿½Ö¾
+		static int deceleflag = 0;					//ï¿½ï¿½ï¿½ï¿½ï¿½Ù¿ï¿½Ê¼ï¿½ï¿½Ö¾
+		static uint32_t dec_start_time = 0;			//ï¿½ï¿½ï¿½ï¿½ï¿½Ù¿ï¿½Ê¼Ê±ï¿½ï¿½
+		static float dec_aver_deceleration = 0;   	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ½ï¿½ï¿½ï¿½ï¿½ï¿½Ù¶ï¿½
+		static float dec_start_speed = 0;			//ï¿½ï¿½ï¿½ï¿½ï¿½Ù¿ï¿½Ê¼ï¿½Ù¶ï¿½
 		static uint64_t deccnt = 0;
 		static float sum_deceleration = 0;
 
@@ -5735,10 +5735,10 @@ static int ft_big_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
         carType = bigdata_carspeed_type();
         //log_o(LOG_FOTON, "dbc_car_type:carType(%u)", carType);
 		
-		//arg2´ú±ícan±¨ÎÄ×ÜÊý
+		//arg2ï¿½ï¿½ï¿½ï¿½canï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 		for(i=0; i<arg2; i++)
 		{
-			//if(canmsg[i].type == 'T')	//¡®T¡¯Ã¿¸ô¹Ì¶¨µÄ10ms·¢ËÍÒ»´ÎÊ±¼ä±¨ÎÄ£¬¡®C¡¯ÊÇecu·¢ËÍÊµ¼Ê±¨ÎÄ
+			//if(canmsg[i].type == 'T')	//ï¿½ï¿½Tï¿½ï¿½Ã¿ï¿½ï¿½ï¿½Ì¶ï¿½ï¿½ï¿½10msï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½Ê±ï¿½ä±¨ï¿½Ä£ï¿½ï¿½ï¿½Cï¿½ï¿½ï¿½ï¿½ecuï¿½ï¿½ï¿½ï¿½Êµï¿½Ê±ï¿½ï¿½ï¿½
 			if(((canmsg[i].type == 'C') && (canmsg[i].MsgID == 0x98FF12EF) && (carType == 1)) || ((canmsg[i].type == 'C') && (canmsg[i].MsgID == 0x520) && (carType == 0)))
 			{
 				barkpad = ft_inf->vehi.info[FT_VINF_BRKPAD] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_BRKPAD],FT_BIGDATA_SPEED_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BRKPAD]) :0x0): 0x0;
@@ -5774,7 +5774,7 @@ static int ft_big_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 				last_speed_time = canmsgtime;
 			
 			
-				//ÅÐ¶ÏÖÆ¶¯ÉÏ±¨Ìõ¼þ
+				//ï¿½Ð¶ï¿½ï¿½Æ¶ï¿½ï¿½Ï±ï¿½ï¿½ï¿½ï¿½ï¿½
 				if (barkpad == 0x65)
 				{							
 					if (speed >= 10)
@@ -5783,10 +5783,10 @@ static int ft_big_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 						{
 							if(braktime == 0)
                             {                        
-								braktime = canmsgtime;//¼ÇÂ¼Ê±¼ä
-                                brak_startspeed = last_speed_bk;//speed;//¼ÇÂ¼ËÙ¶È
+								braktime = canmsgtime;//ï¿½ï¿½Â¼Ê±ï¿½ï¿½
+                                brak_startspeed = last_speed_bk;//speed;//ï¿½ï¿½Â¼ï¿½Ù¶ï¿½
 
-                                if (gps_get_fix_status() == 2)			//Èç¹û¶¨Î»³É¹¦
+                                if (gps_get_fix_status() == 2)			//ï¿½ï¿½ï¿½ï¿½ï¿½Î»ï¿½É¹ï¿½
         						{
         							GPS_DATA gpsdata;        
                 					gps_get_snap(&gpsdata); 
@@ -5828,7 +5828,7 @@ static int ft_big_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 			//		log_i(LOG_FOTON, "444 braktime = %d,canmsg[i].uptime = %d",braktime,canmsgtime);
 
 
-				if (((canmsgtime - braktime)>= 40)&&(braktime !=0))			//ÖÆ¶¯¿ªÊ¼
+				if (((canmsgtime - braktime)>= 40)&&(braktime !=0))			//ï¿½Æ¶ï¿½ï¿½ï¿½Ê¼
 				{
 					RTCTIME timep;	
 							
@@ -5837,7 +5837,7 @@ static int ft_big_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 					if (barkcnt == 1)
 					{
 						log_i(LOG_FOTON, "braking start!!!");
-                        //buffix:chensk ÉÏ±¨Æ½Ì¨µÄ¡®¿ªÊ¼Ê±¼ä¡¯ÎªÅÐ¶ÏÎªÓÐÐ§ÖÆ¶¯µÄÊ±¼äÏòÇ°ÍÆ1Ãë£¨¼´ÉÏ±¨µÄ¿ªÊ¼Ê±¼ä±ÈÅÐ¶ÏÎªÓÐÐ§ÖÆ¶¯µÄÊ±¼äÌáÇ°1s£©£»
+                        //buffix:chensk ï¿½Ï±ï¿½Æ½Ì¨ï¿½Ä¡ï¿½ï¿½ï¿½Ê¼Ê±ï¿½ä¡¯Îªï¿½Ð¶ï¿½Îªï¿½ï¿½Ð§ï¿½Æ¶ï¿½ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ï¿½Ç°ï¿½ï¿½1ï¿½ë£¨ï¿½ï¿½ï¿½Ï±ï¿½ï¿½Ä¿ï¿½Ê¼Ê±ï¿½ï¿½ï¿½ï¿½Ð¶ï¿½Îªï¿½ï¿½Ð§ï¿½Æ¶ï¿½ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ï¿½Ç°1sï¿½ï¿½ï¿½ï¿½
                         can_get_time(canmsgtime - 100, &timep);
 						memset(&ft_bigdata_info.brak_info,0,sizeof(ft_brak_t));
 						bigdata_get_time(&ft_bigdata_info.brak_info.start_time,timep);
@@ -5868,7 +5868,7 @@ static int ft_big_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 						
 				}
 				else
-BARKEND:		if (barkcnt)	//ÖÆ¶¯½áÊø
+BARKEND:		if (barkcnt)	//ï¿½Æ¶ï¿½ï¿½ï¿½ï¿½ï¿½
 				{
 
 					
@@ -5881,7 +5881,7 @@ BARKEND:		if (barkcnt)	//ÖÆ¶¯½áÊø
 						ft_bigdata_info.brak_info.end_time.hour,ft_bigdata_info.brak_info.end_time.min,ft_bigdata_info.brak_info.end_time.sec);
 					
 					
-					if (gps_get_fix_status() == 2)			//Èç¹û¶¨Î»³É¹¦
+					if (gps_get_fix_status() == 2)			//ï¿½ï¿½ï¿½ï¿½ï¿½Î»ï¿½É¹ï¿½
 					{
 						GPS_DATA gpsdata;        
     					gps_get_snap(&gpsdata); 
@@ -5905,22 +5905,22 @@ BARKEND:		if (barkcnt)	//ÖÆ¶¯½áÊø
 					ft_bigdata_info.brak_info.end_latitude = latitudeBak;
 					ft_bigdata_info.brak_info.end_speed = brak_end_speed*10;
 
-//					aver_barkdec = (barkcnt ? (sum_barkdec/(float)barkcnt) :0);  //µ¥Î»m/s2
+//					aver_barkdec = (barkcnt ? (sum_barkdec/(float)barkcnt) :0);  //ï¿½ï¿½Î»m/s2
 
-                    //¼ÓËÙ¶È
+                    //ï¿½ï¿½ï¿½Ù¶ï¿½
                     //aver_barkdec = (brak_startspeed - brak_end_speed) / (((float)canmsgtime - (float)brak_start_time)/100*3.6) ;//?
                     //log_i(LOG_FOTON, "1 brak_startspeed = %f,brak_end_speed = %f,aver_barkdec = %f time %d ",brak_startspeed,brak_end_speed,aver_barkdec,(canmsgtime -brak_start_time)/100);
                     aver_barkdec = (brak_startspeed - brak_end_speed) / ((canmsgtime -brak_start_time)/100);//km/h/s
                     log_i(LOG_FOTON, "2 brak_startspeed = %f,brak_end_speed = %f,aver_barkdec = %f time %d ",brak_startspeed,brak_end_speed,aver_barkdec,(canmsgtime -brak_start_time)/100);
 
-					//Àï³Ì
+					//ï¿½ï¿½ï¿½
 					//ft_bigdata_info.brak_info.odo = ((float)canmsgtime - (float)brak_start_time)/100.0*((float)brak_startspeed/3.6 - 0.5*aver_barkdec*((float)canmsgtime - (float)brak_start_time)/100.0);
                     //log_i(LOG_FOTON,"odo calc 1 : %d",ft_bigdata_info.brak_info.odo);
                     ft_bigdata_info.brak_info.odo = (unsigned short)((((brak_startspeed + brak_end_speed) * (float)((canmsgtime -brak_start_time)/100))/(3600*2))*1000);//unit : 0.001km
                     log_i(LOG_FOTON,"odo calc 2 : %d",ft_bigdata_info.brak_info.odo);
                     
                     //ft_bigdata_info.brak_info.aver_deceleration = abs((int)(aver_barkdec * 3.6 * 10.0));
-                    //Æ½¾ù¼õËÙ¶È
+                    //Æ½ï¿½ï¿½ï¿½ï¿½ï¿½Ù¶ï¿½
                     ft_bigdata_info.brak_info.aver_deceleration = abs((int)(aver_barkdec * 10.0));
 
       //log_i(LOG_FOTON, "%f,%f,%f,%f",(((float)canmsgtime - (float)brak_start_time)/100),(float)brak_startspeed/3.6,0.5*aver_barkdec*((float)canmsgtime - (float)brak_start_time)/100.0,((float)brak_startspeed/3.6 + 0.5*aver_barkdec*((float)canmsgtime - (float)brak_start_time)/100.0));
@@ -5931,10 +5931,10 @@ BARKEND:		if (barkcnt)	//ÖÆ¶¯½áÊø
        			    log_i(LOG_FOTON, "brak end end_longitude = %d,end_latitude = %d,end_speed = %d,odo = %d",ft_bigdata_info.brak_info.end_longitude,ft_bigdata_info.brak_info.end_latitude,
        													ft_bigdata_info.brak_info.end_speed,ft_bigdata_info.brak_info.odo);
        					
-                    //bugfix:chensk  Èô½áÊøÖÆ¶¯Ê±µÄ½áÊøËÙ¶È´óÓÚ»òµÈÓÚ³õÊ¼ËÙ¶È£¬ÔòÉáÆú£¬²»½øÐÐÉÏ±¨£»
+                    //bugfix:chensk  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ¶ï¿½Ê±ï¿½Ä½ï¿½ï¿½ï¿½ï¿½Ù¶È´ï¿½ï¿½Ú»ï¿½ï¿½ï¿½Ú³ï¿½Ê¼ï¿½Ù¶È£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï±ï¿½ï¿½ï¿½
                     if (ft_bigdata_info.brak_info.end_speed < ft_bigdata_info.brak_info.start_speed)
                     {
-                        ft_bigdata_save_brake(&ft_bigdata_info.brak_info, canmsgtime);  //ÉÏ±¨ÖÆ¶¯Êý¾Ý
+                        ft_bigdata_save_brake(&ft_bigdata_info.brak_info, canmsgtime);  //ï¿½Ï±ï¿½ï¿½Æ¶ï¿½ï¿½ï¿½ï¿½ï¿½
                     }
  					
 					brakflag = 0;
@@ -5949,7 +5949,7 @@ BARKEND:		if (barkcnt)	//ÖÆ¶¯½áÊø
 
 				
 
-				//ÅÐ¶Ï¼±¼ÓËÙÌõ¼þ(¼ÓËÙÌ¤°å¿ª¶È>=30%Ê±)
+				//ï¿½Ð¶Ï¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½(ï¿½ï¿½ï¿½ï¿½Ì¤ï¿½å¿ªï¿½ï¿½>=30%Ê±)
 				if (accpad>=30)
 				{
                     acc_dec_cache_data_t  acc_dec_cache_data;	
@@ -5961,7 +5961,7 @@ BARKEND:		if (barkcnt)	//ÖÆ¶¯½áÊø
 					else
 					    acc_dec_cache_data.speed = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_MSSPEED]) :0;
                     
-                    if (gps_get_fix_status() == 2)			//Èç¹û¶¨Î»³É¹¦
+                    if (gps_get_fix_status() == 2)			//ï¿½ï¿½ï¿½ï¿½ï¿½Î»ï¿½É¹ï¿½
 					{
 						GPS_DATA gpsdata;        
     					gps_get_snap(&gpsdata); 
@@ -5986,7 +5986,7 @@ BARKEND:		if (barkcnt)	//ÖÆ¶¯½áÊø
                     if ((canmsgtime - accpadtime)< 200 )
                     {
                         sum_acceleration += acceleration;
-                        accnt_no_start++;//Ôö¼Ó¼ÆÊý
+                        accnt_no_start++;//ï¿½ï¿½ï¿½Ó¼ï¿½ï¿½ï¿½
                         //log_e(LOG_FOTON,"sum_acceleration %f accnt_no_start %d",sum_acceleration,accnt_no_start);
                     }
 /*
@@ -6072,7 +6072,7 @@ BARKEND:		if (barkcnt)	//ÖÆ¶¯½áÊø
 						log_i(LOG_FOTON, "speed_tmp1 = %f,speed_tmp2 = %f,acc = %f",acc_dec_cache_data.speed,speed_tmp2,((speed_tmp2 - acc_dec_cache_data.speed)/3.6/2));
 				}
 		
-				if (accpadflag == 1)			//¼±¼ÓËÙ¿ªÊ¼ ¼ÓËÙ³ÖÐøÊ±¼ät¡Ý2s£¬
+				if (accpadflag == 1)			//ï¿½ï¿½ï¿½ï¿½ï¿½Ù¿ï¿½Ê¼ ï¿½ï¿½ï¿½Ù³ï¿½ï¿½ï¿½Ê±ï¿½ï¿½tï¿½ï¿½2sï¿½ï¿½
 				{
 					
 					ft_bigdata_info.acc_decele_info.max_speed = (ft_bigdata_info.acc_decele_info.max_speed > speed) ? ft_bigdata_info.acc_decele_info.max_speed : speed;
@@ -6087,7 +6087,7 @@ BARKEND:		if (barkcnt)	//ÖÆ¶¯½áÊø
 				}
 				else
 ACCPADEND:		
-				if (acccnt) 		 //¼±¼ÓËÙ½áÊø
+				if (acccnt) 		 //ï¿½ï¿½ï¿½ï¿½ï¿½Ù½ï¿½ï¿½ï¿½
 				{
 					RTCTIME timep;				
 					can_get_time(canmsgtime, &timep);
@@ -6095,7 +6095,7 @@ ACCPADEND:
 					log_i(LOG_FOTON, "acc end at %d-%d-%d,%d:%d:%d",ft_bigdata_info.acc_decele_info.end_time.year,ft_bigdata_info.acc_decele_info.end_time.mon,ft_bigdata_info.acc_decele_info.end_time.mday,\
 						ft_bigdata_info.acc_decele_info.end_time.hour,ft_bigdata_info.acc_decele_info.end_time.min,ft_bigdata_info.acc_decele_info.end_time.sec);
 					
-					if (gps_get_fix_status() == 2)			//Èç¹û¶¨Î»³É¹¦
+					if (gps_get_fix_status() == 2)			//ï¿½ï¿½ï¿½ï¿½ï¿½Î»ï¿½É¹ï¿½
 					{
 						GPS_DATA gpsdata;        
     					gps_get_snap(&gpsdata); 
@@ -6150,7 +6150,7 @@ ACCPADEND:
 				}
 
 
-				//ÅÐ¶Ï¼±¼õËÙÌõ¼þ(ÖÆ¶¯×´Ì¬Îª1)
+				//ï¿½Ð¶Ï¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½(ï¿½Æ¶ï¿½×´Ì¬Îª1)
 				if (barkpad == 0x65)
 				{
                     acc_dec_cache_data_t  acc_dec_cache_data;
@@ -6162,7 +6162,7 @@ ACCPADEND:
                     else
                         acc_dec_cache_data.speed = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_MSSPEED]) :0;
                     
-                    if (gps_get_fix_status() == 2)			//Èç¹û¶¨Î»³É¹¦
+                    if (gps_get_fix_status() == 2)			//ï¿½ï¿½ï¿½ï¿½ï¿½Î»ï¿½É¹ï¿½
 					{
 						GPS_DATA gpsdata;        
     					gps_get_snap(&gpsdata); 
@@ -6246,7 +6246,7 @@ ACCPADEND:
 					}
 				}
 				
-				if (deceleflag == 1)			//¼±¼õËÙ¿ªÊ¼
+				if (deceleflag == 1)			//ï¿½ï¿½ï¿½ï¿½ï¿½Ù¿ï¿½Ê¼
 				{					
 					
 					ft_bigdata_info.acc_decele_info.max_speed = (ft_bigdata_info.acc_decele_info.max_speed > speed) ? ft_bigdata_info.acc_decele_info.max_speed : speed;
@@ -6260,7 +6260,7 @@ ACCPADEND:
 					log_i(LOG_FOTON, "acceleration = %f,sum_deceleration = %f, dec_start_speed = %f,dec_aver_deceleration = %f",acceleration,sum_deceleration,dec_start_speed,dec_aver_deceleration);
 				}
 				else
-DECPADEND:		if (deccnt)  //¼±¼õËÙ½áÊø
+DECPADEND:		if (deccnt)  //ï¿½ï¿½ï¿½ï¿½ï¿½Ù½ï¿½ï¿½ï¿½
 				{
 					RTCTIME timep;				
 					can_get_time(canmsgtime, &timep);
@@ -6271,7 +6271,7 @@ DECPADEND:		if (deccnt)  //¼±¼õËÙ½áÊø
 						ft_bigdata_info.acc_decele_info.end_time.hour,ft_bigdata_info.acc_decele_info.end_time.min,ft_bigdata_info.acc_decele_info.end_time.sec);
 					
 					
-					if (gps_get_fix_status() == 2)			//Èç¹û¶¨Î»³É¹¦
+					if (gps_get_fix_status() == 2)			//ï¿½ï¿½ï¿½ï¿½ï¿½Î»ï¿½É¹ï¿½
 					{
 						GPS_DATA gpsdata;        
     					gps_get_snap(&gpsdata); 
@@ -6326,7 +6326,7 @@ DECPADEND:		if (deccnt)  //¼±¼õËÙ½áÊø
 				else
                     speed_timeout_flag = ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_MSSPEED],FT_BIGDATA_SPEED_TMOUT);
                 
-				if(speed_timeout_flag)   //Èç¹û·¢³µËÙ±¨ÎÄ³¬Ê±
+				if(speed_timeout_flag)   //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ù±ï¿½ï¿½Ä³ï¿½Ê±
 				{
 					//if (printcnt == 100)
 					//	log_i(LOG_FOTON, "speed msg recv timeout");
@@ -6343,12 +6343,12 @@ DECPADEND:		if (deccnt)  //¼±¼õËÙ½áÊø
 		
 			}
 				
-			if((canmsg[i].type == 'C') &&(canmsg[i].MsgID == 0x223))//µç»úÎÂ¶È±¨ÎÄ
+			if((canmsg[i].type == 'C') &&(canmsg[i].MsgID == 0x223))//ï¿½ï¿½ï¿½ï¿½Â¶È±ï¿½ï¿½ï¿½
 			{
 				static int j = 0;
 				uint32_t flash_aver_amb_temp = 0;
 
-				if ((charge_heat_amb_flag == 1)||(trip_amb_flag == 1)) 	//Èç¹û³äµç¼ÓÈÈ»òÕßÐÐ³Ì¿ªÊ¼¾àÀëÉÏ´ÎÐÐ³Ì½áÊøÊ±¼ä²¢ÇÒ¼ÓÈÈ³äµç½áÊø´óÓÚµÈÓÚ5Ð¡Ê±
+				if ((charge_heat_amb_flag == 1)||(trip_amb_flag == 1)) 	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È»ï¿½ï¿½ï¿½ï¿½Ð³Ì¿ï¿½Ê¼ï¿½ï¿½ï¿½ï¿½ï¿½Ï´ï¿½ï¿½Ð³Ì½ï¿½ï¿½ï¿½Ê±ï¿½ä²¢ï¿½Ò¼ï¿½ï¿½È³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Úµï¿½ï¿½ï¿½5Ð¡Ê±
 				{
 				
 					log_i(LOG_FOTON, "Recalculate aver_ami_temper now,charge_heat_amb_flag = %d,trip_amb_flag = %d",charge_heat_amb_flag,trip_amb_flag);
@@ -6468,18 +6468,18 @@ float acceleration = 0;
 float  speed = 0;
 static float last_speed = 0;
 static uint32_t last_speed_time = 0;
-static uint32_t braktime = 0;		    //ÖÆ¶¯ÅÐ¶ÏÐèÒªµÄ±êÖ¾	 
-static uint32_t brak_start_time = 0;	//ÖÆ¶¯¿ªÊ¼Ê±¼ä 	
-static float brak_end_speed = 0;	    //ÖÆ¶¯½áÊøËÙ¶È
+static uint32_t braktime = 0;		    //ï¿½Æ¶ï¿½ï¿½Ð¶ï¿½ï¿½ï¿½Òªï¿½Ä±ï¿½Ö¾	 
+static uint32_t brak_start_time = 0;	//ï¿½Æ¶ï¿½ï¿½ï¿½Ê¼Ê±ï¿½ï¿½ 	
+static float brak_end_speed = 0;	    //ï¿½Æ¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ù¶ï¿½
 static int barkcnt = 0;
 static float sum_barkdec = 0;
 static float aver_barkdec = 0;
 static float  brak_startspeed = 0;
-static uint32_t accpadtime = 0;		    //¼±¼ÓËÙÅÐ¶ÏÐèÒªµÄ±êÖ¾
+static uint32_t accpadtime = 0;		    //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð¶ï¿½ï¿½ï¿½Òªï¿½Ä±ï¿½Ö¾
 
-static uint32_t acc_start_time = 0;	    //¼±¼ÓËÙ¿ªÊ¼Ê±¼ä
-static float acc_aver_acceleration = 0; //¼±¼ÓËÙÆ½¾ù¼ÓËÙ¶È    
-static float acc_start_speed = 0;		//¼±¼ÓËÙ¿ªÊ¼ËÙ¶È	 
+static uint32_t acc_start_time = 0;	    //ï¿½ï¿½ï¿½ï¿½ï¿½Ù¿ï¿½Ê¼Ê±ï¿½ï¿½
+static float acc_aver_acceleration = 0; //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ½ï¿½ï¿½ï¿½ï¿½ï¿½Ù¶ï¿½    
+static float acc_start_speed = 0;		//ï¿½ï¿½ï¿½ï¿½ï¿½Ù¿ï¿½Ê¼ï¿½Ù¶ï¿½	 
 static uint64_t acccnt = 0;
 static uint64_t accnt_no_start = 0;
 static float dec_aver_deceleration = 0;   	 
@@ -6501,17 +6501,17 @@ static uint32_t deceletime = 0;
 						
 static uint32_t dec_start_time = 0;			
 static int brakflag = 0;
-static int accpadflag = 0;			    //¼±¼ÓËÙ¿ªÊ¼±êÖ¾
+static int accpadflag = 0;			    //ï¿½ï¿½ï¿½ï¿½ï¿½Ù¿ï¿½Ê¼ï¿½ï¿½Ö¾
 static int deceleflag = 0;
 
-// Î»ÖÃÐÅÏ¢½á¹¹Ìå
+// Î»ï¿½ï¿½ï¿½ï¿½Ï¢ï¿½á¹¹ï¿½ï¿½
 typedef struct {
     int longitude;
     int latitude;
     uint16_t altitude;
 } PositionData;
 
-// »ñÈ¡Î»ÖÃÐÅÏ¢
+// ï¿½ï¿½È¡Î»ï¿½ï¿½ï¿½ï¿½Ï¢
 static PositionData get_position_data() {
     PositionData pos = {0xfffffffe, 0xfffffffe, 0xfffe};
     if (gps_get_fix_status() == 2) {
@@ -6544,20 +6544,20 @@ static void bark_end()
 	ft_bigdata_info.brak_info.end_latitude = latitudeBak;
 	ft_bigdata_info.brak_info.end_speed = brak_end_speed*10;
 
-	//¼ÓËÙ¶È
+	//ï¿½ï¿½ï¿½Ù¶ï¿½
 	//aver_barkdec = (brak_startspeed - brak_end_speed) / (((float)canmsgtime - (float)brak_start_time)/100*3.6) ;//?
 	//log_i(LOG_FOTON, "1 brak_startspeed = %f,brak_end_speed = %f,aver_barkdec = %f time %d ",brak_startspeed,brak_end_speed,aver_barkdec,(canmsgtime -brak_start_time)/100);
 	aver_barkdec = (brak_startspeed - brak_end_speed) / ((canmsgtime -brak_start_time)/100);//km/h/s
 	log_o(LOG_FOTON, "2 brak_startspeed = %f,brak_end_speed = %f,aver_barkdec = %f time %d ",brak_startspeed,brak_end_speed,aver_barkdec,(canmsgtime -brak_start_time)/100);
 
-	//Àï³Ì
+	//ï¿½ï¿½ï¿½
 	//ft_bigdata_info.brak_info.odo = ((float)canmsgtime - (float)brak_start_time)/100.0*((float)brak_startspeed/3.6 - 0.5*aver_barkdec*((float)canmsgtime - (float)brak_start_time)/100.0);
 	//log_i(LOG_FOTON,"odo calc 1 : %d",ft_bigdata_info.brak_info.odo);
 	ft_bigdata_info.brak_info.odo = (unsigned short)((((brak_startspeed + brak_end_speed) * (float)((canmsgtime -brak_start_time)/100))/(3600*2))*1000);//unit : 0.001km
 	log_o(LOG_FOTON,"odo calc 2 : %d",ft_bigdata_info.brak_info.odo);
 	
 	//ft_bigdata_info.brak_info.aver_deceleration = abs((int)(aver_barkdec * 3.6 * 10.0));
-	//Æ½¾ù¼õËÙ¶È
+	//Æ½ï¿½ï¿½ï¿½ï¿½ï¿½Ù¶ï¿½
 	ft_bigdata_info.brak_info.aver_deceleration = abs((int)(aver_barkdec * 10.0));
 
 	//log_i(LOG_FOTON, "%f,%f,%f,%f",(((float)canmsgtime - (float)brak_start_time)/100),(float)brak_startspeed/3.6,0.5*aver_barkdec*((float)canmsgtime - (float)brak_start_time)/100.0,((float)brak_startspeed/3.6 + 0.5*aver_barkdec*((float)canmsgtime - (float)brak_start_time)/100.0));
@@ -6568,11 +6568,11 @@ static void bark_end()
 	log_o(LOG_FOTON, "brak end end_longitude = %d,end_latitude = %d,end_speed = %d,odo = %d",ft_bigdata_info.brak_info.end_longitude,ft_bigdata_info.brak_info.end_latitude,
 										ft_bigdata_info.brak_info.end_speed,ft_bigdata_info.brak_info.odo);
 		
-	//bugfix:chensk  Èô½áÊøÖÆ¶¯Ê±µÄ½áÊøËÙ¶È´óÓÚ»òµÈÓÚ³õÊ¼ËÙ¶È£¬ÔòÉáÆú£¬²»½øÐÐÉÏ±¨£»
+	//bugfix:chensk  ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Æ¶ï¿½Ê±ï¿½Ä½ï¿½ï¿½ï¿½ï¿½Ù¶È´ï¿½ï¿½Ú»ï¿½ï¿½ï¿½Ú³ï¿½Ê¼ï¿½Ù¶È£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï±ï¿½ï¿½ï¿½
 	if (ft_bigdata_info.brak_info.end_speed < ft_bigdata_info.brak_info.start_speed)
 	{
 		log_o(LOG_FOTON, "up data");
-		ft_bigdata_save_brake(&ft_bigdata_info.brak_info, canmsgtime);  //ÉÏ±¨ÖÆ¶¯Êý¾Ý
+		ft_bigdata_save_brake(&ft_bigdata_info.brak_info, canmsgtime);  //ï¿½Ï±ï¿½ï¿½Æ¶ï¿½ï¿½ï¿½ï¿½ï¿½
 	}
 	
 	brakflag = 0;
@@ -6587,7 +6587,7 @@ static void bark_end()
 
 static void bark_event(float last_speed_bk)
 {
-	//ÅÐ¶ÏÖÆ¶¯ÉÏ±¨Ìõ¼þ
+	//ï¿½Ð¶ï¿½ï¿½Æ¶ï¿½ï¿½Ï±ï¿½ï¿½ï¿½ï¿½ï¿½
 	if (barkpad == 0x65)
 	{		
 		//log_o(LOG_FOTON, "speed(%f) acceleration(%f) %d %d",speed,acceleration,speed >= 10,acceleration <= -0.5); 					
@@ -6598,7 +6598,7 @@ static void bark_event(float last_speed_bk)
 				if(braktime == 0)
 				{       
 					log_o(LOG_FOTON, "OK!!!");                
-					braktime = canmsgtime;          //¼ÇÂ¼Ê±¼ä
+					braktime = canmsgtime;          //ï¿½ï¿½Â¼Ê±ï¿½ï¿½
 					brak_startspeed = last_speed_bk;//speed; 
 
 					longitudeBak = get_position_data().longitude;	
@@ -6622,7 +6622,7 @@ static void bark_event(float last_speed_bk)
 		braktime = 0;
 	}
 
-	if (((canmsgtime - braktime)>= 400)&&(braktime !=0))	   //ÖÆ¶¯¿ªÊ¼	
+	if (((canmsgtime - braktime)>= 400)&&(braktime !=0))	   //ï¿½Æ¶ï¿½ï¿½ï¿½Ê¼	
 	{
 		RTCTIME timep;	
 				
@@ -6631,7 +6631,7 @@ static void bark_event(float last_speed_bk)
 		if (barkcnt == 1)
 		{
 			log_o(LOG_FOTON, "braking start!!!");
-			//buffix:chensk ÉÏ±¨Æ½Ì¨µÄ¡®¿ªÊ¼Ê±¼ä¡¯ÎªÅÐ¶ÏÎªÓÐÐ§ÖÆ¶¯µÄÊ±¼äÏòÇ°ÍÆ1Ãë£¨¼´ÉÏ±¨µÄ¿ªÊ¼Ê±¼ä±ÈÅÐ¶ÏÎªÓÐÐ§ÖÆ¶¯µÄÊ±¼äÌáÇ°1s£©£»
+			//buffix:chensk ï¿½Ï±ï¿½Æ½Ì¨ï¿½Ä¡ï¿½ï¿½ï¿½Ê¼Ê±ï¿½ä¡¯Îªï¿½Ð¶ï¿½Îªï¿½ï¿½Ð§ï¿½Æ¶ï¿½ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ï¿½Ç°ï¿½ï¿½1ï¿½ë£¨ï¿½ï¿½ï¿½Ï±ï¿½ï¿½Ä¿ï¿½Ê¼Ê±ï¿½ï¿½ï¿½ï¿½Ð¶ï¿½Îªï¿½ï¿½Ð§ï¿½Æ¶ï¿½ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ï¿½Ç°1sï¿½ï¿½ï¿½ï¿½
 			can_get_time(canmsgtime - 1000, &timep);
 			memset(&ft_bigdata_info.brak_info,0,sizeof(ft_brak_t));
 			bigdata_get_time(&ft_bigdata_info.brak_info.start_time,timep);
@@ -6658,7 +6658,7 @@ static void bark_event(float last_speed_bk)
 		brak_end_speed = speed;		
 			
 	}
-	else if (barkcnt)	//ÖÆ¶¯½áÊø
+	else if (barkcnt)	//ï¿½Æ¶ï¿½ï¿½ï¿½ï¿½ï¿½
 	{
 		bark_end();
 	}
@@ -6705,7 +6705,7 @@ static void Rapid_acceleration_end()
 
 static void Rapid_acceleration_event()
 {
-	//ÅÐ¶Ï¼±¼ÓËÙÌõ¼þ(¼ÓËÙÌ¤°å¿ª¶È>=30%Ê±)
+	//ï¿½Ð¶Ï¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½(ï¿½ï¿½ï¿½ï¿½Ì¤ï¿½å¿ªï¿½ï¿½>=30%Ê±)
 	if (accpad>=30)
 	{
 		acc_dec_cache_data_t  acc_dec_cache_data;	
@@ -6726,7 +6726,7 @@ static void Rapid_acceleration_event()
 		if ((canmsgtime - accpadtime)< 2000 )
 		{
 			sum_acceleration += acceleration;
-			accnt_no_start++;//Ôö¼Ó¼ÆÊý
+			accnt_no_start++;//ï¿½ï¿½ï¿½Ó¼ï¿½ï¿½ï¿½
 			log_e(LOG_FOTON,"sum_acceleration %f accnt_no_start %d",sum_acceleration,accnt_no_start);
 		}
 		if(accpadtime == 0)
@@ -6811,7 +6811,7 @@ static void Rapid_acceleration_event()
 			log_o(LOG_FOTON, "speed_tmp1 = %f,speed_tmp2 = %f,acc = %f",acc_dec_cache_data.speed,speed_tmp2,((speed_tmp2 - acc_dec_cache_data.speed)/3.6/2));
 	}
 
-	if (accpadflag == 1)			//¼±¼ÓËÙ¿ªÊ¼ ¼ÓËÙ³ÖÐøÊ±¼ät¡Ý2s£¬
+	if (accpadflag == 1)			//ï¿½ï¿½ï¿½ï¿½ï¿½Ù¿ï¿½Ê¼ ï¿½ï¿½ï¿½Ù³ï¿½ï¿½ï¿½Ê±ï¿½ï¿½tï¿½ï¿½2sï¿½ï¿½
 	{
 		
 		ft_bigdata_info.acc_decele_info.max_speed = (ft_bigdata_info.acc_decele_info.max_speed > speed) ? ft_bigdata_info.acc_decele_info.max_speed : speed;
@@ -6824,7 +6824,7 @@ static void Rapid_acceleration_event()
 		log_i(LOG_FOTON, "acceleration = %f,sum_acceleration = %f, acc_start_speed = %f,acc_aver_acceleration = %f",acceleration,sum_acceleration,acc_start_speed,acc_aver_acceleration);
 		log_o(LOG_FOTON, "accnt %d accnt_no_start %d ",acccnt,accnt_no_start);
 	}
-	else if (acccnt) 		 //¼±¼ÓËÙ½áÊø
+	else if (acccnt) 		 //ï¿½ï¿½ï¿½ï¿½ï¿½Ù½ï¿½ï¿½ï¿½
 	{
 		Rapid_acceleration_end();
 	}
@@ -6870,7 +6870,7 @@ static void  Rapid_deceleration_end()
 
 static void  Rapid_deceleration_event()
 {
-	//ÅÐ¶Ï¼±¼õËÙÌõ¼þ(ÖÆ¶¯×´Ì¬Îª1)
+	//ï¿½Ð¶Ï¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½(ï¿½Æ¶ï¿½×´Ì¬Îª1)
 	if (barkpad == 0x65)
 	{
 		acc_dec_cache_data_t  acc_dec_cache_data;
@@ -6949,7 +6949,7 @@ static void  Rapid_deceleration_event()
 		}
 	}
 	
-	if (deceleflag == 1)			//¼±¼õËÙ¿ªÊ¼
+	if (deceleflag == 1)			//ï¿½ï¿½ï¿½ï¿½ï¿½Ù¿ï¿½Ê¼
 	{					
 		
 		ft_bigdata_info.acc_decele_info.max_speed = (ft_bigdata_info.acc_decele_info.max_speed > speed) ? ft_bigdata_info.acc_decele_info.max_speed : speed;
@@ -6962,7 +6962,7 @@ static void  Rapid_deceleration_event()
 		
 		log_o(LOG_FOTON, "acceleration = %f,sum_deceleration = %f, dec_start_speed = %f,dec_aver_deceleration = %f",acceleration,sum_deceleration,dec_start_speed,dec_aver_deceleration);
 	}
-	else if (deccnt)  //¼±¼õËÙ½áÊø
+	else if (deccnt)  //ï¿½ï¿½ï¿½ï¿½ï¿½Ù½ï¿½ï¿½ï¿½
 	{
 		Rapid_deceleration_end();
 	}
@@ -6973,7 +6973,7 @@ static void motor_temperature_event()
 	static int j = 0;
 	uint32_t flash_aver_amb_temp = 0;
 
-	if ((charge_heat_amb_flag == 1)||(trip_amb_flag == 1)) 	//Èç¹û³äµç¼ÓÈÈ»òÕßÐÐ³Ì¿ªÊ¼¾àÀëÉÏ´ÎÐÐ³Ì½áÊøÊ±¼ä²¢ÇÒ¼ÓÈÈ³äµç½áÊø´óÓÚµÈÓÚ5Ð¡Ê±
+	if ((charge_heat_amb_flag == 1)||(trip_amb_flag == 1)) 	//ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½È»ï¿½ï¿½ï¿½ï¿½Ð³Ì¿ï¿½Ê¼ï¿½ï¿½ï¿½ï¿½ï¿½Ï´ï¿½ï¿½Ð³Ì½ï¿½ï¿½ï¿½Ê±ï¿½ä²¢ï¿½Ò¼ï¿½ï¿½È³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Úµï¿½ï¿½ï¿½5Ð¡Ê±
 	{
 		log_o(LOG_FOTON, "Recalculate aver_ami_temper now,charge_heat_amb_flag = %d,trip_amb_flag = %d",charge_heat_amb_flag,trip_amb_flag);
 		if (j<20)
@@ -7127,7 +7127,7 @@ static int dbccb_ft_big_data_dbc_cb(int event, long arg1, long arg2)
 					else
 						speed_timeout_flag = ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_MSSPEED],FT_BIGDATA_SPEED_TMOUT);
 					
-					if(speed_timeout_flag)    //Èç¹û·¢³µËÙ±¨ÎÄ³¬Ê±
+					if(speed_timeout_flag)    //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ù±ï¿½ï¿½Ä³ï¿½Ê±
 					{
 						//if (printcnt == 100)
 						//	log_i(LOG_FOTON, "speed msg recv timeout");
@@ -7158,10 +7158,10 @@ static int dbccb_ft_big_data_dbc_cb(int event, long arg1, long arg2)
 			log_i(LOG_FOTON, "dbc_car_type:carType(%u)", carType);
 
 			//log_o(LOG_FOTON, "id(%X) carType(%d) arg2(%lld)", canmsg->message->can_id, carType, arg2);
-			//arg2´ú±ícan±¨ÎÄ×ÜÊý
+			//arg2ï¿½ï¿½ï¿½ï¿½canï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 			// for(i=0; i<arg2; i++)
 			// {
-				if(((canmsg->message->can_id == 0x98FF12EF) && (carType == 1)) || ( (canmsg->message->can_id == 0x520) && (carType == 0)))
+				if(((canmsg->message->can_id == 0x98FF12EF ||(canmsg->message->can_id == 0x214)) && (carType == 1)) || ( (canmsg->message->can_id == 0x520) && (carType == 0)))
 				{
 					barkpad = ft_inf->vehi.info[FT_VINF_BRKPAD] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_BRKPAD],FT_BIGDATA_SPEED_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BRKPAD]) :0x0): 0x0;
 
@@ -7209,7 +7209,7 @@ static int dbccb_ft_big_data_dbc_cb(int event, long arg1, long arg2)
 						printcnt = 0;				
 				}
 					
-				if(canmsg->message->can_id == 0x223)//µç»úÎÂ¶È±¨ÎÄ
+				if(canmsg->message->can_id == 0x223)//ï¿½ï¿½ï¿½ï¿½Â¶È±ï¿½ï¿½ï¿½
 				{
 					motor_temperature_event();			
 				}	
