@@ -100,7 +100,6 @@ double zd_get_speed(unsigned int * pTime)
     carType = zd_get_carspeed_type();
     if(carType == 1)
     {
-        log_o(LOG_ZONEDDATA, " FT_VINF_SPEED %d",ft_inf->vehi.info[FT_VINF_SPEED]);
         sig = (dbc_sig_t *)dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_SPEED]);
     }
     else
