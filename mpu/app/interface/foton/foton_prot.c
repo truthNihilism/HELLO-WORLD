@@ -4944,6 +4944,11 @@ static int ft_do_report(ft_stat_t *state)
         (sizeof(buf) + FT_SOCKET_RSVD) <= sock_bufsz(state->socket))
     {
         int len, res;
+        if (rpt->len > sizeof(buf))//节点长度溢出
+        {
+            log_e(LOG_FOTON, "error:rpt->len is exceeded buf,rpt->len:%u", rpt->len);
+            return -1;
+        }
         log_i(LOG_FOTON, "start to send report to server");
 
         len = ft_pack_report(buf, rpt,sizeof(buf));
