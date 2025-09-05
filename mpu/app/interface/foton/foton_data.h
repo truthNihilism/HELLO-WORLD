@@ -2,7 +2,8 @@
 #define __FOTON_DATA_H__
 
 #define FT_MAX_PACK_CELL    800
-#define FT_MAX_PACK_TEMP    800
+// #define FT_MAX_PACK_TEMP    800
+#define FT_MAX_PACK_TEMP    9
 #define FT_MAX_FUEL_TEMP    200
 #define FT_MAX_FUEL_INFO    16
 #define FT_MAX_VEHI_INFO    FT_VINF_MAX
@@ -119,9 +120,9 @@
 #define FT_MINF_SPEED       0x02
 #define FT_MINF_TORQUE      0x03
 #define FT_MINF_MOTTMP      0x04			
-#define FT_MINF_VOLTAGE     0x05		
-#define FT_MINF_CURRENT     0x06			
-#define FT_MINF_POWER     	0x07			
+#define FT_MINF_VOLTAGE     0x05	//gb no use	
+#define FT_MINF_CURRENT     0x06	//gb no use		
+#define FT_MINF_POWER     	0x07    //gb no use		
 #define FT_MINF_MCUSEQ     	0x08
 #define FT_MINF_MCUNUM     	0x09
 #define FT_MINF_MAX         FT_MINF_MCUNUM + 1
@@ -601,6 +602,54 @@
 #define FT_EC_FRS3_N_ACCTgtAcceleration     0xEC    //0X320 Motorola LSB 16 8 (0.05,-7)[-7,5.75] <<04_FOTON_P4_ALL_Matrix_CAN_V1.1_20241010_TBOX——已发送增加WCM&特定场景数据采集.xlsx>>
 #define FT_AEINF_MAX                        (FT_EC_FRS3_N_ACCTgtAcceleration + 1) //FT_DATA_PB_MAX_AVAIL_ENERGY
 
+/* batt info */
+#define FT_BATT_BMS_570_BattPackNo          0x00  /* 动力电池包号 (0x570) */
+#define FT_BATT_BMS_570_BattPackVolt        0x01    /* 动力蓄电池包电压 */
+#define FT_BATT_BMS_570_BattPackCur         0x02    /* 动力蓄电池包电流 */
+#define FT_BATT_BMS_575_BattPackNo          0x03  /* 动力电池包号 (0x575) */
+#define FT_BATT_12N1_1_cell_voltage         0x04  /* 12(N-1)+1号电池单体电压 */
+#define FT_BATT_12N1_2_cell_voltage         0x05  /* 12(N-1)+2号电池单体电压 */
+#define FT_BATT_12N1_3_cell_voltage         0x06  /* 12(N-1)+3号电池单体电压 */
+#define FT_BATT_BMS_576_BattPackNo          0x07  /* 动力电池包号 (0x576) */
+#define FT_BATT_12N1_4_cell_voltage         0x08  /* 12(N-1)+4号电池单体电压 */
+#define FT_BATT_12N1_5_cell_voltage         0x09  /* 12(N-1)+5号电池单体电压 */
+#define FT_BATT_12N1_6_cell_voltage         0x0A  /* 12(N-1)+6号电池单体电压 */
+#define FT_BATT_BMS_577_BattPackNo          0x0B  /* 动力电池包号 (0x577) */
+#define FT_BATT_12N1_7_cell_voltage         0x0C  /* 12(N-1)+7号电池单体电压 */
+#define FT_BATT_12N1_8_cell_voltage         0x0D  /* 12(N-1)+8号电池单体电压 */
+#define FT_BATT_12N1_9_cell_voltage         0x0E  /* 12(N-1)+9号电池单体电压 */
+#define FT_BATT_BMS_578_BattPackNo          0x0F  /* 动力电池包号 (0x578) */
+#define FT_BATT_12N1_10_cell_voltage        0x10  /* 12(N-1)+10号电池单体电压 */
+#define FT_BATT_12N1_11_cell_voltage        0x11  /* 12(N-1)+11号电池单体电压 */
+#define FT_BATT_12N1_12_cell_voltage        0x12  /* 12(N-1)+12号电池单体电压 */
+#define FT_BATT_BMS_57C_BMSNo               0x13  /* 动力电池管理系统号 */
+#define FT_BATT_BMS_57C_BMSNoBattPackSUM    0x14  /* 该动力电池管理系统对应的电池包个数 */
+#define FT_BATT_BMS_57C_BattPackNo          0x15  /* 动力电池包号 (0x57C) */
+#define FT_BATT_BMS_57C_MsgNo               0x16  /* 帧编号（K=1~4） */
+#define FT_BATT_BMS_57C_PackNo_K1_1         0x17  /* 电池编码位1 */
+#define FT_BATT_BMS_57C_PackNo_K1_2         0x18  /* 电池编码位2 */
+#define FT_BATT_BMS_57C_PackNo_K1_3         0x19  /* 电池编码位3 */
+#define FT_BATT_BMS_57C_PackNo_K1_4         0x1A  /* 电池编码位4 */
+#define FT_BATT_BMS_57C_PackNo_K1_5         0x1B  /* 电池编码位5 */
+#define FT_BATT_BMS_57C_PackNo_K1_6         0x1C  /* 电池编码位6 */
+#define FT_BATT_BMS_57A_BattPackNo          0x1D  /* 动力电池包号 (0x57A) */
+#define FT_BATT_BMS_531_BMS_SUM                     0x1E /*电池管理系统数量*/
+#define FT_BATT_BMS_531_PACK_SUM                    0x1F /*动力电池箱体数量*/
+#define FT_BATT_BMS_570_MiniParallelUnit_SUM        0x20 /*最小并联单元总数*/
+#define FT_BATT_BMS_570_TempSamplingPoint_SUM       0x21 /*动力蓄电池包温度探针个数*/
+#define FT_BATT_MAX                         (FT_BATT_BMS_570_TempSamplingPoint_SUM +1)
+
+/* batt temp info */
+#define FT_BATT_57A_1_temppoint_temp        0x00
+#define FT_BATT_57A_2_temppoint_temp        0x01
+#define FT_BATT_57A_3_temppoint_temp        0x02
+#define FT_BATT_57A_4_temppoint_temp        0x03
+#define FT_BATT_57A_5_temppoint_temp        0x04
+#define FT_BATT_57A_6_temppoint_temp        0x05
+#define FT_BATT_57A_7_temppoint_temp        0x06
+#define FT_MAX_BTTT_TEMP                    (FT_BATT_57A_7_temppoint_temp +1)
+
+
 //远控变化上报
 #define FT_CTRL_CHAREPORT_BATTHEART_ACTIST 0x01   //预约加热功能启动状态
 #define FT_CTRL_CHAREPORT_BATTHEART_ST     0x02   //动力电池加热状态
@@ -638,13 +687,18 @@
 #define FT_BINF_CURRENT     0x3ff
 #define FT_TOTAL_CELLS      0x000   //GF000
 #define FT_TOTAL_TEMPS      0x001   //GF001
+#define FT_TOTAL_BATTSYS       0x002   //GF002
+#define FT_TOTAL_BATTPACK      0x003   //GF003
 
 /* FOTON data type */
 #define FT_DATA_VEHIINFO    0x01  //G1
 #define FT_DATA_MOTORINFO   0x02
 #define FT_DATA_ENGINEINFO  0x04
 #define FT_DATA_LOCATION    0x05
-#define FT_DATA_EXTREMA     0x06
+// #define FT_DATA_EXTREMA     0x06  //GBT+32960.3-2025删除
+// #define FT_DATA_WARNNING    0x07	//G7
+// #define FT_DATA_BATTVOLT    0x08
+// #define FT_DATA_BATTTEMP    0x09
 #define FT_DATA_WARNNING    0x07	//G7
 #define FT_DATA_BATTVOLT    0x08
 #define FT_DATA_BATTTEMP    0x09
@@ -667,6 +721,11 @@
 
 #define FT_CANDATA_REPORT_MSGID  0x8103  //CAN数据采集上报 --上行
 
+
+#define FT_INFO_TYPE_WARNNING    0x06	//G7
+#define FT_INFO_TYPE_BATTVOLT    0x07
+#define FT_INFO_TYPE_BATTTEMP    0x08
+
 typedef enum
 {
     FT_ERR_CONFUSED = -3,
@@ -679,23 +738,32 @@ typedef enum
 
 enum
 {
-    FT_ADAPT_CELLS = 0,
-    FT_ADAPT_TEMPS,
+    FT_ADAPT_CELLS = 0, //最小并联单元总数
+    FT_ADAPT_TEMPS, //温度探针个数
+    FT_ADAPT_BATTSYS, //电池管理系统数量
+    FT_ADAPT_BATTPACK, //动力蓄电池包个数
     FT_ADAPT_MAX,
 };
 
+typedef struct
+{
+    uint8_t    batt_packno; //动力电池包号
+    int        voltage;     //动力蓄电池包电压
+    int        current;     //动力蓄电池包电流
+    uint32_t   cell_cnt;    //最小并联单元总数
+    uint32_t   temp_cnt;    //动力蓄电池包温度探针个数
+    uint16_t   cell_volt[1200];//最小并联单元电压 初值0xEA61
+    uint8_t    point_temp[251];//各温度探针检测到的温度值 初值0xFB
+} batt_pack_t;//电池包信息
 
 /* battery information structure */
 typedef struct
 {
-    int voltage;
-    int current;
-    int cellcnt_id;
-    int tempcnt_id;
-    int cell[FT_MAX_PACK_CELL];
+    // int cell[FT_MAX_PACK_CELL];
     int temp[FT_MAX_PACK_TEMP];
-    uint32_t   cell_cnt;
-    uint32_t   temp_cnt;
+    int info[FT_BATT_MAX];
+    uint8_t    batt_packnum;//动力蓄电池包个数
+    batt_pack_t  batt_pack[5];//动力蓄电池包信息
 } ft_batt_t;
 
 /* motor information structure */
@@ -737,7 +805,7 @@ typedef struct
 {
     FT_ADAPT_TYPE flg;
     int sig;
-    uint32_t def_val;
+    // uint32_t def_val;
     uint32_t cur_val;
     uint32_t cfg_val;
     uint32_t chg_cnt;
@@ -795,6 +863,24 @@ typedef struct
 	candata_group_info_t data_group_info; //数据组的信息
 }__attribute__ ((packed))candata_change_report_t; //一个CANDATA采集报告的信息
 
+/* 电池编码 */
+typedef struct
+{
+    uint8_t          batt_packid;//动力电池包号
+    uint8_t          batt_recvok;//完整接收
+    uint8_t          batt_code[24];//动力蓄电池包编码
+} batt_pack;
+typedef struct
+{
+    uint8_t    batt_packcnt;//0-31 电池管理系统对应的电池包个数
+    batt_pack  batt_pack[5];//电池包信息
+} batt_sys_info;
+typedef struct
+{
+    uint8_t          batt_sys_cnt;//0-7 电池管理系统数
+    batt_sys_info    batt_sys[3];//电池管理系统信息
+} ft_battsys_info;
+/* 电池编码 */
 
 //int adfsdf = 3;
 
@@ -825,5 +911,16 @@ unsigned char ft_get_doorlock_rep_st();
 void ft_data_ctrl_onecycle_report(void);
 
 void ft_data_ctrl_onechange_report(uint8_t timingheat_staus, uint8_t timingheat_value);
+void ft_check_batt_signal(ft_info_t *ftinf, uint32_t msid);
+int ft_batt_can_fitter(uint32_t id);
+uint8_t ft_get_batt_system_cnt(void);
+uint8_t ft_get_batt_pack_cnt(uint8_t sysno);
+uint8_t ft_get_batt_code(uint8_t sysno, uint8_t pack_no, uint8_t* batt_code);
+void ft_print_batt_debug_info(ft_info_t *ftinf,uint8_t mode);
+void ft_print_batt_basic_info(ft_info_t *ftinf);
+void ft_init_batt_info(ft_info_t *ftinf);
+
+#define FOTON_GB32960_2025
+
 #endif
 

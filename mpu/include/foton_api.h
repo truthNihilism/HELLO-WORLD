@@ -110,6 +110,8 @@ typedef struct
 int get_foton_time_st(void );
 uint32_t ft_get_cell_cnt(void);
 uint32_t ft_get_temp_cnt(void);
+uint8_t ft_get_batt_system_cnt(void);
+uint8_t ft_get_batt_packnum(void);
 extern int ft_set_addr(const char *url, uint16_t port);
 extern int ft_set_vin(const char *vin);
 extern int ft_set_datintv(uint16_t period);

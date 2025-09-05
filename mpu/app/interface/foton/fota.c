@@ -672,18 +672,6 @@ FOTA_ECODE_E fota_tbox_send_can_message(FOTA_CAN_MESSAGE_T *can_msg, uint32_t nu
     INFOR("call fota_tbox_send_can_message(), nums:%d\n", nums);
     for (int i = 0; i < nums; i++, can_msg++)
     {
-        // unsigned p = 0;//port
-        // unsigned d = can_msg->msg_id;
-        // unsigned c = 0;//cycle
-        // unsigned char m[8] = {0};
-        // memcpy(m,can_msg->msg_data,sizeof(m));
-        // INFOR("send num(%d)| port: %u, id: %X, c: %u, size: %u", i, p, d, c, sizeof(m));
-        // int ret = 0, retv = 0;
-        // ret = xpc_call("ota_can_send", &retv, "%u%u%u%*p%u", p, d, c, sizeof(m), m, sizeof(m));
-        // if (ret || retv) {
-        //     ERROR("ret = %d, retv = %d", ret, retv);
-        //     return FOTA_ECODE_FAILED;
-        // }
         mpu_can_bc_msg_t can_bc_msg;
         memset(&can_bc_msg,0,sizeof(can_bc_msg));
         can_bc_msg.send_type = MSG_SENDTYPE_EVENT;//事件报文
@@ -1661,18 +1649,29 @@ static int shcmd_fotacansend(unsigned argc, const char** argv)
         if (argv[0][0] == '0'){//一帧
             FOTA_CAN_MESSAGE_T can_msg = {0};
             can_msg.id = 0x18F;
-            can_msg.edl = 1;
+            can_msg.edl = 0;
+            can_msg.port = 1;
+            can_msg.dlc = 8;
             unsigned char m[8] = {0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07};
             memcpy(can_msg.data,m,8);
             fota_func.fota_tbox_send_can_message(&can_msg,1);
         }
-        // if (argv[0][0] == '1'){//3帧
-        //     FOTA_CAN_MESSAGE_T can_msg[3] = {0};
-        //     can_msg[0].msg_id = 0x2F1;
-        //     can_msg[1].msg_id = 0x2F2;
-        //     can_msg[2].msg_id = 0x2F3;
-        //     fota_func.fota_tbox_send_can_message(can_msg,3);
-        // }
+        else if (argv[0][0] == '1'){//3帧
+            FOTA_CAN_MESSAGE_T can_msg[3] = {0};
+            can_msg[0].id = 0x2F1;
+            can_msg[0].edl = 1;
+            can_msg[0].port = 1;
+            can_msg[0].dlc = 8;
+            can_msg[1].id = 0x2F2;
+            can_msg[1].edl = 0;
+            can_msg[1].port = 2;
+            can_msg[1].dlc = 8;
+            can_msg[2].id = 0x2F3;
+            can_msg[2].edl = 0;
+            can_msg[2].port = 2;
+            can_msg[2].dlc = 8;
+            fota_func.fota_tbox_send_can_message(can_msg,3);
+        }
     }
     shellprintf("cmd execute completed\r\n");
     return 0;
@@ -1766,6 +1765,13 @@ static int shcmd_fotasetmode(unsigned argc, const char** argv)
             FOTA_TBOX_MODE_E mode;
             fota_func.fota_tbox_get_tbox_mode(&mode);
             shellprintf("\r\n get tbox mode: %d\r\n", mode);
+        }
+        else if (argv[0][0] == '5')
+        {
+            PM_STRUCT info;
+            strcpy((char *)info.pname,"FOTA_SHELL");
+            info.sleep_mode = PM_M_REQRESET_MPU;
+            modulePM_set_pm_state_call((uint8_t *)&info,sizeof(PM_STRUCT));
         }
     }
     shellprintf("cmd execute completed\r\n");

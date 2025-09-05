@@ -14,13 +14,13 @@ static inline const char *str_vehi_type(const int type)
     switch (type)
     {
         case GB_VEHITYPE_ELECT:
-            return "µç¶¯";
+            return "ï¿½ç¶¯";
 
         case GB_VEHITYPE_HYBIRD:
-            return "»ì¶¯";
+            return "ï¿½ì¶¯";
 
         case GB_VEHITYPE_GASFUEL:
-            return "È¼ÓÍ";
+            return "È¼ï¿½ï¿½";
 
         default:
             return "Î´Öª";
@@ -32,19 +32,19 @@ static inline const char *str_vehi_state(const int state)
     switch (state)
     {
         case 0x01:
-            return "Æô¶¯";
+            return "ï¿½ï¿½ï¿½ï¿½";
 
         case 0x02:
-            return "Ï¨»ð";
+            return "Ï¨ï¿½ï¿½";
 
         case 0x03:
-            return "ÆäËû";
+            return "ï¿½ï¿½ï¿½ï¿½";
 
         case 0xfe:
-            return "Òì³£";
+            return "ï¿½ì³£";
 
         case 0xff:
-            return "ÎÞÐ§";
+            return "ï¿½ï¿½Ð§";
 
         default:
             return "Î´Öª";
@@ -56,22 +56,22 @@ static inline const char *str_charge_state(const int state)
     switch (state)
     {
         case 0x01:
-            return "Í£³µ³äµç";
+            return "Í£ï¿½ï¿½ï¿½ï¿½ï¿½";
 
         case 0x02:
-            return "ÐÐÊ»³äµç";
+            return "ï¿½ï¿½Ê»ï¿½ï¿½ï¿½";
 
         case 0x03:
-            return "Î´³äµç";
+            return "Î´ï¿½ï¿½ï¿½";
 
         case 0x04:
-            return "³äµçÍê³É";
+            return "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½";
 
         case 0xfe:
-            return "Òì³£";
+            return "ï¿½ì³£";
 
         case 0xff:
-            return "ÎÞÐ§";
+            return "ï¿½ï¿½Ð§";
 
         default:
             return "Î´Öª";
@@ -83,19 +83,19 @@ static inline const char *str_vehi_mode(const int mode)
     switch (mode)
     {
         case 0x01:
-            return "´¿µç";
+            return "ï¿½ï¿½ï¿½ï¿½";
 
         case 0x02:
-            return "»ì¶¯";
+            return "ï¿½ì¶¯";
 
         case 0x03:
-            return "È¼ÓÍ";
+            return "È¼ï¿½ï¿½";
 
         case 0xfe:
-            return "Òì³£";
+            return "ï¿½ì³£";
 
         case 0xff:
-            return "ÎÞÐ§";
+            return "ï¿½ï¿½Ð§";
 
         default:
             return "Î´Öª";
@@ -107,16 +107,16 @@ static inline const char *str_dcdc_state(const int state)
     switch (state)
     {
         case 0x01:
-            return "¹¤×÷";
+            return "ï¿½ï¿½ï¿½ï¿½";
 
         case 0x02:
-            return "¶Ï¿ª";
+            return "ï¿½Ï¿ï¿½";
 
         case 0xfe:
-            return "Òì³£";
+            return "ï¿½ì³£";
 
         case 0xff:
-            return "ÎÞÐ§";
+            return "ï¿½ï¿½Ð§";
 
         default:
             return "Î´Öª";
@@ -134,7 +134,7 @@ static inline const char *str_shift_state(const int state)
         case 'N':
         case 'D':
         case '1' ... '6':
-            sprintf(str, "%c-µ²", state);
+            sprintf(str, "%c-ï¿½ï¿½", state);
             return str;
 
         default:
@@ -147,22 +147,22 @@ static inline const char *str_motor_state(const int state)
     switch (state)
     {
         case 0x01:
-            return "ºÄµç";
+            return "ï¿½Äµï¿½";
 
         case 0x02:
-            return "·¢µç";
+            return "ï¿½ï¿½ï¿½ï¿½";
 
         case 0x03:
-            return "¹Ø±Õ";
+            return "ï¿½Ø±ï¿½";
 
         case 0x04:
-            return "×¼±¸";
+            return "×¼ï¿½ï¿½";
 
         case 0xfe:
-            return "Òì³£";
+            return "ï¿½ì³£";
 
         case 0xff:
-            return "ÎÞÐ§";
+            return "ï¿½ï¿½Ð§";
 
         default:
             return "Î´Öª";
@@ -174,16 +174,16 @@ static inline const char *str_engin_state(const int state)
     switch (state)
     {
         case 0x01:
-            return "Æô¶¯";
+            return "ï¿½ï¿½ï¿½ï¿½";
 
         case 0x02:
-            return "¹Ø±Õ";
+            return "ï¿½Ø±ï¿½";
 
         case 0xfe:
-            return "Òì³£";
+            return "ï¿½ì³£";
 
         case 0xff:
-            return "ÎÞÐ§";
+            return "ï¿½ï¿½Ð§";
 
         default:
             return "Î´Öª";
@@ -194,26 +194,26 @@ static inline void gb_disp_vinf(const gb_vehi_t *vehi)
 {
     static const gb_disp_t disp_vinf[] =
     {
-        {"³µÁ¾×´Ì¬", member_offset(gb_vehi_t, state_tbl), str_vehi_state},
-        {"³äµç×´Ì¬", member_offset(gb_vehi_t, charge_tbl), str_charge_state},
-        {"³µ    ËÙ", -1, 0},
-        {"ÀÛ¼ÆÀï³Ì", -1, 0},
-        {"×Ü µç Ñ¹", -1, 0},
-        {"×Ü µç Á÷", -1, 0},
-        {"µç³Ø SOC", -1, 0},
+        {"ï¿½ï¿½ï¿½ï¿½×´Ì¬", member_offset(gb_vehi_t, state_tbl), str_vehi_state},
+        {"ï¿½ï¿½ï¿½×´Ì¬", member_offset(gb_vehi_t, charge_tbl), str_charge_state},
+        {"ï¿½ï¿½    ï¿½ï¿½", -1, 0},
+        {"ï¿½Û¼ï¿½ï¿½ï¿½ï¿½", -1, 0},
+        {"ï¿½ï¿½ ï¿½ï¿½ Ñ¹", -1, 0},
+        {"ï¿½ï¿½ ï¿½ï¿½ ï¿½ï¿½", -1, 0},
+        {"ï¿½ï¿½ï¿½ SOC", -1, 0},
         {"DCDC×´Ì¬", member_offset(gb_vehi_t, dcdc_tbl), str_dcdc_state},
-        {"µµÎ»×´Ì¬", member_offset(gb_vehi_t, shift_tbl), str_shift_state},
-        {"¾øÔµµç×è", -1, 0},
-        {"¼ÓËÙÌ¤°å", -1, 0},
-        {"ÖÆ¶¯Ì¤°å", -1, 0},
-        {"Çý¶¯×´Ì¬", -1, 0},
-        {"ÖÆ¶¯×´Ì¬", -1, 0},
-        {"ÔËÐÐÄ£Ê½", member_offset(gb_vehi_t, mode_tbl), str_vehi_mode},
+        {"ï¿½ï¿½Î»×´Ì¬", member_offset(gb_vehi_t, shift_tbl), str_shift_state},
+        {"ï¿½ï¿½Ôµï¿½ï¿½ï¿½ï¿½", -1, 0},
+        {"ï¿½ï¿½ï¿½ï¿½Ì¤ï¿½ï¿½", -1, 0},
+        {"ï¿½Æ¶ï¿½Ì¤ï¿½ï¿½", -1, 0},
+        {"ï¿½ï¿½ï¿½ï¿½×´Ì¬", -1, 0},
+        {"ï¿½Æ¶ï¿½×´Ì¬", -1, 0},
+        {"ï¿½ï¿½ï¿½ï¿½Ä£Ê½", member_offset(gb_vehi_t, mode_tbl), str_vehi_mode},
     };
 
     int i;
 
-    shellprintf(" |-[³µÁ¾ÀàÐÍ]:     %s(Õâ²»ÊÇÔËÐÐÄ£Ê½)\r\n", str_vehi_type(vehi->vehi_type));
+    shellprintf(" |-[ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½]:     %s(ï¿½â²»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä£Ê½)\r\n", str_vehi_type(vehi->vehi_type));
 
     for (i = 0; i < GB_VINF_MAX; i++)
     {
@@ -223,27 +223,27 @@ static inline void gb_disp_vinf(const gb_vehi_t *vehi)
 
         if ((sig = dbc_get_signal_from_id(vehi->info[i])) != NULL)
         {
-            shellprintf("     %-40s ×ÜÏßÖµ: %-16.6lf %-8s", sig->name, sig->curr_val, sig->unit);
+            shellprintf("     %-40s ï¿½ï¿½ï¿½ï¿½Öµ: %-16.6lf %-8s", sig->name, sig->curr_val, sig->unit);
 
             if (disp_vinf[i].trans >= 0)
             {
                 uint8_t *trans_tbl = (uint8_t *)vehi + disp_vinf[i].trans;
                 uint8_t trans_val = trans_tbl[(uint8_t)(sig->curr_val)];
 
-                shellprintf(" ×ª»»Öµ: %s(0x%02X)", disp_vinf[i].strfunc(trans_val), trans_val);
+                shellprintf(" ×ªï¿½ï¿½Öµ: %s(0x%02X)", disp_vinf[i].strfunc(trans_val), trans_val);
             }
         }
         else
         {
-            shellprintf("     ***Î´¶¨Òå***");
+            shellprintf("     ***Î´ï¿½ï¿½ï¿½ï¿½***");
         }
 
         shellprintf("\r\n");
     }
 
-    shellprintf(" |-[×ª »» ±í]\r\n");
+    shellprintf(" |-[×ª ï¿½ï¿½ ï¿½ï¿½]\r\n");
 
-    shellprintf(" |  |-[³µÁ¾×´Ì¬]:  ×ÜÏßÖµ      ×ª»»Öµ\r\n");
+    shellprintf(" |  |-[ï¿½ï¿½ï¿½ï¿½×´Ì¬]:  ï¿½ï¿½ï¿½ï¿½Öµ      ×ªï¿½ï¿½Öµ\r\n");
 
     for (i = 0; i < sizeof(vehi->state_tbl); i++)
     {
@@ -254,7 +254,7 @@ static inline void gb_disp_vinf(const gb_vehi_t *vehi)
         }
     }
 
-    shellprintf(" |  |-[³äµç×´Ì¬]:  ×ÜÏßÖµ      ×ª»»Öµ\r\n");
+    shellprintf(" |  |-[ï¿½ï¿½ï¿½×´Ì¬]:  ï¿½ï¿½ï¿½ï¿½Öµ      ×ªï¿½ï¿½Öµ\r\n");
 
     for (i = 0; i < sizeof(vehi->charge_tbl); i++)
     {
@@ -265,7 +265,7 @@ static inline void gb_disp_vinf(const gb_vehi_t *vehi)
         }
     }
 
-    shellprintf(" |  |-[DCDC×´Ì¬]:  ×ÜÏßÖµ      ×ª»»Öµ\r\n");
+    shellprintf(" |  |-[DCDC×´Ì¬]:  ï¿½ï¿½ï¿½ï¿½Öµ      ×ªï¿½ï¿½Öµ\r\n");
 
     for (i = 0; i < sizeof(vehi->dcdc_tbl); i++)
     {
@@ -276,7 +276,7 @@ static inline void gb_disp_vinf(const gb_vehi_t *vehi)
         }
     }
 
-    shellprintf(" |  |-[ÔËÐÐÄ£Ê½]:  ×ÜÏßÖµ      ×ª»»Öµ\r\n");
+    shellprintf(" |  |-[ï¿½ï¿½ï¿½ï¿½Ä£Ê½]:  ï¿½ï¿½ï¿½ï¿½Öµ      ×ªï¿½ï¿½Öµ\r\n");
 
     for (i = 0; i < sizeof(vehi->mode_tbl); i++)
     {
@@ -287,7 +287,7 @@ static inline void gb_disp_vinf(const gb_vehi_t *vehi)
         }
     }
 
-    shellprintf(" |  |-[µ²    Î»]:  ×ÜÏßÖµ      ×ª»»Öµ\r\n");
+    shellprintf(" |  |-[ï¿½ï¿½    Î»]:  ï¿½ï¿½ï¿½ï¿½Öµ      ×ªï¿½ï¿½Öµ\r\n");
 
     for (i = 0; i < sizeof(vehi->shift_tbl); i++)
     {
@@ -305,13 +305,13 @@ static inline void gb_disp_minf(const gb_motor_t *motor)
 {
     static const gb_disp_t disp_minf[] =
     {
-        {"µç»ú×´Ì¬", member_offset(gb_motor_t, state_tbl), str_motor_state},
-        {"MCU ÎÂ¶È", -1, 0},
-        {"µç»ú×ªËÙ", -1, 0},
-        {"µç»ú×ª¾Ø", -1, 0},
-        {"µç»úÎÂ¶È", -1, 0},
-        {"µç»úµçÑ¹", -1, 0},
-        {"µç»úµçÁ÷", -1, 0},
+        {"ï¿½ï¿½ï¿½×´Ì¬", member_offset(gb_motor_t, state_tbl), str_motor_state},
+        {"MCU ï¿½Â¶ï¿½", -1, 0},
+        {"ï¿½ï¿½ï¿½×ªï¿½ï¿½", -1, 0},
+        {"ï¿½ï¿½ï¿½×ªï¿½ï¿½", -1, 0},
+        {"ï¿½ï¿½ï¿½ï¿½Â¶ï¿½", -1, 0},
+        {"ï¿½ï¿½ï¿½ï¿½ï¿½Ñ¹", -1, 0},
+        {"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½", -1, 0},
     };
 
     int i;
@@ -324,27 +324,27 @@ static inline void gb_disp_minf(const gb_motor_t *motor)
 
         if ((sig = dbc_get_signal_from_id(motor->info[i])) != NULL)
         {
-            shellprintf("     %-40s ×ÜÏßÖµ: %-16.6lf %-8s", sig->name, sig->curr_val, sig->unit);
+            shellprintf("     %-40s ï¿½ï¿½ï¿½ï¿½Öµ: %-16.6lf %-8s", sig->name, sig->curr_val, sig->unit);
 
             if (disp_minf[i].trans >= 0)
             {
                 uint8_t *trans_tbl = (uint8_t *)motor + disp_minf[i].trans;
                 uint8_t trans_val = trans_tbl[(uint8_t)(sig->curr_val)];
 
-                shellprintf(" ×ª»»Öµ: %s(0x%02X)", disp_minf[i].strfunc(trans_val), trans_val);
+                shellprintf(" ×ªï¿½ï¿½Öµ: %s(0x%02X)", disp_minf[i].strfunc(trans_val), trans_val);
             }
         }
         else
         {
-            shellprintf("     ***Î´¶¨Òå***");
+            shellprintf("     ***Î´ï¿½ï¿½ï¿½ï¿½***");
         }
 
         shellprintf("\r\n");
     }
 
-    shellprintf(" |-[×ª »» ±í]\r\n");
+    shellprintf(" |-[×ª ï¿½ï¿½ ï¿½ï¿½]\r\n");
 
-    shellprintf(" |  |-[µç»ú×´Ì¬]:  ×ÜÏßÖµ      ×ª»»Öµ\r\n");
+    shellprintf(" |  |-[ï¿½ï¿½ï¿½×´Ì¬]:  ï¿½ï¿½ï¿½ï¿½Öµ      ×ªï¿½ï¿½Öµ\r\n");
 
     for (i = 0; i < sizeof(motor->state_tbl); i++)
     {
@@ -360,16 +360,16 @@ static inline void gb_disp_finf(const gb_fuelcell_t *fuel)
 {
     static const gb_disp_t disp_finf[] =
     {
-        {"È¼ÁÏµç³ØµçÑ¹"           , -1, 0},
-        {"È¼ÁÏµç³ØµçÁ÷"           , -1, 0},
-        {"È¼ÁÏÏûºÄÂÊ"             , -1, 0},            
-        {"ÇâÏµÍ³×î¸ßÎÂ¶È"         , -1, 0},
-        {"ÇâÏµÍ³×î¸ßÎÂ¶ÈÌ½Õë´úºÅ" , -1, 0},
-        {"ÇâÆø×î¸ßÅ¨¶È"           , -1, 0},
-        {"ÇâÆø×î¸ßÅ¨¶È´«¸ÐÆ÷´úºÅ" , -1, 0},
-        {"ÇâÆø×î¸ßÑ¹Á¦"           , -1, 0},
-        {"ÇâÆø×î¸ßÑ¹Á¦´«¸ÐÆ÷´úºÅ" , -1, 0},            
-        {"¸ßÑ¹DC/DC×´Ì¬", member_offset(gb_fuelcell_t, hvdcdc), str_dcdc_state},
+        {"È¼ï¿½Ïµï¿½Øµï¿½Ñ¹"           , -1, 0},
+        {"È¼ï¿½Ïµï¿½Øµï¿½ï¿½ï¿½"           , -1, 0},
+        {"È¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½"             , -1, 0},            
+        {"ï¿½ï¿½ÏµÍ³ï¿½ï¿½ï¿½ï¿½Â¶ï¿½"         , -1, 0},
+        {"ï¿½ï¿½ÏµÍ³ï¿½ï¿½ï¿½ï¿½Â¶ï¿½Ì½ï¿½ï¿½ï¿½ï¿½ï¿½" , -1, 0},
+        {"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Å¨ï¿½ï¿½"           , -1, 0},
+        {"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Å¨ï¿½È´ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" , -1, 0},
+        {"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ñ¹ï¿½ï¿½"           , -1, 0},
+        {"ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ñ¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½" , -1, 0},            
+        {"ï¿½ï¿½Ñ¹DC/DC×´Ì¬", member_offset(gb_fuelcell_t, hvdcdc), str_dcdc_state},
     };
     
     int i;
@@ -381,34 +381,34 @@ static inline void gb_disp_finf(const gb_fuelcell_t *fuel)
 
         if ((sig = dbc_get_signal_from_id(fuel->info[i])) != NULL)
         {
-            shellprintf("     %-40s ×ÜÏßÖµ: %-16.6lf %-8s", sig->name, sig->curr_val, sig->unit);
+            shellprintf("     %-40s ï¿½ï¿½ï¿½ï¿½Öµ: %-16.6lf %-8s", sig->name, sig->curr_val, sig->unit);
 
             if (disp_finf[i].trans >= 0)
             {
                 uint8_t *trans_tbl = (uint8_t *)fuel + disp_finf[i].trans;
                 uint8_t trans_val = trans_tbl[(uint8_t)(sig->curr_val)];
 
-                shellprintf(" ×ª»»Öµ: %s(0x%02X)", disp_finf[i].strfunc(trans_val), trans_val);
+                shellprintf(" ×ªï¿½ï¿½Öµ: %s(0x%02X)", disp_finf[i].strfunc(trans_val), trans_val);
             }
         }
         else
         {
-            shellprintf("     ***Î´¶¨Òå***");
+            shellprintf("     ***Î´ï¿½ï¿½ï¿½ï¿½***");
         }
 
         shellprintf("\r\n");
     }
 
-    shellprintf(" |-[ÎÂ¶ÈÌ½ÕëÁÐ±í]\r\n");
+    shellprintf(" |-[ï¿½Â¶ï¿½Ì½ï¿½ï¿½ï¿½Ð±ï¿½]\r\n");
     for (i = 0; i < fuel->temp_cnt; i++)
     {
         const dbc_sig_t *temp;
         temp = dbc_get_signal_from_id(fuel->temp[i]);
-        shellprintf(" |-[Ì½Õë-%d]     %-30s ×ÜÏßÖµ: %-16.6lf %-8s\r\n", i, temp->name, temp->value, temp->unit);
+        shellprintf(" |-[Ì½ï¿½ï¿½-%d]     %-30s ï¿½ï¿½ï¿½ï¿½Öµ: %-16.6lf %-8s\r\n", i, temp->name, temp->value, temp->unit);
     }
     
-    shellprintf(" |-[×ª »» ±í]\r\n");
-    shellprintf(" |  |-[¸ßÑ¹DCDC×´Ì¬]:  ×ÜÏßÖµ      ×ª»»Öµ\r\n");
+    shellprintf(" |-[×ª ï¿½ï¿½ ï¿½ï¿½]\r\n");
+    shellprintf(" |  |-[ï¿½ï¿½Ñ¹DCDC×´Ì¬]:  ï¿½ï¿½ï¿½ï¿½Öµ      ×ªï¿½ï¿½Öµ\r\n");
 
     for (i = 0; i < sizeof(fuel->hvdcdc); i++)
     {
@@ -422,84 +422,24 @@ static inline void gb_disp_finf(const gb_fuelcell_t *fuel)
 }
 
 
-static inline void gb_disp_binf(const gb_batt_t *batt)
-{
-    int i;
-    const dbc_sig_t *sig;
-
-    shellprintf(" |-[µç³ØµçÑ¹]:");
-
-    if ((sig = dbc_get_signal_from_id(batt->voltage)) != NULL)
-    {
-        shellprintf("     %-40s ×ÜÏßÖµ: %-16.6lf %-8s\r\n", sig->name, sig->curr_val, sig->unit);
-    }
-    else
-    {
-        shellprintf("     ***Î´¶¨Òå***\r\n");
-    }
-
-    shellprintf(" |-[µç³ØµçÁ÷]:");
-
-    if ((sig = dbc_get_signal_from_id(batt->current)) != NULL)
-    {
-        shellprintf("     %-40s ×ÜÏßÖµ: %-16.6lf %-8s\r\n", sig->name, sig->curr_val, sig->unit);
-    }
-    else
-    {
-        shellprintf("     ***Î´¶¨Òå***\r\n");
-    }
-
-    shellprintf(" |-[µ¥ÌåÐÅÏ¢]  (×Ü¹²%d¸ö)\r\n", batt->cell_cnt);
-
-    for (i = 0; i < batt->cell_cnt; i++)
-    {
-        shellprintf(" |  |-[µ¥Ìå-%03d]:", i + 1);
-
-        if ((sig = dbc_get_signal_from_id(batt->cell[i])) != NULL)
-        {
-            shellprintf("  %-40s ×ÜÏßÖµ: %-16.6lf %-8s\r\n", sig->name, sig->curr_val, sig->unit);
-        }
-        else
-        {
-            shellprintf("  ***Î´¶¨Òå***\r\n");
-        }
-    }
-
-    shellprintf(" |-[ÎÂ¶ÈÐÅÏ¢]  (×Ü¹²%d¸ö)\r\n", batt->temp_cnt);
-
-    for (i = 0; i < batt->temp_cnt; i++)
-    {
-        shellprintf(" |  |-[ÎÂ¶È-%03d]:", i + 1);
-
-        if ((sig = dbc_get_signal_from_id(batt->temp[i])) != NULL)
-        {
-            shellprintf("  %-40s ×ÜÏßÖµ: %-16.6lf %-8s\r\n", sig->name, sig->curr_val, sig->unit);
-        }
-        else
-        {
-            shellprintf("  ***Î´¶¨Òå***\r\n");
-        }
-    }
-}
-
 static inline void gb_disp_xinf(const int *extr)
 {
     int i;
 
     static const char *xstr[] =
     {
-        "×î¸ßµ¥Ìå°üºÅ",
-        "×î¸ßµ¥ÌåÐòºÅ",
-        "×î¸ßµ¥ÌåµçÑ¹",
-        "×îµÍµ¥Ìå°üºÅ",
-        "×îµÍµ¥ÌåÐòºÅ",
-        "×îµÍµ¥ÌåµçÑ¹",
-        "×î¸ßÎÂ¶È°üºÅ",
-        "×î¸ßÎÂ¶ÈÐòºÅ",
-        "×î¸ßµç³ØÎÂ¶È",
-        "×îµÍÎÂ¶È°üºÅ",
-        "×îµÍÎÂ¶ÈÐòºÅ",
-        "×îµÍµç³ØÎÂ¶È",
+        "ï¿½ï¿½ßµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½",
+        "ï¿½ï¿½ßµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½",
+        "ï¿½ï¿½ßµï¿½ï¿½ï¿½ï¿½Ñ¹",
+        "ï¿½ï¿½Íµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½",
+        "ï¿½ï¿½Íµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½",
+        "ï¿½ï¿½Íµï¿½ï¿½ï¿½ï¿½Ñ¹",
+        "ï¿½ï¿½ï¿½ï¿½Â¶È°ï¿½ï¿½ï¿½",
+        "ï¿½ï¿½ï¿½ï¿½Â¶ï¿½ï¿½ï¿½ï¿½",
+        "ï¿½ï¿½ßµï¿½ï¿½ï¿½Â¶ï¿½",
+        "ï¿½ï¿½ï¿½ï¿½Â¶È°ï¿½ï¿½ï¿½",
+        "ï¿½ï¿½ï¿½ï¿½Â¶ï¿½ï¿½ï¿½ï¿½",
+        "ï¿½ï¿½Íµï¿½ï¿½ï¿½Â¶ï¿½",
     };
 
     for (i = 0; i < GB_XINF_MAX; i++)
@@ -510,11 +450,11 @@ static inline void gb_disp_xinf(const int *extr)
 
         if ((sig = dbc_get_signal_from_id(extr[i])) != NULL)
         {
-            shellprintf(" %-40s ×ÜÏßÖµ: %-16.6lf %-8s\r\n", sig->name, sig->curr_val, sig->unit);
+            shellprintf(" %-40s ï¿½ï¿½ï¿½ï¿½Öµ: %-16.6lf %-8s\r\n", sig->name, sig->curr_val, sig->unit);
         }
         else
         {
-            shellprintf(" ***Î´¶¨Òå***\r\n");
+            shellprintf(" ***Î´ï¿½ï¿½ï¿½ï¿½***\r\n");
         }
     }
 }
@@ -523,9 +463,9 @@ static inline void gb_disp_einf(const gb_engin_t *engin)
 {
     static const gb_disp_t disp_einf[] =
     {
-        {"ÒýÇæ×´Ì¬", member_offset(gb_engin_t, state_tbl), str_engin_state},
-        {"ÇúÖá×ªËÙ", -1, 0},
-        {"È¼ÓÍÏûºÄ", -1, 0},
+        {"ï¿½ï¿½ï¿½ï¿½×´Ì¬", member_offset(gb_engin_t, state_tbl), str_engin_state},
+        {"ï¿½ï¿½ï¿½ï¿½×ªï¿½ï¿½", -1, 0},
+        {"È¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½", -1, 0},
     };
 
     int i;
@@ -538,27 +478,27 @@ static inline void gb_disp_einf(const gb_engin_t *engin)
 
         if ((sig = dbc_get_signal_from_id(engin->info[i])) != NULL)
         {
-            shellprintf("     %-40s ×ÜÏßÖµ: %-16.6lf %-8s", sig->name, sig->curr_val, sig->unit);
+            shellprintf("     %-40s ï¿½ï¿½ï¿½ï¿½Öµ: %-16.6lf %-8s", sig->name, sig->curr_val, sig->unit);
 
             if (disp_einf[i].trans >= 0)
             {
                 uint8_t *trans_tbl = (uint8_t *)engin + disp_einf[i].trans;
                 uint8_t trans_val = trans_tbl[(uint8_t)(sig->curr_val)];
 
-                shellprintf(" ×ª»»Öµ: %s(0x%02X)", disp_einf[i].strfunc(trans_val), trans_val);
+                shellprintf(" ×ªï¿½ï¿½Öµ: %s(0x%02X)", disp_einf[i].strfunc(trans_val), trans_val);
             }
         }
         else
         {
-            shellprintf("     ***Î´¶¨Òå***");
+            shellprintf("     ***Î´ï¿½ï¿½ï¿½ï¿½***");
         }
 
         shellprintf("\r\n");
     }
 
-    shellprintf(" |-[×ª »» ±í]\r\n");
+    shellprintf(" |-[×ª ï¿½ï¿½ ï¿½ï¿½]\r\n");
 
-    shellprintf(" |  |-[ÒýÇæ×´Ì¬]:  ×ÜÏßÖµ      ×ª»»Öµ\r\n");
+    shellprintf(" |  |-[ï¿½ï¿½ï¿½ï¿½×´Ì¬]:  ï¿½ï¿½ï¿½ï¿½Öµ      ×ªï¿½ï¿½Öµ\r\n");
 
     for (i = 0; i < sizeof(engin->state_tbl); i++)
     {
@@ -576,25 +516,25 @@ static inline void gb_disp_winf(const int *warn)
 
     static const char *wstr[] =
     {
-        "ÎÂ¶È²îÒì±¨¾¯",
-        "µç³Ø¸ßÎÂ±¨¾¯",
-        "µç³Ø¹ýÑ¹±¨¾¯",
-        "µç³ØÇ·Ñ¹±¨¾¯",
-        "SOC ¹ýµÍ±¨¾¯",
-        "µ¥Ìå¹ýÑ¹±¨¾¯",
-        "µ¥ÌåÇ·Ñ¹±¨¾¯",
-        "SOC ¹ý¸ß±¨¾¯",
-        "SOC Ìø±ä±¨¾¯",
-        "µç³ØÆ¥Åä±¨¾¯",
-        "µ¥Ìå²îÒì±¨¾¯",
-        "¾øÔµÒì³£±¨¾¯",
-        "DCDCÎÂ¶È±¨¾¯",
-        "ÖÆ¶¯ÏµÍ³±¨¾¯",
-        "DCDC×´Ì¬±¨¾¯",
-        "MCU ÎÂ¶È±¨¾¯",
-        "¸ßÑ¹»¥Ëø±¨¾¯",
-        "µç»úÎÂ¶È±¨¾¯",
-        "µç³Ø¹ý³ä±¨¾¯",
+        "ï¿½Â¶È²ï¿½ï¿½ì±¨ï¿½ï¿½",
+        "ï¿½ï¿½Ø¸ï¿½ï¿½Â±ï¿½ï¿½ï¿½",
+        "ï¿½ï¿½Ø¹ï¿½Ñ¹ï¿½ï¿½ï¿½ï¿½",
+        "ï¿½ï¿½ï¿½Ç·Ñ¹ï¿½ï¿½ï¿½ï¿½",
+        "SOC ï¿½ï¿½ï¿½Í±ï¿½ï¿½ï¿½",
+        "ï¿½ï¿½ï¿½ï¿½ï¿½Ñ¹ï¿½ï¿½ï¿½ï¿½",
+        "ï¿½ï¿½ï¿½ï¿½Ç·Ñ¹ï¿½ï¿½ï¿½ï¿½",
+        "SOC ï¿½ï¿½ï¿½ß±ï¿½ï¿½ï¿½",
+        "SOC ï¿½ï¿½ï¿½ä±¨ï¿½ï¿½",
+        "ï¿½ï¿½ï¿½Æ¥ï¿½ä±¨ï¿½ï¿½",
+        "ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ì±¨ï¿½ï¿½",
+        "ï¿½ï¿½Ôµï¿½ì³£ï¿½ï¿½ï¿½ï¿½",
+        "DCDCï¿½Â¶È±ï¿½ï¿½ï¿½",
+        "ï¿½Æ¶ï¿½ÏµÍ³ï¿½ï¿½ï¿½ï¿½",
+        "DCDC×´Ì¬ï¿½ï¿½ï¿½ï¿½",
+        "MCU ï¿½Â¶È±ï¿½ï¿½ï¿½",
+        "ï¿½ï¿½Ñ¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½",
+        "ï¿½ï¿½ï¿½ï¿½Â¶È±ï¿½ï¿½ï¿½",
+        "ï¿½ï¿½Ø¹ï¿½ï¿½ä±¨ï¿½ï¿½",
     };
 
     for (i = 0; i < 19; i++)
@@ -605,11 +545,11 @@ static inline void gb_disp_winf(const int *warn)
 
         if ((sig = dbc_get_signal_from_id(warn[i])) != NULL)
         {
-            shellprintf(" %-40s ×ÜÏßÖµ: %-16.6lf %-8s\r\n", sig->name, sig->curr_val, sig->unit);
+            shellprintf(" %-40s ï¿½ï¿½ï¿½ï¿½Öµ: %-16.6lf %-8s\r\n", sig->name, sig->curr_val, sig->unit);
         }
         else
         {
-            shellprintf(" ***Î´¶¨Òå***\r\n");
+            shellprintf(" ***Î´ï¿½ï¿½ï¿½ï¿½***\r\n");
         }
     }
 }

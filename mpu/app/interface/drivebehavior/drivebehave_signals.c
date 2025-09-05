@@ -226,47 +226,47 @@ double drb_get_bat_temp(unsigned int * pTime)
     
     return sig->value;
 #else
-    uint32_t i;
+    // uint32_t i;
     double lowest = 1;
     
-    if(ft_inf && ((ft_inf->adapter[1].flg == FT_VALID) || ft_inf->batt.temp_cnt))
-    {
-        dbc_sig_t * sig = (dbc_sig_t *)dbc_get_signal_from_id(ft_inf->batt.temp[0]);
+    // if(ft_inf && ((ft_inf->adapter[1].flg == FT_VALID) || ft_inf->batt.temp_cnt))
+    // {
+    //     dbc_sig_t * sig = (dbc_sig_t *)dbc_get_signal_from_id(ft_inf->batt.temp[0]);
         
-        if(sig == 0)
-            return 1;
+    //     if(sig == 0)
+    //         return 1;
        
-        if(pTime)
-            *pTime = sigtime;
+    //     if(pTime)
+    //         *pTime = sigtime;
 
-        /* sig not received from start */
-        if(!sigtime){
-            return 1;
-        }
+    //     /* sig not received from start */
+    //     if(!sigtime){
+    //         return 1;
+    //     }
         
-        /* sig timeout process */
-        if(sigtime && drb_get_uptime() > sigtime + 10 * 1000){
-            return 1;
-        }
+    //     /* sig timeout process */
+    //     if(sigtime && drb_get_uptime() > sigtime + 10 * 1000){
+    //         return 1;
+    //     }
         
-        for (i = 0; i < ft_inf->batt.temp_cnt; i++)
-        {
-    	    if(ft_inf->batt.temp[i])
-    	    {
-    	        dbc_sig_t * sig = (dbc_sig_t *)dbc_get_signal_from_id(ft_inf->batt.temp[i]);
+    //     for (i = 0; i < ft_inf->batt.temp_cnt; i++)
+    //     {
+    // 	    if(ft_inf->batt.temp[i])
+    // 	    {
+    // 	        dbc_sig_t * sig = (dbc_sig_t *)dbc_get_signal_from_id(ft_inf->batt.temp[i]);
     	        
-                if(!(sigvalue == 0xfffffffe))
-                {
-                    double temp = sigvalue;
+    //             if(!(sigvalue == 0xfffffffe))
+    //             {
+    //                 double temp = sigvalue;
 
-                    if(temp < lowest)
-                    {
-                        lowest = temp;
-                    }
-                }
-    	    }
-        }
-    }
+    //                 if(temp < lowest)
+    //                 {
+    //                     lowest = temp;
+    //                 }
+    //             }
+    // 	    }
+    //     }
+    // }
 
     return lowest;
 #endif

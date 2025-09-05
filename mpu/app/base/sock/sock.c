@@ -1778,7 +1778,7 @@ const char *sock_strstat(int stat)
 
 static int sock_test(int argc, const char **argv)
 {
-    int i, port, cnt, level, type, sock, res;
+    int i, port, cnt, type, sock, res;
 	
 	uint8_t test_buf[8192];
      
@@ -1790,8 +1790,8 @@ static int sock_test(int argc, const char **argv)
         return -1;
     }
 
-    level = log_get_level(LOG_SOCK);
-    log_set_level(LOG_SOCK, LOG_DEBUG);
+    // level = log_get_level(LOG_SOCK);
+    // log_set_level(LOG_SOCK, LOG_DEBUG);
     sock = sock_create("TEST", type ? SOCK_TYPE_TCP : SOCK_TYPE_UDP);
 
     for (i = 0; i < cnt; i++)
@@ -1827,7 +1827,7 @@ static int sock_test(int argc, const char **argv)
         }
     }
 
-    log_set_level(LOG_SOCK, level);
+    // log_set_level(LOG_SOCK, level);
     sock_delete(sock);
 
     return 0;
@@ -1835,7 +1835,7 @@ static int sock_test(int argc, const char **argv)
 
 static int sock_testtls(int argc, const char **argv)
 {
-    int i, port, cnt, level, type, sock, res;
+    int i, port, cnt, type, sock, res;
 	
 	uint8_t test_buf[8192];
      
@@ -1847,8 +1847,8 @@ static int sock_testtls(int argc, const char **argv)
         return -1;
     }
 
-    level = log_get_level(LOG_SOCK);
-    log_set_level(LOG_SOCK, LOG_DEBUG);
+    // level = log_get_level(LOG_SOCK);
+    // log_set_level(LOG_SOCK, LOG_DEBUG);
     sock = sock_create("TEST", type ? SOCK_TYPE_GMSSL_PEER : SOCK_TYPE_TLS);
 
     for (i = 0; i < cnt; i++)
@@ -1886,7 +1886,7 @@ static int sock_testtls(int argc, const char **argv)
         }
     }
 
-    log_set_level(LOG_SOCK, level);
+    // log_set_level(LOG_SOCK, level);
     sock_delete(sock);
 
     return 0;

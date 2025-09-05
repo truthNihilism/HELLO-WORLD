@@ -84,7 +84,7 @@ static int ft_sms_encode(uint8_t *inbuf, uint8_t inlen,
    {
        *pos++ = tab[0];
        *pos++ = tab[0];
-       // ??3?£g?4??
+       // ??3?Â£g?4??
        *pos++ = tab[*inbuf >> 4];
 
        // ??3???4??
@@ -94,7 +94,7 @@ static int ft_sms_encode(uint8_t *inbuf, uint8_t inlen,
        outlen += 4;
    }
 
-   // ??3?¡Ñ?¡P?¡¬?????????¡P?
+   // ??3?Â¡Ã‘?Â¡P?Â¡Â¬?????????Â¡P?
    *pos = '\0';
    
    return outlen;
@@ -253,20 +253,20 @@ static int ft_handle_sms(uint8_t *cmd, uint8_t len, uint8_t *ack)
             else if (FRESET == ft_sms_cmd_tab[cmd_index].id)
             {
                 log_o(LOG_FOTON,"cmd: terminal ressart");
-                pm_send_evt(MPU_MID_FOTON, PM_EVT_RESTART_4G_REQ);
+                // pm_send_evt(MPU_MID_FOTON, PM_EVT_RESTART_4G_REQ);
             }
 			else if(FTWAKEUP == ft_sms_cmd_tab[cmd_index].id)
 			{
 				log_o(LOG_FOTON,"cmd: Wake up by SMS, connect to the platform");
 				ft_message_allow_login = 1;//short message wakeup allow to login
-                st_set_vir_on(VIRON_MESSAGE_WAKEUP);
+                // st_set_vir_on(VIRON_MESSAGE_WAKEUP);
 				ft_allow_sleep = 0;
                 tm_stop(ft_messagewake_timer);
 				tm_start(ft_messagewake_timer, 180*1000, TIMER_TIMEOUT_REL_ONCE);
                 log_o(LOG_FOTON,"recv message wakeup reset timer");
-                char re[12] = {"set success"};  //"?¸m¦¨¥\"
+                char re[12] = {"set success"};  //"?Â¸mÂ¦Â¨Â¥\"
                 ack_len = strlen(re);
-                memcpy(ack, re, ack_len + 1);  // ÚÌ«OÎ`¨î¤Fnull?¤î²Å
+                memcpy(ack, re, ack_len + 1);  // ÃšÃŒÂ«OÃ`Â¨Ã®Â¤Fnull?Â¤Ã®Â²Ã…
 			}
             else   /*paramiter refer*/
             {
@@ -332,6 +332,7 @@ static int ft_handle_sms(uint8_t *cmd, uint8_t len, uint8_t *ack)
     return ack_len;
 }
 
+#ifdef DEBUG_BUILD
 static void ft_weak_clys_parse_values(const uint8_t *buf, int *value1, int *value2, int *value3) 
 {
     const char *equal_pos = strchr((const char*)buf, '=');
@@ -344,35 +345,36 @@ static void ft_weak_clys_parse_values(const uint8_t *buf, int *value1, int *valu
     size_t values_length = hash_pos ? (hash_pos - values_part) : strlen(values_part);
     char values[values_length + 1];
     strncpy(values, values_part, values_length);
-    values[values_length] = '\0'; // ²K¥[¦r²Å¦ê?§ô²Å
+    values[values_length] = '\0'; // Â²KÂ¥[Â¦rÂ²Ã…Â¦Ãª?Â§Ã´Â²Ã…
     char *token = strtok(values, "*");
     if (token != NULL) {
-        *value1 = atoi(token); // ?²Ä¤@??­È?? value1
+        *value1 = atoi(token); // ?Â²Ã„Â¤@??Â­Ãˆ?? value1
         token = strtok(NULL, "*");
     }
     if (token != NULL) {
-        *value2 = atoi(token); // ?²Ä¤G??­È?? value2
+        *value2 = atoi(token); // ?Â²Ã„Â¤G??Â­Ãˆ?? value2
         token = strtok(NULL, "#");
     }
     if (token != NULL) {
-        *value3 = atoi(token); // ?²Ä¤T??­È?? value3
+        *value3 = atoi(token); // ?Â²Ã„Â¤T??Â­Ãˆ?? value3
     }
 }
+#endif // DEBUG
 static int ft_weak_clys_parse_check(int value1, int value2, int value3) 
 {
     if (value1 < 3 || value1 > 20) {
         log_e(LOG_FOTON,"value1 (%d) Out of valid range (3~20)\n", value1); 
-        return 0; // ªğ¦^0ªí¥Ü?®Ä
+        return 0; // ÂªÃ°Â¦^0ÂªÃ­Â¥Ãœ?Â®Ã„
     }
-    if (value2 < 2 || value2 > 24) { //?¿ô©P´Á¤£¯à¤p¤_2¤p?
+    if (value2 < 2 || value2 > 24) { //?Â¿Ã´Â©PÂ´ÃÂ¤Â£Â¯Ã Â¤pÂ¤_2Â¤p?
         log_e(LOG_FOTON,"value2 (%d) Out of valid range (2~24)\n", value2);
-        return 0; // ªğ¦^0ªí¥Ü?®Ä
+        return 0; // ÂªÃ°Â¦^0ÂªÃ­Â¥Ãœ?Â®Ã„
     }
     if (value3 < 1 || value3 > 15) {
         log_e(LOG_FOTON,"value3 (%d) Out of valid range (1~15)\n", value3);
-        return 0; // ªğ¦^0ªí¥Ü?®Ä
+        return 0; // ÂªÃ°Â¦^0ÂªÃ­Â¥Ãœ?Â®Ã„
     }
-    return 1; // ªğ¦^1ªí¥Ü¦³®Ä
+    return 1; // ÂªÃ°Â¦^1ÂªÃ­Â¥ÃœÂ¦Â³Â®Ã„
 }
 
 int ft_do_sms(uint8_t *inbuf, int inlen)
