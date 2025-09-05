@@ -368,6 +368,11 @@ typedef struct
 
 L5_login_version versions;
 
+ft_stat_t* get_ft_state_st()
+{
+    return &state;
+}
+
 int get_allow_logout(void)
 {
     return ft_allow_rptdata;
@@ -421,7 +426,6 @@ char * ft_getvin()
     param_get_by_id_string(PARA_CFG_ID_VIN, ft_vin, sizeof(ft_vin));
     return ft_vin;
 }
-
 
 char * ft_geticcid()
 {
@@ -5032,6 +5036,11 @@ static int ft_do_report(ft_stat_t *state)
         (sizeof(buf) + FT_SOCKET_RSVD) <= sock_bufsz(state->socket))
     {
         int len, res;
+        if (rpt->len > sizeof(buf))//节点长度溢出
+        {
+            log_e(LOG_FOTON, "error:rpt->len is exceeded buf,rpt->len:%u", rpt->len);
+            return -1;
+        }
         log_i(LOG_FOTON, "start to send report to server");
 
         len = ft_pack_report(buf, rpt,sizeof(buf));
@@ -7664,6 +7673,7 @@ static void *ft_main(void)
 
             case PM_MSG_OFF:
                 log_o(LOG_FOTON, "get POWER OFF message");
+                set_fota_poweroff_st(1);
                 ft_data_do_save();
                 ft_data_emergence(0);
                 ft_cache_save_all();                 
@@ -7685,6 +7695,7 @@ static void *ft_main(void)
                 
             case PM_MSG_RUNNING:
                 log_o(LOG_FOTON, "get RUNNING message");
+                set_fota_poweroff_st(0);
                 ft_data_emergence(0);
                 ft_init_self_check();
                 break;
@@ -7883,6 +7894,13 @@ static void *ft_main(void)
                     default:
                         log_e(LOG_FOTON, "get xml message: unknown event");
                         break;
+                }
+                break;
+                case FT_MSG_TIRE_PRESS_IMMLY_REPORT:
+                {
+                    INFOR("tire press immly report");
+                    ft_ext_tire_info_immly_report(&state);
+                    ft_ext_set_tire_immly_report_st(1);
                 }
                 break;
         }

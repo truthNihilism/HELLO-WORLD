@@ -154,3 +154,34 @@ int internal_sig_get_wakesrc(void)
     }
     return 0;
 }
+
+int internal_sig_get_NMState(void)
+{
+    if(ft_inf)
+    {
+        int NM_state = internal.sigMap[INTERN_SIG_NM_STATE];
+        if( NM_state )
+        {
+            const dbcsig_t * sig = dbc_getsig(NM_state);
+            if(sig)
+            {
+                return sig->curr_val;
+            }
+        }
+    }
+    return 0;
+}
+
+int internal_sig_NM_LogStCheck(void)
+{
+    switch( internal_sig_get_NMState() )
+    {
+        case INTERN_MPU_MODE_BUS_SLEEP:// bus sleep mode mean can-bus is slient
+        case INTERN_MPU_NM_MODE_NONE:
+            return 0;
+        break;
+        default:
+            return 1;
+        break;
+    }
+}

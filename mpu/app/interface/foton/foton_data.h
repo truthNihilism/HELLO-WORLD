@@ -112,7 +112,58 @@
 #define FT_VINF_OTA_VehicleSpeed            0x5C //车速
 #define FT_VINF_OTA_HVConnect               0x5D //高压连接状态
 #define FT_VINF_OTA_ParkingBrakeSwitch      0x5E //手刹状态
-#define FT_VINF_MAX      FT_VINF_OTA_ParkingBrakeSwitch + 1   //FT_VING_ODO_ICM + 1
+
+/* 预警功能 */
+#define FT_VINF_BATY_THERMAL_WARN_STM       0x5F //动力电池热失控预警
+#define FT_VINF_SLIPPERY_ROAD_WARN_STM      0x60 //车辆溜坡报警
+#define FT_VINF_LIBMS_CHA_REQ               0x61 //蓄电池补电请求
+#define FT_VINF_LIBMS_FAU_STA               0x62 //蓄电池故障状态
+#define FT_VINF_LIBMS_RECHARGE_STA          0x63 //蓄电池低压锂电池补电状态
+#define FT_VINF_LIBMS_VOL                   0x64 //蓄电池电压
+#define FT_VINF_LIBMS_CUR                   0x65 //蓄电池电流
+#define FT_VINF_LIBMS_SOC                   0x66 //蓄电池SOC
+#define FT_VINF_LIBMS_TEMP                  0x67 //蓄电池温度
+#define FT_VINF_LIBMS_SOH                   0x68 //蓄电池SOH
+#define FT_VINF_LIBMS_COUNTER               0x69 //蓄电池计数器
+#define FT_VINF_LIBMS_RMTALM_REQ            0x6A //蓄电池远程报警请求
+#define FT_VINF_LIBMS_T1                    0x6B //蓄电池电芯温度1
+#define FT_VINF_LIBMS_T2                    0x6C //蓄电池电芯温度2
+#define FT_VINF_LIBMS_T_MOS                 0x6D //MOS温度
+#define FT_VINF_LIBMS_V_Out                 0x6E //输出外部电压
+#define FT_VINF_LIBMS_AlarmLowVolt          0x6F //电压过低报警
+#define FT_VINF_LIBMS_AlarmHighVolt         0x70 //电压过高报警
+#define FT_VINF_LIBMS_AlarmChgOverCur       0x71 //充电过流故障预警
+#define FT_VINF_LIBMS_AlarmDischgOverCur    0x72 //放电过流故障报警
+#define FT_VINF_LIBMS_AlarmChgHighTemp      0x73 //充电高温报警
+#define FT_VINF_LIBMS_AlarmDischgHighTemp   0x74 //放电高温报警
+#define FT_VINF_LIBMS_State_ChgMOS          0x75 //充电MOS状态
+#define FT_VINF_LIBMS_State_DischgMOS       0x76 //放电MOS状态
+#define FT_VINF_LIBMS_State_HeatMOS         0x77 //加热MOS状态
+#define FT_VINF_LIBMS_State_HeaterLoop      0x78 //加热回路状态
+#define FT_VINF_LIBMS_AlarmLowVol_Total     0x79 //总电压低报警
+#define FT_VINF_LIBMS_AlarmChgLowTemp       0x7A //充电温度低报警
+#define FT_VINF_LIBMS_AlarmDisChgLowTemp    0x7B //放电温度低报警
+#define FT_VINF_LIBMS_AlarmHighVol_Total    0x7C //总电压高报警
+#define FT_VINF_LIBMS_AlarmMOSOverTemp      0x7D //MOS温度高报警
+#define FT_VINF_LIBMS_AlarmHeat_OverCtrl    0x7E //加热回路控制失效
+#define FT_VINF_LIBMS_FaultChgMOS           0x7F //充电MOS故障
+#define FT_VINF_LIBMS_FarltDisChgMOS        0x80 //放电MOS故障
+#define FT_VINF_LIBMS_Fault_HeatMOS         0x81 //加热MOS故障
+#define FT_VINF_LIBMS_State_Work            0x82 //系统工作状态
+#define FT_VINF_LIBMS_V1                    0x83 //1号单体电压
+#define FT_VINF_LIBMS_V2                    0x84 //2号单体电压
+#define FT_VINF_LIBMS_V3                    0x85 //3号单体电压
+#define FT_VINF_LIBMS_V4                    0x86 //4号单体电压
+#define FT_VINF_LIBMS_V5                    0x87 //5号单体电压
+#define FT_VINF_LIBMS_V6                    0x88 //6号单体电压
+#define FT_VINF_LIBMS_V7                    0x89 //7号单体电压
+#define FT_VINF_LIBMS_V8                    0x8A //8号单体电压
+#define FT_VINF_LIBMS_AlarmDarkCur_ERR      0x8B //静态电流异常提醒
+#define FT_VINF_LIBMS_AlarmPWR_OFF          0x8C //断电保护提醒
+#define FT_VINF_AlarmLowSOC                 0x8D //SOC低报警
+/* 预警功能 end */
+
+#define FT_VINF_MAX      FT_VINF_AlarmLowSOC + 1
 
 /* motor information index */
 #define FT_MINF_STATE       0x00
@@ -407,7 +458,11 @@
 #define FT_AEINF_HOUR				    0x19	        //The hour 	
 #define FT_AEINF_MON				    0x1a	        //The month	
 #define FT_AEINF_DAY				    0x1b	        //The day 	
+#if 0
 #define FT_AEINF_YEAR				    0x1c	        //The year 	
+#else
+#define FT_AEINF_Trail_ReverseSw2_ST    0x1c
+#endif
 #define FT_AEINF_MIN_OFFSET				0x1d	        //The minute component of the offset between the UTC time and date and a local time zone time and date.	
 #define FT_AEINF_HOUR_OFFSET			0x1e	        //The hour component of the offset between the UTC (Universal Time Coordinate) time and date and a local time zone time	
 #define FT_AEINF_AEBS_ACTIVE_ST			0x1f	        //ABS激活状态	
@@ -922,5 +977,7 @@ void ft_init_batt_info(ft_info_t *ftinf);
 
 #define FOTON_GB32960_2025
 
+
+uint64_t ft_get_tm_time();
 #endif
 
