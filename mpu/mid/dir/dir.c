@@ -623,12 +623,12 @@ int dir_read_list(const char *path, char *tbl, int entsz, int entno)
  output:       none
  return:       directory size;
  *****************************************************************************/
-int dir_get_size(const char *path)
+long long dir_get_size(const char *path)
 {
     DIR *dir;
     struct dirent *dent;
     char fullpath[256] = {0};
-    int size = 0;
+    long long size = 0;
     struct stat fstat;
 
     if ((dir = opendir(path)) == NULL)
