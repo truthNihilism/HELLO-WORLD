@@ -47,7 +47,7 @@ int dir_copy_path(const char *src_path, const char *dst_path);
 int dir_read_list(const char *path, char *tbl, int entsz, int entno);
 
 /* get directory size */
-int dir_get_size(const char *path);
+long long dir_get_size(const char *path);
 
 /* start to update  the files in the directory */
 int dir_update_start(const char *dst_dir);
