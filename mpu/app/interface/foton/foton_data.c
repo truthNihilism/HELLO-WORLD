@@ -90,12 +90,13 @@ static list_t     ft_can_sample_lst;
 static list_t    *ft_errlst_head;
 static int        ft_warnflag;
 static int        ft_pendflag;
-static int        ft_triggerflag;  //新增远控变化上报标识
+
 static int        ft_isallow_triggerflag = 0;  //远控数据变化上报标识
 int 	          ft_is_allow_login = 0;
 extern int 	      ft_allow_sleep;
 
 DECLARE_DBCFLAG(ft_warn);
+DECLARE_DBCFLAG(ft_triggerflag);
 
 static pthread_mutex_t ft_errmtx;
 static pthread_mutex_t ft_datmtx;
@@ -233,7 +234,6 @@ static int warn_code[3 * 4][FT_CUSTOM_MAX_WARN_INFO] __attribute__((unused)) = {
 extern uint16_t Reverse16(uint16_t value);
 extern int ft_lcctrl_do_send ( unsigned char type , unsigned char* data , int length , unsigned short event_id ,unsigned char dir );
 
-int Inst_lcctrl_check_data_freq();
 
 uint64_t ft_get_cantag_uptime_by_mcu(void)
 {
@@ -269,14 +269,7 @@ char ft_platform_get_remote_cool()
 #endif
     return ret;
 }
-char ft_platform_get_timing_preheat()
-{
-    char ret = 0;
-#ifdef FUNC_CAR_38
-    ret = ft_platform.pt_M4L.timing_preheat;
-#endif
-    return ret;
-}
+
 char ft_platform_get_charge_keepwarm()
 {
     char ret = 0;
@@ -2051,255 +2044,309 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
 	pInfo->block_id = 0x5;//数据块id=变化上报
     buf[len++] = pInfo->block_id;
 
-    pInfo->bitmap_sig_bit =0x1c;// --更新至28个位图0x1c
+    pInfo->bitmap_sig_bit =0x3d;// --位图十进制61
     pInfo->bitmap_sig_bit = Reverse16(pInfo->bitmap_sig_bit);
     memcpy(buf+len, &pInfo->bitmap_sig_bit, 2);
     len += 2;
 
     //清除pInfo->bitmap_info中的第0-5位的标志位。
-    CLBIT(pInfo->bitmap_info, 0);
-    CLBIT(pInfo->bitmap_info, 1);
-    CLBIT(pInfo->bitmap_info, 2);
-    CLBIT(pInfo->bitmap_info, 3);
-    CLBIT(pInfo->bitmap_info, 4);
-    CLBIT(pInfo->bitmap_info, 5);
-    CLBIT(pInfo->bitmap_info, 6);
-    CLBIT(pInfo->bitmap_info, 7);
+    // pInfo->bitmap_info = 0;
 
-    uint8_t  pbitmap_info1 = 0, pbitmap_info2 = 0,  pbitmap_info3 = 0;       //位图信息
+    // uint8_t  pbitmap_info1 = 0, pbitmap_info2 = 0,  pbitmap_info3 = 0;       //位图信息
     /*pbitmap_info1*/
-    CLBIT(pbitmap_info1, 0);
-    CLBIT(pbitmap_info1, 1);
-    CLBIT(pbitmap_info1, 2);
-    CLBIT(pbitmap_info1, 3);
-    CLBIT(pbitmap_info1, 4);
-    CLBIT(pbitmap_info1, 5);
-    CLBIT(pbitmap_info1, 6);
-    CLBIT(pbitmap_info1, 7);
-
+    uint8_t bitmap_info[CTRL_CHANGE_BITMAP_INFO_COUNT] = {0};
     /*pbitmap_info2*/
-    CLBIT(pbitmap_info2, 0);
-    CLBIT(pbitmap_info2, 1);
-    CLBIT(pbitmap_info2, 2);
-    CLBIT(pbitmap_info2, 3);
-    CLBIT(pbitmap_info2, 4);
-    CLBIT(pbitmap_info2, 5);
-    CLBIT(pbitmap_info2, 6);
-    CLBIT(pbitmap_info2, 7);
-
-    CLBIT(pbitmap_info3, 0);
-    CLBIT(pbitmap_info3, 1);
-    CLBIT(pbitmap_info3, 2);
-    if(ft_inf->trigger_info[FT_CTRL_CHAREPORT_BATTHEART_ACTIST] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_CHAREPORT_BATTHEART_ACTIST],FT_INFOCOLLECT_TMOUT*10)))
-    {
-        STBIT(pInfo->bitmap_info, 3);
-        pInfo->candata_info_len++;
-    }
-
+    int32_t bit = 0;
+    //int byte_index = bit / 8;
+    //int bit_index = bit % 8;
+    
+    //动力电池加热状态
     if(ft_inf->trigger_info[FT_CTRL_CHAREPORT_BATTHEART_ST] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_CHAREPORT_BATTHEART_ST],FT_INFOCOLLECT_TMOUT*10)))
-    {
-        STBIT(pInfo->bitmap_info, 4);
+    {   bit = 4;
+        STBIT(bitmap_info[bit/8], bit%8);
         pInfo->candata_info_len++;
     }
-
-    if(ft_inf->trigger_info[FT_CTRL_CHAREPORT_CANACTIVE_STOPST] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_CHAREPORT_CANACTIVE_STOPST],FT_INFOCOLLECT_TMOUT*10)))
-    {
-        STBIT(pInfo->bitmap_info, 5);
-        pInfo->candata_info_len++;
-    }
+   
+    //司机门状态
     if(ft_inf->trigger_info[FT_CTRL_DoorSt_FL] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_DoorSt_FL],FT_INFOCOLLECT_TMOUT*10))) 
     {
-        STBIT(pInfo->bitmap_info, 7);
+        bit = 7;
+        STBIT(bitmap_info[bit/8], bit%8);
         pInfo->candata_info_len++;
     }
+     //副司机门状态
     if(ft_inf->trigger_info[FT_CTRL_DoorSt_FR] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_DoorSt_FR],FT_INFOCOLLECT_TMOUT*10))) 
     {
-        STBIT(pbitmap_info1, 0);
+        bit = 8;
+        STBIT(bitmap_info[bit/8], bit%8);
         pInfo->candata_info_len++;
     } 
-    if(dev_get_part_no() == L179400000092)
-    {
-        //除霜状态
-        if(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA],FT_INFOCOLLECT_TMOUT*10))) 
-        {
-            STBIT(pbitmap_info1, 6);
-            pInfo->candata_info_len++;
-        }
-
-        //冷机启动状态
-        if(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA],FT_INFOCOLLECT_TMOUT*10))) 
-        {
-            STBIT(pbitmap_info1, 7);
-            pInfo->candata_info_len++;
-        }
-
-        //制冷加温运行状态
-        if(ft_inf->trigger_info[FT_CTRL_VCU_COOLANDHEAT_STA] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VCU_COOLANDHEAT_STA],FT_INFOCOLLECT_TMOUT*10))) 
-        {
-            STBIT(pbitmap_info2, 0);
-            pInfo->candata_info_len++;
-        }
-        //备电状态
-        if(ft_inf->trigger_info[FT_CTRL_VCU_STANDBY_STA] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VCU_STANDBY_STA],FT_INFOCOLLECT_TMOUT*10))) 
-        {
-            STBIT(pbitmap_info2, 1);
-            pInfo->candata_info_len++;
-        }
-        //故障状态
-        if(ft_inf->trigger_info[FT_CTRL_VCU_FLT_STA] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VCU_FLT_STA],FT_INFOCOLLECT_TMOUT*10))) 
-        {
-            STBIT(pbitmap_info2, 2);
-            pInfo->candata_info_len++;
-        }
-        //电源档位信号
-        if(ft_inf->trigger_info[FT_CTRL_PEPS_POWERMODE] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_PEPS_POWERMODE],FT_INFOCOLLECT_TMOUT*10))) 
-        {
-            STBIT(pbitmap_info2, 3);
-            pInfo->candata_info_len++;
-        } 
-
-        //远程高压状态
-        if(ft_inf->trigger_info[FT_CTRL_VCU_REMOTE_HV] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VCU_REMOTE_HV],FT_INFOCOLLECT_TMOUT*10))) 
-        {
-            STBIT(pbitmap_info2, 4);
-            pInfo->candata_info_len++;
-        }
-
-        //定时加热功能开关状态
-        if((ft_inf->trigger_info[FT_CTRL_IC_TIMEHEAT_SW] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_IC_TIMEHEAT_SW],FT_INFOCOLLECT_TMOUT*10))) || \
-        (timingheat_staus))
-        {
-            STBIT(pbitmap_info2, 5);
-            pInfo->candata_info_len++;
-        }
-
-        //充电保温功能开关状态
-        if(ft_inf->trigger_info[FT_CTRL_VBUS_CHARGE_KEEPWARM_STA] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VBUS_CHARGE_KEEPWARM_STA],FT_INFOCOLLECT_TMOUT*10))) 
-        {
-            STBIT(pbitmap_info2, 6);
-            pInfo->candata_info_len++;
-        }
-        if(ft_inf->trigger_info[FT_CTRL_VBUS_CHARGING_KEEPWARM_STA] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VBUS_CHARGING_KEEPWARM_STA],FT_INFOCOLLECT_TMOUT*10))) 
-        {
-            STBIT(pbitmap_info3, 2);
-            pInfo->candata_info_len++;
-        }
-    }
-    if(ft_inf->trigger_info[FT_CTRL_MechKey_St] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_MechKey_St],FT_INFOCOLLECT_TMOUT*10))) 
-    {
-        STBIT(pbitmap_info2, 7);
-        pInfo->candata_info_len++;
-    } 
-    if(ft_inf->trigger_info[FT_CTRL_PostionLight_St] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_PostionLight_St],FT_INFOCOLLECT_TMOUT*10))) 
-    {
-        STBIT(pbitmap_info3, 0);
-        pInfo->candata_info_len++;
-    }
-    buf[len++] = pInfo->bitmap_info;    //位图0x38 协议要求位图采用小端
-    buf[len++] = pbitmap_info1;
-    buf[len++] = pbitmap_info2;
-    buf[len++] = pbitmap_info3;         //位图第三位0x1F
     
+    //除霜状态
+    if(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        bit = 14;
+        STBIT(bitmap_info[bit/8], bit%8);
+        pInfo->candata_info_len++;
+    }
+
+    //冷机启动状态/运转状态
+    if(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        bit = 15;
+        STBIT(bitmap_info[bit/8], bit%8);
+        pInfo->candata_info_len++;
+    }
+
+    //备电状态
+    if(ft_inf->trigger_info[FT_CTRL_VCU_STANDBY_STA] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VCU_STANDBY_STA],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        bit = 17;
+        STBIT(bitmap_info[bit/8], bit%8);
+        pInfo->candata_info_len++;
+    }
+    //制冷加温运行状态--L5改为冷机故障状态
+    if(ft_inf->trigger_info[FT_CTRL_VCU_COLD_FAULT_STA] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VCU_COLD_FAULT_STA],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        bit = 18;
+        STBIT(bitmap_info[bit/8], bit%8);
+        pInfo->candata_info_len++;
+    }
+
+    //充电保温功能开关状态
+    if(ft_inf->trigger_info[FT_CTRL_VBUS_CHARGE_KEEPWARM_STA] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VBUS_CHARGE_KEEPWARM_STA],FT_INFOCOLLECT_TMOUT*10))) 
+    {   
+        bit = 22;
+        STBIT(bitmap_info[bit/8], bit%8);
+        pInfo->candata_info_len++;
+    }
+    //动力电池充电保温状态
+    if(ft_inf->trigger_info[FT_CTRL_VBUS_CHARGING_KEEPWARM_STA] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VBUS_CHARGING_KEEPWARM_STA],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        bit = 26;
+        STBIT(bitmap_info[bit/8], bit%8);
+        pInfo->candata_info_len++;
+    }
+    //门锁 包含主副驾
+    if(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        bit = 27;
+        STBIT(bitmap_info[bit/8], bit%8);
+        pInfo->candata_info_len++;
+    }
+    //用户设定温度显示
+    if(ft_inf->trigger_info[FT_CTRL_VDCU_ACTempLevelDisp] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VDCU_ACTempLevelDisp],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        for (bit = 38; bit <= 44; bit++) 
+        {
+            STBIT(bitmap_info[bit / 8], bit % 8);
+        }
+        pInfo->candata_info_len += 7;
+    }
+
+    //主驾座椅加热状态
+    if(ft_inf->trigger_info[FT_CTRL_VDCU_DrSeatHeatSts] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VDCU_DrSeatHeatSts],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        bit = 45;
+        STBIT(bitmap_info[bit / 8], bit % 8);
+        pInfo->candata_info_len++;
+    }
+
+    //预约直流充电功能开关状态反馈
+    if(ft_inf->trigger_info[FT_CTRL_VBUS_DCChgByApSwtFb] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VBUS_DCChgByApSwtFb],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        bit = 47;
+        STBIT(bitmap_info[bit / 8], bit % 8);
+        bit = 48;
+        STBIT(bitmap_info[bit / 8], bit % 8);
+        pInfo->candata_info_len += 2;
+    }
+    //充电线连接状态
+    if(ft_inf->trigger_info[FT_CTRL_VDCU_St_ChargerLine] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VDCU_St_ChargerLine],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        bit = 49;
+        STBIT(bitmap_info[bit / 8], bit % 8);
+        bit = 50;
+        STBIT(bitmap_info[bit / 8], bit % 8);
+        pInfo->candata_info_len += 2;
+    } 
+    //直流充电停止开关反馈
+    if(ft_inf->trigger_info[FT_CTRL_VBUS_StopDCChargingSwtFb] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VBUS_StopDCChargingSwtFb],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        bit = 51;
+        STBIT(bitmap_info[bit / 8], bit % 8);
+        pInfo->candata_info_len++;
+    } 
+    //方向盘加热PWM输出状态
+    if(ft_inf->trigger_info[FT_CTRL_VDCU_SWH_St_Heat] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VDCU_SWH_St_Heat],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        bit = 52;
+        STBIT(bitmap_info[bit / 8], bit % 8);
+        pInfo->candata_info_len++;
+    }
+    //位置灯控制请求
+    if(ft_inf->trigger_info[FT_CTRL_VDCU_SPosnLigjtReq] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VDCU_SPosnLigjtReq],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        bit = 53;
+        STBIT(bitmap_info[bit / 8], bit % 8);
+        pInfo->candata_info_len++;
+    }
+    //后视镜加热状态
+    if(ft_inf->trigger_info[FT_CTRL_VDCU_RearviewHeatSts] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VDCU_RearviewHeatSts],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        bit = 56;
+        STBIT(bitmap_info[bit / 8], bit % 8);
+        pInfo->candata_info_len++;
+    }
+    //模式状态
+    if(ft_inf->trigger_info[FT_CTRL_VCU_MODE_STA] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VCU_MODE_STA],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        bit = 57;
+        STBIT(bitmap_info[bit / 8], bit % 8);
+        pInfo->candata_info_len++;
+    }
+    //外部灯光巡检控制状态
+    if(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        bit = 58;
+        STBIT(bitmap_info[bit / 8], bit % 8);
+        bit = 59;
+        STBIT(bitmap_info[bit / 8], bit % 8);
+        pInfo->candata_info_len += 2;
+    } 
+    //寻车电喇叭请求
+    if(ft_inf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        bit = 60;
+        STBIT(bitmap_info[bit / 8], bit % 8);
+        pInfo->candata_info_len++;
+    }
+    //位图0x38 协议要求位图采用小端
+    for (int i = 0; i < CTRL_CHANGE_BITMAP_INFO_COUNT; i++) {
+        buf[len++] = bitmap_info[i];
+    }
+
     pInfo->candata_info_len = Reverse16(pInfo->candata_info_len); //can数据信息长度
     memcpy(buf+len, &pInfo->candata_info_len, 2);
     len += 2; 
 
-    //预约加热功能启动状态
-    if (ISBITSET(pInfo->bitmap_info, 3))
+    ///动力电池加热状态
+    bit = 4;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {   
-        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_CHAREPORT_BATTHEART_ACTIST]);
-    }
-    //动力电池加热状态
-    if (ISBITSET(pInfo->bitmap_info, 4))
-    {
         buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_CHAREPORT_BATTHEART_ST]);
     }
-    //CAN激活报文停止
-    if (ISBITSET(pInfo->bitmap_info, 5))
-    {
-        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_CHAREPORT_CANACTIVE_STOPST]);
-    }
-
-    if (ISBITSET(pInfo->bitmap_info, 7))
-    {
+    bit = 7;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
         buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_DoorSt_FL]);
     }
-    if (ISBITSET(pbitmap_info1, 0))
-    {
+    bit = 8;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
         buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_DoorSt_FR]);
-    } 
-    if(dev_get_part_no() == L179400000092)
-    {
-        //除霜状态
-        if (ISBITSET(pbitmap_info1, 6))
-        {
-            buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VCU_DEFROST_STA]);
-        }
+    }
+    bit = 14;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VCU_DEFROST_STA]);
+    }
+    bit = 15;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VCU_OPERATE_STA]);
+    }
+    bit = 17;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VCU_STANDBY_STA]);
+    }
+    bit = 18;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VCU_COLD_FAULT_STA]);
+    }
+    bit = 22;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_CHARGE_KEEPWARM_STA]);
+    }
+    bit = 26;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_CHARGING_KEEPWARM_STA]);
+    }
+    bit = 27; //2 byte
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr]);
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Pass]);
+    }
+    bit = 38;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_ACTempLevelDisp]);
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_ACOnOffDisp]);
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_ACFrontDefrostDisp]);
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_ACBlowerLevelDisp]);
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_ACCycleMotorDisp]);
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_ACMaxDisp]);
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_AC_HeatingMaxSts]);
+    }
+    bit = 45;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_DrSeatHeatSts]);
+    }
+    bit = 47;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_DCChgByApSwtFb]);
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_DCChgByApStartFb]);
+    }
+    bit = 49;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_St_ChargerLine]);
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_St_ChargerIndicator]);
+    }
+    bit = 51;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_StopDCChargingSwtFb]);
+    }
+    bit = 52;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_SWH_St_Heat]);
+    }
+    bit = 53;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_SPosnLigjtReq]);
+    }
+    bit = 56;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_RearviewHeatSts]);
+    }
+    bit = 57;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VCU_MODE_STA]);
+    }
+    bit = 58;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl]);
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_SearchVehLiCtrlSts]);
+    }
+    bit = 60;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq]);
+    }
 
-        //冷机启动状态
-        if (ISBITSET(pbitmap_info1, 7))
-        {
-            buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VCU_OPERATE_STA]);
-        }
-
-        //制冷加温运行状态
-        if (ISBITSET(pbitmap_info2, 0))
-        {
-            buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VCU_COOLANDHEAT_STA]);
-        }
-        //备电状态
-        if (ISBITSET(pbitmap_info2, 1))
-        {
-            buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VCU_STANDBY_STA]);
-        }
-        //故障状态
-        if (ISBITSET(pbitmap_info2, 2))
-        {
-            buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VCU_FLT_STA]);
-        }
-        //电源档位信号
-        if (ISBITSET(pbitmap_info2, 3))
-        {
-            buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_PEPS_POWERMODE]);
-        }
-        //远程高压状态
-        if (ISBITSET(pbitmap_info2, 4))
-        {
-            buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VCU_REMOTE_HV]);
-        }
-        //定时加热功能开关状态，需要区分tsp发起和IC发起
-        if (ISBITSET(pbitmap_info2, 5))
-        {
-            if (timingheat_staus)
-            {
-                buf[len++] = timingheat_value;
-            }
-            else    //总线上0x2=开，0x1关，上报要求0x1开，0x0关
-            {
-                buf[len++] = ((uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_IC_TIMEHEAT_SW])) == 0x2 ? 0x1 : 0x0;
-            }
-        }
-        //充电保温功能开关状态
-        if (ISBITSET(pbitmap_info2, 6))
-        {
-            buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_CHARGE_KEEPWARM_STA]);
-        }
-    }
-    if (ISBITSET(pbitmap_info2, 7))
-    {
-        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_MechKey_St]);
-    }
-    if (ISBITSET(pbitmap_info3, 0))
-    {
-        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_PostionLight_St]);
-    }
-    if(dev_get_part_no() == L179400000092)
-    {
-        if (ISBITSET(pbitmap_info3, 2))
-        {
-            buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_CHARGING_KEEPWARM_STA]);
-        }
-    }
     ft_lcctrl_do_send( FT_EXTEND_UP ,(unsigned char*)buf , len, FT_CANDATA_REPORT_MSGID , FT_EXTEND_UP_COMMAND );
     return len;
 }
@@ -2341,67 +2388,99 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
 	pInfo->block_id = 0x6;//数据块id=变化上报
     buf[len++] = pInfo->block_id;
 
-    pInfo->bitmap_sig_bit = 0x07;
+    pInfo->bitmap_sig_bit = 0x10; //十进制16
     pInfo->bitmap_sig_bit = Reverse16(pInfo->bitmap_sig_bit);
     memcpy(buf+len, &pInfo->bitmap_sig_bit, 2);
     len += 2;
 
-
     //清除pInfo->bitmap_info中的第0-4位的标志位。
-    CLBIT(pInfo->bitmap_info, 0);
-    CLBIT(pInfo->bitmap_info, 1);
-    CLBIT(pInfo->bitmap_info, 2);
-    CLBIT(pInfo->bitmap_info, 3);
-    CLBIT(pInfo->bitmap_info, 4);
-    CLBIT(pInfo->bitmap_info, 5);
-    CLBIT(pInfo->bitmap_info, 6);
-
-    STBIT(pInfo->bitmap_info, 2);
-    STBIT(pInfo->bitmap_info, 3);
-    STBIT(pInfo->bitmap_info, 4);
-    pInfo->candata_info_len += 3;
-    if(dev_get_part_no() == L179400000092)
+    uint8_t bitmap_info[CTRL_CYCLE_BITMAP_INFO_COUNT] = {0};
+    //pInfo->bitmap_info = 0;
+    //司机门窗位置
+    if(ft_inf->cycle_info[FT_CTRL_VCU_WinPsn_Drvr] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->cycle_info[FT_CTRL_VCU_WinPsn_Drvr],FT_INFOCOLLECT_TMOUT*10)))
     {
-        if(ft_inf->cold_info[FT_CTRL_VCU_TEMP_VAL] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->cold_info[FT_CTRL_VCU_TEMP_VAL],FT_INFOCOLLECT_TMOUT*10)))
-        {
-    STBIT(pInfo->bitmap_info, 5);
-            pInfo->candata_info_len++;
-        }
-        if(ft_inf->cold_info[FT_CTRL_VCU_TEMP_INVAL] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->cold_info[FT_CTRL_VCU_TEMP_INVAL],FT_INFOCOLLECT_TMOUT*10)))
-        {
-    STBIT(pInfo->bitmap_info, 6);
-            pInfo->candata_info_len++;
-        }
+        STBIT(bitmap_info[0], 0);
+        STBIT(bitmap_info[0], 1);
+        pInfo->candata_info_len += 2;
     }
+    // if(ft_inf->cycle_info[FT_CTRL_VCU_WinPsn_Pass] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->cycle_info[FT_CTRL_VCU_WinPsn_Pass],FT_INFOCOLLECT_TMOUT*10)))
+    // {
+    //     STBIT(bitmap_info[0], 1);
+    //     pInfo->candata_info_len++;
+    // }
+    STBIT(bitmap_info[0], 2);
+    STBIT(bitmap_info[0], 3);
+    STBIT(bitmap_info[0], 4);
+    pInfo->candata_info_len += 3;
 
-    buf[len++] = pInfo->bitmap_info;    //位图0x38 实际0x1C
+    if(ft_inf->cycle_info[FT_CTRL_VCU_TEMP_VAL] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->cycle_info[FT_CTRL_VCU_TEMP_VAL],FT_INFOCOLLECT_TMOUT*10)))
+    {
+        STBIT(bitmap_info[0], 5);
+        STBIT(bitmap_info[0], 6);
+        pInfo->candata_info_len += 2;
+    }
+    STBIT(bitmap_info[1], 1);
+    
+    if(ft_inf->cycle_info[FT_CTRL_VCU_DCChgByApReplicationSetFb] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->cycle_info[FT_CTRL_VCU_DCChgByApReplicationSetFb],FT_INFOCOLLECT_TMOUT*10)))
+    {
+        STBIT(bitmap_info[1], 2);
+        pInfo->candata_info_len += 5;
+    }
+    STBIT(bitmap_info[1], 7);
+
+    buf[len++] = bitmap_info[0];    //位图0x38 实际0x1C
 
     pInfo->candata_info_len = Reverse16(pInfo->candata_info_len); //can数据信息长度
     memcpy(buf+len, &pInfo->candata_info_len, 2);
     len += 2; 
-    FT_LCCTRLNEW_ST *re_cmd = ft_lcctrl_get_ctrlcmd(FT_CTRL_OPEN_BATTERY_HEART);
-    if (re_cmd != NULL)
+    if (ISBITSET(bitmap_info[0], 0))
     {
-        buf[len++] = re_cmd->ctrl_parameter.ordertime[1]; //分钟
-        buf[len++] = re_cmd->ctrl_parameter.ordertime[0];//小时
-        buf[len++] = re_cmd->ctrl_parameter.orderheat_reset;
+        buf[len++] = dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VCU_WinPsn_Drvr]);
+        buf[len++] =  dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VCU_WinPsn_Pass]);
+    }
+    FT_LCCTRLNEW_ST *re_cmd_heart = ft_lcctrl_get_ctrlcmd(FT_CTRL_OPEN_BATTERY_HEART);
+    if (re_cmd_heart != NULL)
+    {
+        buf[len++] = re_cmd_heart->ctrl_parameter.ordertime[1]; //分钟
+        buf[len++] = re_cmd_heart->ctrl_parameter.ordertime[0];//小时
+        buf[len++] = re_cmd_heart->ctrl_parameter.orderheat_reset;
     }else
     {
         buf[len++] = 0x3F; 
         buf[len++] = 0x1F;
         buf[len++] = 0x00;
     }
-    if(dev_get_part_no() == L179400000092)
-    {
-        if (ISBITSET(pInfo->bitmap_info, 5))
-    {
-            buf[len++] = ftinf->cold_info[FT_CTRL_VCU_TEMP_VAL] ? (dbc_get_signal_curr_value(ftinf->cold_info[FT_CTRL_VCU_TEMP_VAL]) +40) : 0xff;
-    }
-        if (ISBITSET(pInfo->bitmap_info, 6))
-    {
-            buf[len++] = ftinf->cold_info[FT_CTRL_VCU_TEMP_INVAL] ? (dbc_get_signal_curr_value(ftinf->cold_info[FT_CTRL_VCU_TEMP_INVAL]) +40) : 0xff;
-    }
 
+    if (ISBITSET(bitmap_info[0], 5))
+    {
+        buf[len++] = ftinf->cycle_info[FT_CTRL_VCU_TEMP_VAL] ? (dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VCU_TEMP_VAL]) +40) : 0xff;
+        buf[len++] = ftinf->cycle_info[FT_CTRL_VCU_TEMP_INVAL] ? (dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VCU_TEMP_INVAL]) +40) : 0xff;
+    }
+    //动力电池预约加热功能设置状态反馈 --待定
+    buf[len++] = 0;
+
+    if (ISBITSET(bitmap_info[1], 2))
+    {
+        buf[len++] = dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VCU_DCChgByApReplicationSetFb]);
+        buf[len++] = dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VCU_DCChgByApHourStartFb]);
+        buf[len++] = dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VCU_DCChgByApMinuteStartFb]);
+        buf[len++] = dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VCU_LDCChgByApHourEndFb]);
+        buf[len++] = dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VCU_DCChgByApMinuteEndFb]);
+    }
+    //预约直流充电设置--待定
+    FT_LCCTRLNEW_ST *re_cmd_charg = ft_lcctrl_get_ctrlcmd(FT_CTRL_OPEN_SCHEDULED_CHARGING);
+    if (re_cmd_charg != NULL)
+    {
+        buf[len++] = re_cmd_charg->ctrl_parameter.ordertime[1]; //分钟
+        buf[len++] = re_cmd_charg->ctrl_parameter.ordertime[0];//小时
+        buf[len++] = re_cmd_charg->ctrl_parameter.orderheat_reset;
+    }else
+    {
+        buf[len++] = 0x00;
+        buf[len++] = 0x1F;
+        buf[len++] = 0x3F; 
+        buf[len++] = 0x1F;
+        buf[len++] = 0x3F;
     }
     ft_lcctrl_do_send( FT_EXTEND_UP ,(unsigned char*)buf , len, FT_CANDATA_REPORT_MSGID , FT_EXTEND_UP_COMMAND );
     return 0;
@@ -3546,14 +3625,14 @@ static int ft_data_parse_surfix_T(ft_info_t *ftinf, int sigid, const char *sfx)
 
             ftinf->trigger_info[gbindex] = sigid;
             break;
-        case FT_DATA_COLDEPORT:
-            if (gbindex >= FT_MAX_COLD_INFO)
+        case FT_DATA_CYCLEEPORT:
+            if (gbindex >= FT_MAX_CYCLE_INFO)
             {
                 log_e(LOG_FOTON, "extrema info over %d! ", gbindex);
                 break;
             }
 
-            ftinf->cold_info[gbindex] = sigid;     
+            ftinf->cycle_info[gbindex] = sigid;     
             break;    
         default:
             log_e(LOG_FOTON, "unkonwn type %s", sfx);
@@ -4053,7 +4132,7 @@ static void ft_shell_adapt_show(int argc, const char **argv)
     dbc_unlock();
 #endif
 }
-
+#ifdef FUNC_CAR_38
 static int ft_data_dbc_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 {
     static ft_info_t *ft_rld = NULL;
@@ -4196,7 +4275,6 @@ static int ft_data_dbc_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
             ft_adapt_value_check((int)arg1);
             break;
 
-        #ifdef FUNC_CAR_38
         case DBC_EVENT_CHG:
             {
                 if (ft_inf)
@@ -4234,14 +4312,15 @@ static int ft_data_dbc_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
                 }
             }
             break;
-        #endif
+       
         default:
             break;
     }
 
     return ret;
 }
-
+ #endif
+ 
 uint8_t ft_get_chg_confirmed_state(void)
 {
     return stableChgState;
@@ -4287,6 +4366,9 @@ static int L5_cancat;
 static void ft_data_periodic(ft_info_t *ftinf, int intv, uint32_t uptime);
 static int ft_get_dbc_data_tm_diff(int id);
 extern int ft_charge_info_collect_report(ft_stat_t *state);
+
+#define dbc_set_signal_flag dbc_setflag
+#define dbc_test_signal_flag dbc_tstflag
 
 static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
 {
@@ -4356,6 +4438,16 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                     }
                 }
 
+                //设置远控触发信号标志位
+                for (i = 0; i < FT_MAX_CHAREPORT_INFO; i++)
+                {
+                    if (ft_inf->trigger_info[i] != 0)
+                    {
+                        ////根据给定的信号ID，将指定信号的标志位设置为1
+                        dbc_set_signal_flag(ft_inf->trigger_info[i], DBC_FLAG(ft_triggerflag));
+                    }
+                }
+
                 ERR_LOCK();
 
                 if (GROUP_SIZE(ft_inf) > 0)
@@ -4395,6 +4487,10 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
             if (ft_rld)
             {
                 ret = ft_data_parse_surfix(ft_rld, (int)arg1, (const char *)arg2);
+                if(ret == 0)
+                {
+                    ft_data_parse_surfix_T(ft_rld, (int)arg1, (const char *)arg2);
+                }
             }
 
             break;
@@ -4411,6 +4507,10 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         ft_inf->warntrig = 1;
                     }
                 }
+            }
+            if (ft_inf && dbc_test_signal_flag((int)arg1, DBC_FLAG(ft_triggerflag), 0))
+            {
+                ft_isallow_triggerflag = 1;
             }
 
             ft_adapt_value_check((int)arg1);
@@ -4497,7 +4597,8 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
           
                 if (ft_inf && oneSec)
                 {
-                    
+                    static int cycleCount = 0;
+
 #ifdef FOTON_DRIVE_BEHAVIOR
                     drb_set_onstate(onvalue);
 #endif
@@ -4566,6 +4667,31 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         ft_charge_info_collect_report( get_ft_state_st());
                         infoCount = 0;
                     }
+                
+                    //远控变化数据上报
+                    if (ft_isallow_triggerflag)
+                    {
+                        ft_data_ctrl_change_report(ft_inf, 0 ,0);
+                        ft_isallow_triggerflag = 0;
+                    }
+
+                    //周期数据上报-上电期间和预约加热期间--新增充电期间上报20250611
+                    if (get_allow_logout() || ( (((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE])) && (0 < dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_CHARGE])->curr_val)) || onvalue)  && L5_cancat))
+                    {
+                        //周期5s上报
+                        if (++cycleCount == 5)
+                        {
+                            ft_data_ctrl_cycle_report(ft_inf);
+                            cycleCount = 0;
+                        }
+                    }
+                    //高频数据周期上报, 周期1s-上电和充电期间上报
+                    // if(( ((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE])) && (0 < dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_CHARGE])->curr_val))
+                    //         || onvalue) && L5_cancat )
+                    // {
+                    //     ft_hfdata_ctrl_cycle_report(ft_inf);
+                    // }
+
                 }
                 on_last = onvalue;
             }
@@ -4681,315 +4807,11 @@ int ft_get_chg_state(void)
     return 0;
 }
 
+extern ft_stat_t state;
+//extern int ft_charge_info_collect_report(ft_stat_t *state);
 extern int ft_total_elec_offset_std( ft_info_t *ftinf , unsigned int elec);
+extern void lcctrl_vin_change_can_cb(CAN_MSG *msg);
 
-#ifdef FUNC_CAR_38
-static int ft_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
-{
-    static int canact = 0;
-
-    switch (event)
-    {
-        case CAN_EVENT_ACTIVE:
-            canact = 1;
-            break;
-
-        case CAN_EVENT_SLEEP:
-        case CAN_EVENT_TIMEOUT:
-            canact = 0;
-			//ft_is_allow_login = 0;
-            ft_data_clear_error();
-            break;
-
-        case CAN_EVENT_DATAIN:
-            {
-                static int infoCount = 0;
-                static int cycleCount = 0;
-                static int counter = 0;
-#ifdef FOTON_DRIVE_BEHAVIOR
-                static int drbCount = 0;
-#endif
-                int i;
-                CAN_MSG *msg = (CAN_MSG *)arg1;
-
-                while ( ft_inf && arg2--)
-                {
-#if defined(FOTON_ZONED_DATA) || defined(FOTON_FULLDATA_ACQ) || defined(FOTON_DRIVE_BEHAVIOR)
-                    if(msg->msgid == 0x18FF12EF && msg->port == 1){
-                        //printf("(%u,%02x,%02x)\n", msg->uptime, msg->Data[1], msg->Data[7]);
-                    }
-
-                    if (msg->type == 'T'){
-                        g_uptime = msg->uptime;
-                        g_drb_uptime = msg->uptime;
-#ifdef FOTON_ZONED_DATA
-                        zd_state_shift();
-#endif
-                    }
-#endif
-
-#ifdef FOTON_FULLDATA_ACQ
-                    if (msg->type == 'T' || msg->type == 'C' || msg->type == 'O'){
-                        if(fda_candata_stoplogic(msg, sizeof(CAN_MSG)) == RET_ACCEPT){
-                            fda_candata_inject(msg, sizeof(CAN_MSG));
-                        }
-                    }
-#endif
-#ifdef FOTON_DRIVE_BEHAVIOR
-                    if (msg->type == 'T' && ++drbCount == 10)
-                    {                        
-                        drbCount = 0;
-                        drb_tick();
-                    }
-#endif
-
-#ifdef FOTON_CCS
-                    #include "ccs.h"
-                    #include "J1939tp.h"
-                    extern uint32_t g_ccsNewTbl, g_ccsTblLen, g_ccsOnOff, g_ccsTblClr;
-                    extern uint8_t  g_ccsTbl[];
-
-                    if(g_ccsOnOff)
-                    {
-                        ccs_tsp_func_onoff(g_ccsOnOff);
-                        g_ccsOnOff = 0;
-                    }
-
-                    if(g_ccsTblClr)
-                    {
-                        ccs_tsp_tbl_clear();
-                        g_ccsTblClr = 0;
-                    }
-                    
-                    if(g_ccsNewTbl)
-                    {
-                        ccs_tbl_parse(g_ccsTbl, g_ccsTblLen);
-                        g_ccsNewTbl = 0;
-                    }
-
-                    if(ccs_tbl_get_pending())
-                    {
-                        ccs_tsp_tbl_renew();
-                    }
-
-                    j1939tp_inject_canframe(msg);
-                    
-                    if (msg->type == 'C' || msg->type == 'O')
-                    {
-                        ccs_sample_inject(msg);
-                    }
-#endif
-                    if (msg->type == 'T' && ++counter == 100)
-                    {
-                        uint8_t onvalue; 
-                        unsigned int len = 1;
-                        counter = 0;
-
-                        st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
-
-#ifdef FOTON_DRIVE_BEHAVIOR
-                        drb_set_onstate(onvalue);
-#endif
-#ifdef FOTON_CCS
-                        ccs_sample_tick();
-#endif
-                        
-                        if(onvalue)
-                        {
-                            foton_dynainfo_switchON();
-                            foton_dynainfo_chk(ft_inf);
-                        }
-                        else
-                        {
-                            foton_dynainfo_switchOFF();
-                            if(foton_dynainfo_determined() <= 0)
-                            {
-                                if(foton_dynainfo_getSwitch())
-                                    log_o(LOG_FOTON, " foton_dynainfo_reset (due to not finish)");
-                                
-                                foton_dynainfo_reset();
-                            }
-                        }
-
-                        if(ft_get_sms_allow_login() && (onvalue ))//delete canact condition
-                        {
-                            log_i(LOG_FOTON,"ft sms clean");
-                            ft_set_sms_allow_login(0);
-                        }
-						if((((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE]))
-                            && (0 < dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE])))
-                            || onvalue || get_allow_logout())&& canact )
-						{
-							ft_is_allow_login = 1;
-							ft_allow_sleep = 0;
-							ft_data_periodic(ft_inf, ft_datintv, msg->uptime);
-
-							if (msg->type == 'T' && ++infoCount == 10){
-                                ft_charge_info_collect_report(&state);
-                                infoCount = 0;
-
-                                #if _FOTON_CANACQ_FUNC_ENABLE
-                                ft_canacq_data_pack_json();
-                                #endif
-
-                            }
-						}
-						else
-						{
-						    if( ft_get_doorlock_rep_st() )
-						    {
-                                ft_is_allow_login = 1;
-                                ft_allow_sleep = 0;
-                                if (msg->type == 'T' && ++infoCount == 10){
-                                    ft_charge_info_collect_report(&state);
-                                    infoCount = 0;
-                                }
-						    }
-						    else
-						    {
-                                ft_is_allow_login = 0;
-						    }
-
-							//continue;
-//							log_e(LOG_FOTON, "aaa");
-							if((i = can_sample_send_st()) != 0)
-                            {
-                                cb_foton_lock(i-1);
-                                if(can_sample_try_lock(i-1) == 0)
-                                {
-                                    can_sample_task[i-1].send_flag = 1;
-                                    can_sample_unlock(i-1);
-                                }
-                                cb_foton_unlock(i-1);
-                            }
-                            ft_set_odo_flag(0);
-//                          log_e(LOG_FOTON, "aaa try lock %d",i-1);
-						}
-
-                        if (ft_isallow_triggerflag)
-                        {
-                            //远控变化数据上报
-                            ft_data_ctrl_change_report(ft_inf, 0 ,0);
-                            ft_isallow_triggerflag = 0;
-                        }
-                        //周期数据上报-上电期间和预约加热期间
-                        if (get_allow_logout() || (onvalue && canact))
-                        {
-                            //周期5s上报
-                            if (msg->type == 'T' && ++cycleCount == 5)
-                            {
-                                ft_data_ctrl_cycle_report(ft_inf);
-                                cycleCount = 0;
-                            }
-                        }
-                        if (onvalue && canact)
-                        {
-                            ft_hfdata_ctrl_cycle_report(ft_inf);
-                        }
-                    }
-                    else
-                    {
-                        if((msg->type == 'C') && (msg->port == 1 || msg->port == 2))
-                        {
-                        	//for(i = 0;i < FT_CAN_WHITELIST_NUM; i++ )
-                        	{
-                        		//if(msg->MsgID == canid_whitelist[i])
-                        		{
-                        			can_sample_run(msg);
-									//break;
-                        		}
-                        	}   
-                        }
-                        if (msg->type == 'C')
-                        {
-                            if( msg->MsgID == 0x231 )
-                            {
-                                unsigned int elec_total = (msg->Data[3] | ( msg->Data[2] << 8 ) );
-                                ft_total_elec_offset_std(ft_inf, elec_total);
-                            }
-                            
-                            Inst_lcctrl_check_data_freq();
-                            #if _FOTON_CANACQ_FUNC_ENABLE
-                            ft_canacq_data_record( msg->msgid , msg->Data , 8);
-                            #endif
-
-                            lcctrl_vin_change_can_cb(msg);
-                            
-                            if (msg->MsgID == 0x213) //0x18FFDF17
-                            {
-                                uint8_t charge_flag = 0;
-                                extern unsigned char g_remote_diag_charge_flag;
-                                charge_flag = (msg->Data[7] & 0xC0) >> 6;
-                                if ((1 == charge_flag) || (3 == charge_flag))
-                                {
-                                    if (g_remote_diag_charge_flag != 1)
-                                    {
-                                        g_remote_diag_charge_flag = 1;
-                                    }
-                                }
-                                else
-                                {
-                                    if (g_remote_diag_charge_flag != 0)
-                                    {
-                                        g_remote_diag_charge_flag = 0;
-                                    }
-                                }
-                            }
-                            //add for ft_battcode
-                            ft_set_battcode(msg);
-
-                            if( msg->port == 2 )
-                            {
-                                unsigned int check_ID =0;
-                                switch( ft_get_cartype() )
-                                {
-                                    case FT_VB2_EV_VEHICLE:
-                                        check_ID = 0x470;
-                                    break;
-                                    case FT_M4_EV_VEHICLE:
-                                    case FT_M4_FUEL_VEHICLE:
-                                        check_ID = 0x18FEC1EE;
-                                    break;
-                                    case FT_P202_VEHICLE:
-                                    case FT_K1_VEHICLE:
-                                    case FT_P203_EV_VEHICLE:
-                                    case FT_V1_VEHICLE:
-                                        check_ID = 0x331;
-                                    break;
-                                    default:
-                                        ;//do nothing
-                                    break;
-                                }
-
-
-                                if( check_ID && msg->msgid == check_ID )
-                                {
-                                    uint8_t onvalue;
-                                    unsigned int len = 1;
-                                    st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
-                                    if(onvalue)
-                                    {
-                                        ft_set_odo_flag(1);
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    msg++;
-                }
-
-                break;
-            }
-
-        default:
-            break;
-    }
-
-    return 0;
-}
-#else
-#endif
 static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
 {
     switch (event)
@@ -5094,8 +4916,13 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
 #endif
                 }
 
+                CAN_MSG *msg = (CAN_MSG *)arg1;
                 while ( ft_inf && arg2--)
                 {
+                    if (msg->type == 'C')
+                    {
+                        lcctrl_vin_change_can_cb(msg); // 请求车辆id和密钥的响应处理，记录到lcctrl_res_data
+                    }
                     #if 0
 #ifdef FOTON_ZONED_DATA
                     if (msg->type == 'T'){
@@ -5404,7 +5231,6 @@ int ft_data_init(INIT_PHASE phase)
                 }
 
                 ft_warnflag = dbc_request_flag();
-                ft_triggerflag  = dbc_request_flag(); 
             #ifdef FUNC_CAR_38
                 ret |= dbc_register_callback(ft_data_dbc_cb);
                 ret |= can_register_callback(ft_data_can_cb);
@@ -5441,7 +5267,6 @@ int ft_data_init(INIT_PHASE phase)
 #ifdef FOTON_ZONED_DATA      
                 zd_init();
 #endif
-                lcctrl_freq_cmd_set(0xFF);
                 break;
             }
     }
@@ -5711,6 +5536,7 @@ int ft_check_vinf_charge_status()
     }
 }
 
+#if 0
 typedef enum
 {
     INST_LCCTRL_LEFT_LAMP = 0,  //0x392
@@ -5905,6 +5731,7 @@ int Inst_lcctrl_check_data_freq()
     }
     return 0;
 }
+#endif
 /* test */
 int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
 {
@@ -5914,13 +5741,13 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
         return CHECK_ERROR;
     }
 
-    int car_type = lcctrl_vehicle_check();// 1: M4   0:other
+ //   int car_type = lcctrl_vehicle_check();// 1: L5   0:other
     unsigned char lock_vehi_result = *target_result;
 
-    if ( !(ft_inf->vehi.info[FT_VINF_RIGHT_LIGHT_STATE])      || \
-         !(ft_inf->vehi.info[FT_VINF_LEFT_LIGHT_STATE])       || \
-         ( !car_type &&!(ft_inf->vehi.info[FT_VINF_CAUTION_LIGHT_STATE]))    || \
-         !(ft_inf->vehi.info[FT_VINF_DRIVER_DOOR_LOCK_STATE]))
+    if ( !(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr])      ||
+         !(ft_inf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq]) ||
+         !(ft_inf->trigger_info[FT_CTRL_VBUS_SearchVehLiCtrlSts]) ||
+         !(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl]) ) 
     {
         log_e(LOG_FOTON,"index not included in the dbc");
         return CHECK_ERROR;
@@ -5930,17 +5757,13 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
     switch( *typ )
     {
         case CTRL_UNLOCK_VEHI:
-            if( car_type == 0 )
-            {
-                lock_vehi_result = 0;//not M4 type , unlock result is 0
-            }
         case CTRL_LOCK_VEHI:
             /* 
                 signal value meaning
                 0x0:off;0x1:lock;0x2:unlock;0x3:not used
             */
-            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_DRIVER_DOOR_LOCK_STATE]) <= 500) \
-            && ((int)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_DRIVER_DOOR_LOCK_STATE]) == lock_vehi_result)))
+            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr]) <= 500) \
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr]) == lock_vehi_result)))
             {
                 return CHECK_OK;
             }
@@ -5949,52 +5772,51 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
                 return CHECK_NG_NOT_TIMEOUT;
             }
             break;
-        case CTRL_DANGER_CLOSE:
-        case CTRL_DANGER_OPEN:
-            if( car_type )  //M4
-            {
-                if( (tm_get_time() - dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_RIGHT_LIGHT_STATE])) <= 500 )
-                {
-                    if( lcctrl_freq_get_cmd_rlt() == CHECK_OK)
+        case CTRL_WINDOWN: 
+        case CTRL_WINDOWN_10:
+        case CTRL_WINDOWN_50:
+        case CTRL_WINDOWN_100:
+            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_WinPsn_Drvr]) <= 500) \
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VCU_WinPsn_Drvr]) == lock_vehi_result))\
+                && (tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_WinPsn_Pass]) <= 500) \
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VCU_WinPsn_Pass]) == lock_vehi_result)))
                     {
                         return CHECK_OK;
                     }
-                    else if( lcctrl_freq_get_cmd_rlt() == CHECK_FAIL)
-                    {
-                        return CHECK_FAIL;
-                    }
-                }
                 else
                 {
                     return CHECK_NG_CAN_TIMEOUT;
-                }
-            }
-            else// other
-            {
-                if( (tm_get_time() - dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_CAUTION_LIGHT_STATE])) <= 500 )
-                {
-                    if( lcctrl_freq_get_cmd_rlt() == CHECK_OK )
-                    {
-                        return CHECK_OK;
-                    }
-                    else if( lcctrl_freq_get_cmd_rlt() == CHECK_FAIL)
-                    {
-                        return CHECK_FAIL;
-                    }
-                }
-                else
-                {
-                    return CHECK_NG_CAN_TIMEOUT;
-                }
             }
             break;
-        case CTRL_SEEK_VEHI:
-            if( (tm_get_time() - dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_RIGHT_LIGHT_STATE])) <= 500 )
+
+        case CTRL_SEEK_VEHI_HORN:
+            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq]) <= 500) \
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq]) == lock_vehi_result)))
+                    {
+                        return CHECK_OK;
+                    }
+            else
             {
-                if( lcctrl_freq_get_cmd_rlt() == CHECK_OK)
+                return CHECK_NG_CAN_TIMEOUT;
+            }
+            break;
+        
+        case CTRL_SEEK_VEHI_LIGHT:
+            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VBUS_SearchVehLiCtrlSts]) <= 500) \
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VBUS_SearchVehLiCtrlSts]) == lock_vehi_result)))
+            {
+                return CHECK_OK;
+            }
+                else
                 {
-                    return CHECK_OK;
-                }
+                    return CHECK_NG_CAN_TIMEOUT;
+            }
+            break;
+        case CTRL_SEEK_VEHI_LIGHTCHK:
+            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl]) <= 500) \
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl]) == lock_vehi_result)))
+            {
+                return CHECK_OK;
             }
             else
             {
@@ -6009,15 +5831,15 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
 
 int Inst_ft_check_lcctrl_resp_hande_result(double* result , unsigned int timeout)
 {
-    if( !ft_inf->vehi.info[FT_VINF_BCM_HAND_RESP_RESULT] )
+    if( !ft_inf->cycle_info[FT_CTRL_PEPS_HAND_RESP_RESULT])// info[FT_VINF_BCM_HAND_RESP_RESULT] )
     {
         log_e(LOG_FOTON , "index not included in the dbc" );
         return 0;
     }
-    unsigned int time_cha = tm_get_time() - (dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_BCM_HAND_RESP_RESULT])) ;
+    unsigned int time_cha = tm_get_time() - (dbc_get_signal_last_uptime(ft_inf->cycle_info[FT_CTRL_PEPS_HAND_RESP_RESULT])) ;
     if( time_cha <= timeout )
     {
-        *result = (dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BCM_HAND_RESP_RESULT]));
+        *result = (dbc_get_signal_curr_value(ft_inf->cycle_info[FT_CTRL_PEPS_HAND_RESP_RESULT]));
         return 1;
     }
     
@@ -6027,16 +5849,16 @@ int Inst_ft_check_lcctrl_resp_hande_result(double* result , unsigned int timeout
 //检查握手结果--商用车
 int Inst_ft_check_lcctrl_M_resp_hande_result(double* result, unsigned int timeout)
 {
-    if( !ft_inf->cold_info[FT_CTRL_PEPS_HAND_RESP_RESULT] )
+    if( !ft_inf->cycle_info[FT_CTRL_PEPS_HAND_RESP_RESULT] )
     {
         log_e(LOG_FOTON , "index not included in the dbc" );
         return 0;
     }
     //计算当前时间与ft_inf对应信号的上次更新时间的差值，是否超时
-    unsigned int time_cha = tm_get_time() - (dbc_get_signal_last_uptime(ft_inf->cold_info[FT_CTRL_PEPS_HAND_RESP_RESULT]));
+    unsigned int time_cha = tm_get_time() - (dbc_get_signal_last_uptime(ft_inf->cycle_info[FT_CTRL_PEPS_HAND_RESP_RESULT]));
     if( time_cha <= timeout )
     {
-        *result = (dbc_get_signal_curr_value(ft_inf->cold_info[FT_CTRL_PEPS_HAND_RESP_RESULT]));
+        *result = (dbc_get_signal_curr_value(ft_inf->cycle_info[FT_CTRL_PEPS_HAND_RESP_RESULT]));
         log_o(LOG_FOTON , "peps hand resp result:%17.6lf",*result);
         return 1;
     }
@@ -6144,7 +5966,7 @@ int Inst_ft_ctrl_nm_check(void)
         return -1;
     }
 
-    if( tm_get_time() - dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_RIGHT_LIGHT_STATE]) <= 5100)
+    if( tm_get_time() - dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_RIGHT_LIGHT_STATE]) <= 2200)//5100)
     {
         return CHECK_OK;
     }
@@ -6302,141 +6124,7 @@ int ft_check_operate_status(void)
     }
     return FT_CTRL_ERROR_NONE;
 }
-//igon阶段：要求通过0x18FF0534(电源档位信号)获取IG_ON执行结果
-//ready阶段：获取 0x18FF46EF(远程高压状态) READLY执行结果和获取 0x18FF0534(电源档位信号)  ACC执行结果
-//igon->off阶段：要求通过 0x18FF0534 (电源档位信号)获取ACC执行结果
-uint8_t ft_igon_ready_check(int lcctrl_cmd_type)
-{
-	if(ft_inf == NULL)
-	{
-		log_e(LOG_FOTON,"dbc not loaded or format error!");
-		return -1;
-	}
 
-	//检查信号是否有效
-    if( !(ft_inf->trigger_info[FT_CTRL_VCU_REMOTE_HV]) || \
-		!(ft_inf->trigger_info[FT_CTRL_PEPS_POWERMODE]))
-    {
-
-		log_e(LOG_FOTON,"index not included in the dbc");
-		return -1;
-	}
-    log_e(LOG_FOTON,"lcctrl_cmd_type[%d]", lcctrl_cmd_type);
-	switch(lcctrl_cmd_type)
-	{
-		case CTRL_ENGINE_IGON:
-
-            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_PEPS_POWERMODE]) <= 1000) \
-            && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_PEPS_POWERMODE]) == 0x02)))
-            {
-                return FT_CTRL_ERROR_NONE;
-            }
-            else
-            {
-                return FT_CTRL_ERROR_IG_POWER_ON_FAIL;
-            }
-            break;
-
-		case CTRL_ENGINE_READY:
-            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_REMOTE_HV]) <= 2000) \
-            && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VCU_REMOTE_HV]) == 0x01)))
-            {
-                return FT_CTRL_ERROR_NONE;
-            }
-            else
-            {
-                return FT_CTRL_ERROR_HIGH_VOLTAGE_CONNECTION_FAILED;
-            }
-            break;
-        case CTRL_ENGINE_IGOFF:
-
-            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_PEPS_POWERMODE]) <= 1000) \
-            && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_PEPS_POWERMODE]) == 0x0)))
-            {
-                return FT_CTRL_ERROR_NONE;
-            }
-            else
-            {
-                return FT_CTRL_ERROR_IG_POWER_OFF_FAIL;
-            }
-			break;
-			
-		default:
-            log_e(LOG_FOTON, "unkonwn type %d", lcctrl_cmd_type);
-			break;
-    }
-
-	return FT_CTRL_ERROR_NONE;
-}
-
-/*
-车门关闭（ 0x18FF0917 / DoorOpenSw = 0x0）；
-手刹拉起（ 0x18FEF121 / ParkingBrakeSwitch = 0x1）；
-车辆档位为N档（ 0x18FF12EF / VBUS_VCU4_St_Gears = 0x0）； 
-加速踏板开度等于0%（0xCF00300 / AccelPedalPos1 = 0x0）；
-设防报警状态未触发（0x18FF0CEC / SecAlarm = 0x0）新改为 SecAlarm = 0x3 触发报警*/
-uint8_t check_remote_cold_event_after_on_before_process(void)
-{	
-//	double val;
-	
-	if(ft_inf == NULL)
-	{
-		log_e(LOG_FOTON,"dbc not loaded or format error!");
-		return -1;
-	}
-
-	//检查多个信号是否有效
-	if( !(ft_inf->cold_info[FT_CTRL_VCU_DOOR_STA]) || \
-		!(ft_inf->cold_info[FT_CTRL_VCU_PARKINGBRAKE_SWITCH]) || \
-		!(ft_inf->cold_info[FT_CTRL_VCU_VBUS_ST_GEARS]) || \
-		!(ft_inf->cold_info[FT_CTRL_VCU_ACCELPEDAL_POS]) || \
-		!(ft_inf->cold_info[FT_CTRL_VCU_SEC_ALARM]))
-    {
-
-		log_e(LOG_FOTON,"index not included in the dbc");
-		return -1;
-	}
-
-    if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->cold_info[FT_CTRL_VCU_DOOR_STA]) <= 1000) \
-    && ((int)(dbc_get_signal_curr_value(ft_inf->cold_info[FT_CTRL_VCU_DOOR_STA]) != 0)))
-    {
-        return FT_CTRL_ERROR_DOOR_OPEN;
-    }
-
-    // if((int)dbc_get_signal_value(ft_inf->cold_info[FT_CTRL_VCU_DOOR_STA]) != 0)
-    // {
-    //     return FT_CTRL_ERROR_DOOR_OPEN;
-    // }
-    if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->cold_info[FT_CTRL_VCU_PARKINGBRAKE_SWITCH]) <= 1000) \
-    && ((int)(dbc_get_signal_curr_value(ft_inf->cold_info[FT_CTRL_VCU_PARKINGBRAKE_SWITCH]) != 1)))
-    //if((int)dbc_get_signal_value(ft_inf->cold_info[FT_CTRL_VCU_PARKINGBRAKE_SWITCH]) != 1)
-    {
-        return FT_CTRL_ERROR_HANDBRAKE_RELEASED;
-    }
-
-    if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->cold_info[FT_CTRL_VCU_VBUS_ST_GEARS]) <= 1000) \
-    && ((int)(dbc_get_signal_curr_value(ft_inf->cold_info[FT_CTRL_VCU_VBUS_ST_GEARS]) != 0)))
-//    if((int)dbc_get_signal_value(ft_inf->cold_info[FT_CTRL_VCU_VBUS_ST_GEARS]) != 0)
-    {
-        return FT_CTRL_ERROR_GEAR_NOT_P_OR_N;
-    }
-
-    if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->cold_info[FT_CTRL_VCU_ACCELPEDAL_POS]) <= 1000) \
-    && ((int)(dbc_get_signal_curr_value(ft_inf->cold_info[FT_CTRL_VCU_ACCELPEDAL_POS]) != 0)))
-//    if((int)dbc_get_signal_value(ft_inf->cold_info[FT_CTRL_VCU_ACCELPEDAL_POS]) != 0)
-    {
-        return FT_CTRL_ERROR_ACCEL_PEDAL_ACTIVE;
-    }
-
-    if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->cold_info[FT_CTRL_VCU_SEC_ALARM]) <= 1000) \
-    && ((int)(dbc_get_signal_curr_value(ft_inf->cold_info[FT_CTRL_VCU_SEC_ALARM]) == 3)))
-//    if((int)dbc_get_signal_value(ft_inf->cold_info[FT_CTRL_VCU_SEC_ALARM]) != 0)
-    {
-        return FT_CTRL_ERROR_ALARM_TRIGGERED;
-    }
-
-	return FT_CTRL_ERROR_NONE;
-}
 
 //命令执行阶段打冷开启     0x18FFE1C2 冷机启动状态(0x2)，温度设置值
 //命令执行阶段远程调控温度 0x18FFE1C2 温度设置值
@@ -6463,7 +6151,7 @@ uint8_t lcctrl_check_coldstatus_after_cmd(int* typ, unsigned int* target_result,
 
 	if(!(ft_inf->trigger_info [FT_CTRL_VCU_OPERATE_STA]) || \
 		!(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA]) || \
-		!(ft_inf->cold_info[FT_CTRL_VCU_TEMP_VAL]))
+		!(ft_inf->cycle_info[FT_CTRL_VCU_TEMP_VAL]))
 	{
 		log_e(LOG_FOTON,"index not included in the dbc");
 		return -1;
@@ -6482,8 +6170,8 @@ uint8_t lcctrl_check_coldstatus_after_cmd(int* typ, unsigned int* target_result,
                 return FT_CTRL_ERROR_COLD_MACHINE_START_FAILED;
             }
 
-            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->cold_info[FT_CTRL_VCU_TEMP_VAL]) <= 1000) \
-            && ((int)(dbc_get_signal_curr_value(ft_inf->cold_info[FT_CTRL_VCU_TEMP_VAL]) == (int)temp)))
+            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->cycle_info[FT_CTRL_VCU_TEMP_VAL]) <= 1000) \
+            && ((int)(dbc_get_signal_curr_value(ft_inf->cycle_info[FT_CTRL_VCU_TEMP_VAL]) == (int)temp)))
             //if((int)dbc_get_signal_value(ft_inf->cold_info[FT_CTRL_VCU_TEMP_VAL]) != (int)temp)
             {
                 return FT_CTRL_ERROR_NONE;
@@ -6532,19 +6220,8 @@ uint8_t lcctrl_check_coldstatus_after_cmd(int* typ, unsigned int* target_result,
                 {
                     return FT_CTRL_ERROR_MANUAL_DEFROST_STOP_FAILED;
                 }
-            }
-			break;
 
-		case CTRL_TEMPERATURE_SET:
-            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->cold_info[FT_CTRL_VCU_TEMP_VAL]) <= 1000) \
-            && ((int)(dbc_get_signal_curr_value(ft_inf->cold_info[FT_CTRL_VCU_TEMP_VAL]) == (int)temp)))        
             //if((int)dbc_get_signal_value(ft_inf->cold_info[FT_CTRL_VCU_TEMP_VAL]) != (int)temp)
-            {
-                return FT_CTRL_ERROR_NONE;
-            }
-            else
-            {
-                return FT_CTRL_ERROR_TEMPERATURE_SET_FAILED;
             }
 			break;
 			

@@ -24,12 +24,6 @@ typedef enum
 
 typedef enum                            //TSP with TBOX communication message id
 {
-    TSPTOTBOX_CONTROL_CMD            = 0x05A0,   //平台请求远程控制
-    TBOXTOTSP_CONTROL_RANDOM         = 0x85A0,   //终端应答远程控制
-    TSPTOTBOX_CONTROL_ENCRY          = 0x05A1,   //平台发送秘钥
-    TBOXTOTSP_CONTROL_RESULT         = 0x85A1,   //终端反馈控制状态
-    TERMINAL_CALC_ENRCY_CREATE       = 0x85A2,   //终端算法秘钥生成上报
-    TBOXTOTSP_CTRL_VECHLIE_IDKEY_REP = 0x85A3,   //终端及车辆模块加密算子上报
     TSPTOTBOX_CONTROL_CMD_NEW        = 0x06A1,   //平台请求远程控制新协议 --下行
     TBOXTOTSP_CONTROL_RESULT_NEW     = 0x86A1,   //终端反馈控制状态新协议 --上行
 }FT_LCCTRL_TSP_MSG_ID;
@@ -43,16 +37,6 @@ typedef enum                        //0x85A0 control instruction status
 }FT_CTRL_CMD_STATE;
 
 //foton远程控制命令
-typedef struct          //FOTON Remote Control command list type
-{
-    uint8_t mask;
-    uint8_t ctrl_cmd;
-    uint8_t ctrl_para;
-    uint8_t ctrl_cmd_ex;
-    uint8_t rand[3];
-    uint8_t flowid[6];//time
-    uint64_t timestamp;
-}FT_LCCTRL_ST;
 typedef struct
 {
     uint8_t parid03;  //控制参数ID
@@ -88,33 +72,6 @@ typedef struct
     ctrl_parameter_t ctrl_parameter;   //控制参数 
 }FT_LCCTRLNEW_ST; //foton远程控制命令新
 
-
-/* message struction type */
-typedef struct
-{
-    uint8_t flowid[6];
-    uint8_t cmd_vaild;
-    uint8_t rand_code[3];
-}__attribute__ ((packed))FT_CTRL_MSG_85A0;// 85A0 message
-
-typedef struct
-{
-    uint8_t flowid[6];
-    uint8_t ident_st;
-    uint8_t cmd_st;
-}__attribute__ ((packed))FT_CTRL_MSG_85A1;// 85A1 message
-
-typedef struct
-{
-    uint8_t id[6];
-    uint8_t key[16];
-}__attribute__ ((packed))FT_CTRL_MSG_85A2;// 85A2 message
-
-typedef struct  //
-{
-    uint8_t mod_id;     //module ID
-    uint8_t veh_loc_id; //module vehicle ID
-}__attribute__ ((packed))FT_CTRL_MSG_85A3;
 typedef struct  
 {
     uint8_t tasknolen;  /*任务编号长度*/
@@ -128,11 +85,9 @@ typedef struct
 extern int ft_lcctrl_init( INIT_PHASE phase );
 extern int ft_lcctrl_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd);
 extern void ft_lcctrl_check_enrcy_resp(  ft_stat_t *state );
-extern int ft_lcctrl_send_calc_enrcy_create( ft_stat_t *state );
 extern void ft_lcctrl_set_id_key_resp(unsigned char num );
 extern int ft_lcctrl_battheat_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd);
 extern int ft_lcctrl_cold_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd);
-extern int ft_lcctrl_timing_preheat_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd);
 extern int ft_lcctrl_charge_keepwarm_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd);
 extern int ft_lcctrl_bluetooth_key_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd);
 
@@ -142,7 +97,6 @@ extern int Inst_ft_lcctrl_init( INIT_PHASE phase );
 extern int Inst_ft_lcctrl_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd);
 extern void Inst_ft_random_timeout();
 extern void Inst_ft_ctrl_mask_set(unsigned char cmd , unsigned char set);
-extern int ft_lcctrl_local_id_send(char* buf,int length);
 extern void foton_lcctrl_msg_report(ft_stat_t *state);
 extern FT_LCCTRLNEW_ST* ft_lcctrl_get_ctrlcmd(unsigned char cmd);
 /* function list end */

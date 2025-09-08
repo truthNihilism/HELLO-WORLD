@@ -137,7 +137,6 @@ extern int ft_config_ioTSecuSrv(void);
 extern unsigned char ft_get_cartype();
 extern int  ft_get_chg_state(void);
 
-extern void lcctrl_freq_cmd_set( unsigned char value );
 extern int get_allow_logout(void);
 extern int ft_get_logint_st();
 // extern double get_vehi_speed(void);//车速

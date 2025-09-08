@@ -4,33 +4,47 @@
 
 #include "init.h"
 #include <stdint.h>
+#include "init_038.h"
 
 #define FT_CTRL_FLOWID_LENGTH           6   //remote control flowid (time) length
 #define FT_CTRL_RAND_LENGRH             3   //remote control random number length
 #define FT_CTRL_VEHICLE_ID_LENGTH       6
 #define FT_CTRL_CONTACT_KEY_LENGTH      16
-#define FT_CTRL_NEWCMD_MAX              6  //控制命令模块的最大值
+#define FT_CTRL_NEWCMD_MAX              16  //控制命令模块的最大值
 
 typedef enum
 {
     CTRL_UNLOCK_VEHI = 0,
     CTRL_LOCK_VEHI,
-    CTRL_DANGER_OPEN,
-    CTRL_DANGER_CLOSE,
-    CTRL_SEEK_VEHI,
+    CTRL_SEEK_VEHI_HORN,    //喇叭寻车
+    CTRL_SEEK_VEHI_LIGHT,   //灯光寻车
+    CTRL_SEEK_VEHI_LIGHTCHK,//灯光巡检
+    CTRL_WINDOWN ,					    //Window Control   0% 
+    CTRL_WINDOWN_10,					//Window Control   10%
+    CTRL_WINDOWN_50,					//Window Control   50%
+    CTRL_WINDOWN_100,					//Window Control   100%
 
-    CTRL_ENGINE_IGON,       //IG_ON
-    CTRL_ENGINE_READY,		//发动机控制打开
-    CTRL_ENGINE_IGOFF,		//发动机控制关闭
+    CTRL_OPEN_AIR_CONDITIIONER, //空调
+    CTRL_CLOSE_AIR_CONDITIONER,
+    CTRL_OPEN_SEAT_HEATING,  //座椅加热
+    CTRL_CLOSE_SEAT_HEATING,
+    CTRL_OPEN_STEERING_WHEEL_HEATING,//方向盘加热
+    CTRL_CLOSE_STEERING_WHEEL_HEATING,
+    CTRL_OPEN_SCHEDULED_CHARGING,    //预约充电
+    CTRL_CLOSE_SCHEDULED_CHARGING, 
+    CTRL_OPEN_INSTANT_CHARGING,      //立即充电
+    CTRL_CLOSE_INSTANT_CHARGING, 
+
+    // CTRL_OPEN_TIMING_HEART, //定时加热开启
+    // CTRL_CLOSE_TIMING_HEART,
+    CTRL_OPEN_CHARGE_KEEPWARM,//充电保温开启
+    CTRL_CLOSE_CHARGE_KEEPWARM,
+    CTRL_OPEN_MIRROR_HEATING, //后视镜加热
+    CTRL_CLOSE_MIRROR_HEATING,
+
     CTRL_OPEN_COLD_MACHINE, //启动冷机
     CTRL_CLOSE_COLD_MACHINE,//关闭冷机
     CTRL_MANUAL_DEFROST,    //除霜
-    CTRL_TEMPERATURE_SET,   //调温
-    CTRL_OPEN_TIMING_HEART, //定时加热开启
-    CTRL_CLOSE_TIMING_HEART,
-    CTRL_OPEN_CHARGE_KEEPWARM,//充电保温开启
-    CTRL_CLOSE_CHARGE_KEEPWARM,
-
     CTRL_VIN_CHANGE_VERTIFY_ID,//IN更改验证ID
     CTRL_NULL,              //代表空操作
     CTRL_MAX,
@@ -48,34 +62,36 @@ typedef enum
 {
     FT_CTRL_UNLOCK_DOOR                 = 0x61, //����
     FT_CTRL_LOCK_DOOR                   = 0x62, //����
-    FT_CTRL_OPEN_ALARM                  = 0x71, //Σ����
-    FT_CTRL_CLOSE_ALARM                 = 0x72, //Σ����
-    FT_CTRL_SEEK_VEHILE                 = 0x73, //Ѱ��
+    FT_CTRL_SEEK_VEHI_HORN              = 0xA1,    //喇叭寻车
+    FT_CTRL_SEEK_VEHI_LIGHT             = 0xA2,   //灯光寻车
+    FT_CTRL_SEEK_VEHI_LIGHTCHK          = 0xA0, //灯光巡检
+    FT_CTRL_WINDOWN                     = 0x65,	//Window Control   0% 
+    FT_CTRL_WINDOWN_10                  = 0x70,	//Window Control   10%
+    FT_CTRL_WINDOWN_50                  = 0x68,	//Window Control   50%
+    FT_CTRL_WINDOWN_100                 = 0x66,	//Window Control   100%
+    FT_CTRL_OPEN_AIR_CONDITIIONER       = 0x35,  //空调
+    FT_CTRL_CLOSE_AIR_CONDITIONER       = 0x36,
+    FT_CTRL_OPEN_SEAT_HEATING           = 0xF6,  //座椅加热
+    FT_CTRL_CLOSE_SEAT_HEATING          = 0xF7,
+    FT_CTRL_OPEN_STEERING_WHEEL_HEATING = 0xF8,//方向盘加热
+    FT_CTRL_CLOSE_STEERING_WHEEL_HEATING= 0xF9,
     FT_CTRL_OPEN_BATTERY_HEART          = 0xF0, //开启电池加热
     FT_CTRL_CLOSE_BATTERY_HEART         = 0xF1, //关闭电池加热
+    FT_CTRL_OPEN_SCHEDULED_CHARGING     =0xFA,  //预约充电
+    FT_CTRL_CLOSE_SCHEDULED_CHARGING    =0xFB, 
+    FT_CTRL_OPEN_INSTANT_CHARGING       =0xFC,  //立即充电
+    FT_CTRL_CLOSE_INSTANT_CHARGING      =0xFD, 
+    FT_CTRL_OPEN_MIRROR_HEATING         =0xA3, //后视镜加热
+    FT_CTRL_CLOSE_MIRROR_HEATING        =0xA4,
 
     FT_CTRL_OPEN_COLD_MACHINE           = 0x92, //启动冷机
     FT_CTRL_CLOSE_COLD_MACHINE          = 0x93, //关闭冷机
     FT_CTRL_MANUAL_DEFROST              = 0x94, //除霜
-    FT_CTRL_TEMPERATURE_SET             = 0x95, //调温
 
-    FT_CTRL_ENGINE_IGON                  = 0x3D,	 //IG_ON
-    FT_CTRL_ENGINE_READY                 = 0x31,	 //ready
-    FT_CTRL_ENGINE_IGOFF                 = 0x32,	 //IG_OFF
-    FT_CTRL_OPEN_TIMING_HEART            = 0xF2, //定时加热开启
-    FT_CTRL_CLOSE_TIMING_HEART           = 0xF3, //定时加热关闭
+    // FT_CTRL_CLOSE_TIMING_HEART           = 0xF3, //定时加热关闭
     FT_CTRL_OPEN_CHARGE_KEEPWARM         = 0xF4, //充电保温开启
     FT_CTRL_CLOSE_CHARGE_KEEPWARM        = 0xF5, //充电保温关闭
-    FT_CTRL_BLUETOOTH_KEY_WAKE           = 0xFD, //蓝牙钥匙唤醒
 
-#if 0
-    FT_CTRL_OPEN_AIR_CONDITIIONER       = 0x35,  //add V6.3
-    FT_CTRL_CLOSE_AIR_CONDITIONER       = 0x36,
-    FT_CTRL_OPEN_BATTERY_HEART          = 0xF0,
-    FT_CTRL_CLOSE_BATTERY_HEART         = 0xF1,
-	FT_CTRL_START_VEHICLE				= 0x35,
-	FT_CTRL_SHUT_DOWN_VEHICLE			= 0x36,	 //add V6.3
-#endif
 }FT_CTRL_CODE;                      //control code
 
 typedef struct
@@ -146,6 +162,7 @@ extern void lcctrl_get_remote_wake_mcu_flag(unsigned char *buf);
 #define WAIT_BCM_ANUAL_TEMP          (4000 + 200)  //调温 4200毫秒
 #define WAIT_LOCAL_EVENT_WAIT_AFTER_OFF  (5000 + 100) //IGOFF 5100毫秒
 
+#define WAIT_IDKEY_AUTH_TIMEOUT        (3000 + 200)
 
 
 /* Control Command Type Definition */
@@ -201,23 +218,17 @@ typedef struct
 } lcctrl_req_cmd_t;
 
 int lcctrl_ack_foton(tsp_ctrl_msg *cmd);
-int lc_send_foton_id_85A3(unsigned char *data,int len);
 int lcctrl_ask_tsp_result(int *type, unsigned int *result, int* current_typ);
 int lcctrl_ask_cold_tsp_result(int *type, unsigned char result, unsigned char errorcode, int* current_typ, tsp_ctrl_msg* ctrl_ptr);
 int lcctrl_run(void);
 int lcctrl_init(INIT_PHASE phase);
-int lcctrl_set_sleep_allow_outside(int allow);
 
 int ctrl_nm_mcu(int enable);
 int ctrl_bcm_on_boradcast(int enable);
 int get_id_key_contact_bcm(unsigned char *msg);
 int save_id_key_contact_bcm(unsigned char *oldmsg, unsigned char *newmsg);
 
-#ifdef FUNC_CAR_38
-int lcctrl_vehicle_check();
-#else
-#define lcctrl_vehicle_check()      0
-#endif
+ extern int lcctrl_vehicle_check();
 
 
 /*to tsp module�� 1�� remote ctrl is in process�� 0��no remote ctrl  is in process*/

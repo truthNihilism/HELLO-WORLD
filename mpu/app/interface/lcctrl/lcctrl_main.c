@@ -5,6 +5,7 @@
 #include <unistd.h>
 #include <sys/times.h>
 #include "init.h"
+#include "init_038.h"
 #include "log.h"
 #include "list.h"
 #include "can_api.h"
@@ -46,6 +47,7 @@ return:       algorithm key length
 ****************************************************************/
 int lcctrl_vehicle_check()
 {
+    #if 0
     unsigned char veh_type = ft_get_cartype();
 
     if( veh_type == 0 || veh_type == 3 )
@@ -58,6 +60,8 @@ int lcctrl_vehicle_check()
     }
     log_e( LOG_LCCTRL , "vehicle type error , %d" , veh_type );
     return -1;
+    #endif 
+    return 1; //远控 L5默认按照M5车型
 }
 
 /****************************************************************
@@ -257,51 +261,6 @@ int lcctrl_battheat_ack_foton(tsp_ctrl_msg *cmd)
     return LCCTRL_OK;
 }
 
-int lcctrl_timing_preheat_ack_foton(tsp_ctrl_msg *cmd)
-{
-	TCOM_MSG_HEADER msg;
-    msg.sender   = MPU_MID_LCCTRL;//控制消息的ack给 FOTON 模块
-    msg.receiver = MPU_MID_FOTON;
-    msg.msgid    = FT_MSG_LCCTRL_TIMING_PREHEAT_RESULT;
-    msg.msglen   = sizeof(tsp_ctrl_msg);
-    if (tcom_send_msg(&msg, cmd))
-    {
-    	log_e(LOG_LCCTRL, "lcctrl -> tsp remote op cmd result send error!");
-        return LCCTRL_ERROR_INSIDE;
-    }
-    log_i(LOG_LCCTRL, "lcctrl -> tsp remote op cmd result send success!");
-    return LCCTRL_OK;
-}
-int lcctrl_charge_keepwarm_ack_foton(tsp_ctrl_msg *cmd)
-{
-	TCOM_MSG_HEADER msg;
-    msg.sender   = MPU_MID_LCCTRL;//控制消息的ack给 FOTON 模块
-    msg.receiver = MPU_MID_FOTON;
-    msg.msgid    = FT_MSG_LCCTRL_CHARGE_KEEPWARM_RESULT;
-    msg.msglen   = sizeof(tsp_ctrl_msg);
-    if (tcom_send_msg(&msg, cmd))
-    {
-    	log_e(LOG_LCCTRL, "lcctrl -> tsp remote op cmd result send error!");
-        return LCCTRL_ERROR_INSIDE;
-    }
-    log_i(LOG_LCCTRL, "lcctrl -> tsp remote op cmd result send success!");
-    return LCCTRL_OK;
-}
-int lcctrl_bluetoothkey_ack_foton(tsp_ctrl_msg *cmd)
-{
-	TCOM_MSG_HEADER msg;
-    msg.sender   = MPU_MID_LCCTRL;//控制消息的ack给 FOTON 模块
-    msg.receiver = MPU_MID_FOTON;
-    msg.msgid    = FT_MSG_LCCTRL_BLUETOOTH_KEY_RESULT;
-    msg.msglen   = sizeof(tsp_ctrl_msg);
-    if (tcom_send_msg(&msg, cmd))
-    {
-    	log_e(LOG_LCCTRL, "lcctrl -> tsp remote op cmd result send error!");
-        return LCCTRL_ERROR_INSIDE;
-    }
-    log_i(LOG_LCCTRL, "lcctrl -> tsp remote op cmd result send success!");
-    return LCCTRL_OK;
-}
 //远控打冷控制消息的ack给 FOTON 模块，通过tcom_send_msg接口
 int lcctrl_cold_ack_foton(tsp_ctrl_msg *cmd)
 {
@@ -319,27 +278,6 @@ int lcctrl_cold_ack_foton(tsp_ctrl_msg *cmd)
     }
     log_i(LOG_LCCTRL, "lcctrl -> tsp remote op cmd result send success!");
     return LCCTRL_OK;
-}
-int lc_send_foton_id_85A3(unsigned char *data,int len)
-{
-	TCOM_MSG_HEADER msg;
-    unsigned char tmp[(ECU_MAX+1)*8] = {0};
-
-    if( len <= sizeof(tmp) )
-    {
-        memcpy(tmp,data,len);
-    }
-    else
-    {
-        log_e(LOG_LCCTRL, "len:%d tmp_len:%d Unreasonable length",len,sizeof(tmp));
-        return 0;
-    }
-
-    msg.sender   = MPU_MID_LCCTRL;
-    msg.receiver = MPU_MID_FOTON;
-    msg.msgid    = FT_MSG_LCCTRL_SEND_ID_TSP;
-    msg.msglen   = len;
-    return tcom_send_msg(&msg, tmp);
 }
 
 int lcctrl_ask_tsp_result(int *type, unsigned int *result, int* current_typ)
@@ -390,22 +328,6 @@ int lcctrl_ask_cold_tsp_result(int *type, unsigned char result, unsigned char er
  * @note         Reentrant, which can be called in multiple threads at the same time
  *
 */
-int lcctrl_set_sleep_allow_outside(int allow)
-{
-    pthread_mutex_lock(&lcctrl_sleep_flag_mutex);
-
-    if (allow)
-    {
-        lcctrl_sleep_flag &= ~ 0x80000000;
-    }
-    else
-    {
-        lcctrl_sleep_flag |= 0x80000000;
-    }
-
-    pthread_mutex_unlock(&lcctrl_sleep_flag_mutex);
-    return 0;
-}
 
 /**
  * Internal interface, which controls whether dormancy is allowed by state machine 
@@ -447,6 +369,7 @@ static int lcctrl_allow_sleep_handler(PM_EVT_ID id)
 
 int control_scom_msg_proc(unsigned char *msg, unsigned int len)
 {
+    #ifdef FUNC_CAR_38
     SCOM_TL_MSG_HDR *tl_hdr = (SCOM_TL_MSG_HDR *)msg;
 
     if (len < sizeof(SCOM_TL_MSG_HDR))
@@ -477,7 +400,7 @@ int control_scom_msg_proc(unsigned char *msg, unsigned int len)
             log_e(LOG_LCCTRL, "invalid message,msgtype:%u", tl_hdr->msg_type);
             break;
     }
-
+    #endif
     return 0;
 }
 
@@ -699,53 +622,9 @@ static int scom_tl_mcu_resp_ctrlnew(unsigned char* body, int len)
         log_o(LOG_LCCTRL, "Recv result mcustatus:%x,ctrl_cmd_result:%02x, plat_auth_st:%04x,ctrl_wakedays:%x,ctrl_clcye:%x",body[6], body[7],body[9],body[10],ack_msg.result.ctrl_clcye);
 	    lcctrl_battheat_ack_foton(&ack_msg);
     }
-    else{
-        memcpy(ack_msg.flowid, body, 6);
-        ack_msg.result.ctrl_cmd_result = body[7]; //指令执行状态
-        ack_msg.result.plat_auth_st  = body[9];   //mcu返回错误码是2位
-        ack_msg.ctrlid = body[12];
-        log_o(LOG_LCCTRL ,"Recv control flowid : 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x", ack_msg.flowid[0],ack_msg.flowid[1],ack_msg.flowid[2],ack_msg.flowid[3],ack_msg.flowid[4],ack_msg.flowid[5]);
-        log_o(LOG_LCCTRL, "Recv result mcustatus:%x,ctrl_cmd_result:0x%02x, plat_auth_st:0x%04x, ctrl_msgtype:0x%x",body[6], body[7], body[9], body[12]);
-        if(body[12] == FT_CTRL_OPEN_TIMING_HEART)
-        {
-            lcctrl_timing_preheat_ack_foton(&ack_msg);
-        }
-        else if(body[12] == FT_CTRL_BLUETOOTH_KEY_WAKE)
-        {
-            lcctrl_bluetoothkey_ack_foton(&ack_msg);
-        }
-        else{
-            lcctrl_charge_keepwarm_ack_foton(&ack_msg);
-        }
-    }
 
     return 0;
 }
-
-static int lcctrlnew_cmd_msg(tsp_ctrl_msg *ctrl_msg)
-{
-	unsigned char msg[23] = {0};
-    int ret = 0;
-
-    //约加热和取消预约加热 格式：1预加热类型  + 1预约重复标识 + 2预约时间 + 6流水号 
-	msg[0] = ctrl_msg->ctrlid ;
-    if (ctrl_msg->ctrlid == FT_CTRL_OPEN_BATTERY_HEART)	
-    {
-        msg[1] = ctrl_msg->other_para.orderRes; 
-        memcpy(msg+2, ctrl_msg->other_para.ordertime, 2);
-        memcpy(msg+4, ctrl_msg->flowid, 6);
-    }
-    else{
-        memcpy(msg+4, ctrl_msg->flowid, 6);
-    }
-
-	log_buf_dump(LOG_LCCTRL, "<<<<<<<<<<<<<lcctrlnew send<<<<<<<<<<<<<", msg, 23);
-    ret = scom_tl_send_msg(SCOM_TL_CMD_LCCTRLNEW_CAN_SEND, msg, 23);
-    log_i(LOG_LCCTRL, "scom_tl_send_frame trans to mcu error:%d",ret);
-
-	return 0;
-}
-
 
 static void *lcctrl_main(void)
 {
@@ -827,10 +706,10 @@ static void *lcctrl_main(void)
             case LCCTRL_MSG_CTRLCMD:
                 sig = LCCTRL_SIG_CTRCMD;
                 break;
-            case LCCTRL_MSG_CTRLCMDNEW:
+            // case LCCTRL_MSG_CTRLCMDNEW:
                 //接收远控指令并通过接口函数scom_tl_send_frame发送到mcu
-                lcctrlnew_cmd_msg((tsp_ctrl_msg*)&ctrl_msg.ctrl_cmd);
-                break;
+            //     lcctrlnew_cmd_msg((tsp_ctrl_msg*)&ctrl_msg.ctrl_cmd);
+            //     break;
 
             case LCCTRL_MSG_REMOTE_DIAGNOSIS_NEED:
                 sig = LCCTRL_SIG_REMOTE_DIAGNOSIS_NEED;
@@ -918,17 +797,17 @@ int lcctrl_init(INIT_PHASE phase)
             break;
 
         case INIT_PHASE_OUTSIDE:
-            ret = scom_tl_reg_proc_fun(SCOM_TL_CHN_CUSTOM, control_scom_msg_proc);
-            ret |= pm_reg_handler(MPU_MID_LCCTRL, lcctrl_allow_sleep_handler);
+        //    ret = scom_tl_reg_proc_fun(SCOM_TL_CHN_CUSTOM, control_scom_msg_proc);
+        //    ret |= pm_reg_handler(MPU_MID_LCCTRL, lcctrl_allow_sleep_handler);
 
 #ifdef FOTON_AUTO_REG
             ret = cfg_get_eol_para(EOL_CFG_ITEM_FOTON_VIN, (unsigned char *)lcctrl_vin, &cfglen);
 #else
             ret = cfg_get_para(CFG_ITEM_FOTON_VIN, (unsigned char *)lcctrl_vin, &cfglen);
 #endif
-            ret |= shell_cmd_register("testlc",  lcctrl_vin_change_req_start, "trigger generate key");
-            ret |= shell_cmd_register("showlc",  ft_shell_lcctrl_info_show, "show lcctrl info");
-            ret |= shell_cmd_register("cleanlc", ft_shell_lcctrl_info_clean, "clean lcctrl info");
+            // ret |= shell_cmd_register("testlc",  lcctrl_vin_change_req_start, "trigger generate key");
+            // ret |= shell_cmd_register("showlc",  ft_shell_lcctrl_info_show, "show lcctrl info");
+            // ret |= shell_cmd_register("cleanlc", ft_shell_lcctrl_info_clean, "clean lcctrl info");
             break;
     }
 

@@ -13,9 +13,8 @@ lcc_cfg_param_t param_cold;
 
 static int lccold_allow_logout = 0;  //1禁止登出，0可以登出
 
-extern uint8_t check_remote_cold_event_after_on_before_process(void);
+
 extern int Inst_ft_check_lcctrl_M_resp_hande_result(double* result , unsigned int timeout);
-extern uint8_t ft_igon_ready_check(int lcctrl_cmd_type);
 extern int ft_nm_check(double* result , unsigned int timeout);
 extern int ft_check_operate_status(void);
 extern uint8_t lcctrl_check_coldstatus_after_cmd(int* typ, unsigned int* target_result, tsp_ctrl_msg* ctrl_ptr);
@@ -54,7 +53,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 	int ret = -1, len = 0;
 	static uint8_t errorcode = 0;
 	unsigned int target_result = 0;
-	static int lcctrl_cmd_type = CTRL_ENGINE_IGON;
+	static int lcctrl_cmd_type = 0;
 	
 	switch (sm->state)
 	{	
@@ -85,13 +84,13 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 		case STATUS_ON_CMD:
 			if (sm->typ == CTRL_CLOSE_COLD_MACHINE)
 			{
-				lcctrl_cmd_type = CTRL_ENGINE_IGOFF;
+				lcctrl_cmd_type = 2;
 				ctrl_bcm_cold_machine(ask_tsp_msg);	//远控打冷命令发送到mcu
 				sm->state = STATUS_CMD_FINISH;
 			}
 			else{
-				ctrl_bcm_cold_remotectrl(FT_CTRL_ENGINE_IGON);
-				lcctrl_cmd_type = CTRL_ENGINE_IGON;
+			//	ctrl_bcm_cold_remotectrl(FT_CTRL_ENGINE_IGON);
+				lcctrl_cmd_type = 0;
 				sm->state = STATUS_ID_CMD_IGON;
 			}
 			sm->start_time = tm_get_time();
@@ -117,7 +116,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 			//发送识别码报文ID
 			if(crtl_id_send(LCCTRL_CAN_TYP_EVENT, LCCTRL_CMD, &lcctrl_cmd_type) == 0)
 			{
-				sm->state = STATUS_WAIT_RANDOM_MSG_IGON;
+				sm->state = STATUS_WAIT_STATUS_IGON;
 				sm->start_time = tm_get_time();
 				log_i(LOG_LCCTRL, "%s, sm->state = %d", ctrl_cmd_name[lcctrl_cmd_type], sm->state);
 			}else if(tm_get_time() - sm->start_time >= 300)
@@ -128,7 +127,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 				}
 			}			
 			break;
-			
+			#if 0
 		case STATUS_WAIT_RANDOM_MSG_IGON:
 			if(LCCTRL_SIG_RANDOM  == *sig)
 			{	//发送秘钥数据
@@ -172,17 +171,17 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 				log_i(LOG_LCCTRL, "%s, sm->state = %d, waiting hankshake result....", ctrl_cmd_name[lcctrl_cmd_type], sm->state);	
 			}
 			break;
-
+		#endif 
 		case STATUS_WAIT_STATUS_IGON:
 			//igon阶段：要求通过0x18FF0534(电源档位信号)获取IG_ON执行结果
 			//ready阶段：获取 0x18FF46EF ( 远程高压状态) READLY执行结果和获取 0x18FF0534(电源档位信号)  ACC执行结果
-			errorcode = ft_igon_ready_check(lcctrl_cmd_type);
+			//errorcode = ft_igon_ready_check(lcctrl_cmd_type);
 			if(errorcode == FT_CTRL_ERROR_NONE)
 			{
 				sm->start_time = tm_get_time();
 				log_i(LOG_LCCTRL, "%s, sm->state = %d, ctrl cmd finished~ ^_^", ctrl_cmd_name[lcctrl_cmd_type], sm->state);	
 					sm->state = STATUS_CHECK_EVENT_BEFORE;
-				lcctrl_cmd_type = CTRL_ENGINE_READY; 
+				lcctrl_cmd_type = 1; 
 				}
 			else if(tm_get_time() - sm->start_time >=  NM_CHECK_TIMOUT ) //5s
 			{
@@ -197,7 +196,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 		case STATUS_ID_CMD_READY:
 			if(crtl_id_send(LCCTRL_CAN_TYP_EVENT, LCCTRL_CMD, &lcctrl_cmd_type) == 0)
 				{
-				sm->state = STATUS_WAIT_RANDOM_MSG_READY;
+				sm->state = STATUS_WAIT_STATUS_READY;
 				sm->start_time = tm_get_time();
 				log_i(LOG_LCCTRL, "%s, sm->state = %d", ctrl_cmd_name[lcctrl_cmd_type], sm->state);
 			}else if(tm_get_time() - sm->start_time >= 300)
@@ -207,6 +206,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 				errorcode = FT_CTRL_ERROR_SECURITY_FAIL;	
 			}
 			break;
+		#if 0
 		case STATUS_WAIT_RANDOM_MSG_READY:
 			if(LCCTRL_SIG_RANDOM  == *sig)
 			{	//发送秘钥数据
@@ -249,8 +249,9 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 				log_i(LOG_LCCTRL, "%s, sm->state = %d, waiting hankshake result....", ctrl_cmd_name[lcctrl_cmd_type], sm->state);	
 			}
 			break;
+		#endif
 		case STATUS_WAIT_STATUS_READY:
-			errorcode = ft_igon_ready_check(lcctrl_cmd_type);
+			//errorcode = ft_igon_ready_check(lcctrl_cmd_type);
 			if(errorcode == FT_CTRL_ERROR_NONE)
 			{
 				sm->start_time = tm_get_time();
@@ -258,7 +259,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 				sm->state = STATUS_CHECK_EVENT_BEFORE;
 					lcctrl_cmd_type = CTRL_OPEN_COLD_MACHINE;
 			}
-			else if(tm_get_time() - sm->start_time >=  ((lcctrl_cmd_type == CTRL_ENGINE_READY) ? WAIT_BCM_READY_H:WAIT_BCM_COLD_CTRL) )
+			else if(tm_get_time() - sm->start_time >=  ((lcctrl_cmd_type == 1) ? WAIT_BCM_READY_H:WAIT_BCM_COLD_CTRL) )
 			{
 				log_e(LOG_LCCTRL, "%s, sm->state = %d, waiting ctrl result fail!", ctrl_cmd_name[lcctrl_cmd_type], sm->state);
 				sm->state = STATUS_WAIT_IGOFF_TIMOUT;//STATUS_ON_OFF;
@@ -273,7 +274,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 		case STATUS_ID_CMD_IGOFF:
 			if(crtl_id_send(LCCTRL_CAN_TYP_EVENT, LCCTRL_CMD, &lcctrl_cmd_type) == 0)
 			{
-				sm->state = STATUS_WAIT_RANDOM_MSG_IGOFF;
+				sm->state = STATUS_WAIT_STATUS_IGOFF;
 				sm->start_time = tm_get_time();
 				log_i(LOG_LCCTRL, "%s, sm->state = %d", ctrl_cmd_name[lcctrl_cmd_type], sm->state);
 			}else if(tm_get_time() - sm->start_time >= 300)
@@ -283,6 +284,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 				errorcode = FT_CTRL_ERROR_SECURITY_FAIL;	
 				}	
 			break;
+		#if 0
 		case STATUS_WAIT_RANDOM_MSG_IGOFF:
 			if(LCCTRL_SIG_RANDOM  == *sig)
 			{	//发送秘钥数据
@@ -326,8 +328,9 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 				log_i(LOG_LCCTRL, "%s, sm->state = %d, waiting hankshake result....", ctrl_cmd_name[lcctrl_cmd_type], sm->state);	
 			}
 			break;
+		#endif	
 		case STATUS_WAIT_STATUS_IGOFF:
-			errorcode = ft_igon_ready_check(lcctrl_cmd_type);
+			//errorcode = ft_igon_ready_check(lcctrl_cmd_type);
 			if(errorcode == FT_CTRL_ERROR_NONE)
 			{
 				sm->start_time = tm_get_time();
@@ -338,7 +341,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 					lcctrl_ask_cold_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS, FT_CTRL_ERROR_NONE, current_type, ask_tsp_msg);
 				}
 			}
-			else if(tm_get_time() - sm->start_time >=  ((lcctrl_cmd_type == CTRL_ENGINE_READY) ? WAIT_BCM_READY_H:WAIT_LOCAL_EVENT_WAIT_AFTER_OFF) )
+			else if(tm_get_time() - sm->start_time >=  ((lcctrl_cmd_type == 1) ? WAIT_BCM_READY_H:WAIT_LOCAL_EVENT_WAIT_AFTER_OFF) )
 			{
 				log_e(LOG_LCCTRL, "%s, sm->state = %d, waiting ctrl result fail!", ctrl_cmd_name[lcctrl_cmd_type], sm->state);
 				sm->state = STATUS_WAIT_TIMOUT;
@@ -353,11 +356,11 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 		//执行READY阶段/命令执行阶段
 		case STATUS_CHECK_EVENT_BEFORE:	
 			if ((lcctrl_cmd_type == CTRL_OPEN_COLD_MACHINE) || \
-				((lcctrl_cmd_type == CTRL_ENGINE_READY) && (tm_get_time() - sm->start_time > WAIT_LOCAL_EVENT_WAIT_AFTER_ON)))
+				((lcctrl_cmd_type == 1) && (tm_get_time() - sm->start_time > WAIT_LOCAL_EVENT_WAIT_AFTER_ON)))
 			{
 				//主要用于检查远程引擎控制的状态信号，并根据这些信号的状态返回相应的错误代码或状态代码
 				//车门关闭 &手刹拉起 &车辆档位为N档 &加速踏板开度等于0% &设防报警状态未触发
-				errorcode = check_remote_cold_event_after_on_before_process();
+				//errorcode = check_remote_cold_event_after_on_before_process();
 				if(errorcode == -1)//在CAN通信中未能检测到信号
 				{
 					log_e(LOG_LCCTRL, "%s, sm->state = %d, dbc not loaded", ctrl_cmd_name[lcctrl_cmd_type], sm->state);	
@@ -449,7 +452,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 			break;
 			}
 
-			errorcode = check_remote_cold_event_after_on_before_process();
+			//errorcode = check_remote_cold_event_after_on_before_process();
 			if(errorcode != CHECK_OK)
 			{
 				log_e(LOG_LCCTRL, "%s, sm->state = %d, keeping open cold Vehicle status error, event happen:0x%02x", ctrl_cmd_name[lcctrl_cmd_type], sm->state, errorcode);
@@ -462,7 +465,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 
 		case STATUS_COLD_HOLD_TIMOUT:
 			sm->state = STATUS_ID_CMD_IGOFF;
-			lcctrl_cmd_type = CTRL_ENGINE_IGOFF;
+			lcctrl_cmd_type = 2;
 			log_i(LOG_LCCTRL, "%s, sm->state = %d", ctrl_cmd_name[lcctrl_cmd_type], sm->state);	
 			sm->start_time = tm_get_time();
 			sm->receive_time = 0;
@@ -473,7 +476,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 
 		case STATUS_BCM_RESPONSE_NG: //握手失败
 			sm->state = STATUS_ON_OFF;
-			if ((sm->typ == CTRL_CLOSE_COLD_MACHINE) && (lcctrl_cmd_type == CTRL_ENGINE_IGOFF)) 
+			if ((sm->typ == CTRL_CLOSE_COLD_MACHINE) && (lcctrl_cmd_type == 2)) 
 			{
 				;
 			}//关闭打冷IGOFF时候才上报[开启打冷&&IGON或关闭打冷&&IGOFF]
@@ -483,7 +486,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 			break;
 		case STATUS_WAIT_TIMOUT:  //等待超时
 			sm->state = STATUS_ON_OFF;
-			if ((sm->typ == CTRL_CLOSE_COLD_MACHINE) && (lcctrl_cmd_type == CTRL_ENGINE_IGOFF)) 
+			if ((sm->typ == CTRL_CLOSE_COLD_MACHINE) && (lcctrl_cmd_type == 2)) 
 			{
 				;
 			}//关闭打冷IGOFF时候才上报[开启打冷&&IGON或关闭打冷&&IGOFF]
@@ -501,7 +504,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 			break;
         case STATUS_LOCAL_EVNET_AFTER_ON: //本地事件车辆状态条件不满足
 			sm->state = STATUS_ID_CMD_IGOFF;
-			lcctrl_cmd_type = CTRL_ENGINE_IGOFF;
+			lcctrl_cmd_type = 2;
 			log_i(LOG_LCCTRL, "%s, sm->state = %d", ctrl_cmd_name[lcctrl_cmd_type], sm->state);	
 			sm->start_time = tm_get_time();
 			ask_tsp_msg->ctrlid = FT_CTRL_CLOSE_COLD_MACHINE;
@@ -519,13 +522,13 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
             lcctrl_on_release_by_type(sm->typ);
             log_i(LOG_LCCTRL, "%s, sm->state = %d", ctrl_cmd_name[lcctrl_cmd_type], sm->state);
             sm->state = STATUS_NM_OFF;
-			lcctrl_cmd_type = CTRL_ENGINE_IGON;
+			lcctrl_cmd_type = 0;
             break;
 		case STATUS_NM_OFF:
 			lcctrl_remote_wake_release_by_type(sm->typ); //释放特定类型的远程唤醒(remote_wake_need=0)
 			if(tm_get_time() - sm->start_time >= WAIT_BCM_ON_OFF) 
 			{
-				ctrl_bcm_cold_remotectrl(FT_CTRL_ENGINE_IGOFF); //延迟2s发送
+				//ctrl_bcm_cold_remotectrl(FT_CTRL_ENGINE_IGOFF); //延迟2s发送
 				lcctrl_remote_nm_wake_off(); //将 MPU状态和故障同步到 MCU
 				sm->state = 0;
 				sm->start_time = 0;
@@ -600,7 +603,6 @@ int lcctrl_defrost_and_settemp_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg,
 		case STATUS_CHECK_EVENT_BEFORE:	
 			//主要用于检查远程引擎控制的状态信号，并根据这些信号的状态返回相应的错误代码或状态代码
 			//车门关闭 &手刹拉起 &车辆档位为N档 &加速踏板开度等于0% &设防报警状态未触发
-			ret = check_remote_cold_event_after_on_before_process();
 			if(ret == -1)//在CAN通信中未能检测到信号
 			{
 				sm->state = STATUS_WAIT_TIMOUT;
@@ -658,13 +660,7 @@ int lcctrl_defrost_and_settemp_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg,
 			break;
 			
 		case STATUS_CMD_FINISH:
-			if (sm->typ == FT_CTRL_ENGINE_IGOFF) //关闭打冷IGON->IGOFF流程
-			{
-				sm->state = STATUS_ID_CMD;
-			}
-			else{
-				sm->state = STATUS_ON_OFF;
-			}
+
 			lcctrl_ask_cold_tsp_result(&sm->typ, FT_CTRL_RESULT_EXE_SUCCESS, FT_CTRL_ERROR_NONE, current_type, ask_tsp_msg); //执行成功
 			break;
 //IG_ON-->IG_OFF beg
@@ -725,7 +721,7 @@ int lcctrl_defrost_and_settemp_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg,
 			break;
 		case STATUS_WAIT_STATUS_FINISH:
 		   //igon->off阶段：要求通过 0x18FF0534 (电源档位信号)获取ACC执行结果
-			errorcode = ft_igon_ready_check(FT_CTRL_ENGINE_IGOFF);
+			//errorcode = ft_igon_ready_check(FT_CTRL_ENGINE_IGOFF);
 			if(errorcode == FT_CTRL_ERROR_NONE)
 			{
 				sm->start_time = tm_get_time();
@@ -760,7 +756,7 @@ int lcctrl_defrost_and_settemp_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg,
 
         case STATUS_LOCAL_EVNET_AFTER_ON: //本地事件车辆状态条件不满足，走IG_ON-->IG_OFF流程
 			sm->state = STATUS_ID_CMD;
-			sm->typ = FT_CTRL_ENGINE_IGOFF;
+			//sm->typ = FT_CTRL_ENGINE_IGOFF;
 			log_i(LOG_LCCTRL, "%s, sm->state = %d", ctrl_cmd_name[sm->typ], sm->state);	
 
 			sm->start_time = tm_get_time();

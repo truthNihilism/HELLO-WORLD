@@ -3,6 +3,7 @@
 
 #include <sys/times.h>
 #include "init.h"
+#include "init_038.h"
 #include "lcctrl.h"
 #include "stdint.h"
 #include "lcctrl_can.h"
@@ -50,6 +51,7 @@ typedef struct _ctrl_sm
 
 	int (*result_fun)(int* typ);
     unsigned long long wake_time;
+    uint8_t timeoutcunt;
 } ctrl_sm_t;
 
 typedef struct
@@ -77,7 +79,7 @@ extern ctrl_state_t ctrl_state;
 #define ON_RSQ_BYTE_POSTION          4
 #define LOCAL_EVENT_TIMOUT          (500)
 //#define NM_CHECK_TIMOUT           (350)
-#define NM_CHECK_TIMOUT             (5100)
+#define NM_CHECK_TIMOUT             (2200)//(5100)
 
 
 //#define ON_REMOTE_CHECK_TIMOUT		(0xffffffff)	//TEST USE;
@@ -166,12 +168,7 @@ typedef enum
    STATUS_ID_CMD_IGON,               //命令标识状态。
    STATUS_ID_CMD_READY,
    STATUS_ID_CMD_IGOFF,
-   STATUS_WAIT_RANDOM_MSG_IGON,      //等待随机消息状态
-   STATUS_WAIT_RANDOM_MSG_READY,
-   STATUS_WAIT_RANDOM_MSG_IGOFF,
-   STATUS_ENCRPYT_HANDSHAKE_IGON,    //10加密握手状态
-   STATUS_ENCRPYT_HANDSHAKE_READY,
-   STATUS_ENCRPYT_HANDSHAKE_IGOFF,
+
    STATUS_WAIT_STATUS_IGON,          //等待状态完成。
    STATUS_WAIT_STATUS_READY,
    STATUS_WAIT_STATUS_IGOFF,
@@ -209,6 +206,31 @@ typedef enum
    STATUS_ON_OFF,
    STATUS_NM_OFF,
 }lcctrl_status_t;
+typedef struct
+{
+    unsigned char ctrl_type;        //远控类型
+    unsigned char id;               //id--新增id 索引
+    unsigned char cmd;              //cmd
+    unsigned char air_mode;         //空调模式
+    unsigned char TempLevel;        //冷暖档位
+    unsigned char DefrostReq;       //前除霜 0x0：No Req 0x1：Off 0x2：On
+    unsigned char Cockpit_Cleaning; //座舱清洁功能0x0：No Req 0x1：Off 0x2：On
+    unsigned char AcMaxSwt;         //急速制冷开关 0x0：No Req 0x1：Off 0x2：On
+    unsigned char HeatingMaxSwt;    //急速制热 0x0：No Req 0x1：Off 0x2：On
+    unsigned char DrSeatHeatSw;     //主驾座椅加热档位/方向盘加热档位 0x0：No Req,  0x1：OFF, 0x2：Level1, 0x3：Level2, 0x4：Level3
+    unsigned char DCChargngByApntmntHourStart;      //	预约直流充电设置开始时间-时
+    unsigned char DCChargingByApntmntMinuteStart;   //预约直流充电设置开始时间-分
+    unsigned char DCChargingByApntmnReplication_St; //预约直流充电功能频次设置
+    unsigned char DCChargngByApntmntHourEnd;        //预约直流充电设置结束时间-时
+    unsigned char DCChargingByApntmntMinuteEnd;     //预约直流充电设置结束时间-分
+
+   //0x18FFED4A 
+    unsigned char SetTemp;        //设定温度
+    unsigned char set;      //set type 周期类型，单次或周期
+    unsigned char time[2];  //time
+    unsigned char id_key[23];
+    unsigned char flowid[6];
+}ctrl_rmt_cmd_type;
 
 
 int lcctrl_sm_init(INIT_PHASE phase);
@@ -242,10 +264,11 @@ int ctrl_air_result_check(ctrl_sm_t *sm, tsp_ctrl_msg* air_ctrl);
 int ctrl_chair_heat_result_check(ctrl_sm_t *sm, unsigned int seat_ctrl);
 extern int lcctrl_remote_op_before_event_action(ctrl_sm_t *sm, lcctrl_msg_t *msg, unsigned int* result, int* current_type);
 extern void lcctrl_remote_op_local_event_action(ctrl_sm_t *sm, unsigned int* result);
-extern void lcctrl_remote_cold_local_event_action(ctrl_sm_t *sm, unsigned int* result);
 
 extern const FT_CTRL_ACCOUNT_ST* lcctrl_get_cmd_type();
 int lcctrl_cfg_param_cold_init(void);
+int rmtctl_NM_status_send_handle(uint8_t id, uint8_t cmdid);
+int rmtctl_idkey_auth_send_handle(uint8_t id, uint8_t cmdid);
 
 #endif //__LCCTRL_SM_H__
 

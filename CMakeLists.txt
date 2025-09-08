@@ -84,6 +84,7 @@ include_directories(
   mpu/app/interface/foton
   mpu/app/interface/rmtdiag
   mpu/app/interface/full_data_acquire
+  mpu/app/interface/lcctrl
   mpu/app/base/shell
   mpu/app/base/tcom
   mpu/mid/dev_rw
@@ -117,7 +118,7 @@ AUX_SOURCE_DIRECTORY(mpu/mid/rds                           DIR_SRCS12)
 AUX_SOURCE_DIRECTORY(mpu/mid/dev_rw                        DIR_SRCS13)
 AUX_SOURCE_DIRECTORY(mpu/mid/timer                         DIR_SRCS14)
 AUX_SOURCE_DIRECTORY(mpu/mid/file                          DIR_SRCS15)
-AUX_SOURCE_DIRECTORY(mpu/app/interface/pki                 DIR_SRCS16)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/lcctrl                 DIR_SRCS16)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/g5                  DIR_SRCS17)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/ftp     	           DIR_SRCS18)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/drivebehavior       DIR_SRCS19)
@@ -128,7 +129,8 @@ AUX_SOURCE_DIRECTORY(mpu/app/base/qhsm              	   DIR_SRCS23)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/zoneddata           DIR_SRCS24)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/http_uploader       DIR_SRCS25)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/full_data_acquire/  DIR_SRCS26)
-AUX_SOURCE_DIRECTORY(mpu/app/base/uds/J1939                DIR_SRCS27)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/pki          DIR_SRCS27)
+AUX_SOURCE_DIRECTORY(mpu/app/base/uds/J1939                DIR_SRCS28)
 
 SET(SRC
 ${DIR_SRCS0}
@@ -159,6 +161,7 @@ ${DIR_SRCS24}
 ${DIR_SRCS25}
 ${DIR_SRCS26}
 ${DIR_SRCS27}
+${DIR_SRCS28}
 )
 
 ADD_EXECUTABLE(${PROJECT_NAME}  ${SRC})

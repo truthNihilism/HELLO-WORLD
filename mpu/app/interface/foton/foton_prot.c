@@ -73,6 +73,7 @@
 #include "commonapi/ModuleSyncTimeClientImpl.h"
 #include "can.h"
 #include "http_uploader_api.h"
+#include "xpc.h"
 #include "internal_signals.h"
 
 int sock_tmp;
@@ -5818,8 +5819,7 @@ static int ft_do_receive(ft_stat_t *state)
                         ccs_table_get(data, dlen);
                     }
 #endif
-                    else if( (cust_msgid == TSPTOTBOX_CONTROL_CMD) || (cust_msgid == TSPTOTBOX_CONTROL_ENCRY) || \
-                             (cust_msgid == TSPTOTBOX_CONTROL_CMD_NEW) )
+                    else if(cust_msgid == TSPTOTBOX_CONTROL_CMD_NEW) 
                     {
                         //log_i(LOG_FOTON, "receive remote control CMD, control_cmdid:0x%04X", cust_msgid);
                         Inst_ft_lcctrl_recv_proc( cust_msgid, data, dlen );
@@ -5870,11 +5870,6 @@ static int ft_do_receive(ft_stat_t *state)
                         cust_msgid == FOTA_CUST_MSGID_UPGST_RPT)
                     {
                         fota_tsp_recv_proc(state, data, dlen, ack);
-                    }
-                    else if( cust_msgid == TERMINAL_CALC_ENRCY_CREATE )//remote control
-                    {
-                        //log_i(LOG_FOTON, "receive remote control CMD, control_cmdid:0x%04X", cust_msgid);
-                        Inst_ft_lcctrl_recv_proc( cust_msgid, data, dlen );
                     }
                 }
                 {
@@ -7702,20 +7697,12 @@ static void *ft_main(void)
 			 	ft_remotediag_report(&state);
                 #endif
 				break;
-             case FT_MSG_CTRL_RANDOM_TIMEOUT:
-                log_i( LOG_FOTON , "foton message control command" );
-                Inst_ft_random_timeout();
-                break;
-             case FT_MSG_LCCTRL_SEND_RESULT:
-                log_e(LOG_FOTON, "receive control result event,did 0x%2x!",msgdata.ctrl_t.ctrlid);
-                ft_lcctrl_result_send( &state , (tsp_ctrl_msg*)&msgdata);
-                break;
              case FT_MSG_LCCTRL_SEND_ID_TSP:
-                ft_lcctrl_local_id_send((void *)&msgdata, msg.msglen);
+                //ft_lcctrl_local_id_send((void *)&msgdata, msg.msglen);
                 break;
              case FT_MSG_LCCTRL_SEND_TSP_ID:
-                ft_lcctrl_set_id_key_resp(0);
-                ft_lcctrl_send_calc_enrcy_create( &state );
+                // ft_lcctrl_set_id_key_resp(0);
+                // ft_lcctrl_send_calc_enrcy_create( &state );
                 break;
              case FT_MSG_DOORLOCK_REP_TICK:
                 ft_doorlock_st_det();
@@ -7728,21 +7715,12 @@ static void *ft_main(void)
                 log_e(LOG_FOTON, "receive control charge keepwarm result event,did 0x%2x!",msgdata.ctrl_t.ctrlid);
                 ft_lcctrl_charge_keepwarm_result_send( &state , (tsp_ctrl_msg*)&msgdata);
                 break;
-             case FT_MSG_LCCTRL_BLUETOOTH_KEY_RESULT: //蓝牙钥匙唤醒整车
-                log_e(LOG_FOTON, "receive control bluetooth_key wakeup car result event,did 0x%2x!",msgdata.ctrl_t.ctrlid);
-                ft_lcctrl_bluetooth_key_result_send( &state , (tsp_ctrl_msg*)&msgdata);
-                break;
-             case FT_MSG_LCCTRL_TIMING_PREHEAT_RESULT: //发送结果的逻辑控制消息
+
              case FT_MSG_LCCTRL_BATTHEAT_RESULT: //电池加热结果
                 log_e(LOG_FOTON, "receive control timingheat or battheat result event,did 0x%2x!",msgdata.ctrl_t.ctrlid);
                 //控制结果上报，终端组数据上报至平台，终端反馈控制状态(0x86A1)  --上行
-                if (msg.msgid == FT_MSG_LCCTRL_BATTHEAT_RESULT)
-                {
-                    ft_lcctrl_battheat_result_send( &state , (tsp_ctrl_msg*)&msgdata);  //此处msgdata原格式为ft_msg_t
-                }
-                else{
-                    ft_lcctrl_timing_preheat_result_send( &state , (tsp_ctrl_msg*)&msgdata);
-                }
+                ft_lcctrl_battheat_result_send( &state , (tsp_ctrl_msg*)&msgdata);  //此处msgdata原格式为ft_msg_t
+
                 //根据mcu返回状态进行处理 
                 if (msgdata.ctrl_t.result.ctrl_cmd_result == FT_CTRL_EXECUTION_TERM_LOGIN)//终端登入
                 {

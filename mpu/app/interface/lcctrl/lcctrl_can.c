@@ -1,5 +1,6 @@
 #include "lcctrl_can.h"
 #include "init.h"
+#include "init_038.h"
 #include "can_api.h"
 #include "tcom_api.h"
 #include "lcctrl.h"
@@ -17,7 +18,6 @@ typedef struct _lcctrl_dbc_info_t
 } lcctrl_dbc_info_t;
 static lcctrl_dbc_info_t  lcctrl_dbc_infmem[2];
 static lcctrl_dbc_info_t *lcctrl_dbc_inf;
-static int lcctrl_dbc_flag;
 
 /**
  * Get control-related (C00XX suffix in DBC file) DBC channel values
