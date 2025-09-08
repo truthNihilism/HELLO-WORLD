@@ -464,7 +464,7 @@ void ft_check_batt_signal(ft_info_t *ftinf, uint32_t msid)
         batt_sys.batt_sys[batt_sysno -1].batt_pack[pack_no -1].batt_code[base_index + 5] = 
             dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_57C_PackNo_K1_6]); 
 
-        batt_sys.batt_sys[batt_sysno -1].batt_pack[pack_no -1].batt_recvok &= 1 << (msgno - 1);
+        batt_sys.batt_sys[batt_sysno -1].batt_pack[pack_no -1].batt_recvok |= (1 << (msgno - 1));
     } else if (msid == 0x57A) { //0x57A 探针温度值
         pack_no = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_57A_BattPackNo]);
         if (pack_no > (sizeof(ftinf->batt.batt_pack)/sizeof(batt_pack_t)) || pack_no == 0) {
