@@ -232,10 +232,6 @@ double foton_dynainfo_getval(ft_info_t *ftinf, int mcuIdx, int id)
                 {
                     return sig_value(ftinf, 1, id);
                 }
-                else if(sig_received(ftinf, 3, id))
-                {
-                    return sig_value(ftinf, 3, id);
-                }
                 else
                 {
                     return 0;
@@ -470,31 +466,29 @@ void ft_check_batt_signal(ft_info_t *ftinf, uint32_t msid)
 
         batt_sys.batt_sys[batt_sysno -1].batt_pack[pack_no -1].batt_recvok &= 1 << (msgno - 1);
     } else if (msid == 0x57A) { //0x57A 探针温度值
-        pack_no = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_570_BattPackNo]);
+        pack_no = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_57A_BattPackNo]);
         if (pack_no > (sizeof(ftinf->batt.batt_pack)/sizeof(batt_pack_t)) || pack_no == 0) {
             return; // 包号越界保护
         }
-        tempmsg_cnt = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_57A_BattPackNo]);//[1,50]
-        if (tempmsg_cnt >= CEIL_DIV(ftinf->batt.batt_pack[pack_no -1].temp_cnt, 7) || tempmsg_cnt == 0) {//包号变更或 N换算单体总数超过最大值
+        tempmsg_cnt = dbc_get_signal_curr_value(ftinf->batt.temp[FT_BATT_BMS_57A_MsgNo]);//[1,50]
+        if (tempmsg_cnt >= CEIL_DIV(ftinf->batt.batt_pack[pack_no -1].temp_cnt, 6) || tempmsg_cnt == 0) {//包号变更或 N换算单体总数超过最大值
             tempmsg_cnt = 0;
             return; // 包号越界保护
         }
         last_packno_57A = pack_no;
 
-        ftinf->batt.batt_pack[pack_no -1].point_temp[7 * (tempmsg_cnt -1) + 0] = 
+        ftinf->batt.batt_pack[pack_no -1].point_temp[6 * (tempmsg_cnt -1) + 0] = 
             dbc_get_signal_busval(ftinf->batt.temp[FT_BATT_57A_1_temppoint_temp]);
-        ftinf->batt.batt_pack[pack_no -1].point_temp[7 * (tempmsg_cnt -1) + 1] = 
+        ftinf->batt.batt_pack[pack_no -1].point_temp[6 * (tempmsg_cnt -1) + 1] = 
             dbc_get_signal_busval(ftinf->batt.temp[FT_BATT_57A_2_temppoint_temp]);
-        ftinf->batt.batt_pack[pack_no -1].point_temp[7 * (tempmsg_cnt -1) + 2] = 
+        ftinf->batt.batt_pack[pack_no -1].point_temp[6 * (tempmsg_cnt -1) + 2] = 
             dbc_get_signal_busval(ftinf->batt.temp[FT_BATT_57A_3_temppoint_temp]);
-        ftinf->batt.batt_pack[pack_no -1].point_temp[7 * (tempmsg_cnt -1) + 3] = 
+        ftinf->batt.batt_pack[pack_no -1].point_temp[6 * (tempmsg_cnt -1) + 3] = 
             dbc_get_signal_busval(ftinf->batt.temp[FT_BATT_57A_4_temppoint_temp]);
-        ftinf->batt.batt_pack[pack_no -1].point_temp[7 * (tempmsg_cnt -1) + 4] = 
+        ftinf->batt.batt_pack[pack_no -1].point_temp[6 * (tempmsg_cnt -1) + 4] = 
             dbc_get_signal_busval(ftinf->batt.temp[FT_BATT_57A_5_temppoint_temp]);
-        ftinf->batt.batt_pack[pack_no -1].point_temp[7 * (tempmsg_cnt -1) + 5] = 
+        ftinf->batt.batt_pack[pack_no -1].point_temp[6 * (tempmsg_cnt -1) + 5] = 
             dbc_get_signal_busval(ftinf->batt.temp[FT_BATT_57A_6_temppoint_temp]);
-        ftinf->batt.batt_pack[pack_no -1].point_temp[7 * (tempmsg_cnt -1) + 6] = 
-            dbc_get_signal_busval(ftinf->batt.temp[FT_BATT_57A_7_temppoint_temp]);
     } else if (msid == 0x570) { //0x570 电池电压、电流，并联单元（单体）
         pack_no = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_570_BattPackNo]);
         if (pack_no > (sizeof(ftinf->batt.batt_pack)/sizeof(batt_pack_t)) || pack_no == 0) {
@@ -506,11 +500,11 @@ void ft_check_batt_signal(ft_info_t *ftinf, uint32_t msid)
         ftinf->batt.batt_pack[pack_no -1].cell_cnt = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_570_MiniParallelUnit_SUM]);
         ftinf->batt.batt_pack[pack_no -1].temp_cnt = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_570_TempSamplingPoint_SUM]);
     } else if (msid == 0x575) { //0x575 单体电压
-        pack_no = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_570_BattPackNo]);
+        pack_no = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_575_BattPackNo]);
         if (pack_no > (sizeof(ftinf->batt.batt_pack)/sizeof(batt_pack_t)) || pack_no == 0) {
             return;
         }
-        batt_cnt_575 = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_575_BattPackNo]);//N值[1,50]
+        batt_cnt_575 = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_575_MsgNo]);//N值[1,50]
         if (batt_cnt_575 >= CEIL_DIV(ftinf->batt.batt_pack[pack_no -1].cell_cnt, 12) || batt_cnt_575 == 0) {
             batt_cnt_575 = 0;
             return;
@@ -526,12 +520,12 @@ void ft_check_batt_signal(ft_info_t *ftinf, uint32_t msid)
         ftinf->batt.batt_pack[pack_no -1].cell_volt[12 * (batt_cnt_575 -1) + 1] = cell_volt2;
         ftinf->batt.batt_pack[pack_no -1].cell_volt[12 * (batt_cnt_575 -1) + 2] = cell_volt3;
     } else if (msid == 0x576) { 
-        pack_no = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_570_BattPackNo]);
+        pack_no = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_576_BattPackNo]);
         if (pack_no > (sizeof(ftinf->batt.batt_pack)/sizeof(batt_pack_t)) || pack_no == 0) {
             return;
         }
         
-        batt_cnt_576 = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_576_BattPackNo]);//N值[1,50]
+        batt_cnt_576 = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_576_MsgNo]);//N值[1,50]
         if (batt_cnt_576 >= CEIL_DIV(ftinf->batt.batt_pack[pack_no -1].cell_cnt, 12) || batt_cnt_576 == 0) {
             batt_cnt_576 = 0;
             return;
@@ -546,11 +540,11 @@ void ft_check_batt_signal(ft_info_t *ftinf, uint32_t msid)
         ftinf->batt.batt_pack[pack_no -1].cell_volt[12 * (batt_cnt_576 -1) + 4] = cell_volt2;
         ftinf->batt.batt_pack[pack_no -1].cell_volt[12 * (batt_cnt_576 -1) + 5] = cell_volt3;
     } else if (msid == 0x577) { 
-        pack_no = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_570_BattPackNo]);
+        pack_no = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_577_BattPackNo]);
         if (pack_no > (sizeof(ftinf->batt.batt_pack)/sizeof(batt_pack_t)) || pack_no == 0) {
             return;
         }
-        batt_cnt_577 = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_577_BattPackNo]);//N值[1,50]
+        batt_cnt_577 = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_577_MsgNo]);//N值[1,50]
         if (batt_cnt_577 >= CEIL_DIV(ftinf->batt.batt_pack[pack_no -1].cell_cnt, 12) || batt_cnt_577 == 0) {
             batt_cnt_577 = 0;
             return;
@@ -565,12 +559,12 @@ void ft_check_batt_signal(ft_info_t *ftinf, uint32_t msid)
         ftinf->batt.batt_pack[pack_no -1].cell_volt[12 * (batt_cnt_577 -1) + 7] = cell_volt2;
         ftinf->batt.batt_pack[pack_no -1].cell_volt[12 * (batt_cnt_577 -1) + 8] = cell_volt3;
     } else if (msid == 0x578) { 
-        pack_no = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_570_BattPackNo]);
+        pack_no = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_578_BattPackNo]);
         if (pack_no > (sizeof(ftinf->batt.batt_pack)/sizeof(batt_pack_t)) || pack_no == 0) {
             return;
         }
         
-        batt_cnt_578 = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_578_BattPackNo]);//N值[1,50]
+        batt_cnt_578 = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_578_MsgNo]);//N值[1,50]
         if (batt_cnt_578 >= CEIL_DIV(ftinf->batt.batt_pack[pack_no -1].cell_cnt, 12) || batt_cnt_578 == 0) {
             batt_cnt_578 = 0;
             return;

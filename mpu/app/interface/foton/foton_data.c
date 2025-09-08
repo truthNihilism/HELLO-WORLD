@@ -913,7 +913,7 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     uint32_t len = 0, tmp;
     double val;
     //static char odo_flag = 0;
-    unsigned char cartype = ft_get_cartype();
+    // unsigned char cartype = ft_get_cartype();
     unsigned char car_speed_suffix = 0;
     unsigned char car_odo_suffix = 0;
 
@@ -967,22 +967,22 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     /* vehicle speed, scale 0.1km/h */
     //tmp = ft_vehi_info_get_int(ft_inf, 10, FT_VINF_SPEED, FT_VINF_MSSPEED);
     //car_speed_suffix = (cartype == FT_M4_EV_VEHICLE || cartype == FT_M4_FUEL_VEHICLE)?(FT_VINF_SPEED_REAL_TIME_DATA):(FT_VINF_SPEED);
-    switch( cartype )
-    {
-        case FT_M4_EV_VEHICLE:
-        case FT_M4_FUEL_VEHICLE:
+    // switch( cartype )
+    // {
+    //     case FT_M4_EV_VEHICLE:
+    //     case FT_M4_FUEL_VEHICLE:
             car_speed_suffix = FT_VINF_SPEED_REAL_TIME_DATA;
-        break;
-        case FT_V1_VEHICLE:
-        case FT_P202_VEHICLE:
-        case FT_K1_VEHICLE:
-        case FT_P203_EV_VEHICLE:
-            car_speed_suffix = FT_VINF_SPEED;
-        break;
-        case FT_VB2_EV_VEHICLE:
-            car_speed_suffix = FT_VINF_SPEED_ICM;
-        break;
-    }
+        // break;
+        // case FT_V1_VEHICLE:
+        // case FT_P202_VEHICLE:
+        // case FT_K1_VEHICLE:
+        // case FT_P203_EV_VEHICLE:
+        //     car_speed_suffix = FT_VINF_SPEED;
+        // break;
+        // case FT_VB2_EV_VEHICLE:
+        //     car_speed_suffix = FT_VINF_SPEED_ICM;
+        // break;
+    // }
 
     tmp = (ftinf->vehi.info[car_speed_suffix])?\
             ((dbc_get_signal_curr_value(ftinf->vehi.info[car_speed_suffix]) == 0xfffffffe)? 0xFFFFE: dbc_get_signal_curr_value(ftinf->vehi.info[car_speed_suffix]) * 10):0xfffffffe;
@@ -1148,7 +1148,7 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     /* total CURRENT, scale 0.1A, offset -1000A */
     tmp = ftinf->vehi.info[FT_VINF_CURRENT] ?
     ((dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CURRENT]) == 0xfffffffe) ? \
-        (dev_get_part_no()==L179400000092?0xffff:0xfffe) :  (dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CURRENT]) * 10 + 10000)) : 0xffff;
+        (dev_get_part_no()==L179400000092?0xffff:0xfffe) :  (dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CURRENT]) * 10 + 30000)) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
@@ -1493,33 +1493,57 @@ static uint32_t ft_data_save_motor(ft_info_t *ftinf, uint8_t *buf)
         }
         i = backup;
 
-        /* MCU temperature */
-        tmp = ftinf->motor[i].info[FT_MINF_MCUTMP] ?
-        ((foton_dynainfo_getval(ftinf, i, FT_MINF_MCUTMP) == 0xfffffffe) ? \
-             0xfe : (foton_dynainfo_getval(ftinf, i, FT_MINF_MCUTMP) + 40)) : 0xff;
-        buf[len++] = tmp;
+        if (ftinf->motor[i].info[FT_MINF_MCUTMP])
+        {
+            /* MCU temperature */
+            tmp = ftinf->motor[i].info[FT_MINF_MCUTMP] ?
+            ((foton_dynainfo_getval(ftinf, i, FT_MINF_MCUTMP) == 0xfffffffe) ? \
+                0xfe : (foton_dynainfo_getval(ftinf, i, FT_MINF_MCUTMP) + 40)) : 0xff;
+            buf[len++] = tmp;
+        } else {
+            buf[len++] = 0xff;
+        }
+        
+        if (ftinf->motor[i].info[FT_MINF_SPEED])
+        {
+            /* motor speed, offset -20000rpm */
+            tmp = ftinf->motor[i].info[FT_MINF_SPEED] ?
+            ((foton_dynainfo_getval(ftinf, i, FT_MINF_SPEED) == 0xfffffffe) ? \
+                0xfffe : (foton_dynainfo_getval(ftinf, i, FT_MINF_SPEED) + 32000)) : 0xffff;
+            buf[len++] = tmp >> 8;
+            buf[len++] = tmp;
+        } else {
+            buf[len++] = 0xff;
+            buf[len++] = 0xff;
+        }
 
-        /* motor speed, offset -20000rpm */
-        tmp = ftinf->motor[i].info[FT_MINF_SPEED] ?
-        ((foton_dynainfo_getval(ftinf, i, FT_MINF_SPEED) == 0xfffffffe) ? \
-             0xfffe : (foton_dynainfo_getval(ftinf, i, FT_MINF_SPEED) + 20000)) : 0xffff;
-        buf[len++] = tmp >> 8;
-        buf[len++] = tmp;
+        if (ftinf->motor[i].info[FT_MINF_TORQUE])
+        {
+            /* motor torque, scale 0.1Nm, offset -2000Nm */
+            tmp = ftinf->motor[i].info[FT_MINF_TORQUE] ?
+            ((foton_dynainfo_getval(ftinf, i, FT_MINF_TORQUE) == 0xfffffffe) ? \
+                0xfffe : (foton_dynainfo_getval(ftinf, i, FT_MINF_TORQUE) * 10 + 200000)) : 0xffff;
+            buf[len++] = tmp >> 24;
+            buf[len++] = tmp >> 16;
+            buf[len++] = tmp >> 8;
+            buf[len++] = tmp;
+        } else {
+            buf[len++] = 0xff;
+            buf[len++] = 0xff;
+            buf[len++] = 0xff;
+            buf[len++] = 0xff;
+        }
 
-        /* motor torque, scale 0.1Nm, offset -2000Nm */
-        tmp = ftinf->motor[i].info[FT_MINF_TORQUE] ?
-        ((foton_dynainfo_getval(ftinf, i, FT_MINF_TORQUE) == 0xfffffffe) ? \
-            0xfffe : (foton_dynainfo_getval(ftinf, i, FT_MINF_TORQUE) * 10 + 200000)) : 0xffff;
-        buf[len++] = tmp >> 24;
-        buf[len++] = tmp >> 16;
-        buf[len++] = tmp >> 8;
-        buf[len++] = tmp;
-
-        /* motor temperature */
-        tmp = ftinf->motor[i].info[FT_MINF_MOTTMP] ?
-        ((foton_dynainfo_getval(ftinf, i, FT_MINF_MOTTMP) == 0xfffffffe) ? \
-             0xfe : (foton_dynainfo_getval(ftinf, i, FT_MINF_MOTTMP) + 40)) : 0xff;
-        buf[len++] = tmp;
+        if (ftinf->motor[i].info[FT_MINF_MOTTMP])
+        {
+            /* motor temperature */
+            tmp = ftinf->motor[i].info[FT_MINF_MOTTMP] ?
+            ((foton_dynainfo_getval(ftinf, i, FT_MINF_MOTTMP) == 0xfffffffe) ? \
+                0xfe : (foton_dynainfo_getval(ftinf, i, FT_MINF_MOTTMP) + 40)) : 0xff;
+            buf[len++] = tmp;
+        } else {
+            buf[len++] = 0xff;
+        }
 
         #ifdef FOTON_GB32960_2025
         #else
@@ -1738,7 +1762,7 @@ static uint32_t ft_data_save_warn(ft_info_t *ftinf, uint8_t *buf)
             {
                 warnbit |= 1 << j;
                 warnlvl  = i + 1;
-                if (j == 0x15)//可充电储能装置热事件报警
+                if (j == 0x17)//可充电储能装置热事件报警
                 {
                     // ERROR("lv4 warnning triggered");
                     maxWarnlvl = 4;
@@ -4319,7 +4343,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                 static uint32_t tagCnt;
 #endif
                 static uint64_t s_time = 0;
-                static uint8_t on_last = 0;
+                // static uint8_t on_last = 0;
                 uint64_t cur_time;
                 uint8_t  oneSec = 0;
                 uint8_t onvalue = internal_sig_get_by_id(INTERN_SIG_ON);
@@ -4464,7 +4488,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         infoCount = 0;
                     }
                 }
-                on_last = onvalue;
+                // on_last = onvalue;
             }
             break;
         #if 0

@@ -692,17 +692,23 @@
 #define FT_BATT_BMS_531_PACK_SUM                    0x1F /*动力电池箱体数量*/
 #define FT_BATT_BMS_570_MiniParallelUnit_SUM        0x20 /*最小并联单元总数*/
 #define FT_BATT_BMS_570_TempSamplingPoint_SUM       0x21 /*动力蓄电池包温度探针个数*/
-#define FT_BATT_MAX                         (FT_BATT_BMS_570_TempSamplingPoint_SUM +1)
+#define FT_BATT_BMS_575_MsgNo               0x22  /* 帧编号（K=1~未知） */
+#define FT_BATT_BMS_576_MsgNo               0x23  /* 帧编号（K=1~未知） */
+#define FT_BATT_BMS_577_MsgNo               0x24  /* 帧编号（K=1~未知） */
+#define FT_BATT_BMS_578_MsgNo               0x25  /* 帧编号（K=1~未知） */
+
+#define FT_BATT_MAX                         (FT_BATT_BMS_578_MsgNo +1)
 
 /* batt temp info */
-#define FT_BATT_57A_1_temppoint_temp        0x00
-#define FT_BATT_57A_2_temppoint_temp        0x01
-#define FT_BATT_57A_3_temppoint_temp        0x02
-#define FT_BATT_57A_4_temppoint_temp        0x03
-#define FT_BATT_57A_5_temppoint_temp        0x04
-#define FT_BATT_57A_6_temppoint_temp        0x05
-#define FT_BATT_57A_7_temppoint_temp        0x06
-#define FT_MAX_BTTT_TEMP                    (FT_BATT_57A_7_temppoint_temp +1)
+#define FT_BATT_BMS_57A_MsgNo               0x00  /* 帧编号（K=1~未知） */
+#define FT_BATT_57A_1_temppoint_temp        0x01
+#define FT_BATT_57A_2_temppoint_temp        0x02
+#define FT_BATT_57A_3_temppoint_temp        0x03
+#define FT_BATT_57A_4_temppoint_temp        0x04
+#define FT_BATT_57A_5_temppoint_temp        0x05
+#define FT_BATT_57A_6_temppoint_temp        0x06
+
+#define FT_MAX_BTTT_TEMP                    (FT_BATT_57A_6_temppoint_temp +1)
 
 
 //远控变化上报
