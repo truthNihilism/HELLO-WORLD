@@ -1938,9 +1938,11 @@ static int ft_pack_login(uint8_t *buf)
             uint8_t packcnt = ft_get_batt_pack_cnt(i+1);//电池管理系统序号从1开始
             for (j = 0; j < packcnt; j++) {
                 uint8_t ret = ft_get_batt_code(i+1,j+1,ft_battcode);
-                if (ret > 0 && ret < 0xff) {
+                if (ret < 0xff) {
                     log_e(LOG_FOTON, "get batt code error(%d %d %x)",i+1,j+1,ret);
-                }
+                } 
+                memcpy(buf + len, ft_battcode, 24);
+                len += 24;
             }
             
         }
