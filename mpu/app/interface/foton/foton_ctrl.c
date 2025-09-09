@@ -10,6 +10,7 @@
 #include "dev_api.h"
 #include "scom_msg_def.h"
 #include "foton_data.h"
+#include "shell_api.h"
 
 typedef struct
 {
@@ -104,7 +105,7 @@ static int foton_ctrl_rpt_msg_get_report( ft_stat_t *state )
 
             res = sock_send_ext(state->socket, rpt->data , rpt->data_length, NULL);
 
-            protocol_dump(LOG_FOTON, "FOTON", rpt->data, rpt->data_length, 1);
+            protocol_dump(LOG_FOTON, "LCCTRL", rpt->data, rpt->data_length, 1);
 
             if (res < 0)
             {
@@ -806,10 +807,33 @@ void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
  
     memcpy(&(st->ctrl_parno), data, sizeof(st->ctrl_parno));
     data += sizeof(st->ctrl_parno);
-    log_o( LOG_FOTON ," Recv control command : Cmd %x Cmd_ex %d, ctrl_parno %d" , st->ctrl_cmd , st->ctrl_cmd_ex,st->ctrl_parno );
+    log_o( LOG_FOTON ," Recv control command : Cmd 0x%x Cmd_ex %d, ctrl_parno %d" , st->ctrl_cmd , st->ctrl_cmd_ex,st->ctrl_parno );
 
     switch( st->ctrl_cmd )
     {
+        case FT_CTRL_UNLOCK_DOOR:
+        case FT_CTRL_LOCK_DOOR:
+        case FT_CTRL_SEEK_VEHI_HORN:
+        case FT_CTRL_SEEK_VEHI_LIGHT:
+        case FT_CTRL_SEEK_VEHI_LIGHTCHK:
+        case FT_CTRL_WINDOWN:
+        case FT_CTRL_WINDOWN_10:
+        case FT_CTRL_WINDOWN_50:
+        case FT_CTRL_WINDOWN_100:
+            break;
+        case FT_CTRL_OPEN_AIR_CONDITIIONER:
+        case FT_CTRL_CLOSE_AIR_CONDITIONER:
+        case FT_CTRL_OPEN_SEAT_HEATING:
+        case FT_CTRL_CLOSE_SEAT_HEATING:
+        case FT_CTRL_OPEN_STEERING_WHEEL_HEATING:
+        case FT_CTRL_CLOSE_STEERING_WHEEL_HEATING:
+        case FT_CTRL_OPEN_SCHEDULED_CHARGING:
+        case FT_CTRL_CLOSE_SCHEDULED_CHARGING:
+        case FT_CTRL_OPEN_INSTANT_CHARGING:
+        case FT_CTRL_CLOSE_INSTANT_CHARGING:
+        case FT_CTRL_OPEN_MIRROR_HEATING:
+        case FT_CTRL_CLOSE_MIRROR_HEATING:
+            break;
         case FT_CTRL_OPEN_BATTERY_HEART:
             for(i=0; i < st->ctrl_parno; i++)
             {
@@ -907,6 +931,56 @@ void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
             log_e( LOG_FOTON , " invalid command 0x%x",st->ctrl_cmd);
             break;
     }
+    return;
+}
+uint16_t ft_handle_ctrl_cmd(FT_LCCTRLNEW_ST *new_cmd)
+{
+    uint16_t ident_st = 0;
+    switch (new_cmd->ctrl_cmd)
+    {
+        case FT_CTRL_UNLOCK_DOOR:
+        case FT_CTRL_LOCK_DOOR:
+        case FT_CTRL_SEEK_VEHI_HORN:
+        case FT_CTRL_SEEK_VEHI_LIGHT:
+        case FT_CTRL_SEEK_VEHI_LIGHTCHK:
+        case FT_CTRL_WINDOWN:
+        case FT_CTRL_WINDOWN_10:
+        case FT_CTRL_WINDOWN_50:
+        case FT_CTRL_WINDOWN_100:
+            ident_st = 0;
+            break;
+        case FT_CTRL_OPEN_AIR_CONDITIIONER:
+        case FT_CTRL_CLOSE_AIR_CONDITIONER:
+        case FT_CTRL_OPEN_SEAT_HEATING:
+        case FT_CTRL_CLOSE_SEAT_HEATING:
+        case FT_CTRL_OPEN_STEERING_WHEEL_HEATING:
+        case FT_CTRL_CLOSE_STEERING_WHEEL_HEATING:
+        case FT_CTRL_OPEN_SCHEDULED_CHARGING:
+        case FT_CTRL_CLOSE_SCHEDULED_CHARGING:
+        case FT_CTRL_OPEN_INSTANT_CHARGING:
+        case FT_CTRL_CLOSE_INSTANT_CHARGING:
+        case FT_CTRL_OPEN_MIRROR_HEATING:
+        case FT_CTRL_CLOSE_MIRROR_HEATING:
+            break;
+        case FT_CTRL_OPEN_BATTERY_HEART:
+        case FT_CTRL_CLOSE_BATTERY_HEART:
+            ident_st = Inst_ft_battheart_cmd_valid_check(new_cmd);
+            break;
+        case FT_CTRL_OPEN_COLD_MACHINE:
+        case FT_CTRL_CLOSE_COLD_MACHINE:
+        case FT_CTRL_MANUAL_DEFROST:
+            ident_st = Inst_ft_cold_cmd_valid_check(new_cmd);
+            break;
+        case FT_CTRL_OPEN_CHARGE_KEEPWARM:
+        case FT_CTRL_CLOSE_CHARGE_KEEPWARM:
+            ident_st = Inst_ft_charge_keepware_cmd_valid_check(new_cmd);
+            break;
+        default:
+            ident_st = FT_CTRL_ERROR_INVALID_COMMAND;
+            log_e(LOG_FOTON, "invalid command 0x%02x", new_cmd->ctrl_cmd);
+            break;
+    }
+    return ident_st;
 }
 
 //平台请求电池加热06A1 --下行
@@ -931,38 +1005,9 @@ int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
     memcpy(re_dat.flowid, new_cmd.flowid, FT_CTRL_FLOWID_LENGTH );
     re_dat.cmd_st = FT_CTRL_EXECUTION_SUCCESS;
     //check if command is valid 命令校验,同时将new_cmd赋值给 ft_ctrl 全局变量
-    switch( new_cmd.ctrl_cmd )
-    {
-        case FT_CTRL_UNLOCK_DOOR:
-        case FT_CTRL_LOCK_DOOR:
-        case FT_CTRL_SEEK_VEHI_HORN:
-        case FT_CTRL_SEEK_VEHI_LIGHT:
-        case FT_CTRL_SEEK_VEHI_LIGHTCHK:
-        case FT_CTRL_WINDOWN:
-        case FT_CTRL_WINDOWN_10:
-        case FT_CTRL_WINDOWN_50:
-        case FT_CTRL_WINDOWN_100:
-            break;
 
-        case FT_CTRL_OPEN_BATTERY_HEART:
-        case FT_CTRL_CLOSE_BATTERY_HEART:
-        re_dat.ident_st = Inst_ft_battheart_cmd_valid_check( &new_cmd );
-            break;
-        case FT_CTRL_OPEN_COLD_MACHINE:
-        case FT_CTRL_CLOSE_COLD_MACHINE:
-        case FT_CTRL_MANUAL_DEFROST:
         //case FT_CTRL_TEMPERATURE_SET:
-        re_dat.ident_st = Inst_ft_cold_cmd_valid_check( &new_cmd );
-            break;
-        case FT_CTRL_OPEN_CHARGE_KEEPWARM:
-        case FT_CTRL_CLOSE_CHARGE_KEEPWARM:
-            re_dat.ident_st = Inst_ft_charge_keepware_cmd_valid_check( &new_cmd );
-            break;
-        default:
-            re_dat.ident_st = FT_CTRL_ERROR_INVALID_COMMAND;
-            log_e( LOG_FOTON , " invalid command 0x%02x",new_cmd.ctrl_cmd);
-            break;
-    }
+    re_dat.ident_st = ft_handle_ctrl_cmd(&new_cmd);
 
     log_i(LOG_FOTON ,"Recv control command 06A1: Cmd:0x%02x, ident_st ctrl_cmd_result:%02x" , new_cmd.ctrl_cmd ,re_dat.ident_st);
     if(re_dat.ident_st == FT_CTRL_ERROR_NONE) //ret cmd有效
@@ -1224,7 +1269,7 @@ static int ft_ctl_shell_clean_plat_resp (int argc, const char **argv )
     return 0;
 }
 
-static int ft_ctlnew_shell_cmd_test(int argc, const char **argv )
+static int shcmd_ctrl_cmd_test(unsigned argc, const char **argv )
 {
     shellprintf("input less 4 ,such as -->09 F0/F1-01-02 04-01-01 03-02-16-25\r\n");
 
@@ -1254,6 +1299,7 @@ static int ft_ctlnew_shell_cmd_test(int argc, const char **argv )
     shellprintf("shell send success\r\n");
     return 0;
 }
+DECLARE_SHCMD(ctrl_cmd_test, "ctrl_cmd_test", "Usage:ctrl_cmd_test\n");
 
 /****************************************************************
 function:     ft_lcctrl_init
@@ -1290,7 +1336,7 @@ int ft_lcctrl_init( INIT_PHASE phase )
            // ret |= shell_cmd_register("ftctrlclean", ft_ctrl_shell_clean, "foton clean ft_ctrl table");
            // ret |= shell_cmd_register("ftctrltest", ft_ctl_shell_cmd_test, "foton clean ft_ctrl table");
             ret |= shell_cmd_register("ftctrlcleanresp", ft_ctl_shell_clean_plat_resp , "foton ctrl clean platform response");
-            ret |= shell_cmd_register("ftctrl_lcc", ft_ctlnew_shell_cmd_test, "ftctrl_lcc");
+         //   ret |= shell_cmd_register("ftctrl_lcc", ft_ctlnew_shell_cmd_test, "ftctrl_lcc");
             /* list end */
             break;
     }

@@ -6422,9 +6422,8 @@ static int ft_do_config(ft_stat_t *state, ft_cfg_t *cfg)
             strcpy(ft_vin, cfg->vin);
             ft_reset(state);
             set_tsp_port_by_pki_enable();
-        #ifdef FUNC_CAR_38
+
             ft_send_lcctrl_vin_change();
-        #endif
             break;
         }
 
@@ -7857,10 +7856,9 @@ static void *ft_main(void)
 		ft_terminal_para_report_judge(&state);
 		#endif
 
-    #ifdef FUNC_CAR_38
         foton_lcctrl_msg_report(&state);
         foton_hfdata_msg_report(&state); //获取ft_hfdata_used链表数据上报
-    #endif
+
         foton_check_pki_cert_backups(&state);
         ft_security_certificate_info_reported(&state);  //20250818
         ft_diag_on();
@@ -8786,9 +8784,9 @@ int ft_init(INIT_PHASE phase)
 	ret |= ft_extend_init(phase);
     #endif
     ret |= ft_emergency_unlock_init(phase);
-#ifdef FUNC_CAR_38
     ret |= ft_lcctrl_init(phase);
     ret |= ft_hfdata_init(phase);
+#ifdef FUNC_CAR_38    
     ret |= ft_specific_event_init(phase);
     ret |= ft_dyn_event_init(phase);    //FOTON_DYNAMIC_EVENT
 #endif //end of FUNC_CAR_38
