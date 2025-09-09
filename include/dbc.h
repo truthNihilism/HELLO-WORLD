@@ -20,7 +20,6 @@ enum
     DBC_EVENT_UPDATE,       //p1:signal id, p2:uptime(uint64_t*)
     DBC_EVENT_RESET,        //p1:uptime(uint64_t*)
     DBC_EVENT_INVALID,      //p1:signal id, p2:uptime(uint64_t*)
-    DBC_EVENT_BATTSIG,      //p1:msg id
 };
 
 typedef struct
