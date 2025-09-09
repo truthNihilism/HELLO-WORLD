@@ -15,7 +15,7 @@
 #include "foton.h"
 #include "dev.h"
 #include "internal_signals.h"
-
+static uint32_t  dbc_usrflags;
 //-----------------------------------------------//dev
 int st_get(ST_DEF_ITEM_ID id, unsigned char *data, unsigned int *len)
 {
@@ -99,7 +99,9 @@ double dbc_get_signal_lastval(int id)
 }
 int dbc_request_flag(void)
 {
-    return 0;
+    uint32_t ret = (uint32_t)dbc_usrflags + 1;
+    dbc_usrflags |=  ret;
+    return ret;
 }
 int dbc_register_callback(can_cb_t cb)
 {

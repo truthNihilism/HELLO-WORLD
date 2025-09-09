@@ -90,13 +90,13 @@ static list_t     ft_can_sample_lst;
 static list_t    *ft_errlst_head;
 static int        ft_warnflag;
 static int        ft_pendflag;
-
+static int        ft_triggerflag;  //新增远控变化上报标识
 static int        ft_isallow_triggerflag = 0;  //远控数据变化上报标识
 int 	          ft_is_allow_login = 0;
 extern int 	      ft_allow_sleep;
 
 DECLARE_DBCFLAG(ft_warn);
-DECLARE_DBCFLAG(ft_triggerflag);
+//DECLARE_DBCFLAG(ft_triggerflag);
 
 static pthread_mutex_t ft_errmtx;
 static pthread_mutex_t ft_datmtx;
@@ -4444,7 +4444,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                     if (ft_inf->trigger_info[i] != 0)
                     {
                         ////根据给定的信号ID，将指定信号的标志位设置为1
-                        dbc_set_signal_flag(ft_inf->trigger_info[i], DBC_FLAG(ft_triggerflag));
+                        dbc_set_signal_flag(ft_inf->trigger_info[i], ft_triggerflag);
                     }
                 }
 
@@ -4508,7 +4508,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                     }
                 }
             }
-            if (ft_inf && dbc_test_signal_flag((int)arg1, DBC_FLAG(ft_triggerflag), 0))
+            if (ft_inf && dbc_test_signal_flag((int)arg1, ft_triggerflag, 0))
             {
                 ft_isallow_triggerflag = 1;
             }
@@ -5231,6 +5231,7 @@ int ft_data_init(INIT_PHASE phase)
                 }
 
                 ft_warnflag = dbc_request_flag();
+                ft_triggerflag  = dbc_request_flag(); 
             #ifdef FUNC_CAR_38
                 ret |= dbc_register_callback(ft_data_dbc_cb);
                 ret |= can_register_callback(ft_data_can_cb);
