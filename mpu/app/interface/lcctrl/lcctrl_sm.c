@@ -231,17 +231,34 @@ int lcctrl_decode_tsp_cmd(lcctrl_msg_t* ctrl_msg)
 	switch(ctrl_msg->tsp_cmd.ctrlid)
 	{
         case FT_CTRL_UNLOCK_DOOR:
-            return CTRL_UNLOCK_VEHI;
         case FT_CTRL_LOCK_DOOR:
-            return CTRL_LOCK_VEHI;
+        case FT_CTRL_SEEK_VEHI_HORN:
+        case FT_CTRL_SEEK_VEHI_LIGHT:
+        case FT_CTRL_SEEK_VEHI_LIGHTCHK:
+        case FT_CTRL_WINDOWN:
+        case FT_CTRL_WINDOWN_10:
+        case FT_CTRL_WINDOWN_50:
+        case FT_CTRL_WINDOWN_100:
+        case FT_CTRL_OPEN_AIR_CONDITIIONER:
+        case FT_CTRL_CLOSE_AIR_CONDITIONER:
+        case FT_CTRL_OPEN_SEAT_HEATING:
+        case FT_CTRL_CLOSE_SEAT_HEATING:
+        case FT_CTRL_OPEN_STEERING_WHEEL_HEATING:
+        case FT_CTRL_CLOSE_STEERING_WHEEL_HEATING:
+        case FT_CTRL_OPEN_BATTERY_HEART:
+        case FT_CTRL_CLOSE_BATTERY_HEART:
+        case FT_CTRL_OPEN_SCHEDULED_CHARGING:
+        case FT_CTRL_CLOSE_SCHEDULED_CHARGING:
+        case FT_CTRL_OPEN_INSTANT_CHARGING:
+        case FT_CTRL_CLOSE_INSTANT_CHARGING:
+        case FT_CTRL_OPEN_MIRROR_HEATING:
+        case FT_CTRL_CLOSE_MIRROR_HEATING:
         case FT_CTRL_OPEN_COLD_MACHINE:
-            return CTRL_OPEN_COLD_MACHINE;
         case FT_CTRL_CLOSE_COLD_MACHINE:
-            return CTRL_CLOSE_COLD_MACHINE;
         case FT_CTRL_MANUAL_DEFROST:
-            return CTRL_MANUAL_DEFROST;
-
-
+        case FT_CTRL_OPEN_CHARGE_KEEPWARM:
+        case FT_CTRL_CLOSE_CHARGE_KEEPWARM:
+            return 0;
 		/***Impossible to RUN here. TSP filter remote control******/
 		default:
 			log_e(LOG_LCCTRL, "receive ctrl cmd and not meet the agreetment 0x%02x",ctrl_msg->tsp_cmd.ctrlid);
@@ -253,7 +270,7 @@ int lcctrl_decode_tsp_cmd(lcctrl_msg_t* ctrl_msg)
 
 int lcctrl_remote_op_before_event_action(ctrl_sm_t *sm, lcctrl_msg_t *msg, unsigned int* result, int* current_type)
 {
-    if( *result == FT_CTRL_RESULT_CMD_NOMARL )
+    if( *result == FT_CTRL_ERROR_NONE )
     {
         int veh_st = lcctrl_vehicle_check();
         
@@ -286,7 +303,7 @@ int lcctrl_remote_op_before_event_action(ctrl_sm_t *sm, lcctrl_msg_t *msg, unsig
     }
     else
     {
-        log_e(LOG_LCCTRL, "%s", ctrl_remote_error[*result]);
+       // log_e(LOG_LCCTRL, "%s", ctrl_remote_error[*result]);
 
         tsp_ctrl_msg ask_tsp_msg;
         memset(&ask_tsp_msg , 0 , sizeof(tsp_ctrl_msg));
@@ -294,32 +311,13 @@ int lcctrl_remote_op_before_event_action(ctrl_sm_t *sm, lcctrl_msg_t *msg, unsig
         ask_tsp_msg.ctrlid = msg->tsp_cmd.ctrlid;
         memcpy( ask_tsp_msg.flowid , msg->tsp_cmd.flowid , FT_CTRL_FLOWID_LENGTH );
         
-        ask_tsp_msg.result.plat_auth_st = FT_CTRL_AUTH_KEY_COORRECT;
-        ask_tsp_msg.result.ctrl_cmd_result = *result;
+        ask_tsp_msg.result.ctrl_cmd_result = FT_CTRL_EXECUTION_FAILURE;
+        ask_tsp_msg.result.errorcode_st = *result;
         
-        log_e(LOG_LCCTRL, "ctrl cmd format error!");
-        lcctrl_ack_foton(&ask_tsp_msg);
+        log_e(LOG_LCCTRL, "ctrl cmd format error!, errorcode_st:0x%04x", *result);
+        lcctrl_new_ack_foton(&ask_tsp_msg);
 
         return 1;
-    }
-}
-
-void lcctrl_remote_op_local_event_action(ctrl_sm_t *sm, unsigned int* result)
-{
-    if(sm->state >= STATUS_ON_CMD && sm->state < STATUS_LOCAL_EVENT)
-    {
-        *result = Inst_ft_check_remote_operating_local_ctrl_event();
-
-        if ( *result != FT_CTRL_RESULT_CMD_NOMARL)
-        {
-            sm->state = STATUS_LOCAL_EVENT;//*result;
-
-            log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
-
-            log_e(LOG_LCCTRL, "remote local event happened; quit remote process!");
-
-            log_e(LOG_LCCTRL, "%s", ctrl_remote_error[*result]);
-        }
     }
 }
 
@@ -469,12 +467,7 @@ void lcctrl_state_check(int* sig, lcctrl_msg_t *msg, int* typ)
 
             ask_tsp_msg.ctrlid = msg->tsp_cmd.ctrlid;
             memcpy( ask_tsp_msg.flowid , msg->tsp_cmd.flowid , FT_CTRL_FLOWID_LENGTH );
-
-            ask_tsp_msg.result.plat_auth_st = FT_CTRL_AUTH_KEY_COORRECT;
-            ask_tsp_msg.result.ctrl_cmd_result = FT_CTRL_RESULT_INVALID;
-
             log_e(LOG_LCCTRL, "ctrl cmd format error!");
-            lcctrl_ack_foton(&ask_tsp_msg);
         }
     }
 }

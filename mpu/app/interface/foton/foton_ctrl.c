@@ -149,7 +149,7 @@ void foton_lcctrl_msg_report(ft_stat_t *state)
 
 
 //发送到LCCTRL远控模块去处理
-static int ft_tcom_send_lcctrl_cold( FT_LCCTRLNEW_ST* re_cmd )
+static int ft_tcom_send_lcctrl( FT_LCCTRLNEW_ST* re_cmd )
 {
     TCOM_MSG_HEADER msg;
     tsp_ctrl_msg send;
@@ -1003,7 +1003,7 @@ int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
     re_dat.tasknolen = new_cmd.tasknolen;
     memcpy(re_dat.taskno, new_cmd.taskno, re_dat.tasknolen);
     memcpy(re_dat.flowid, new_cmd.flowid, FT_CTRL_FLOWID_LENGTH );
-    re_dat.cmd_st = FT_CTRL_EXECUTION_SUCCESS;
+    re_dat.cmd_st = FT_CTRL_EXECUTION_IN_PROGRESS;
     //check if command is valid 命令校验,同时将new_cmd赋值给 ft_ctrl 全局变量
 
         //case FT_CTRL_TEMPERATURE_SET:
@@ -1057,7 +1057,10 @@ int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
             cfg_set_para(CFG_ITEM_BATTERY_HEART, battheat_buf, FT_CFG_ITEM_BATTERY_LEN);
         }
 
-
+        ft_tcom_send_lcctrl( &new_cmd );//发送到LCCTRL去处理
+    }
+    else{
+        re_dat.cmd_st = FT_CTRL_EXECUTION_FAILURE;
     }
     //组0x86A1应答数据
     unsigned char re_dat_buf[128] = {0};
@@ -1119,7 +1122,7 @@ int ft_lcctrl_battheat_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
     memcpy(re_dat_buf+1+taskno_len, cmd->flowid, 6);
     re_dat_buf[taskno_len+7] = cmd->result.ctrl_cmd_result;
 
-	re_dat_buf[taskno_len+9] = cmd->result.plat_auth_st;
+	re_dat_buf[taskno_len+9] = cmd->result.errorcode_st;
 
     re_dat_buf_len = 1 + taskno_len + 6 + 1 + 2;
 
@@ -1162,6 +1165,20 @@ int ft_lcctrl_battheat_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
 }
 
 //远控打冷结果上报，终端组数据上报至平台，终端反馈控制状态(0x86A1)  --上行
+int ft_lcctrl_new_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
+{
+    unsigned char re_dat_buf[128] = {0};
+    int re_dat_buf_len = 0;
+    int taskno_len = ft_newctrl[4].tasknolen;
+    re_dat_buf[0] = taskno_len;
+    memcpy(re_dat_buf+1, ft_newctrl[4].taskno, taskno_len);
+    memcpy(re_dat_buf+1+taskno_len, cmd->flowid, 6);
+    re_dat_buf[taskno_len+7] = cmd->result.ctrl_cmd_result;
+    re_dat_buf[taskno_len+9] = cmd->result.errorcode_st;
+    re_dat_buf_len = 1 + taskno_len + 6 + 1 + 2;
+    ft_lcctrl_do_send( FT_EXTEND_UP,  re_dat_buf, re_dat_buf_len, TBOXTOTSP_CONTROL_RESULT_NEW, FT_CTRL_UP_COMMAND );
+    return 0;
+}
 int ft_lcctrl_cold_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
 {
 
@@ -1172,7 +1189,7 @@ int ft_lcctrl_cold_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
     memcpy(re_dat_buf+1, (cmd->ctrlid == FT_CTRL_MANUAL_DEFROST)  ? ft_newctrl[6].taskno : ft_newctrl[2].taskno, taskno_len);
     memcpy(re_dat_buf+1+taskno_len, (cmd->ctrlid == FT_CTRL_MANUAL_DEFROST) ? ft_newctrl[6].flowid : ft_newctrl[2].flowid, 6);
     re_dat_buf[taskno_len+7] = cmd->result.ctrl_cmd_result;
-    re_dat_buf[taskno_len+9] = cmd->result.plat_auth_st;
+    re_dat_buf[taskno_len+9] = cmd->result.errorcode_st;
     re_dat_buf_len = 1 + taskno_len + 6 + 1 + 2;
 
     //终端组数据上报至平台，终端反馈控制状态(0x86A1)  --上行
@@ -1190,7 +1207,7 @@ int ft_lcctrl_charge_keepwarm_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
     memcpy(re_dat_buf+1, ft_newctrl[4].taskno, taskno_len);
     memcpy(re_dat_buf+1+taskno_len, cmd->flowid, 6);
     re_dat_buf[taskno_len+7] = cmd->result.ctrl_cmd_result;
-    re_dat_buf[taskno_len+9] = cmd->result.plat_auth_st;
+    re_dat_buf[taskno_len+9] = cmd->result.errorcode_st;
     re_dat_buf_len = 1 + taskno_len + 6 + 1 + 2;
     ft_lcctrl_do_send( FT_EXTEND_UP,  re_dat_buf, re_dat_buf_len, TBOXTOTSP_CONTROL_RESULT_NEW, FT_CTRL_UP_COMMAND );
     return 0;
@@ -1204,27 +1221,11 @@ int ft_lcctrl_bluetooth_key_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
     memcpy(re_dat_buf+1, ft_newctrl[5].taskno, taskno_len);
     memcpy(re_dat_buf+1+taskno_len, cmd->flowid, 6);
     re_dat_buf[taskno_len+7] = cmd->result.ctrl_cmd_result;
-    re_dat_buf[taskno_len+9] = cmd->result.plat_auth_st;
+    re_dat_buf[taskno_len+9] = cmd->result.errorcode_st;
     re_dat_buf_len = 1 + taskno_len + 6 + 1 + 2;
     ft_lcctrl_do_send( FT_EXTEND_UP,  re_dat_buf, re_dat_buf_len, TBOXTOTSP_CONTROL_RESULT_NEW, FT_CTRL_UP_COMMAND );
     return 0;
 }
-//检查ACC和IGON状态（k15-ig,k75-acc）
-int ft_lcctrl_support_condition_judg()
-{
-    if (dev_get_KL15_signal()) // IG
-    {
-        return FT_CTRL_RESULT_VEH_UNCRTL;
-    }
-
-    if ( dev_get_KL75_signal()) // ACC
-    {
-        return FT_CTRL_RESULT_ACC_NO_OFF_VEH_NO_SLEEP;
-    }
-
-    return FT_CTRL_RESULT_EXECING;
-}
-
 
 /****************************************************************
 function:     ft_lcctrl_recv_proc

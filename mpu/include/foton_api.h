@@ -13,39 +13,11 @@ typedef enum
     FT_UNKNOWN_VEHICLE      = 0XFF,
 }FT_VEHICLE_TYPE_KIND;  
 
-typedef enum
-{
-    FT_CTRL_AUTH_KEY_COORRECT           = 0x00, //��Կ��ȷ����֤ͨ��
-    FT_CTRL_AUTH_KEY_INCOORRECTNESS,            //��Կ����ȷ
-    FT_CTRL_AUTH_KEY_NO_RECV,                   //�ն�δ�յ���Կ
-    FT_CTRL_AUTH_TIME_ERROR,                    //ʱ�����
-}FT_CTRL_AUTH_STATE;
 
-typedef enum
-{
-    FT_CTRL_RESULT_INVALID              = 0,    //��Ч����
-    FT_CTRL_RESULT_EXE_SUCCESS,                 //ִ�гɹ�
-    FT_CTRL_RESULT_EXE_FAIL,                    //ִ��δ�ɹ�
-    FT_CTRL_RESULT_EXECING,                     //ִ����
-    FT_CTRL_RESULT_VEH_AUTH_FAIL,               //��ȫ��֤δͨ��
-    FT_CTRL_RESULT_VEH_TIMEOUT,                 //��ʱ
 //5
-    FT_CTRL_RESULT_VEH_UNCRTL,                  //IG �źſ������Ŵ򿪻�����̤����Ч���������ɿ�
-    FT_CTRL_RESULT_FUEL_LEVEL_LOW,                     //ȼ��Һλ����
-    FT_CTRL_RESULT_ACC_NO_OFF_VEH_NO_SLEEP,            //ACC ��Ϊ off ������δ����
-    FT_CTRL_RESULT_VEH_NM_WAKEUP_FAIL,                 //�������绽��ʧ��
-    FT_CTRL_RESULT_VEH_BCU_PART_FAIL,                  //BCU �㲿��ʧЧ
 //10
-    FT_CTRL_RESULT_VEH_DCM_PART_FAIL,                  //DCM ʧЧ
-    FT_CTRL_RESULT_VEH_PAC_PART_FAIL,                  //PAC ʧЧ��פ���յ���
-    FT_CTRL_RESULT_VEH_PHS_PART_FAIL,                  //PHS ʧЧ��������Դ��
-    FT_CTRL_RESULT_VEH_BATTERY_SUPPY_LOW,               //���ص�ѹ����������������Χ��
-    FT_CTRL_RESULT_VEH_HANDBRAKE_INVALID,               //��ɲ�ź���Ч
 //15
-    FT_CTRL_RESULT_GEAR_NO_P_N,                         //��λ�� P ���� N ��
 
-    FT_CTRL_RESULT_CMD_NOMARL,//ָ������
-}FT_CTRL_CMD_RESULT_ST;
 
 //Զ�̿���ָ��ִ��״̬
 typedef enum {
@@ -130,7 +102,6 @@ extern int ft_check_vinf_charge_status();
 
 
 extern int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result);
-extern int Inst_ft_check_remote_operating_local_ctrl_event(void);
 extern int Inst_ft_check_lcctrl_resp_hande_result(double* result , unsigned int timeout);
 extern int Inst_ft_ctrl_nm_check(void);
 extern int ft_config_ioTSecuSrv(void);

@@ -68,6 +68,7 @@ static void lcctrl_req_id_exec(void)
 {
     int i = 0;
     unsigned int canid = 0, candata = 0;
+    int req_id = 1;
 
     if(lcctrl_vehicle_check())
     {
@@ -80,7 +81,7 @@ static void lcctrl_req_id_exec(void)
     {
         //send req
         //lcctrl_send_req( LCCTRL_CAN_TYP_EVENT, canid, candata , 3);
-        rmtctl_idkey_req_send_handle(1);
+        rmtctl_idkey_req_send_handle(req_id);
         lcctrl_req_inf.reqtm = tm_get_time();
         memset(lcctrl_res_data, 0, ECU_MAX*sizeof(lcctrl_res_inf_t));
     }
@@ -113,6 +114,7 @@ static void lcctrl_req_key_exec(void)
 {
     int i = 0;
     unsigned int canid = 0, candata = 0;
+    int req_key = 2;
 
     if(lcctrl_vehicle_check())
     {
@@ -125,7 +127,7 @@ static void lcctrl_req_key_exec(void)
     if(lcctrl_req_inf.reqtm == 0)
     {
         //send req
-        rmtctl_idkey_req_send_handle(2);
+        rmtctl_idkey_req_send_handle(req_key);
         lcctrl_req_inf.reqtm = tm_get_time();
         memset(lcctrl_res_data, 0, ECU_MAX*sizeof(lcctrl_res_inf_t));
     }

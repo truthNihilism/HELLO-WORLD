@@ -83,12 +83,12 @@ typedef struct
 /* message struction type end */
 
 extern int ft_lcctrl_init( INIT_PHASE phase );
-extern int ft_lcctrl_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd);
 extern void ft_lcctrl_check_enrcy_resp(  ft_stat_t *state );
 extern void ft_lcctrl_set_id_key_resp(unsigned char num );
 extern int ft_lcctrl_battheat_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd);
 extern int ft_lcctrl_cold_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd);
 extern int ft_lcctrl_charge_keepwarm_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd);
+extern int ft_lcctrl_new_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd);
 extern int ft_lcctrl_bluetooth_key_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd);
 
 /* extern function list */

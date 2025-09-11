@@ -1989,7 +1989,7 @@ static int ft_infocollect_get_dbc_data_tm_diff(int id,uint32_t time)
 {
     if( id > 0)
   	{
-		if (tm_get_time() <= time)
+		if (ft_get_tm_time() <= time) // tm_get_time
 		{
 			if (dbc_get_signal_last_uptime(id) > 0)
 				return 0;
@@ -1998,7 +1998,7 @@ static int ft_infocollect_get_dbc_data_tm_diff(int id,uint32_t time)
 		}
 		else
 		{
-			if ((tm_get_time() - dbc_get_signal_last_uptime(id)) > time)
+			if ((ft_get_tm_time() - dbc_get_signal_last_uptime(id)) > time)
 			{
 		        return 1;			//超时，没收到报文
 		    }
@@ -2020,11 +2020,6 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
 
     candata_change_report_t general_info_rpt;
 	candata_block_info_t * pInfo = &general_info_rpt.data_group_info.data_block_info;
-	//int cartype = get_car_type(); //获取车辆类型 此处需要关联车型和车型配置字，车型符合才开启此功能
-    if (get_car_type() < 0)
-    {
-        return -1;
-    }
 	memset(&general_info_rpt,0,sizeof(general_info_rpt));
 
     general_info_rpt.pkg_total_snum = 1;
@@ -2366,10 +2361,6 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
     candata_change_report_t general_info_rpt;
 	candata_block_info_t * pInfo = &general_info_rpt.data_group_info.data_block_info;
 //	int cartype = get_car_type(); //获取车辆类型 此处需要关联车型和车型配置字，车型符合才开启此功能
-	if (get_car_type() < 0)
-    {
-        return -1;
-    }
 	memset(&general_info_rpt,0,sizeof(general_info_rpt));
 
     general_info_rpt.pkg_total_snum = 1;
@@ -2420,15 +2411,22 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
         pInfo->candata_info_len += 2;
     }
     STBIT(bitmap_info[1], 1);
+    pInfo->candata_info_len += 1;
     
     if(ft_inf->cycle_info[FT_CTRL_VCU_DCChgByApReplicationSetFb] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->cycle_info[FT_CTRL_VCU_DCChgByApReplicationSetFb],FT_INFOCOLLECT_TMOUT*10)))
     {
         STBIT(bitmap_info[1], 2);
+        STBIT(bitmap_info[1], 3);
+        STBIT(bitmap_info[1], 4);
+        STBIT(bitmap_info[1], 5);
+        STBIT(bitmap_info[1], 6);
         pInfo->candata_info_len += 5;
     }
     STBIT(bitmap_info[1], 7);
+    pInfo->candata_info_len += 5;
 
     buf[len++] = bitmap_info[0];    //位图0x38 实际0x1C
+    buf[len++] = bitmap_info[1];
 
     pInfo->candata_info_len = Reverse16(pInfo->candata_info_len); //can数据信息长度
     memcpy(buf+len, &pInfo->candata_info_len, 2);
@@ -2474,6 +2472,8 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
         buf[len++] = re_cmd_charg->ctrl_parameter.ordertime[1]; //分钟
         buf[len++] = re_cmd_charg->ctrl_parameter.ordertime[0];//小时
         buf[len++] = re_cmd_charg->ctrl_parameter.orderheat_reset;
+        buf[len++] = 0x00;
+        buf[len++] = 0x00;
     }else
     {
         buf[len++] = 0x00;
@@ -3651,6 +3651,7 @@ static int ft_data_parse_surfix(ft_info_t *ftinf, int sigid, const char *sfx)
 
     if (2 != sscanf(sfx, "G%1x%3x", &gbtype, &gbindex))
     {
+        ft_data_parse_surfix_T(ftinf, (int)sigid, (const char *)sfx);
         if (2 == sscanf(sfx, "H%1x%3x", &gbtype, &gbindex))
         {
             return ft_data_parse_internal(ftinf, sigid, sfx);
@@ -4374,6 +4375,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
 {
     static ft_info_t *ft_rld = NULL;
     static int infoCount = 0;
+    static int cycleCount = 0;
     int ret = 0;
     int i;
 
@@ -4487,10 +4489,6 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
             if (ft_rld)
             {
                 ret = ft_data_parse_surfix(ft_rld, (int)arg1, (const char *)arg2);
-                if(ret == 0)
-                {
-                    ft_data_parse_surfix_T(ft_rld, (int)arg1, (const char *)arg2);
-                }
             }
 
             break;
@@ -4597,7 +4595,6 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
           
                 if (ft_inf && oneSec)
                 {
-                    static int cycleCount = 0;
 
 #ifdef FOTON_DRIVE_BEHAVIOR
                     drb_set_onstate(onvalue);
@@ -4676,14 +4673,10 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                     }
 
                     //周期数据上报-上电期间和预约加热期间--新增充电期间上报20250611
-                    if (get_allow_logout() || ( (((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE])) && (0 < dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_CHARGE])->curr_val)) || onvalue)  && L5_cancat))
+                    if (ft_is_allow_login && ++cycleCount == 5)
                     {
-                        //周期5s上报
-                        if (++cycleCount == 5)
-                        {
-                            ft_data_ctrl_cycle_report(ft_inf);
-                            cycleCount = 0;
-                        }
+                        ft_data_ctrl_cycle_report(ft_inf);
+                        cycleCount = 0;
                     }
                     //高频数据周期上报, 周期1s-上电和充电期间上报
                     // if(( ((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE])) && (0 < dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_CHARGE])->curr_val))
@@ -5864,99 +5857,6 @@ int Inst_ft_check_lcctrl_M_resp_hande_result(double* result, unsigned int timeou
         return 1;
     }
     return 0;
-}
-
-//检查远程操作本地控制事件（检查远控前提条件）[检查M4车型驾驶门状态和乘客门状态]
-int Inst_ft_check_remote_operating_local_ctrl_event(void)
-{
-    if(ft_inf == NULL)
-    {
-        log_e(LOG_FOTON,"dbc not loaded or format error!");
-        return FT_CTRL_RESULT_EXE_FAIL;
-    }
-
-    switch( ft_get_cartype())
-    {
-        case FT_M4_EV_VEHICLE:
-        case FT_M4_FUEL_VEHICLE:
-            if(!(ft_inf->vehi.info[FT_VINF_DRVDOORST]) || \
-                !(ft_inf->vehi.info[FT_VINF_PASSDOORST]))
-            {
-                log_e(LOG_FOTON,"index not included in the dbc");
-                return FT_CTRL_RESULT_EXE_FAIL;
-            }
-            
-            if(tm_get_time() - dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_DRVDOORST]) <= 1000)
-            {
-                if( dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_DRVDOORST]) == 1 || \
-                    dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_PASSDOORST]) == 1 )
-                {
-                    return FT_CTRL_RESULT_VEH_UNCRTL;
-                }
-            }
-        break;
-        case FT_P203_EV_VEHICLE:
-            if (!(ft_inf->vehi.info[FT_VINF_KEY_POSITION_STATE]) || \
-                /*!(ft_inf->vehi[FT_VINF_KEY_POSITION_STATE]) || \    */
-                !(ft_inf->vehi.info[FT_VINF_RIGHT_REAR_DOOR_STATE]) || \
-                !(ft_inf->vehi.info[FT_VINF_LEFT_REAR_DOOR_STATE]) || \
-                !(ft_inf->vehi.info[FT_VINF_RIGHT_FRONT_DOOR_STATE]) || \
-                !(ft_inf->vehi.info[FT_VINF_LEFT_FRONT_DOOR_STATE]) )
-            {
-                log_e(LOG_FOTON,"index not included in the dbc");
-                return FT_CTRL_RESULT_EXE_FAIL;
-            }
-            
-            if(tm_get_time() - dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_KEY_POSITION_STATE]) <= 1000)
-            {
-                if(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_KEY_POSITION_STATE]) > 0)
-                {
-                    return FT_CTRL_RESULT_VEH_UNCRTL;
-                }
-                if(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_RIGHT_REAR_DOOR_STATE]) == 1 || \
-                    dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LEFT_REAR_DOOR_STATE]) == 1 || \
-                    dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_RIGHT_FRONT_DOOR_STATE]) == 1 || \
-                    dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LEFT_FRONT_DOOR_STATE]) == 1 )
-                {
-                    return FT_CTRL_RESULT_VEH_UNCRTL;
-                }
-            }
-        break;
-        case FT_V1_VEHICLE:
-        case FT_VB2_EV_VEHICLE:
-        case FT_P202_VEHICLE:
-        case FT_K1_VEHICLE:
-            if (!(ft_inf->vehi.info[FT_VINF_KEY_POSITION_STATE]) || \
-                !(ft_inf->vehi.info[FT_VINF_RIGHT_REAR_DOOR_STATE]) || \
-                !(ft_inf->vehi.info[FT_VINF_LEFT_REAR_DOOR_STATE]) || \
-                !(ft_inf->vehi.info[FT_VINF_DRVDOORST]) || \
-                !(ft_inf->vehi.info[FT_VINF_PASSDOORST]) )
-            {
-                log_e(LOG_FOTON,"index not included in the dbc");
-                return FT_CTRL_RESULT_EXE_FAIL;
-            }
-            
-            if(tm_get_time() - dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_KEY_POSITION_STATE]) <= 1000)
-            {
-                if(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_KEY_POSITION_STATE]) > 0)
-                {
-                    return FT_CTRL_RESULT_VEH_UNCRTL;
-                }
-                if(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_RIGHT_REAR_DOOR_STATE]) == 1 || \
-                    dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_LEFT_REAR_DOOR_STATE]) == 1 || \
-                    dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_DRVDOORST]) == 1 || \
-                    dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_PASSDOORST]) == 1 )
-                {
-                    return FT_CTRL_RESULT_VEH_UNCRTL;
-                }
-            }
-        break;
-        default:
-            ;//do nothing
-        break;
-    }
-
-    return FT_CTRL_RESULT_CMD_NOMARL;
 }
 
 int Inst_ft_ctrl_nm_check(void)

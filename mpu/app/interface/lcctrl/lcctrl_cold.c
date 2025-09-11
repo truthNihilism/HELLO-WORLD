@@ -661,7 +661,7 @@ int lcctrl_defrost_and_settemp_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg,
 			
 		case STATUS_CMD_FINISH:
 
-			lcctrl_ask_cold_tsp_result(&sm->typ, FT_CTRL_RESULT_EXE_SUCCESS, FT_CTRL_ERROR_NONE, current_type, ask_tsp_msg); //执行成功
+			lcctrl_ask_cold_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS, FT_CTRL_ERROR_NONE, current_type, ask_tsp_msg); //执行成功
 			break;
 //IG_ON-->IG_OFF beg
 		case STATUS_ID_CMD:
@@ -726,7 +726,7 @@ int lcctrl_defrost_and_settemp_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg,
 			{
 				sm->start_time = tm_get_time();
 				sm->state = STATUS_ON_OFF;
-				lcctrl_ask_cold_tsp_result(&sm->typ, FT_CTRL_RESULT_EXE_SUCCESS, FT_CTRL_ERROR_NONE, current_type, ask_tsp_msg);	
+				lcctrl_ask_cold_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS, FT_CTRL_ERROR_NONE, current_type, ask_tsp_msg);	
 				log_i(LOG_LCCTRL, "%s, sm->state = %d, ctrl cmd finished~ ^_^", ctrl_cmd_name[sm->typ], sm->state);	
 			}
 

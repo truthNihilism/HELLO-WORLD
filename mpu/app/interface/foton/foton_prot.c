@@ -7706,6 +7706,10 @@ static void *ft_main(void)
              case FT_MSG_DOORLOCK_REP_TICK:
                 ft_doorlock_st_det();
                 break;
+             case FT_MSG_LCCTRL_NEW_RESULT: //发送结果的逻辑控制消息
+                log_e(LOG_FOTON, "receive new control result event,did 0x%2x!",msgdata.ctrl_t.ctrlid);
+                ft_lcctrl_new_result_send( &state , (tsp_ctrl_msg*)&msgdata);
+                break;
              case FT_MSG_LCCTRL_COLD_RESULT: //发送结果的逻辑控制消息
                 log_e(LOG_FOTON, "receive control cold result event,did 0x%2x!",msgdata.ctrl_t.ctrlid);
                 ft_lcctrl_cold_result_send( &state , (tsp_ctrl_msg*)&msgdata);
@@ -9143,7 +9147,9 @@ int init_ft_init(void)
     httpuploader_init(INIT_PHASE_INSIDE);
     httpuploader_init(INIT_PHASE_RESTORE);
     httpuploader_init(INIT_PHASE_OUTSIDE);
-
+    lcctrl_init(INIT_PHASE_INSIDE);
+    lcctrl_init(INIT_PHASE_RESTORE);
+    lcctrl_init(INIT_PHASE_OUTSIDE);
     set_dbg_level(2);
 
     {
@@ -9178,6 +9184,7 @@ int init_ft_init(void)
     nevlink0_run();
     nevlink1_run();
     httpuploader_run();
+    lcctrl_run();
 
     return 0;
 }

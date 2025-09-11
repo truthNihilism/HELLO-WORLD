@@ -224,13 +224,13 @@ int ft_send_lcctrl_vin_change()
 }
 
 
-int lcctrl_ack_foton(tsp_ctrl_msg *cmd)
+int lcctrl_new_ack_foton(tsp_ctrl_msg *cmd)
 {
 	TCOM_MSG_HEADER msg;
 
     msg.sender   = MPU_MID_LCCTRL;
     msg.receiver = MPU_MID_FOTON;
-    msg.msgid    = FT_MSG_LCCTRL_SEND_RESULT;
+    msg.msgid    = FT_MSG_LCCTRL_NEW_RESULT;
     msg.msglen   = sizeof(tsp_ctrl_msg);
 
     if (tcom_send_msg(&msg, cmd))
@@ -280,24 +280,20 @@ int lcctrl_cold_ack_foton(tsp_ctrl_msg *cmd)
     return LCCTRL_OK;
 }
 
-int lcctrl_ask_tsp_result(int *type, unsigned int *result, int* current_typ)
+int lcctrl_ask_new_tsp_result(int *type, unsigned char result, unsigned char errorcode, tsp_ctrl_msg* ctrl_ptr)
 {
     tsp_ctrl_msg ack_msg;
-    if(*current_typ == CTRL_NULL)
+    if(*type == CTRL_NULL)
     {
         return 1;
     }
-    ack_msg.result.plat_auth_st  = FT_CTRL_AUTH_KEY_COORRECT;
-    ack_msg.result.ctrl_cmd_result = *result;
-
+    ack_msg.result.ctrl_cmd_result = result;
+    ack_msg.result.errorcode_st  = errorcode;
     ack_msg.ctrlid = lcctrl_get_cmd_type()[*type].head_code;// ctrl_cmd_type[*type].head_code;
-
-    log_e(LOG_LCCTRL, "remote result event id = %04x, plat_auth_st:%x, ctrl_cmd_result:%x", ack_msg.ctrlid, ack_msg.result.plat_auth_st ,ack_msg.result.ctrl_cmd_result);
-#if 0
-    log_e(LOG_LCCTRL, "flowid 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x",\
-        ack_msg.flowid[0] , ack_msg.flowid[1] , ack_msg.flowid[2] , ack_msg.flowid[3] , ack_msg.flowid[4] , ack_msg.flowid[5],ack_msg.flowid[6],ack_msg.flowid[7]);
-#endif
-    return lcctrl_ack_foton(&ack_msg);
+    memcpy(ack_msg.flowid, ctrl_ptr->flowid, 6);
+    log_i(LOG_LCCTRL, "flowid 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x", ack_msg.flowid[0] , ack_msg.flowid[1] , ack_msg.flowid[2] , ack_msg.flowid[3] , ack_msg.flowid[4] , ack_msg.flowid[5]);
+    log_i(LOG_LCCTRL, "remote result 0x86A1 event id = %04x, ctrl_cmd_result:0x%02x, errorcode_st:0x%04x", ack_msg.ctrlid,ack_msg.result.ctrl_cmd_result, ack_msg.result.errorcode_st);
+    return lcctrl_new_ack_foton(&ack_msg);
 }
 
 //打冷响应0x86A1 发送控制消息的ack给 FOTON 模块
@@ -308,13 +304,13 @@ int lcctrl_ask_cold_tsp_result(int *type, unsigned char result, unsigned char er
     {
         return 1;
     }
-    ack_msg.result.plat_auth_st  = errorcode;
+    ack_msg.result.errorcode_st  = errorcode;
     ack_msg.result.ctrl_cmd_result = result;
 
     ack_msg.ctrlid = lcctrl_get_cmd_type()[*type].head_code;// ctrl_cmd_type[*type].head_code;
     memcpy(ack_msg.flowid, ctrl_ptr->flowid, 6);
     log_i(LOG_LCCTRL, "flowid 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x", ack_msg.flowid[0] , ack_msg.flowid[1] , ack_msg.flowid[2] , ack_msg.flowid[3] , ack_msg.flowid[4] , ack_msg.flowid[5]);
-    log_i(LOG_LCCTRL, "remote result 0x86A1 event id = %04x, ctrl_cmd_result:%02x, plat_auth_st:%02x", ack_msg.ctrlid,ack_msg.result.ctrl_cmd_result, ack_msg.result.plat_auth_st);
+    log_i(LOG_LCCTRL, "remote result 0x86A1 event id = %04x, ctrl_cmd_result:%02x, errorcode_st:%02x", ack_msg.ctrlid,ack_msg.result.ctrl_cmd_result, ack_msg.result.errorcode_st);
 
     return lcctrl_cold_ack_foton(&ack_msg);
 }
@@ -439,7 +435,7 @@ static int lcctrl_init_sync_mpu_to_mcu_key(void)
 		msg.receiver = MPU_MID_LCCTRL;
 		msg.msglen	 = length;
 
-		log_e(LOG_LCCTRL, "vin already not factory; but key_id is zero; restart key contact with bcm");
+		log_e(LOG_LCCTRL, "vin already not factory; but key_id is zero; restart key contact with vdcu");
 			
 		return tcom_send_msg(&msg, key_id);
 	}
@@ -613,13 +609,13 @@ static int scom_tl_mcu_resp_ctrlnew(unsigned char* body, int len)
     {
 	    memcpy(ack_msg.flowid, body, 6);
 	    ack_msg.result.ctrl_cmd_result = body[7]; //指令执行状态
-	    ack_msg.result.plat_auth_st  = body[9];   //mcu返回错误码是2位
+	    ack_msg.result.errorcode_st  = body[9];   //mcu返回错误码是2位
 	    ack_msg.result.ctrl_wakedays = body[10];
 	    ack_msg.result.ctrl_clcye = (body[11] == 0x02) ? 1 : 0;
         ack_msg.ctrlid = body[12];
 
 	    log_o(LOG_LCCTRL ,"Recv control flowid : 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x", ack_msg.flowid[0],ack_msg.flowid[1],ack_msg.flowid[2],ack_msg.flowid[3],ack_msg.flowid[4],ack_msg.flowid[5]);
-        log_o(LOG_LCCTRL, "Recv result mcustatus:%x,ctrl_cmd_result:%02x, plat_auth_st:%04x,ctrl_wakedays:%x,ctrl_clcye:%x",body[6], body[7],body[9],body[10],ack_msg.result.ctrl_clcye);
+        log_o(LOG_LCCTRL, "Recv result mcustatus:%x,ctrl_cmd_result:%02x, errorcode_st:%04x,ctrl_wakedays:%x,ctrl_clcye:%x",body[6], body[7],body[9],body[10],ack_msg.result.ctrl_clcye);
 	    lcctrl_battheat_ack_foton(&ack_msg);
     }
 

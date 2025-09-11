@@ -96,7 +96,7 @@ typedef enum
 
 typedef struct
 {
-    uint8_t plat_auth_st;   //终端与平台认证状态/令执行错误码
+    uint8_t errorcode_st;   //令执行错误码
     uint8_t ctrl_cmd_result;//远程控制指令执行状态
     uint8_t ctrl_wakedays;  //远程预加热剩余天数，天数为0表示30天周期结束 
     uint8_t ctrl_clcye;     //周期标识
@@ -217,8 +217,8 @@ typedef struct
     char par[256];
 } lcctrl_req_cmd_t;
 
-int lcctrl_ack_foton(tsp_ctrl_msg *cmd);
-int lcctrl_ask_tsp_result(int *type, unsigned int *result, int* current_typ);
+int lcctrl_new_ack_foton(tsp_ctrl_msg *cmd);
+int lcctrl_ask_new_tsp_result(int *type, unsigned char result, unsigned char errorcode, tsp_ctrl_msg* ctrl_ptr);
 int lcctrl_ask_cold_tsp_result(int *type, unsigned char result, unsigned char errorcode, int* current_typ, tsp_ctrl_msg* ctrl_ptr);
 int lcctrl_run(void);
 int lcctrl_init(INIT_PHASE phase);

@@ -263,7 +263,6 @@ int ctrl_bcm_airconditional(tsp_ctrl_msg* ctrl_ptr);
 int ctrl_air_result_check(ctrl_sm_t *sm, tsp_ctrl_msg* air_ctrl);
 int ctrl_chair_heat_result_check(ctrl_sm_t *sm, unsigned int seat_ctrl);
 extern int lcctrl_remote_op_before_event_action(ctrl_sm_t *sm, lcctrl_msg_t *msg, unsigned int* result, int* current_type);
-extern void lcctrl_remote_op_local_event_action(ctrl_sm_t *sm, unsigned int* result);
 
 extern const FT_CTRL_ACCOUNT_ST* lcctrl_get_cmd_type();
 int lcctrl_cfg_param_cold_init(void);

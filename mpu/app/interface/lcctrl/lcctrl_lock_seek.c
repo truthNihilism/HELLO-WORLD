@@ -10,13 +10,14 @@
 extern int ft_nm_check(double* result , unsigned int timeout);
 int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 {
-    static uint32_t result = FT_CTRL_RESULT_CMD_NOMARL;/*According to this result, ASK to TSP module*/
+    static uint32_t result = FT_CTRL_ERROR_NONE;/*According to this result, ASK to TSP module*/
     int ret = -1;
     double temp = 0;
+    static tsp_ctrl_msg ask_tsp_msg;
 
     if (LCCTRL_SIG_CTRCMD == *sig)
     {
-        log_o(LOG_LCCTRL, "typ = %d ,sm->typ = %d", *typ , sm->typ);
+        log_e(LOG_LCCTRL, "typ = %d ,sm->typ = %d", *typ , sm->typ);
         if(sm->typ != *typ)
         {
             return 1;
@@ -32,6 +33,7 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                 return -1;
             }
         }
+        memcpy(&ask_tsp_msg, &msg->tsp_cmd, sizeof(ask_tsp_msg));
     }
 
     //lcctrl_remote_op_local_event_action(sm, &result);
@@ -144,37 +146,41 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 
 		case STATUS_CMD_FINISH:
 			sm->state = STATUS_NM_OFF;
-			result = FT_CTRL_RESULT_EXE_SUCCESS;
-			lcctrl_ask_tsp_result(&sm->typ, &result, &sm->typ);
+			// result = FT_CTRL_RESULT_EXE_SUCCESS;
+			// lcctrl_ask_tsp_result(&sm->typ, &result, &sm->typ);
+            lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS, FT_CTRL_ERROR_NONE, &ask_tsp_msg); //计时时间到，主动关闭
 			log_e(LOG_LCCTRL, "ctrl cmd finished~ ^_^");
 			log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
 			break;
 
 		case STATUS_BCM_RESPONSE_NG:
 			sm->state = STATUS_NM_OFF;
-			result = FT_CTRL_RESULT_VEH_AUTH_FAIL;//LC_OP_AUTH_ERROR;
-			lcctrl_ask_tsp_result(&sm->typ, &result, &sm->typ);
+			// result = FT_CTRL_RESULT_VEH_AUTH_FAIL;//LC_OP_AUTH_ERROR;
+			// lcctrl_ask_tsp_result(&sm->typ, &result, &sm->typ);
+            lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_FAILURE, FT_CTRL_ERROR_SECURITY_FAIL, &ask_tsp_msg); 
 			log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
 			break;
 
 		case STATUS_WAIT_TIMOUT:
 			sm->state = STATUS_NM_OFF;
-			result = FT_CTRL_RESULT_VEH_TIMEOUT;      //��ʱ
-			lcctrl_ask_tsp_result(&sm->typ, &result, &sm->typ);
+			// result = FT_CTRL_RESULT_VEH_TIMEOUT;      //��ʱ
+			// lcctrl_ask_tsp_result(&sm->typ, &result, &sm->typ);
+            lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_FAILURE, FT_CTRL_ERROR_MODULE_TIMEOUT, &ask_tsp_msg); 
 			log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
 			break;
 
         case STATUS_EXE_CMD_FAIL:
             sm->state = STATUS_NM_OFF;
-            result = FT_CTRL_RESULT_EXE_FAIL;      //ִ��ʧ��
-            lcctrl_ask_tsp_result(&sm->typ, &result, &sm->typ);
+            // result = FT_CTRL_RESULT_EXE_FAIL;      //ִ��ʧ��
+            // lcctrl_ask_tsp_result(&sm->typ, &result, &sm->typ);
+            lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_FAILURE, FT_CTRL_ERROR_MODULE_EXECUTION_FAIL, &ask_tsp_msg); 
             log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
         break;
 
 		case STATUS_LOCAL_EVENT:
 			sm->state = STATUS_NM_OFF;
             //result = FT_CTRL_RESULT_VEH_TIMEOUT;
-            lcctrl_ask_tsp_result(&sm->typ, &result, &sm->typ);
+            //lcctrl_ask_tsp_result(&sm->typ, &result, &sm->typ);
             log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
 
                 sm->state = STATUS_NM_OFF;
