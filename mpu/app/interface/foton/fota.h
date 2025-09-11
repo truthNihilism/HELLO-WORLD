@@ -76,6 +76,13 @@ typedef struct
     uint16_t  reqfail_porg_num;//请求升级进度失败次数
 } fota_status_t;
 
+// 模式位掩码
+#define MODE_IDLE      (0x00)      // 空闲模式
+#define MODE_RMD_CTRL      (1 << 0)    // 远程控制     (bit 0)
+#define MODE_OTA_BRUSH     (1 << 1)    // OTA刷写      (bit 1)  
+#define MODE_OTA_ECU_VER   (1 << 2)    // OTA 读版本   (bit 2)
+#define MODE_RMD_DIAG      (1 << 3)    // 远程诊断     (bit 3)
+
 
 extern fota_ecuinfo_rpt_t fota_ecuinfo_list[FOTA_ECUINFO_LIST_SIZE];
 
