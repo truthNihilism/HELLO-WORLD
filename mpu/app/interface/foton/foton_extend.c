@@ -65,6 +65,7 @@ typedef struct
     uint16_t info_len;
 }__attribute__ ((packed)) FT_EX_DQ_TIRE_BLOCK_INFO;//数字量数据块信息数据格
 
+#define FT_TIRE_TEMPER_BUS_MAX                  0xFB00
 #define FT_TIRE_INFOR_CANID                 0x18FEF433
 #define FT_TIRE_INDEX_CALC(index)           ((index&0x0F) + ( (index&0xF0) >> 4 )*4)
 #define FT_TIRE_LOCATION_MAX                ( FT_TIRE_INDEX_CALC(FT_TIRE_LCN_FUR_RIGHT_OUT) + 1)
@@ -1559,7 +1560,10 @@ uint32_t ft_ext_tire_canmsg_analysis( uint32_t canid , uint8_t* msg)
     uint32_t tire_cur_index = FT_TIRE_INDEX_CALC( tire_data->TireLocation );
 
     tire_info[tire_cur_index].Press = tire_data->TirePressure;
-    tire_info[tire_cur_index].Temp  = (uint16_t)FT_TIRE_TEMP_BUS_TO_PHY(tire_data->TireTemperature);
+    if( tire_data->TireTemperature > FT_TIRE_TEMPER_BUS_MAX )
+        tire_info[tire_cur_index].Temp = 0xFFFF;
+    else
+        tire_info[tire_cur_index].Temp  = (uint16_t)FT_TIRE_TEMP_BUS_TO_PHY(tire_data->TireTemperature);
     return 0;
 }
 
