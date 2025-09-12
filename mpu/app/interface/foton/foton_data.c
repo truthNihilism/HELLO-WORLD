@@ -6664,6 +6664,36 @@ double get_OTA_ParkingBrake(void)//手刹状态
     return dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_OTA_ParkingBrakeSwitch]);
 }
 
+double get_RDS_sdk_Gears(void)//档位状态
+{
+    if (!ft_inf->vehi.info[FT_VINF_VBUS_VCU4_St_Gears])
+    {
+        return 0xffffffff;
+    }
+
+    return dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_VBUS_VCU4_St_Gears]);
+}
+
+double get_RDS_sdk_VBUS_SOC(void)//动力电池剩余电量
+{
+    if (!ft_inf->vehi.info[FT_VINF_VBUS_VCU5_N_SOC])
+    {
+        return 0xffffffff;
+    }
+
+    return dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_VBUS_VCU5_N_SOC]);
+}
+
+double get_RDS_sdk_DCVolt(void)//动力电池总电压
+{
+    if (!ft_inf->vehi.info[FT_VINF_VBUS_VCU5_N_DCVoltage])
+    {
+        return 0xffffffff;
+    }
+
+    return dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_VBUS_VCU5_N_DCVoltage]);
+}
+
 int ft_get_accpad(double *data)//加速踏板行程值
 {
     *data = 0;

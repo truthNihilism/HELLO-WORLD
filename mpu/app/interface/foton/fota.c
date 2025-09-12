@@ -23,6 +23,7 @@
 #include "pm_api.h"
 #include "internal_signals.h"
 #include "aes_e.h"
+#include "FuncRegister.h"
 
 
 fota_status_t  fota_st = {
@@ -41,6 +42,10 @@ static uint8_t fota_update_flag = 0;//升级标识 0:升级完成 1:开始同步
 static uint16_t  fota_ecuinfo_num = 0;//版本信息缓冲区数据包号
 static uint8_t kl15_last_st = 0xff;//上一次获取kl15状态
 static int pmst = PM_INVALID;
+
+static pthread_mutex_t fota_datmtx  = PTHREAD_MUTEX_INITIALIZER;
+#define FOTA_DAT_LOCK()          pthread_mutex_lock(&fota_datmtx)
+#define FOTA_DAT_UNLOCK()        pthread_mutex_unlock(&fota_datmtx)
 
 
 int fota_allow_sleep_st(PM_EVT_ID id)
@@ -673,18 +678,6 @@ FOTA_ECODE_E fota_tbox_send_can_message(FOTA_CAN_MESSAGE_T *can_msg, uint32_t nu
     INFOR("call fota_tbox_send_can_message(), nums:%d\n", nums);
     for (int i = 0; i < nums; i++, can_msg++)
     {
-        // unsigned p = 0;//port
-        // unsigned d = can_msg->msg_id;
-        // unsigned c = 0;//cycle
-        // unsigned char m[8] = {0};
-        // memcpy(m,can_msg->msg_data,sizeof(m));
-        // INFOR("send num(%d)| port: %u, id: %X, c: %u, size: %u", i, p, d, c, sizeof(m));
-        // int ret = 0, retv = 0;
-        // ret = xpc_call("ota_can_send", &retv, "%u%u%u%*p%u", p, d, c, sizeof(m), m, sizeof(m));
-        // if (ret || retv) {
-        //     ERROR("ret = %d, retv = %d", ret, retv);
-        //     return FOTA_ECODE_FAILED;
-        // }
         mpu_can_bc_msg_t can_bc_msg;
         memset(&can_bc_msg,0,sizeof(can_bc_msg));
         can_bc_msg.send_type = MSG_SENDTYPE_EVENT;//事件报文
@@ -826,16 +819,8 @@ FOTA_ECODE_E fota_tbox_set_tbox_mode(FOTA_TBOX_MODE_E mode) // 设置 TBOX OTA �
         return FOTA_ECODE_PARAERROR;
     }
 
-    uint8_t ota_mode = 0;
-    
-    if(param_get_by_id_u8(PARAM_OTA_MODE,&ota_mode))
-    {
-        ERROR("Fail to get PARAM_OTA_MODE from configfile");
-        return FOTA_ECODE_FAILED;
-    }
-
-    //后续需使用其他标志判断远控和远程诊断执行
-    if (ota_mode == TBOX_MODE_RMD_CTRL)//判断远控执行
+    FOTA_DAT_LOCK();
+    if (fota_st.otamode & MODE_RMD_CTRL)//判断远控执行
     {
         if (mode == TBOX_MODE_OTA_BRUSH)
         {
@@ -843,7 +828,7 @@ FOTA_ECODE_E fota_tbox_set_tbox_mode(FOTA_TBOX_MODE_E mode) // 设置 TBOX OTA �
             return FOTA_ECODE_FAILED;
         }
     }
-    else if (ota_mode == TBOX_MODE_RMD_DIAG)//判断远程诊断执行
+    else if (fota_st.otamode & MODE_RMD_DIAG)//判断远程诊断执行
     {
         if (mode == TBOX_MODE_OTA_BRUSH || mode == TBOX_MODE_OTA_ECU_VER)
         {
@@ -852,11 +837,21 @@ FOTA_ECODE_E fota_tbox_set_tbox_mode(FOTA_TBOX_MODE_E mode) // 设置 TBOX OTA �
         }
     }
 
-    fota_st.otamode = mode;
-    if(param_set_by_id_u64(PARAM_OTA_MODE,(uint8_t)fota_st.otamode,1))
+    if (mode == TBOX_MODE_OTA_BRUSH) {
+        fota_st.otamode |= MODE_OTA_BRUSH;
+    } else if (mode == TBOX_MODE_OTA_ECU_VER) {
+        fota_st.otamode |= MODE_OTA_ECU_VER;
+    } else if (mode == TBOX_MODE_RMD_CTRL) {
+        fota_st.otamode |= MODE_RMD_CTRL;
+    } else if (mode == TBOX_MODE_RMD_DIAG) {
+        fota_st.otamode |= MODE_RMD_DIAG;
+    } else if (mode == TBOX_MODE_IDLE) {
+        fota_st.otamode &= ~(MODE_OTA_BRUSH | MODE_OTA_ECU_VER);
+    }
+    
+    if(param_set_by_id_u64(PARAM_OTA_MODE,fota_st.otamode,1))
     {
         ERROR("Fail to set PARAM_OTA_MODE from configfile");
-        fota_st.otamode = 0;
         return FOTA_ECODE_FAILED;
     }
     if (mode == TBOX_MODE_OTA_BRUSH || mode == TBOX_MODE_OTA_ECU_VER)//非0值
@@ -865,6 +860,7 @@ FOTA_ECODE_E fota_tbox_set_tbox_mode(FOTA_TBOX_MODE_E mode) // 设置 TBOX OTA �
     }
 
     INFOR("set tbox ota mode: %d", mode);
+    FOTA_DAT_UNLOCK();
     return FOTA_ECODE_OK;
 }
 
@@ -876,15 +872,19 @@ FOTA_ECODE_E fota_tbox_get_tbox_mode(FOTA_TBOX_MODE_E *mode) // 获取 TBOX 当�
         return FOTA_ECODE_PARAERROR;
     }
 
-    uint8_t ota_mode = 0;
-    if(param_get_by_id_u8(PARAM_OTA_MODE,&ota_mode))
-    {
-        ERROR("Fail to get PARAM_OTA_MODE from configfile");
-        return FOTA_ECODE_FAILED;
+    if (fota_st.otamode & MODE_RMD_DIAG) {
+        *mode = TBOX_MODE_RMD_DIAG;
+    } else if (fota_st.otamode & MODE_RMD_CTRL) {
+        *mode = TBOX_MODE_RMD_CTRL;
+    } else if (fota_st.otamode & MODE_OTA_BRUSH) {
+        *mode = TBOX_MODE_OTA_BRUSH;
+    } else if (fota_st.otamode & MODE_OTA_ECU_VER) {
+        *mode = TBOX_MODE_OTA_ECU_VER;
+    } else {
+        *mode = TBOX_MODE_IDLE;
     }
-    *mode = ota_mode;
 
-    INFOR("get tbox ota mode: %d", *mode);
+    INFOR("get tbox ota mode: %d %x", *mode, fota_st.otamode);
     return FOTA_ECODE_OK;
 }
 
@@ -896,7 +896,7 @@ FOTA_ECODE_E fota_tbox_set_ota_tmout(uint32_t tmout) // 更新 TBOX 端 OTA 状�
         return FOTA_ECODE_PARAERROR;
     }
 
-    if ((fota_st.fota_allow_sleep != SLEEP_CMD_FORBID) && (fota_st.otamode != TBOX_MODE_OTA_BRUSH && fota_st.otamode != TBOX_MODE_OTA_ECU_VER) 
+    if ((fota_st.fota_allow_sleep != SLEEP_CMD_FORBID) && ((fota_st.otamode & MODE_OTA_BRUSH) && (fota_st.otamode & MODE_OTA_ECU_VER)) 
         && (fota_st.wakecar_mode != WAKE_CAR_CMD_WAKE))
     {
         ERROR("condition not met");
@@ -1181,7 +1181,7 @@ static void fota_check_istimeout(void) //OTA 超时处理
                 retry_num++;
                 usleep(100*1000);//100ms
             } while (retry_num < 3);
-            fota_st.otamode = TBOX_MODE_IDLE;
+            fota_st.otamode &= ~(MODE_OTA_BRUSH | MODE_OTA_ECU_VER);
             param_set_by_id_u64(PARAM_OTA_MODE,(uint8_t)fota_st.otamode,1);
             INFOR("fota timeout,set status is idle");
             last_timeout = 0;
@@ -1205,7 +1205,7 @@ static void fota_check_istimeout(void) //OTA 超时处理
                 retry_num++;
                 usleep(100*1000);//100ms
             } while (retry_num < 3);
-            fota_st.otamode = TBOX_MODE_IDLE;
+            fota_st.otamode &= ~(MODE_OTA_BRUSH | MODE_OTA_ECU_VER);
             param_set_by_id_u64(PARAM_OTA_MODE,(uint8_t)fota_st.otamode,1);       
             INFOR("fota set timeout is 0,set status is idle");
             last_timeout = 0;
@@ -1412,7 +1412,201 @@ paramcb_FOTA_GETPARM(unsigned int paramid, paramer_struct *arg1, unsigned int ar
 }
 DECLARE_PARAMCB(FOTA_GETPARM);
 
-static FOTA_FUNC_T fota_func;
+void RDS_Thread_Create(void *(*func)(void *))
+{
+    WARNN("RDS_Thread_Create");
+    pthread_t thread;
+    pthread_create(&thread,NULL,func,NULL);
+    pthread_detach(thread);
+}
+
+enum RDS_STATE_T rds_tbox_get_car_vin(char* vin)//获取VIN,char*在接口外部创建空间,固定size为17
+{
+    if (vin == NULL)
+    {
+        ERROR("para error");
+        return RDS_FAIL;
+    }
+
+    if(param_get_by_id_string(PARA_CFG_ID_VIN, vin, 17))
+    {
+        ERROR("Fail to get PARA_CFG_ID_VIN from configfile");
+        return RDS_FAIL;
+    }
+
+    INFOR("call rds_tbox_get_car_vin(), vin:%s", vin);
+    return RDS_OK;
+}
+
+enum RDS_STATE_T rds_tbox_get_ignstatus(enum RDS_IGN_STATUS* ign)//获取IGN状态
+{
+    if (ign == NULL)
+    {
+        ERROR("para error");
+        return RDS_FAIL;
+    }
+
+    if(dev_get_KL15_signal() == 0)//IGN OFF
+    {
+        *ign = RDS_IGN_OFF;
+    } 
+    else
+    {
+        *ign = RDS_IGN_ON;
+    }
+    INFOR("call rds_tbox_get_ignstatus(), state:%d\n", *ign);
+
+	return RDS_OK;
+}
+
+
+enum RDS_STATE_T rds_tbox_set_tbox_mode(enum RDS_MODE_CMD cmd)//设置TBOX模式
+{
+    if (cmd != RDS_DIAG_MODE_ENTER_CMD && cmd != RDS_IDLE_MODE_ENTER_CMD)
+    {
+        ERROR("Invalid TBOX mode: %d", cmd);
+        return RDS_FAIL;
+    }
+
+    FOTA_DAT_LOCK();
+    if (fota_st.otamode & MODE_RMD_CTRL)//判断远控执行
+    {
+        INFOR("remote ctrl exe in progress");
+    }
+    else if ((fota_st.otamode & MODE_OTA_BRUSH) || (fota_st.otamode & MODE_OTA_ECU_VER))//判断OTA执行
+    {
+        ERROR("ota in progress");
+        return RDS_FAIL;
+    }
+
+    if (cmd == RDS_DIAG_MODE_ENTER_CMD) {
+        fota_st.otamode |= MODE_RMD_DIAG;
+    } else if (cmd == RDS_IDLE_MODE_ENTER_CMD) {
+        fota_st.otamode &= ~(MODE_RMD_DIAG);
+    }
+
+    INFOR("set tbox ota mode: %d %02x", cmd, fota_st.otamode);
+    FOTA_DAT_UNLOCK();
+	return RDS_OK;
+}
+
+enum RDS_STATE_T rds_tbox_get_tbox_mode(enum RDS_MODE_CMD* cmd)//获取TBOX模式
+{
+    if (cmd == NULL)
+    {
+        ERROR("para error");
+        return RDS_FAIL;
+    }
+
+    if ((fota_st.otamode & MODE_OTA_BRUSH) || (fota_st.otamode & MODE_OTA_ECU_VER)) {
+        *cmd = RDS_OTA_MODE_ENTER_CMD;
+    } else if (fota_st.otamode & MODE_RMD_DIAG) {
+        *cmd = RDS_DIAG_MODE_ENTER_CMD;
+    } else if (fota_st.otamode == MODE_IDLE) {
+        *cmd = RDS_IDLE_MODE_ENTER_CMD;
+    } else {
+        *cmd = RDS_UNKNOWN_MODE_CMD;
+    }
+
+    INFOR("get tbox ota mode: %d %02x", *cmd, fota_st.otamode);
+    return RDS_OK;
+}
+
+enum RDS_STATE_T rds_tbox_get_vehicle_status(RDS_VSTATUS_T* vstatus)//获取车辆信号
+{
+    if (vstatus == NULL)
+    {
+        ERROR("para error");
+        return RDS_FAIL;
+    }
+
+    INFOR("Get sig type:%d",vstatus->type);
+	if (vstatus->type ==  RDS_VSTATUS_TYPE_VSPEED)
+    {
+        vstatus->u.vspeed = get_OTA_VehicleSpeed();
+        INFOR("Get signal[%d]: signal value=%d", vstatus->type, vstatus->u.vspeed);
+    }
+	else if (vstatus->type ==  RDS_VSTATUS_TYPE_GEAR)
+    {
+        uint8_t tmp = get_RDS_sdk_Gears();
+        if (tmp == 0x0) {
+            vstatus->u.gear = 'N';
+        } else if (tmp == 0x1) {
+            vstatus->u.gear = 'D';
+        } else if (tmp == 0x2) {
+            vstatus->u.gear = 'R';
+        } else {
+            vstatus->u.gear = 0xff;
+        }
+
+        INFOR("Get signal[%d]: signal value=%d(u:0x%x %c)", vstatus->type, tmp, vstatus->u.gear, vstatus->u.gear);
+    }  
+	else if (vstatus->type ==  RDS_VSTATUS_TYPE_ENGINE_STATUS)
+    {
+		uint8_t tmp = get_OTA_HVConnect_st();
+        if (tmp == 0x0) {
+            vstatus->u.engine_status = 'N';
+        } else {
+            vstatus->u.engine_status = 'Y';
+        }
+        INFOR("Get signal[%d]: signal value=%d(u:0x%x %c)", vstatus->type, tmp, vstatus->u.engine_status, vstatus->u.engine_status);
+    }
+	else if (vstatus->type ==  RDS_VSTATUS_TYPE_EPBLOCK)
+    {
+        uint8_t tmp = get_OTA_ParkingBrake();
+        if (tmp == 0x1) {
+            vstatus->u.epblock = true;
+        } else {
+            vstatus->u.epblock = false;
+        }
+        INFOR("Get signal[%d]: signal value=%d(u:0x%x)", vstatus->type, tmp, vstatus->u.epblock);
+    }
+	else if (vstatus->type ==  RDS_VSTATUS_TYPE_SOC)
+    {
+        vstatus->u.soc = get_RDS_sdk_VBUS_SOC();
+        INFOR("Get signal[%d]: signal value=%d", vstatus->type, vstatus->u.soc);
+    }
+	else if (vstatus->type ==  RDS_VSTATUS_TYPE_SOC_VOLTAGE)
+    {
+        vstatus->u.soc_voltage = get_RDS_sdk_DCVolt();
+        INFOR("Get signal[%d]: signal value=%d", vstatus->type, vstatus->u.soc_voltage);
+    }
+	else if (vstatus->type ==  RDS_VSTATUS_TYPE_CHARGE_STATE)
+    {
+        uint8_t tmp = get_vehi_charge();
+        if (tmp == 0x0) {
+            vstatus->u.charge_state = false;//非充电
+        } else {
+            vstatus->u.charge_state = true;
+        }
+        INFOR("Get signal[%d]: signal value=%d(u:0x%x)", vstatus->type, tmp, vstatus->u.charge_state);
+    }
+		
+	return RDS_OK;
+}
+
+static RDS_FUNC_T  rds_func;//远程诊断sdk
+static void *RDS_func_cb_reg(void *arg)
+{
+    rds_func.esync_get_ignstatus = (enum RDS_STATE_T (*)(enum RDS_IGN_STATUS*))rds_tbox_get_ignstatus;
+    rds_func.esync_get_tbox_mode = (enum RDS_STATE_T (*)(enum RDS_MODE_CMD*))rds_tbox_get_tbox_mode;
+    rds_func.esync_get_vehicle_status = (enum RDS_STATE_T (*)(RDS_VSTATUS_T*))rds_tbox_get_vehicle_status;
+    rds_func.esync_get_vin = (enum RDS_STATE_T (*)(char*))rds_tbox_get_car_vin;
+    rds_func.esync_set_tbox_mode = (enum RDS_STATE_T (*)(enum RDS_MODE_CMD))rds_tbox_set_tbox_mode;
+
+    // 注册TBOX功能回调函数
+    INFOR("Registering RDS function callbacks...");
+    while (1)
+    {
+        int retval = rds_tbox_func_cb_register(&rds_func);//阻塞执行
+        INFOR("Init func retval=%d", retval);
+        sleep(10);
+    }
+
+    return NULL;
+}
+
+static FOTA_FUNC_T fota_func;//fota
 static void task_FOTA(void)
 {
     static uint64_t sync_time = 0;
@@ -1420,36 +1614,40 @@ static void task_FOTA(void)
     uint8_t kl15_st;
 	int retval = -1;
     uint64_t sys_start_time = tm_get_time();
-    INFOR("FOTA SDK therad running ");
+    
+    INFOR("SDK therad running ");
+    {
+        fota_func.fota_tbox_get_car_vin = fota_tbox_get_car_vin;
+        fota_func.fota_tbox_get_car_sn = fota_tbox_get_car_sn;
+        fota_func.fota_tbox_get_car_type = fota_tbox_get_car_type;
+        fota_func.fota_tbox_get_tbox_info = fota_tbox_get_tbox_info;
+        fota_func.fota_tbox_get_tbox_ver = fota_tbox_get_tbox_ver;
+        fota_func.fota_tbox_get_tsp_status = fota_tbox_get_tsp_status;
+        fota_func.fota_tbox_post_ota_state = fota_tbox_post_ota_state;
+        fota_func.fota_tbox_self_upg = fota_tbox_self_upg;
+        fota_func.fota_tbox_get_power_state = fota_tbox_get_power_state;
+        fota_func.fota_tbox_set_power_state = fota_tbox_set_power_state;
+        fota_func.fota_tbox_get_car_state_by_singal = fota_tbox_get_car_state_by_singal;
+        fota_func.fota_tbox_set_car_state_by_singal = fota_tbox_set_car_state_by_singal;
+        fota_func.fota_tbox_send_can_message = fota_tbox_send_can_message;
+        fota_func.fota_tbox_set_timer = fota_tbox_set_timer;
+        fota_func.fota_tbox_set_wake_car = fota_tbox_set_wake_car;
+        fota_func.fota_tbox_set_sleep = fota_tbox_set_sleep;
+        fota_func.fota_tbox_set_tbox_mode = fota_tbox_set_tbox_mode;
+        fota_func.fota_tbox_get_tbox_mode = fota_tbox_get_tbox_mode;
+        fota_func.fota_tbox_set_ota_tmout = fota_tbox_set_ota_tmout;
+        fota_func.fota_tbox_get_net_intf_name = fota_tbox_get_net_intf_name;
+        fota_func.fota_tbox_inv_cipher_file = fota_tbox_inv_cipher_file;
+        fota_func.fota_tbox_pkg_pki_verify = fota_tbox_pkg_pki_verify;
+        fota_func.fota_tbox_aes_128_cmac = fota_tbox_aes_128_cmac;
 
-    fota_func.fota_tbox_get_car_vin = fota_tbox_get_car_vin;
-    fota_func.fota_tbox_get_car_sn = fota_tbox_get_car_sn;
-    fota_func.fota_tbox_get_car_type = fota_tbox_get_car_type;
-    fota_func.fota_tbox_get_tbox_info = fota_tbox_get_tbox_info;
-    fota_func.fota_tbox_get_tbox_ver = fota_tbox_get_tbox_ver;
-    fota_func.fota_tbox_get_tsp_status = fota_tbox_get_tsp_status;
-    fota_func.fota_tbox_post_ota_state = fota_tbox_post_ota_state;
-    fota_func.fota_tbox_self_upg = fota_tbox_self_upg;
-    fota_func.fota_tbox_get_power_state = fota_tbox_get_power_state;
-    fota_func.fota_tbox_set_power_state = fota_tbox_set_power_state;
-    fota_func.fota_tbox_get_car_state_by_singal = fota_tbox_get_car_state_by_singal;
-    fota_func.fota_tbox_set_car_state_by_singal = fota_tbox_set_car_state_by_singal;
-    fota_func.fota_tbox_send_can_message = fota_tbox_send_can_message;
-    fota_func.fota_tbox_set_timer = fota_tbox_set_timer;
-    fota_func.fota_tbox_set_wake_car = fota_tbox_set_wake_car;
-    fota_func.fota_tbox_set_sleep = fota_tbox_set_sleep;
-    fota_func.fota_tbox_set_tbox_mode = fota_tbox_set_tbox_mode;
-    fota_func.fota_tbox_get_tbox_mode = fota_tbox_get_tbox_mode;
-    fota_func.fota_tbox_set_ota_tmout = fota_tbox_set_ota_tmout;
-    fota_func.fota_tbox_get_net_intf_name = fota_tbox_get_net_intf_name;
-    fota_func.fota_tbox_inv_cipher_file = fota_tbox_inv_cipher_file;
-    fota_func.fota_tbox_pkg_pki_verify = fota_tbox_pkg_pki_verify;
-    fota_func.fota_tbox_aes_128_cmac = fota_tbox_aes_128_cmac;
+        // 注册TBOX功能回调函数
+        INFOR("Registering FOTA function callbacks...");
+        retval = fota_tbox_func_cb_register(&fota_func);
+        INFOR("Init func retval=%d", retval);
+    }
 
-    // 注册TBOX功能回调函数
-    INFOR("Registering TBOX function callbacks...");
-    retval = fota_tbox_func_cb_register(&fota_func);
-    INFOR("Init func retval=%d", retval);
+    RDS_Thread_Create(RDS_func_cb_reg);
 
     sleep(5);
     
@@ -1469,6 +1667,8 @@ static void task_FOTA(void)
     INFOR("OTA start time: %d, ret:%d", fota_st.ota_starttime, ret4);
     int ret5 = param_get_by_id_u8(PARAM_OTA_MODE,&fota_st.otamode);
     INFOR("OTA mode: %d, ret:%d", fota_st.otamode, ret5);
+    fota_st.otamode &= ~(MODE_RMD_DIAG | MODE_RMD_CTRL);//清除标志
+    param_set_by_id_u64(PARAM_OTA_MODE,fota_st.otamode,1);
     if (fota_st.ota_starttime)
     {
         fota_update_flag = 1;
@@ -1531,7 +1731,7 @@ static int shcmd_fotaupg(unsigned argc, const char** argv)
                 if (FOTA_ECODE_OK == fota_tbox_self_upg(&file_path))
                 {
                     shellprintf("set ota mode 1\r\n");
-                    fota_st.otamode = TBOX_MODE_OTA_BRUSH;
+                    fota_st.otamode |= MODE_OTA_BRUSH;
                     param_set_by_id_u64(PARAM_OTA_MODE,(uint8_t)fota_st.otamode,1);
                 }
             }
@@ -1772,6 +1972,9 @@ static int shcmd_fotasetmode(unsigned argc, const char** argv)
             fota_func.fota_tbox_set_tbox_mode(TBOX_MODE_RMD_CTRL);
         }else if (argv[0][0] == '4'){
             fota_func.fota_tbox_set_tbox_mode(TBOX_MODE_RMD_DIAG);
+        }else if (argv[0][0] == '5'){
+            fota_st.otamode = 0;
+            param_set_by_id_u64(PARAM_OTA_MODE,fota_st.otamode,1);
         }else if (argv[0][0] == 'g' || argv[0][0] == 'G'){
             FOTA_TBOX_MODE_E mode;
             fota_func.fota_tbox_get_tbox_mode(&mode);
@@ -1910,3 +2113,148 @@ static int shcmd_fotacmac(unsigned argc, const char** argv)
     return 0;
 }
 DECLARE_SHCMD(fotacmac, "fotacmac", "Usage:fotacmac <1/2/3/4>\n");
+
+static int shcmd_rdstest(unsigned argc, const char** argv)
+{
+    if (0 == argc)
+    {
+        shellprintf(" error:rdstest error!\r\n");
+        shellprintf(" usage: rdstest [0/1/2/3]\r\n");
+        return SHELL_INVALID_PARAMETER;
+    }else if(1 == argc){
+        if (argv[0][0] == '0'){
+            if (rds_func.esync_get_ignstatus == NULL){
+                shellprintf(" error:func esync_get_ignstatus NULL!\r\n");
+                return SHELL_READ_MSG_FAILED;
+            }else{
+                enum RDS_IGN_STATUS ign = 0;
+                rds_func.esync_get_ignstatus(&ign);
+                shellprintf("\r\n get ignstatus info:%d\r\n",ign);
+            }
+        }
+        else if (argv[0][0] == '1'){
+            if (rds_func.esync_get_vin == NULL){
+                shellprintf(" error:func esync_get_vin NULL!\r\n");
+                return SHELL_READ_MSG_FAILED;
+            }else{
+                char vin[17] = {0};
+                rds_func.esync_get_vin(vin);
+                shellprintf("\r\n get vin info:%s\r\n",vin);
+            }
+        }
+        else if (argv[0][0] == 'g'){
+            if (rds_func.esync_get_tbox_mode == NULL){
+                shellprintf(" error:func esync_get_tbox_mode NULL!\r\n");
+                return SHELL_READ_MSG_FAILED;
+            }else{
+                enum RDS_MODE_CMD mode = 0;
+                rds_func.esync_get_tbox_mode(&mode);
+                shellprintf("\r\n get tbox mode info:%d\r\n",mode);
+            }
+        }
+    }else if(2 == argc){
+        if (argv[0][0] == '0'){
+            if (argv[1][0] == '0')
+            {
+                if (rds_func.esync_set_tbox_mode == NULL){
+                    shellprintf(" error:func esync_set_tbox_mode NULL!\r\n");
+                    return SHELL_READ_MSG_FAILED;
+                }else{
+                    rds_func.esync_set_tbox_mode(RDS_DIAG_MODE_ENTER_CMD);
+                }
+            }
+            else if (argv[1][0] == '1')
+            {
+                if (rds_func.esync_set_tbox_mode == NULL){
+                    shellprintf(" error:func esync_set_tbox_mode NULL!\r\n");
+                    return SHELL_READ_MSG_FAILED;
+                }else{
+                    rds_func.esync_set_tbox_mode(RDS_IDLE_MODE_ENTER_CMD);
+                }
+            }
+        }
+        else if (argv[0][0] == '1'){
+            if (argv[1][0] == '1')
+            {
+                if (rds_func.esync_get_vehicle_status == NULL){
+                    shellprintf(" error:func esync_get_vehicle_status NULL!\r\n");
+                    return SHELL_READ_MSG_FAILED;
+                }else{
+                    RDS_VSTATUS_T signal = {1,{0}};
+                    rds_func.esync_get_vehicle_status(&signal);
+                    shellprintf("signal[%d],value:%d\r\n",signal.type,signal.u.vspeed);
+                }
+            }
+            else if (argv[1][0] == '2')
+            {
+                if (rds_func.esync_get_vehicle_status == NULL){
+                    shellprintf(" error:func esync_get_vehicle_status NULL!\r\n");
+                    return SHELL_READ_MSG_FAILED;
+                }else{
+                    RDS_VSTATUS_T signal = {2,{0}};
+                    rds_func.esync_get_vehicle_status(&signal);
+                    shellprintf("signal[%d],value:%d\r\n",signal.type,signal.u.gear);
+                }
+            }
+            else if (argv[1][0] == '3')
+            {
+                if (rds_func.esync_get_vehicle_status == NULL){
+                    shellprintf(" error:func esync_get_vehicle_status NULL!\r\n");
+                    return SHELL_READ_MSG_FAILED;
+                }else{
+                    RDS_VSTATUS_T signal = {3,{0}};
+                    rds_func.esync_get_vehicle_status(&signal);
+                    shellprintf("signal[%d],value:%d\r\n",signal.type,signal.u.engine_status);
+                }
+            }
+            else if (argv[1][0] == '4')
+            {
+                if (rds_func.esync_get_vehicle_status == NULL){
+                    shellprintf(" error:func esync_get_vehicle_status NULL!\r\n");
+                    return SHELL_READ_MSG_FAILED;
+                }else{
+                    RDS_VSTATUS_T signal = {4,{0}};
+                    rds_func.esync_get_vehicle_status(&signal);
+                    shellprintf("signal[%d],value:%d\r\n",signal.type,signal.u.epblock);
+                }
+            }
+            else if (argv[1][0] == '5')
+            {
+                if (rds_func.esync_get_vehicle_status == NULL){
+                    shellprintf(" error:func esync_get_vehicle_status NULL!\r\n");
+                    return SHELL_READ_MSG_FAILED;
+                }else{
+                    RDS_VSTATUS_T signal = {5,{0}};
+                    rds_func.esync_get_vehicle_status(&signal);
+                    shellprintf("signal[%d],value:%d\r\n",signal.type,signal.u.soc);
+                }
+            }
+            else if (argv[1][0] == '6')
+            {
+                if (rds_func.esync_get_vehicle_status == NULL){
+                    shellprintf(" error:func esync_get_vehicle_status NULL!\r\n");
+                    return SHELL_READ_MSG_FAILED;
+                }else{
+                    RDS_VSTATUS_T signal = {6,{0}};
+                    rds_func.esync_get_vehicle_status(&signal);
+                    shellprintf("signal[%d],value:%d\r\n",signal.type,signal.u.soc_voltage);
+                }
+            }
+            else if (argv[1][0] == '7')
+            {
+                if (rds_func.esync_get_vehicle_status == NULL){
+                    shellprintf(" error:func esync_get_vehicle_status NULL!\r\n");
+                    return SHELL_READ_MSG_FAILED;
+                }else{
+                    RDS_VSTATUS_T signal = {7,{0}};
+                    rds_func.esync_get_vehicle_status(&signal);
+                    shellprintf("signal[%d],value:%d\r\n",signal.type,signal.u.charge_state);
+                }
+            }
+        }
+    }
+
+    shellprintf("cmd execute completed\r\n");
+    return 0;
+}
+DECLARE_SHCMD(rdstest, "rdstest", "Usage:rdstest <num>\n");
