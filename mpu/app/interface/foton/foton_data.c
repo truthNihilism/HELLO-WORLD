@@ -4422,7 +4422,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                 static uint32_t tagCnt;
 #endif
                 static uint64_t s_time = 0;
-                // static uint8_t on_last = 0;
+                //static uint8_t on_last = 0;
                 uint64_t cur_time;
                 uint8_t  oneSec = 0;
                 uint8_t onvalue = internal_sig_get_by_id(INTERN_SIG_ON);
@@ -4567,7 +4567,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         infoCount = 0;
                     }
                 }
-                // on_last = onvalue;
+                //on_last = onvalue;
             }
             break;
             
@@ -4990,6 +4990,29 @@ static int ft_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 }
 #else
 #endif
+
+static int faultState;
+
+static void dumpAllData(long arg1, long arg2)
+{
+    canpdu_t * pdu = CAN_ARGV_PDU(arg1);
+
+    printf(" dd>");
+    for(int i = 0; i < arg2; i++, pdu = CAN_NEXT_PDU(pdu))
+    {
+        if(pdu->msid == 0x213){
+            int ii;
+            
+            printf(" %x", pdu->msid);
+            for(ii = 0; ii < 20; ii++)
+                printf(" %02x", ((char *)pdu)[ii]);
+
+            printf(" \n");
+        }
+    }
+    printf(" d< \n");
+}
+
 static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
 {
     switch (event)
@@ -5075,6 +5098,8 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
             {
                 //static int counter = 0;
                 canpdu_t * pdu = CAN_ARGV_PDU(arg1);
+
+                faultState = 0;
                 for(int i = 0; i < arg2; i++, pdu = CAN_NEXT_PDU(pdu)){
                     ft_ext_tire_canmsg_analysis( (pdu->msid)&CAN_DEFINE_FLAG ,pdu->da08 );
 #ifdef FOTON_DM1                
@@ -5082,18 +5107,41 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
 #endif
 
 #ifdef FOTON_FULLDATA_ACQ
-                    //if (msg->type == 'T' || msg->type == 'C' || msg->type == 'O'){
+                    #if 0
+                    if(pdu->msid == 0x213 && pdu->port == 0){
+                        static int lastData0;
+                        canpdu_64_t * pdu64 = (canpdu_64_t *)pdu;
+                        
+                        if((lastData0 + 1) != pdu64->da32[0]){
+                            printf(" .FLT 0 %x,%x. ", lastData0, pdu64->da32[0]);
+                            faultState = 1;
+                        }
+                        lastData0 = pdu64->da32[0];
+                    }
+
+                    if(pdu->msid == 0x213 && pdu->port == 1){
+                        static int lastData1;
+                        canpdu_64_t * pdu64 = (canpdu_64_t *)pdu;
+                        
+                        if((lastData1 + 1) != pdu64->da32[0]){
+                            printf(" .FLT 1 %x,%x. ", lastData1, pdu64->da32[0]);
+                            faultState = 1;
+                        }
+                        lastData1 = pdu64->da32[0];
+                    }
+                    #endif
+                    
                     if(!fda_data_source){
                         if(fda_candata_stoplogic('C') == RET_ACCEPT){
-                            if(pdu->size <= 8){
-                                fda_candata_inject(pdu, pdu->size);
-                            }
+                            fda_candata_inject(pdu, pdu->size);
                         }
                     }
-                    //}
 #endif
                 }
 
+                if(faultState)
+                    dumpAllData(arg1, arg2);
+                
                 while ( ft_inf && arg2--)
                 {
                     #if 0
