@@ -7878,7 +7878,6 @@ static void *ft_main(void)
 		#if TERMINAL_MANAGE
 		ft_terminal_para_report_judge(&state);
 		#endif
-
     #ifdef FUNC_CAR_38
         foton_lcctrl_msg_report(&state);
         foton_hfdata_msg_report(&state); //获取ft_hfdata_used链表数据上报

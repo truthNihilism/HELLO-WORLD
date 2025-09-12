@@ -188,9 +188,9 @@ static char * getAscTimeStr(unsigned int sec)
     return ascStrbuf;
 }
 
-static char * getDir(CAN_MSG * msg)
+static char * getDir(canpdu_t * msg)
 {
-    if(msg->type == 'O')
+    if(msg->dir == 1)
     {
         return "Tx";
     }
@@ -518,70 +518,68 @@ static void pcap_formatter(unsigned char * pData, unsigned int len, struct gzFil
 
 static unsigned int uptime = 0;
 static int base = 0;
-static unsigned int lastupper = 0;
-static unsigned int upper = 0;
+static int lastUS = 0;
 static void asc_formatter(unsigned char * pData, unsigned int len, struct gzFile_s * pZip, unsigned int * pErrCnt)
 {
-    CAN_MSG msg;
-    char line[256];
-    char data[16];
-    unsigned int ii, jj;  
+    unsigned int ii, jj, usedLen = 0, us;  
     unsigned int rstCnt = 0;
     unsigned int errCnt = 0;
-    float lower = 0;
-    float second;
+    char line[512];
+    char data[16];
+    canpdu_t *  pdu;
+    canpdu_64_t frame;
 
-    for(ii = 0; ii < len / sizeof(CAN_MSG); ii++)
-    {
-        memcpy(&msg, pData + ii * sizeof(CAN_MSG), sizeof(CAN_MSG));
+    for(ii = 0; usedLen < len; ii++)
+    {        
+        if(((uint32_t)pData & 7) == 0){
+            pdu = (canpdu_t *)pData;
+        }else{
+            memcpy((char *)&frame, pData, sizeof(canpdu_t) + 64);
+            pdu = (canpdu_t *)&frame;
+        }
+
+        pData += (sizeof(canpdu_t) + pdu->size);
+        usedLen += (sizeof(canpdu_t) + pdu->size);
         
         // miscUptime: 49999 480000
         //snprintf(line, sizeof(line) - 1, "%0*u %0*u %01u %01u %08x", 10, msg.uptime, 10, msg.miscUptime, msg.port, msg.exten, msg.msgid);
         if(!uptime)
         {
-            uptime = msg.uptime;
+            uptime = pdu->rts;
         }
 
-        if(msg.uptime + base >= uptime)
+        if(pdu->rts >= uptime)
         {
-            upper = (msg.uptime + base - uptime) * 10 + lastupper;
+            us = pdu->rts + base - uptime;
+            lastUS = us;
         }
         else
         {
-            log_e(LOG_FDA, "[FDA] ms time wrapped (timeline reset, %u)", rstCnt++);
-            base = uptime - msg.uptime;
-            lastupper = upper;
-        }
+            log_e(LOG_FDA, "[FDA] us time wrapped (timeline reset, %u) lastUS 0x%x, curUS 0x%x", rstCnt++, lastUS, pdu->rts);
 
-        if(msg.miscUptime <= 50000)
-        {
-            lower = ( /*50000 - */ msg.miscUptime) * 10.0f / 50000;
+            us = lastUS + pdu->rts;
+            base = us;
+            uptime = pdu->rts;
         }
-        else
-        {
-            log_e(LOG_FDA, "[FDA] subms time wrapped");
-            errCnt++;
-            goto err;
-        }
-
-        second = (((float)upper + lower) / 1000);
 
         // 0180898988 0000040204  0.038041 1 1 00000210 11 22 33 44 55 66 77 88
         // snprintf(line, sizeof(line) - 1, "%0*u %0*u %9.6f %01u %01u %08x", 10, msg.uptime, 10, msg.miscUptime, second, msg.port, msg.exten, msg.msgid);
-
-        if(msg.exten)
+        if(pdu->ide)
         {
-            snprintf(line, sizeof(line) - 1, "%0.6f %01u %xx %s d %u", second, msg.port, msg.msgid, getDir(&msg), msg.len);
+            snprintf(line, sizeof(line) - 1, "%u.%06u %01u %xx %s d %u", us / (1000 * 1000), us % (1000 * 1000), pdu->port, pdu->msid & 0x1fffffff, getDir(pdu), pdu->size);
         }
         else
         {
-            snprintf(line, sizeof(line) - 1, "%0.6f %01u %x %s d %u", second, msg.port, msg.msgid, getDir(&msg), msg.len);
+            snprintf(line, sizeof(line) - 1, "%u.%06u %01u %x %s d %u", us / (1000 * 1000), us % (1000 * 1000), pdu->port, pdu->msid, getDir(pdu), pdu->size);
         }
-        
-        for(jj = 0; jj < msg.len; jj++)
+
+        for(jj = 0; jj < pdu->size; jj++)
         {
-            memset(data, 0, sizeof(data));
-            snprintf(data, sizeof(data) - 1, " %02x", msg.Data[jj]);
+            int size;
+            
+            //memset(data, 0, sizeof(data));
+            size = snprintf(data, sizeof(data) - 1, " %02x", pdu->da08[jj]);
+            data[size] = 0;
             strcat(line, data);
         }
         strcat(line, "\n");
@@ -596,7 +594,7 @@ static void asc_formatter(unsigned char * pData, unsigned int len, struct gzFile
             errCnt++;
         }
     }
-err:
+
     if(pErrCnt)
     {
         (*pErrCnt) = (*pErrCnt) + errCnt;
@@ -780,9 +778,7 @@ static void local_cb(COMPRESSOR_EVT evt, void * p)
 
             uptime = 0;
             base = 0;
-            lastupper = 0;
-            upper = 0;
-            
+            lastUS = 0;
             pthread_mutex_unlock(&fda_mutex);
         }
         break;
@@ -893,69 +889,67 @@ void fda_candata_inject(canpdu_t * pdu, unsigned int len)
 {
     RAM_FILE * rf = &ramfiles[curIdx];
     static int printctrl;
-    CAN_MSG canMsg;
-    CAN_MSG * msg = &canMsg;
+    static char maxPrintCnt;
 
-    memset(msg->Data, 0, 8);
-    memcpy(msg->Data, pdu->da08, pdu->size);
-    msg->type = 'C';
-    msg->uptime = pdu->time;
-    msg->miscUptime = 0;
-    msg->len = pdu->size;
-    msg->port = pdu->port;
-    msg->MsgID = pdu->msid;
-    len = sizeof(CAN_MSG);
+    if(pdu->size == 0 || pdu->size > 64){
+        if(maxPrintCnt <= 2){
+            log_e(LOG_FDA, "[FDA] injecting invalid can frame, id 0x%x, size %u", pdu->msid, pdu->size);
+            maxPrintCnt++;
+        }
+        
+        return;
+    }
+    maxPrintCnt = 0;
+    
+    len = sizeof(canpdu_t) + pdu->size;
 
-    if(msg->type == 'C' || msg->type == 'O')
+    if((rf->state != RFSTATE_DUMPING) && len)
     {
-        if((rf->state != RFSTATE_DUMPING) && len)
+        if(g_buf_full)
         {
-            if(g_buf_full)
-            {
-                if(printctrl){
-                    log_e(LOG_FDA, "[FDA] buf starting to overflow");
-                    printctrl = 0;
-                }
-                return;
+            if(printctrl){
+                log_e(LOG_FDA, "[FDA] buf starting to overflow");
+                printctrl = 0;
             }
-            
-            if(rf->ramDataLen + len > RAM_BUF_MAXLEN - sizeof(CAN_MSG))
+            return;
+        }
+        
+        if(rf->ramDataLen + len > RAM_BUF_MAXLEN - (sizeof(canpdu_t) + 64))
+        {
+            write_tmpfile(rf, (char *)pdu, len);
+            rf->ramDataLen += len;
+
+            if(!move_to_emmcfile(rf, 0))
             {
-                write_tmpfile(rf, (char *)msg, len);
-                rf->ramDataLen += len;
-
-                if(!move_to_emmcfile(rf, 0))
-                {
-                    rf->fileDataLen += rf->ramDataLen;
-                }
-                else
-                {
-                    writeFail = 1;
-                }
-                
-                //truncate_tmpfile(rf);
-                rf->ramDataLen = 0;
-
-                if(rf->fileDataLen > 40 * 1024 * 1024)
-                {
-                    log_o(LOG_FDA, "[FDA] emmc buf file size beyond 40M");
-                    g_buf_full = 1;
-                    printctrl = 1;
-                }
+                rf->fileDataLen += rf->ramDataLen;
             }
             else
             {
-                write_tmpfile(rf, (char *)msg, len);
-                rf->ramDataLen += len;
+                writeFail = 1;
             }
             
-            // commit to temp file
-            rf->state = RFSTATE_SAVING;
+            //truncate_tmpfile(rf);
+            rf->ramDataLen = 0;
+
+            if(rf->fileDataLen > 40 * 1024 * 1024)
+            {
+                log_o(LOG_FDA, "[FDA] emmc buf file size beyond 40M");
+                g_buf_full = 1;
+                printctrl = 1;
+            }
         }
         else
-        {
-            log_o(LOG_FDA, "[FDA] drop msg due to no buf available");
+        {    
+            write_tmpfile(rf, (char *)pdu, len);
+            rf->ramDataLen += len;
         }
+        
+        // commit to temp file
+        rf->state = RFSTATE_SAVING;
+    }
+    else
+    {
+        log_o(LOG_FDA, "[FDA] drop msg due to no buf available");
     }
 }
 
