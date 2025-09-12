@@ -63,7 +63,7 @@ enum
 typedef enum
 {   
     FUNC_VEHTYPE_L5 = 0x32,
-    FUNC_VEHTYPE_P4, //TBD
+    FUNC_VEHTYPE_P4 = 0x33
 }FunConfig_VehType_enum;
 
 typedef enum
