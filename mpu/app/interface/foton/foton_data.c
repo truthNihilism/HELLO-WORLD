@@ -4422,7 +4422,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                 static uint32_t tagCnt;
 #endif
                 static uint64_t s_time = 0;
-                static uint8_t on_last = 0;
+                // static uint8_t on_last = 0;
                 uint64_t cur_time;
                 uint8_t  oneSec = 0;
                 uint8_t onvalue = internal_sig_get_by_id(INTERN_SIG_ON);
@@ -4567,7 +4567,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         infoCount = 0;
                     }
                 }
-                on_last = onvalue;
+                // on_last = onvalue;
             }
             break;
             
@@ -6662,6 +6662,36 @@ double get_OTA_ParkingBrake(void)//手刹状态
     }
 
     return dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_OTA_ParkingBrakeSwitch]);
+}
+
+double get_RDS_sdk_Gears(void)//档位状态
+{
+    if (!ft_inf->vehi.info[FT_VINF_VBUS_VCU4_St_Gears])
+    {
+        return 0xffffffff;
+    }
+
+    return dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_VBUS_VCU4_St_Gears]);
+}
+
+double get_RDS_sdk_VBUS_SOC(void)//动力电池剩余电量
+{
+    if (!ft_inf->vehi.info[FT_VINF_VBUS_VCU5_N_SOC])
+    {
+        return 0xffffffff;
+    }
+
+    return dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_VBUS_VCU5_N_SOC]);
+}
+
+double get_RDS_sdk_DCVolt(void)//动力电池总电压
+{
+    if (!ft_inf->vehi.info[FT_VINF_VBUS_VCU5_N_DCVoltage])
+    {
+        return 0xffffffff;
+    }
+
+    return dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_VBUS_VCU5_N_DCVoltage]);
 }
 
 int ft_get_accpad(double *data)//加速踏板行程值

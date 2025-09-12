@@ -205,6 +205,7 @@ target_link_libraries(${PROJECT_NAME} fota_sdk)
 target_link_libraries(${PROJECT_NAME} ModulePMClientIf) 
 target_link_libraries(${PROJECT_NAME} ModuleIDPSServiceIf)
 target_link_libraries(${PROJECT_NAME} ModuleSyncTimeClientIf)
+target_link_libraries(${PROJECT_NAME} rds)
 
 #target_link_libraries(${PROJECT_NAME} gmssl gmcrypto ioTSecuSrv nts_se_sdk espi)
 target_link_libraries(${PROJECT_NAME} gmssl gmcrypto ioTSecuSrv)
