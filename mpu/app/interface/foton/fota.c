@@ -825,6 +825,7 @@ FOTA_ECODE_E fota_tbox_set_tbox_mode(FOTA_TBOX_MODE_E mode) // 设置 TBOX OTA �
         if (mode == TBOX_MODE_OTA_BRUSH)
         {
             ERROR("remote ctrl exe in progress");
+            FOTA_DAT_UNLOCK();
             return FOTA_ECODE_FAILED;
         }
     }
@@ -833,6 +834,7 @@ FOTA_ECODE_E fota_tbox_set_tbox_mode(FOTA_TBOX_MODE_E mode) // 设置 TBOX OTA �
         if (mode == TBOX_MODE_OTA_BRUSH || mode == TBOX_MODE_OTA_ECU_VER)
         {
             ERROR("remote diag exe in progress");
+            FOTA_DAT_UNLOCK();
             return FOTA_ECODE_FAILED;
         }
     }
@@ -896,7 +898,7 @@ FOTA_ECODE_E fota_tbox_set_ota_tmout(uint32_t tmout) // 更新 TBOX 端 OTA 状�
         return FOTA_ECODE_PARAERROR;
     }
 
-    if ((fota_st.fota_allow_sleep != SLEEP_CMD_FORBID) && ((fota_st.otamode & MODE_OTA_BRUSH) && (fota_st.otamode & MODE_OTA_ECU_VER)) 
+    if ((fota_st.fota_allow_sleep != SLEEP_CMD_FORBID) && ((fota_st.otamode & MODE_OTA_BRUSH) || (fota_st.otamode & MODE_OTA_ECU_VER)) 
         && (fota_st.wakecar_mode != WAKE_CAR_CMD_WAKE))
     {
         ERROR("condition not met");
@@ -1476,6 +1478,7 @@ enum RDS_STATE_T rds_tbox_set_tbox_mode(enum RDS_MODE_CMD cmd)//设置TBOX模式
     else if ((fota_st.otamode & MODE_OTA_BRUSH) || (fota_st.otamode & MODE_OTA_ECU_VER))//判断OTA执行
     {
         ERROR("ota in progress");
+        FOTA_DAT_UNLOCK();
         return RDS_FAIL;
     }
 
