@@ -11,6 +11,7 @@ extern int ft_nm_check(double* result , unsigned int timeout);
 int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 {
     static uint32_t result = FT_CTRL_ERROR_NONE;/*According to this result, ASK to TSP module*/
+    static uint8_t errorcode = 0;
     int ret = -1;
     double temp = 0;
     static tsp_ctrl_msg ask_tsp_msg;
@@ -43,7 +44,7 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
         case STATUS_SEND_REMOTE_NM:             //sync wake need to mcu , send can NM message
             sm->state = STATUS_WAIT_NM;
             //ctrl_nm_mcu(1);   //将远程唤醒状态， 通过xpc方式识别cmdid方式发送给mcu
-            rmtctl_NM_status_send_handle(sm->typ, msg->tsp_cmd.ctrlid);
+            rmtctl_NM_status_send_handle(sm->typ, msg->tsp_cmd.ctrlid, CTRL_NM_SET); //0x18FFA04A
             sm->start_time = tm_get_time();
             log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
             break;
@@ -58,6 +59,7 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             }
             else if(tm_get_time() - sm->start_time >= NM_CHECK_TIMOUT)
             {
+                errorcode = FT_CTRL_ERROR_NETWORK_WAKE_UP_FAIL;
                 sm->state = STATUS_WAIT_TIMOUT;
                 log_e(LOG_LCCTRL, "wait nm timeout!");
                 log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
@@ -85,6 +87,7 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                     if (sm->timeoutcunt > 3)
                     {
                         log_e(LOG_LCCTRL, "STATUS_ID_CMD timeout after 3 retries");
+                        errorcode = FT_CTRL_ERROR_MODULE_TIMEOUT;
                         sm->state = STATUS_WAIT_TIMOUT;
                     }
                     else
@@ -108,6 +111,7 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                         log_e(LOG_LCCTRL, "handshake error! sm state %d",sm->state);
                     break;
                     case CTRL_HANDSHAKE_TIMEOUT:                    /*handshake timeout*/
+                        errorcode = FT_CTRL_ERROR_MODULE_TIMEOUT;
                         sm->state = STATUS_WAIT_TIMOUT;
                         log_e(LOG_LCCTRL, "handshake result timeout! %d",sm->state);
                     break;
@@ -123,6 +127,7 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             else if(tm_get_time() - sm->start_time >= WAIT_IDKEY_AUTH_TIMEOUT)
             {
                 sm->state = STATUS_WAIT_TIMOUT;
+                errorcode = FT_CTRL_ERROR_MODULE_TIMEOUT;
                 log_e(LOG_LCCTRL, "waiting hankshake timout");
                 log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
             }
@@ -165,7 +170,7 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 			sm->state = STATUS_NM_OFF;
 			// result = FT_CTRL_RESULT_VEH_TIMEOUT;      //��ʱ
 			// lcctrl_ask_tsp_result(&sm->typ, &result, &sm->typ);
-            lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_FAILURE, FT_CTRL_ERROR_MODULE_TIMEOUT, &ask_tsp_msg); 
+            lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_FAILURE, errorcode, &ask_tsp_msg); 
 			log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
 			break;
 
@@ -186,8 +191,13 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                 sm->state = STATUS_NM_OFF;
             break;
         case STATUS_NM_OFF:
+            if (rmtctl_NM_status_send_handle(sm->typ, msg->tsp_cmd.ctrlid, CTRL_NM_CLEAN))
+            {
+                log_i(LOG_LCCTRL, "rmtctl_idkey_auth_send_handle failed, retry 1");
+            	rmtctl_NM_status_send_handle(sm->typ, msg->tsp_cmd.ctrlid, CTRL_NM_CLEAN);
+            }
             lcctrl_remote_wake_release_by_type(sm->typ);
-            lcctrl_remote_nm_wake_off();
+            //lcctrl_remote_nm_wake_off();
             sm->state = 0;
             sm->start_time = 0;
             log_i(LOG_LCCTRL, "sm->state = %d", sm->state);

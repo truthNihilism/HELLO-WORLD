@@ -868,7 +868,7 @@ int lcctrl_cfg_param_cold_init(void)
     unsigned char set;          //set type 周期类型，单次或周期
     unsigned char time[2];      //time
     unsigned char flowid[6];    //flow id*/
-int rmtctl_NM_status_send_handle(uint8_t id, uint8_t cmdid)
+int rmtctl_NM_status_send_handle(uint8_t id, uint8_t cmdid, uint8_t ctrl_type)
 {
    int retv = 0;
    unsigned code = 0;
@@ -876,7 +876,7 @@ int rmtctl_NM_status_send_handle(uint8_t id, uint8_t cmdid)
    ctrl_rmt_cmd_type command_dat = {0};
 
    code = MPU_CMD_RMT;
-   command_dat.ctrl_type = CTRL_NM_SET;
+   command_dat.ctrl_type = ctrl_type; 
    command_dat.id = id;
    command_dat.cmd = cmdid;
 

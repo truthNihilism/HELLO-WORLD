@@ -786,7 +786,7 @@ void ft_lcctrl_check_enrcy_resp(  ft_stat_t *state )//上报平台后是否应�
     }
 }
 // 函数用于将 char* 数据复制到 FT_LCCTRLNEW_ST 结构体
-void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
+static void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
     uint8_t parameter_id, i=0;
     // 使用 memcpy 逐字节复制数据
     memcpy(st->flowid, data, sizeof(st->flowid));
@@ -933,7 +933,7 @@ void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
     }
     return;
 }
-uint16_t ft_handle_ctrl_cmd(FT_LCCTRLNEW_ST *new_cmd)
+static  uint16_t ft_handle_ctrl_cmd(FT_LCCTRLNEW_ST *new_cmd)
 {
     uint16_t ident_st = 0;
     switch (new_cmd->ctrl_cmd)
@@ -983,6 +983,52 @@ uint16_t ft_handle_ctrl_cmd(FT_LCCTRLNEW_ST *new_cmd)
     return ident_st;
 }
 
+static uint16_t ft_ctrl_cmd_st(FT_LCCTRLNEW_ST *new_cmd)
+{
+    uint16_t cmd_st = 0;
+    switch (new_cmd->ctrl_cmd)
+    {
+        case FT_CTRL_UNLOCK_DOOR:
+        case FT_CTRL_LOCK_DOOR:
+        case FT_CTRL_SEEK_VEHI_HORN:
+        case FT_CTRL_SEEK_VEHI_LIGHT:
+        case FT_CTRL_SEEK_VEHI_LIGHTCHK:
+        case FT_CTRL_WINDOWN:
+        case FT_CTRL_WINDOWN_10:
+        case FT_CTRL_WINDOWN_50:
+        case FT_CTRL_WINDOWN_100:
+            cmd_st = FT_CTRL_EXECUTION_SUCCESS;
+            break;
+        case FT_CTRL_OPEN_AIR_CONDITIIONER:
+        case FT_CTRL_OPEN_SEAT_HEATING:
+        case FT_CTRL_OPEN_STEERING_WHEEL_HEATING:
+        case FT_CTRL_OPEN_MIRROR_HEATING:
+        case FT_CTRL_OPEN_COLD_MACHINE:
+        case FT_CTRL_MANUAL_DEFROST:
+            cmd_st = FT_CTRL_EXECUTION_SUCCESS_TIMING;
+            break;
+        case FT_CTRL_CLOSE_AIR_CONDITIONER:
+        case FT_CTRL_CLOSE_SEAT_HEATING:
+        case FT_CTRL_CLOSE_STEERING_WHEEL_HEATING:
+        case FT_CTRL_CLOSE_SCHEDULED_CHARGING:
+        case FT_CTRL_CLOSE_INSTANT_CHARGING:
+        case FT_CTRL_CLOSE_MIRROR_HEATING:
+        case FT_CTRL_OPEN_BATTERY_HEART:
+        case FT_CTRL_CLOSE_BATTERY_HEART:
+        case FT_CTRL_CLOSE_COLD_MACHINE:
+        case FT_CTRL_OPEN_SCHEDULED_CHARGING:
+        case FT_CTRL_OPEN_INSTANT_CHARGING:
+        case FT_CTRL_OPEN_CHARGE_KEEPWARM:
+        case FT_CTRL_CLOSE_CHARGE_KEEPWARM:
+            cmd_st = FT_CTRL_EXECUTION_SUCCESS;
+            break;
+        default:
+            cmd_st = FT_CTRL_EXECUTION_FAILURE;
+            log_e(LOG_FOTON, "invalid command 0x%02x", new_cmd->ctrl_cmd);
+            break;
+    }
+    return cmd_st;
+}
 //平台请求电池加热06A1 --下行
 int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
 {
@@ -1003,11 +1049,12 @@ int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
     re_dat.tasknolen = new_cmd.tasknolen;
     memcpy(re_dat.taskno, new_cmd.taskno, re_dat.tasknolen);
     memcpy(re_dat.flowid, new_cmd.flowid, FT_CTRL_FLOWID_LENGTH );
-    re_dat.cmd_st = FT_CTRL_EXECUTION_IN_PROGRESS;
+    //re_dat.cmd_st = FT_CTRL_EXECUTION_IN_PROGRESS;
     //check if command is valid 命令校验,同时将new_cmd赋值给 ft_ctrl 全局变量
 
         //case FT_CTRL_TEMPERATURE_SET:
     re_dat.ident_st = ft_handle_ctrl_cmd(&new_cmd);
+    re_dat.cmd_st =ft_ctrl_cmd_st(&new_cmd);
 
     log_i(LOG_FOTON ,"Recv control command 06A1: Cmd:0x%02x, ident_st ctrl_cmd_result:%02x" , new_cmd.ctrl_cmd ,re_dat.ident_st);
     if(re_dat.ident_st == FT_CTRL_ERROR_NONE) //ret cmd有效
