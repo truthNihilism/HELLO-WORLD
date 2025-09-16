@@ -60,8 +60,8 @@ typedef enum
 
 typedef enum
 {
-    FT_CTRL_UNLOCK_DOOR                 = 0x61, //����
-    FT_CTRL_LOCK_DOOR                   = 0x62, //����
+    FT_CTRL_UNLOCK_DOOR                 = 0x61, //代表解锁车门。
+    FT_CTRL_LOCK_DOOR                   = 0x62, //代表锁定车门。
     FT_CTRL_SEEK_VEHI_HORN              = 0xA1,    //喇叭寻车
     FT_CTRL_SEEK_VEHI_LIGHT             = 0xA2,   //灯光寻车
     FT_CTRL_SEEK_VEHI_LIGHTCHK          = 0xA0, //灯光巡检
@@ -97,7 +97,7 @@ typedef enum
 typedef struct
 {
     uint8_t errorcode_st;   //令执行错误码
-    uint8_t ctrl_cmd_result;//远程控制指令执行状态
+    uint8_t ctrl_cmd_result;//远程控制指令执行结果
     uint8_t ctrl_wakedays;  //远程预加热剩余天数，天数为0表示30天周期结束 
     uint8_t ctrl_clcye;     //周期标识
 
