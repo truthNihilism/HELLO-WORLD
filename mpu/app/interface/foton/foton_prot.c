@@ -8464,6 +8464,7 @@ void modulePM_Pm_state_subscribe_cb_func(const uint8_t *data,uint32_t *data_len)
     {
         ft_allow_sleep = 0;         //sms wake up
         ft_set_sms_allow_login(1);
+        get_ft_state_st()->network = 1;
         sms_wake = 2 ;
         param_set_by_id_u64( PARA_CFG_ID_NET_SMS_WAKEUP , sms_wake , 1 );
     }
