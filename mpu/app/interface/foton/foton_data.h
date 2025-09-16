@@ -5,7 +5,7 @@
 // #define FT_MAX_PACK_TEMP    800
 #define FT_MAX_PACK_TEMP    9
 #define FT_MAX_FUEL_TEMP    200
-#define FT_MAX_FUEL_INFO    16
+#define FT_MAX_FUEL_INFO    50
 #define FT_MAX_VEHI_INFO    FT_VINF_MAX
 #define FT_MAX_WARN_INFO    32
 #define FT_MAX_MOTOR_INFO   FT_MINF_MAX
@@ -179,24 +179,49 @@
 #define FT_MINF_MAX         FT_MINF_MCUNUM + 1
 
 /* fuel cell information index */
-#define FT_FCINF_VOLTAGE    0x00
-#define FT_FCINF_CURRENT    0x01
-#define FT_FCINF_RATE       0x02
-#define FT_FCINF_MAXTEMP    0x03
-#define FT_FCINF_MAXTEMPID  0x04
-#define FT_FCINF_MAXCCTT    0x05
-#define FT_FCINF_MAXCCTTID  0x06
-#define FT_FCINF_MAXPRES    0x07
-#define FT_FCINF_MAXPRESID  0x08
-#define FT_FCINF_HVDCDC     0x09
-#define FT_FCINF_STACKTEMP  0x0a
-#define FT_FCINF_AIRVOL     0x0b
-#define FT_FCINF_AIRCUR     0x0c
-#define FT_FCINF_HCPVOL     0x0d
-#define FT_FCINF_HCPCUR     0x0e
-#define FT_FCINF_TOTAL      0x0f
+// #define FT_FCINF_VOLTAGE    0x00
+// #define FT_FCINF_CURRENT    0x01
+// #define FT_FCINF_RATE       0x02
+// #define FT_FCINF_MAXTEMP    0x03
+// #define FT_FCINF_MAXTEMPID  0x04
+// #define FT_FCINF_MAXCCTT    0x05
+// #define FT_FCINF_MAXCCTTID  0x06
+// #define FT_FCINF_MAXPRES    0x07
+// #define FT_FCINF_MAXPRESID  0x08
+// #define FT_FCINF_HVDCDC     0x09
+// #define FT_FCINF_STACKTEMP  0x0a
+// #define FT_FCINF_AIRVOL     0x0b
+// #define FT_FCINF_AIRCUR     0x0c
+// #define FT_FCINF_HCPVOL     0x0d
+// #define FT_FCINF_HCPCUR     0x0e
+// #define FT_FCINF_TOTAL      0x0f
 
-#define FT_FCINF_MAX        FT_FCINF_TOTAL + 1
+#define FT_FCINF_FCU_376_FuelCellStack_SUM              0x00
+#define FT_FCINF_FCU_378_FCVolt                         0x01   
+#define FT_FCINF_FCU_382_FCVolt                         0x02
+#define FT_FCINF_FCU_378_FCCurr                         0x03
+#define FT_FCINF_FCU_382_FCCurr                         0x04
+#define FT_FCINF_FCU_55A_FCFCStack1_H2InletPre          0x05
+#define FT_FCINF_FCU_55B_FCFCStack2_H2InletPre          0x06
+#define FT_FCINF_FCU_55A_FCFCStack1_AirInletPre         0x07
+#define FT_FCINF_FCU_55B_FCFCStack2_AirInletPre         0x08
+#define FT_FCINF_FCU_55A_FCFCStack1_AirInletTemp        0x09
+#define FT_FCINF_FCU_55B_FCFCStack2_AirInletTemp        0x0A
+#define FT_FCINF_FCU_55A_FCFCStack1_TempProbeNum        0x0B
+#define FT_FCINF_FCU_55B_FCFCStack2_TempProbeNum        0x0C
+#define FT_FCINF_FCU_390_FCOutStack_WaterTemp           0x0D
+#define FT_FCINF_FCU_397_FCStack2_OutWaterTemp1         0x0E
+#define FT_FCINF_HMS_386_HydrSysHighestTemp             0x0F
+#define FT_FCINF_HMS_386_HydrSysHighestTempNum          0x10
+#define FT_FCINF_HMS_386_HydrSysHighestConc             0x11
+#define FT_FCINF_HMS_386_HydrSysHighestConcNum          0x12
+#define FT_FCINF_HMS_385_HydrMaxPr                      0x13
+#define FT_FCINF_HMS_385_HydrMaxPrCode                  0x14
+#define FT_FCINF_FCU_378_DCDCHVSt                       0x15
+#define FT_FCINF_HMS_391_pct_SOC                        0x16
+#define FT_FCINF_FCU_371_DCDCHVTemp                     0x17
+
+#define FT_FCINF_MAX        FT_FCINF_FCU_371_DCDCHVTemp + 1
 #define FT_FCINF_TEMPTAB    0x100
 
 /* engine information index */
@@ -982,7 +1007,7 @@ void ft_print_batt_basic_info(ft_info_t *ftinf);
 void ft_init_batt_info(ft_info_t *ftinf);
 
 #define FOTON_GB32960_2025
-
+// #define FOTON_GB32960_2025_LOGIN
 
 uint64_t ft_get_tm_time();
 #endif

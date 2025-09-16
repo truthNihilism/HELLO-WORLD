@@ -1610,7 +1610,7 @@ unsigned int fuelcell_carstype(void)
     if (0 == cfg_get_para(CFG_ITEM_DBC_PATH, (void *)dbcpath, &length))
 #endif
     {
-        if(strstr(dbcpath, "[3]") != 0)
+        if(strstr(dbcpath, "P4") != 0)
         {
             return 1;
         }
@@ -1621,7 +1621,9 @@ unsigned int fuelcell_carstype(void)
     }
     return 0;
 }
-uint32_t ft_cell_temp_number(uint8_t *buf)
+
+#if 0
+uint32_t ft_cell_temp_number(uint8_t *buf) //gb32960-2016
 {
     uint32_t tmp,j,i,len = 0;
     
@@ -1640,103 +1642,78 @@ uint32_t ft_cell_temp_number(uint8_t *buf)
     }
     return len;
 }
+#endif
 
 static uint32_t ft_data_save_fuelcell(ft_info_t *ftinf, uint8_t *buf)
 {
-    uint32_t len = 0, tmp = 0,i,j;
+    uint32_t len = 0, tmp = 0;
     
     /* data type : fuel cell information */
     buf[len++] = 0x03;
 
-    /* fuel cell voltage value */
-    tmp = ftinf->fuelcell.info[FT_FCINF_VOLTAGE] ? 
-    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_VOLTAGE]) == 0xfffffffe) ? \
-         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_VOLTAGE])*10) : 0xffff;
+    /* 氢系统中最高温度 */
+    tmp = ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestTemp] ? 
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestTemp]) == 0xfffffffe) ? \
+         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestTemp])+40) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
-    /* fuel cell current value */
-    tmp = ftinf->fuelcell.info[FT_FCINF_CURRENT] ?
-    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_CURRENT]) == 0xfffffffe) ? \
-         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_CURRENT])*10) : 0xffff;
-    buf[len++] = tmp >> 8;
+    /* 氢系统中最高温度探针代号 */
+    tmp = ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestTempNum] ?
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestTempNum]) == 0xfffffffe) ? \
+         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestTempNum])) : 0xffff;
     buf[len++] = tmp;    
     
-    /* fuel cell consumption rate */
-    tmp = ftinf->fuelcell.info[FT_FCINF_RATE] ? 
-    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_RATE]) == 0xfffffffe) ? \
-         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_RATE])*100) : 0xffff;
+    /* 氢气最高浓度 */
+    tmp = ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestConc] ? 
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestConc]) == 0xfffffffe) ? \
+         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestConc])) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
-    /* fuel cell temperature needle number */
-    tmp = ftinf->fuelcell.info[FT_FCINF_TOTAL] ? \
-    (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_TOTAL])) : 0x00;
-    buf[len++] = tmp >> 8;
+    /* 氢气最高浓度传感器代号 */
+    tmp = ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestConcNum] ? 
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestConcNum]) == 0xfffffffe) ? \
+         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestConcNum])) : 0xffff;
     buf[len++] = tmp;
-    //buf[len++] = ftinf->fuelcell.temp_cnt >> 8;
-    //buf[len++] = ftinf->fuelcell.temp_cnt;
-
-    j = tmp;
-    //for(i = 0;i < ftinf->fuelcell.temp_cnt; i++)
-    for(i = 0;i < j; i++)
-    {
-        /*highest temperature of hydrogen system  */
-        tmp = ftinf->fuelcell.temp[i] ? 
-        ((dbc_get_signal_curr_value(ftinf->fuelcell.temp[i]) == 0xfffffffe) ? \
-           0xfe : (dbc_get_signal_curr_value(ftinf->fuelcell.temp[i]) + 40)) : 0xff;
-        buf[len++] = tmp;
-    }
     
-    /* highest temperature of hydrogen system  */
-    tmp = ftinf->fuelcell.info[FT_FCINF_MAXTEMP] ? 
-    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXTEMP]) == 0xfffffffe) ? \
-           0xfffe : (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXTEMP]) *10 + 400)) : 0xffff;
+    /* 氢气最高压力  */
+    tmp = ftinf->fuelcell.info[FT_FCINF_HMS_385_HydrMaxPr] ? 
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_385_HydrMaxPr]) == 0xfffffffe) ? \
+           0xfffe : (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_385_HydrMaxPr]) *10)) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
-    /*the ID of highest temperature of hydrogen system  */
-    tmp = ftinf->fuelcell.info[FT_FCINF_MAXTEMPID] ? 
-    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXTEMPID]) == 0xfffffffe) ? \
-         0xfe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXTEMPID])) : 0xff;
+    /* 氢气最高压力传感器代号  */
+    tmp = ftinf->fuelcell.info[FT_FCINF_HMS_385_HydrMaxPrCode] ? 
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_385_HydrMaxPrCode]) == 0xfffffffe) ? \
+         0xfe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_385_HydrMaxPrCode])) : 0xff;
     buf[len++] = tmp;
 
-    /* highest hydrogen rate  */
-    tmp = ftinf->fuelcell.info[FT_FCINF_MAXCCTT] ?
-    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXCCTT]) == 0xfffffffe) ? \
-         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXCCTT]) ) : 0xffff;
-    buf[len++] = tmp >> 8;
-    buf[len++] = tmp;
-
-    /* the ID of highest hydrogen rate  */
-    tmp = ftinf->fuelcell.info[FT_FCINF_MAXCCTTID] ? 
-    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXCCTTID]) == 0xfffffffe) ? \
-         0xfe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXCCTTID])) : 0xff;
-    buf[len++] = tmp;
-
-    /*highest pressure of hydrogen system  */
-    tmp = ftinf->fuelcell.info[FT_FCINF_MAXPRES] ? 
-    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXPRES]) == 0xfffffffe) ? \
-         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXPRES])*10) : 0xffff;
-    buf[len++] = tmp >> 8;
-    buf[len++] = tmp;
-
-    /*the ID of highest pressure of hydrogen system  */
-    tmp = ftinf->fuelcell.info[FT_FCINF_MAXPRESID] ? 
-    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXPRESID]) == 0xfffffffe) ? \
-         0xfe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXPRESID])) : 0xff;
-    buf[len++] = tmp;
-
-    /* High voltage DCDC state */
-    if (ftinf->fuelcell.info[FT_FCINF_HVDCDC])
-    {
-        tmp = dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HVDCDC]);
-        buf[len++] = ftinf->fuelcell.hvdcdc[tmp] ? ftinf->fuelcell.hvdcdc[tmp] : 0xfe;
+    /* 高压DC/DC状态  */
+    tmp = ftinf->fuelcell.info[FT_FCINF_FCU_378_DCDCHVSt] ?
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_378_DCDCHVSt]) == 0xfffffffe) ? \
+         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_378_DCDCHVSt]) ) : 0xffff;
+    if (tmp == 0) { //关闭
+        tmp = 0x2;
+    } else if (tmp == 1) { //工作
+        tmp = 0x1;
+    } else {
+        tmp = 0xff;
     }
-    else
-    {
-        buf[len++] = 0xff;
-    }
+    buf[len++] = tmp;
+
+    /*剩余氢量百分比  */
+    tmp = ftinf->fuelcell.info[FT_FCINF_HMS_391_pct_SOC] ? 
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_391_pct_SOC]) == 0xfffffffe) ? \
+         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_391_pct_SOC])) : 0xffff;
+    buf[len++] = tmp;
+
+    /* 高压DC/DC控制器温度 */
+    tmp = ftinf->fuelcell.info[FT_FCINF_FCU_371_DCDCHVTemp] ? 
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_371_DCDCHVTemp]) == 0xfffffffe) ? \
+         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_371_DCDCHVTemp])+40) : 0xffff;
+    buf[len++] = tmp;
 
     return len;
 }
@@ -2856,135 +2833,114 @@ uint32_t ft_hfdata_ctrl_cycle_report(ft_info_t *ftinf)
 }
 static uint32_t ft_data_fuelcell_data(ft_info_t *ftinf, uint8_t *buf)
 {
-    unsigned int full_Cartype = 0,full_SigSta[5];
-    uint32_t len = 0, tmp = 0,j;
-    static uint32_t last_a = 0, last_b = 0, last_c = 10000, last_d = 0, last_e = 10000;
-    static unsigned int cnt[5] = {0};
+    unsigned int full_Cartype = 0;
+    uint32_t len = 0, tmp = 0;
+    static uint32_t fuel_cellcnt = 0,collout_cnt = 0;
+    int i;
 
     full_Cartype = fuelcell_carstype();
     if(full_Cartype)
     {
         buf[len++] = 0x30;
-        buf[len++] = 0x00;
-        buf[len++] = 0x09;
 
-        for(j = FT_FCINF_STACKTEMP; j <= FT_FCINF_HCPCUR; j++)
-        {
-            if(ft_fuelcell_get_dbc_data_tm_diff(ftinf->fuelcell.info[j], FT_FUELCELL_TMOUT) != 0xfffffffe)
-            {
-                full_SigSta[j-FT_FCINF_STACKTEMP] = 1;
-                cnt[j-FT_FCINF_STACKTEMP] = 0;
-            }
-            else
-                full_SigSta[j-FT_FCINF_STACKTEMP] = 0;
-        }
-        
-        /* stack temperature */ //A
-        if(full_SigSta[0] == 1)
-        {
-            tmp = ftinf->fuelcell.info[FT_FCINF_STACKTEMP] ? 
-            ((ft_fuelcell_get_dbc_data_tm_diff(ftinf->fuelcell.info[FT_FCINF_STACKTEMP], FT_FUELCELL_TMOUT) == 0xfffffffe) ? \
-            0 : (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_STACKTEMP])  == 0xfffffffe ? \
-            0xfe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_STACKTEMP]) + 40)) : 0xff;
-            buf[len++] = tmp;
-            last_a = tmp;
-        }
-        else
-        {
-            cnt[0]++;
-            buf[len++] = last_a;
-            if(cnt[0] > 30)
-            {
-                last_a = 0;
-            }
-        }
+        /* 燃料电池电堆个数 */ //
+        fuel_cellcnt = ftinf->fuelcell.info[FT_FCINF_FCU_376_FuelCellStack_SUM] ?
+        (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_376_FuelCellStack_SUM])) : 0xff;
+        buf[len++] = fuel_cellcnt;  
 
-        /* AIR COMPRESSOR VOLTAGE */ //B
-        if(full_SigSta[1] == 1)
+        for (i = 0; i < fuel_cellcnt; i++)//[1,2]
         {
-            tmp = ftinf->fuelcell.info[FT_FCINF_AIRVOL] ? 
-            ((ft_fuelcell_get_dbc_data_tm_diff(ftinf->fuelcell.info[FT_FCINF_AIRVOL], FT_FUELCELL_TMOUT) == 0xfffffffe) ? \
-            0 : (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_AIRVOL])  == 0xfffffffe ? \
-            0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_AIRVOL]) * 10)) : 0xffff;
+            buf[len++] = i+1;//燃料电池电堆序号
+
+            /* 燃料电池电堆电压 */ //B
+            if (i == 0) {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_378_FCVolt] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_378_FCVolt]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_378_FCVolt]) *10) : 0xffff;
+            } else {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_382_FCVolt] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_382_FCVolt]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_382_FCVolt]) *10) : 0xffff;
+            }
             buf[len++] = tmp >> 8;
             buf[len++] = tmp;
-            last_b = tmp;
-        }
-        else
-        {
-            cnt[1]++;
-            buf[len++] = last_b >> 8;
-            buf[len++] = last_b;
-            if(cnt[1] > 30)
-            {
-                last_b = 0;
-            }
-        }
 
-        /* AIR COMPRESSOR CURRENT */ //C
-        if(full_SigSta[2] == 1)
-        {
-            tmp = ftinf->fuelcell.info[FT_FCINF_AIRCUR] ? 
-            ((ft_fuelcell_get_dbc_data_tm_diff(ftinf->fuelcell.info[FT_FCINF_AIRCUR], FT_FUELCELL_TMOUT) == 0xfffffffe) ? \
-            10000 : (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_AIRCUR])  == 0xfffffffe ? \
-            0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_AIRCUR]) * 10 + 10000)) : 0xffff;
+            /* 燃料电池电堆电流 */ 
+            if (i == 0) {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_378_FCCurr] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_378_FCCurr]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_378_FCCurr]) *10) : 0xffff;
+            } else {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_382_FCCurr] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_382_FCCurr]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_382_FCCurr]) *10) : 0xffff;
+            }
             buf[len++] = tmp >> 8;
             buf[len++] = tmp;
-            last_c = tmp;
-        }
-        else
-        {
-            cnt[2]++;
-            buf[len++] = last_c >> 8;
-            buf[len++] = last_c;
-            if(cnt[2] > 30)
-            {
-                last_c = 10000;
-            }
-        }
 
-        /* hydrogen criculating pump voltage */ //D
-        if(full_SigSta[3] == 1)
-        {
-            tmp = ftinf->fuelcell.info[FT_FCINF_HCPVOL] ? 
-            ((ft_fuelcell_get_dbc_data_tm_diff(ftinf->fuelcell.info[FT_FCINF_HCPVOL], FT_FUELCELL_TMOUT) == 0xfffffffe) ? \
-            0 : (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HCPVOL])  == 0xfffffffe ? \
-            0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HCPVOL]) * 10)) : 0xffff;
+            /* 氢气入口压力 */ 
+            if (i == 0) {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_H2InletPre] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_H2InletPre]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_H2InletPre]) *10 +1000) : 0xffff;
+            } else {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_H2InletPre] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_H2InletPre]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_H2InletPre]) *10 +1000) : 0xffff;
+            }
             buf[len++] = tmp >> 8;
             buf[len++] = tmp;
-            last_d = tmp;
-        }
-        else
-        {
-            cnt[3]++;
-            buf[len++] = last_d >> 8;
-            buf[len++] = last_d;
-            if(cnt[3] > 30)
-            {
-                last_d = 0;
-            }
-        }
 
-        /* hydrogen criculating pump current */ //E
-        if(full_SigSta[4] == 1)
-        {
-            tmp = ftinf->fuelcell.info[FT_FCINF_HCPCUR] ? 
-            ((ft_fuelcell_get_dbc_data_tm_diff(ftinf->fuelcell.info[FT_FCINF_HCPCUR], FT_FUELCELL_TMOUT) == 0xfffffffe) ? \
-            10000 : (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HCPCUR])  == 0xfffffffe ? \
-            0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HCPCUR]) * 10 + 10000)) : 0xffff;
+            /* 空气入口压力 */ 
+            if (i == 0) {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_AirInletPre] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_AirInletPre]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_AirInletPre]) *10 +1000) : 0xffff;
+            } else {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_AirInletPre] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_AirInletPre]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_AirInletPre]) *10 +1000) : 0xffff;
+            }
             buf[len++] = tmp >> 8;
             buf[len++] = tmp;
-            last_e = tmp;
-        }
-        else
-        {
-            cnt[4]++;
-            buf[len++] = last_e >> 8;
-            buf[len++] = last_e;
-            if(cnt[4] > 30)
-            {
-                last_e = 10000;
+
+            /* 空气入口温度 */ 
+            if (i == 0) {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_AirInletTemp] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_AirInletTemp]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_AirInletTemp]) +40) : 0xffff;
+            } else {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_AirInletTemp] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_AirInletTemp]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_AirInletTemp]) +40) : 0xffff;
             }
+            buf[len++] = tmp;
+
+            /* 冷却水出水口温度探针总数 */ 
+            if (i == 0) {
+                collout_cnt = ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_TempProbeNum] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_TempProbeNum]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_TempProbeNum])) : 0xffff;
+            } else {
+                collout_cnt = ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_TempProbeNum] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_TempProbeNum]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_TempProbeNum])) : 0xffff;
+            }
+            collout_cnt = 1;
+            buf[len++] = collout_cnt >> 8;
+            buf[len++] = collout_cnt;
+
+            /* 冷却水出水口温度 */ 
+            if (i == 0) {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_390_FCOutStack_WaterTemp] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_390_FCOutStack_WaterTemp]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_390_FCOutStack_WaterTemp])) : 0xffff;
+            } else {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_397_FCStack2_OutWaterTemp1] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_397_FCStack2_OutWaterTemp1]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_397_FCStack2_OutWaterTemp1])) : 0xffff;
+            }
+            buf[len++] = tmp;
         }
     }
     return len;
@@ -3510,7 +3466,7 @@ static int ft_data_parse_surfix(ft_info_t *ftinf, int sigid, const char *sfx)
             
         case FT_DATA_FUELCELL:
         {
-            if(FT_FCINF_CURRENT == gbindex)
+            if(FT_FCINF_FCU_376_FuelCellStack_SUM == gbindex)
             {
             	unsigned char flag = 0;
             	unsigned int  len = sizeof(flag);
@@ -3529,12 +3485,12 @@ static int ft_data_parse_surfix(ft_info_t *ftinf, int sigid, const char *sfx)
             }
             else
             {
-                if ((gbindex & 0xf) >= FT_FCINF_MAX)
+                if ((gbindex & 0xff) >= FT_FCINF_MAX)
                 {
-                    log_e(LOG_FOTON, "fuel cell info over %d! ", gbindex & 0xf);
+                    log_e(LOG_FOTON, "fuel cell info over %d! ", gbindex);
                     break;
                 }
-                ftinf->fuelcell.info[gbindex & 0xf] = sigid;
+                ftinf->fuelcell.info[gbindex & 0xff] = sigid;
             }
             break;
         }

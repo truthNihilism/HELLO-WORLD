@@ -1042,7 +1042,7 @@ void ft_security_certificate_info_reported(ft_stat_t *state)//add pki 230608
 static int ft_bigdata_pack_report(uint8_t *buf, ft_bigdata_pack_t *rpt,int buf_len)
 {
     int len;
-    #ifdef FOTON_GB32960_2025
+    #ifdef FOTON_GB32960_2025_LOGIN
     len = ft_pack_head_2025(rpt->type, 0xfe, buf);		//FE代表应答?�识为命�?
     #else
     len = ft_pack_head(rpt->type, 0xfe, buf);		//FE代表应答?�识为命�?
@@ -1069,7 +1069,7 @@ static int ft_aebs_dwarn_pack_report(uint8_t *buf, ft_aebs_dwarn_pack_t *rpt)
         return 0;
     }
     int len;
-    #ifdef FOTON_GB32960_2025
+    #ifdef FOTON_GB32960_2025_LOGIN
     len = ft_pack_head_2025(rpt->type, rpt->dir, buf);	
     #else
     len = ft_pack_head(rpt->type, rpt->dir, buf);	
@@ -1093,7 +1093,7 @@ static int ft_dm1_pack_report(uint8_t *buf, ft_dm1_pack_t *rpt)
         return 0;
     }
     int len;
-    #ifdef FOTON_GB32960_2025
+    #ifdef FOTON_GB32960_2025_LOGIN
     len = ft_pack_head_2025(rpt->type, rpt->dir, buf);		
     #else
     len = ft_pack_head(rpt->type, rpt->dir, buf);		
@@ -1117,7 +1117,7 @@ static int ft_pack_regist(uint8_t *buf)
     tm_get_abstime(&time);
 
     /* header */
-    #ifdef FOTON_GB32960_2025
+    #ifdef FOTON_GB32960_2025_LOGIN
     pos = ft_pack_head_2025(PROT_QUREY, 0x01, buf);
     #else
     pos = ft_pack_head(PROT_QUREY, 0x01, buf);	
@@ -1816,7 +1816,7 @@ static int ft_pack_caltime(uint8_t *buf)
         tm_get_abstime(&time);
 
         /* header */
-        #ifdef FOTON_GB32960_2025
+        #ifdef FOTON_GB32960_2025_LOGIN
         pos = ft_pack_head_2025(PROT_CALTIME, 0xFE, buf);	
         #else
         pos = ft_pack_head(PROT_CALTIME, 0xFE, buf);
@@ -1852,7 +1852,7 @@ static int ft_pack_reg_query(uint8_t *buf)
         tm_get_abstime(&time);
 
         /* header */
-        #ifdef FOTON_GB32960_2025
+        #ifdef FOTON_GB32960_2025_LOGIN
         pos = ft_pack_head_2025(PROT_REGIST_QUERY, 0xFE, buf);
         #else
         pos = ft_pack_head(PROT_REGIST_QUERY, 0xFE, buf);
@@ -1900,7 +1900,7 @@ static int ft_pack_login(uint8_t *buf)
     }
 
     /* header */
-    #ifdef FOTON_GB32960_2025
+    #ifdef FOTON_GB32960_2025_LOGIN
     pos = ft_pack_head_2025(PROT_LOGIN, 0xfe, buf);
     #else
     pos = ft_pack_head(PROT_LOGIN, 0xfe, buf);
@@ -1922,7 +1922,7 @@ static int ft_pack_login(uint8_t *buf)
     memcpy(buf + len, ft_iccid, 20);
     len += 20;
 
-    #ifdef FOTON_GB32960_2025
+    #ifdef FOTON_GB32960_2025_LOGIN
     {
         int i,j;
         /* 电池管理系统数  */
@@ -1977,7 +1977,7 @@ static int ft_pack_logout(uint8_t *buf)
     tmp = ft_regseq == 1 ? 65531 : ft_regseq - 1;
     tm_get_abstime(&time);
 
-    #ifdef FOTON_GB32960_2025
+    #ifdef FOTON_GB32960_2025_LOGIN
     len = ft_pack_head_2025(PROT_LOGOUT, 0xfe, buf);
     #else
     len = ft_pack_head(PROT_LOGOUT, 0xfe, buf);
@@ -7401,7 +7401,7 @@ static int ft_pack_heart(uint8_t *buf)
        //can_get_time(gb_can_tag_uptime, &time);
 
         /* header */
-        #ifdef FOTON_GB32960_2025
+        #ifdef FOTON_GB32960_2025_LOGIN
         pos = ft_pack_head_2025(PROT_HEART, 0xFE, buf);
         #else
         pos = ft_pack_head(PROT_HEART, 0xFE, buf);
@@ -9447,8 +9447,11 @@ int ft_set_vin(const char *vin)
         log_e(LOG_FOTON, "save tspvin failed");
         return -1;
     }
+
+    #ifdef FOTON_AUTO_REG
     ft_eol_vin_changed(EOL_CFG_ITEM_FOTON_VIN, old_vin, ftvin, sizeof(ftvin));
     //zuohao because of ap_vin undefined memcpy((char *)ap_vin, vin, 17);
+    #endif
 
     return 0;
 }
