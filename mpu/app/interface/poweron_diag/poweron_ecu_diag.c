@@ -894,9 +894,7 @@ static void *poweron_diag_main(void)
                 break;*/
             case FT_REMOTE_DIAG_MSG_RECV:
             {
-                #ifdef FUNC_CAR_38_POWERON
                 ft_hand_remotediag_request((void *)&msgdata, msg.msglen);
-                #endif
                 break;
             }
         }

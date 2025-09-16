@@ -301,70 +301,6 @@ static unsigned char remotediag_find_ecu_resp_canport(unsigned int req_canid)
 
     return remotediag_can_port;
 }
-/********************list start********************/
-#if 0
-static foton_remotediag_rpt_t* foton_remotediag_rpt_get()
-{
-    list_t *node;
-    foton_remotediag_rpt_t *rpt = NULL;
-
-    REMOTEDIAG_LOCK();
-
-    list_for_each(node, &lcrptlst_used, next)
-    {
-        rpt = list_entry(node, foton_lc_rpt_t, link);
-        if (rpt->data.msgid == msgid)
-        {
-            break;
-        }
-        rpt = NULL;
-    }
-
-    if (rpt)
-    {
-        list_delete(node);
-    }
-
-    REMOTEDIAG_UNLOCK();
-
-    return rpt;
-}
-
-static int foton_remotediag_rpt_put(foton_lc_spi_cmd *msg)
-{
-    list_t *node;
-    foton_lc_rpt_t *rpt = NULL;
-
-   REMOTEDIAG_LOCK();
-    if (rpt == NULL)
-    {
-        if ((node = list_get_head(&lcrptlst_free)) == NULL)
-        {
-            log_e(LOG_FOTON, "report buffer is overflow");
-        }
-        else
-        {
-            rpt = list_entry(node, foton_lc_rpt_t, link);
-            rpt->data.msgid = msg->msgid;
-            rpt->data.usrlen = msg->usrlen;
-            memset(rpt->data.usrdat,0,sizeof(rpt->data.usrdat));
-            memcpy(rpt->data.usrdat,msg->usrdat,msg->usrlen);
-			list_add_tail(&lcrptlst_used, node);
-        }
-    }
-
-     REMOTEDIAG_UNLOCK();
-
-    return rpt ? 1 : 0;
-}
-
-static void foton_lst_add_tail(list_t *list, list_t *node)
-{
-    REMOTEDIAG_LOCK();
-    list_add_tail(list, node);
-    REMOTEDIAG_UNLOCK();
-}
-#endif
 
 
 static int ft_remotediag_get_event_id(void)
@@ -433,16 +369,7 @@ int foton_msg_remotediag_data(ft_stat_t *state,unsigned char *data)
 
     mlen = slen;
     slen = slen + 2;
-    #if 0
-	tm_get_abstime(&time);
-	
-	sdata[slen++] = time.year - 2000;
-    sdata[slen++] = time.mon;
-    sdata[slen++] = time.mday;
-    sdata[slen++] = time.hour;
-    sdata[slen++] = time.min;
-    sdata[slen++] = time.sec;
-  #endif
+
     sdata[slen++] = remote_diag_rq_time[0];
     sdata[slen++] = remote_diag_rq_time[1];
     sdata[slen++] = remote_diag_rq_time[2];
@@ -485,28 +412,6 @@ int foton_msg_remotediag_data(ft_stat_t *state,unsigned char *data)
             sdata[slen++] = ((resp_canid >> 16) & 0xFF);
             sdata[slen++] = ((resp_canid >> 8) & 0xFF);
             sdata[slen++] = ((resp_canid) & 0xFF);
-            // if(foton_diag_rsp_data.diag_ecu_info[i].ecu_id == 0)
-            // {
-            //     sdata[slen++] = 0x00;  
-            //     sdata[slen++] = 0x00;	
-            //     sdata[slen++] = 0x07;
-            //     sdata[slen++] = 0xEA;
-            // }
-            // else if(foton_diag_rsp_data.diag_ecu_info[i].ecu_id == 1)
-            // {
-            //     sdata[slen++] = 0x00;
-            //     sdata[slen++] = 0x00;
-            //     sdata[slen++] = 0x07;
-            //     sdata[slen++] = 0xE9;
-            // }
-            // else if(foton_diag_rsp_data.diag_ecu_info[i].ecu_id == 2)
-            // {
-            //     sdata[slen++] = 0x00;
-            //     sdata[slen++] = 0x00;
-            //     sdata[slen++] = 0x07;
-            //     sdata[slen++] = 0xA4;
-            // }
-
 				
 			if(foton_diag_rsp_data.diag_sev == 0x14)
 			{
@@ -710,18 +615,6 @@ int foton_msg_remotediag_data(ft_stat_t *state,unsigned char *data)
 			    }
 				sdata[did_plen] = (slen - did_plen - 2)>>8;
 				sdata[did_plen+1] = slen - did_plen - 2;
-			   #if 0
-			    for(j = 0;j<did_number;j++)
-			    {
-                    sdata[slen++] = did[0];
-				    sdata[slen++] = did[1];
-				    sdata[slen++] = canshu_number;
-				    sdata[slen++] = 0x62;
-				    sdata[slen++] = data_len4;
-				    sdata[slen++] = data;		 
-				}
-			  #endif
-        
 			}
 			
 		}
@@ -961,16 +854,6 @@ int foton_msg_remotediag_data_2(ft_stat_t *state,unsigned char *data,unsigned ch
 
     mlen = slen;
     slen = slen + 2;
-    #if 0
-	tm_get_abstime(&time);
-	
-	sdata[slen++] = time.year - 2000;
-    sdata[slen++] = time.mon;
-    sdata[slen++] = time.mday;
-    sdata[slen++] = time.hour;
-    sdata[slen++] = time.min;
-    sdata[slen++] = time.sec;
-   #endif
     sdata[slen++] = remote_diag_rq_time[0];
     sdata[slen++] = remote_diag_rq_time[1];
     sdata[slen++] = remote_diag_rq_time[2];
@@ -1318,140 +1201,119 @@ int foton_msg_remotediag_data_3(ft_stat_t *state,unsigned char *data,unsigned ch
   foton_diag_rsp_data.packet_seq_number = index+1;
   if(remotediag_report_type == 0)//diag messege report
   {  
-    	sdata[slen++] = foton_diag_rsp_data.total_packet >> 8;
-    	sdata[slen++] = foton_diag_rsp_data.total_packet;
-     	sdata[slen++] = (index + 1)>>8;
-     	sdata[slen++] = (index + 1);
-     	sdata[slen++] = 0x01;
-  	{
-   		sdata[slen++] = foton_diag_rsp_data.diag_ecu_info[diagecuindex].ecu_seq_number;  
-   		sdata[slen++] = foton_diag_rsp_data.diag_ecu_info[diagecuindex].ecu_id;  
-   		sdata[slen++] = foton_diag_rsp_data.diag_ecu_info[diagecuindex].ecu_attribute; 
+		sdata[slen++] = foton_diag_rsp_data.total_packet >> 8;
+		sdata[slen++] = foton_diag_rsp_data.total_packet;
+		sdata[slen++] = (index + 1)>>8;
+		sdata[slen++] = (index + 1);
+		sdata[slen++] = 0x01;
+
+		sdata[slen++] = foton_diag_rsp_data.diag_ecu_info[diagecuindex].ecu_seq_number;  
+		sdata[slen++] = foton_diag_rsp_data.diag_ecu_info[diagecuindex].ecu_id;  
+		sdata[slen++] = foton_diag_rsp_data.diag_ecu_info[diagecuindex].ecu_attribute; 
 		if(foton_diag_rq_data.foton_diag_ecu_seq[diagecuindex].ecu_id == VCU_BLOCK || \
-        foton_diag_rq_data.foton_diag_ecu_seq[diagecuindex].ecu_id == BMS_BLOCK || \
-        foton_diag_rq_data.foton_diag_ecu_seq[diagecuindex].ecu_id == MCU_BLOCK || \
-        foton_diag_rq_data.foton_diag_ecu_seq[diagecuindex].ecu_id == TBOX_BLOCK)
-        {
-            // pid = remotediag_block_info_old[foton_diag_rsp_data.diag_ecu_info[i].ecu_id].req_canid;
-            resp_canid = remotediag_block_info_old[foton_diag_rq_data.foton_diag_ecu_seq[diagecuindex].ecu_id].resp_canid |\
+		foton_diag_rq_data.foton_diag_ecu_seq[diagecuindex].ecu_id == BMS_BLOCK || \
+		foton_diag_rq_data.foton_diag_ecu_seq[diagecuindex].ecu_id == MCU_BLOCK || \
+		foton_diag_rq_data.foton_diag_ecu_seq[diagecuindex].ecu_id == TBOX_BLOCK)
+		{
+			// pid = remotediag_block_info_old[foton_diag_rsp_data.diag_ecu_info[i].ecu_id].req_canid;
+			resp_canid = remotediag_block_info_old[foton_diag_rq_data.foton_diag_ecu_seq[diagecuindex].ecu_id].resp_canid |\
 			( (dev_get_part_no() == L179400000092)?(1):(remotediag_block_info_old[foton_diag_rq_data.foton_diag_ecu_seq[diagecuindex].ecu_id].can_port)) << 31;
-        }
-        else if(foton_diag_rsp_data.diag_ecu_info[diagecuindex].ecu_id == DEFINE_BLOCK)
-        {
-            resp_canid = remotediag_find_ecu_resp_canid(foton_diag_rq_data.foton_diag_ecu_seq[diagecuindex].ecu_canid) |\
+		}
+		else if(foton_diag_rsp_data.diag_ecu_info[diagecuindex].ecu_id == DEFINE_BLOCK)
+		{
+			resp_canid = remotediag_find_ecu_resp_canid(foton_diag_rq_data.foton_diag_ecu_seq[diagecuindex].ecu_canid) |\
 			remotediag_find_ecu_resp_canport(foton_diag_rq_data.foton_diag_ecu_seq[diagecuindex].ecu_canid) << 31;
-        }
+		}
 		log_i(LOG_FOTON,"resp_canid(%08X)",resp_canid);
-        sdata[slen++] = ((resp_canid >> 24) & 0xFF);
-        sdata[slen++] = ((resp_canid >> 16) & 0xFF);
-        sdata[slen++] = ((resp_canid >> 8) & 0xFF);
-        sdata[slen++] = ((resp_canid) & 0xFF);
-    // if(foton_diag_rsp_data.diag_ecu_info[diagecuindex].ecu_id == 0)
-    // {
-    //    sdata[slen++] = 0x00;  
-    //    sdata[slen++] = 0x00; 
-    //    sdata[slen++] = 0x07;
-    //    sdata[slen++] = 0xEA;
-    // }
-    // else if(foton_diag_rsp_data.diag_ecu_info[diagecuindex].ecu_id == 1)
-    // {
-    //  sdata[slen++] = 0x00;  
-    //  sdata[slen++] = 0x00; 
-    //  sdata[slen++] = 0x07;
-    //  sdata[slen++] = 0xE9;
-    // }
-    // else if(foton_diag_rsp_data.diag_ecu_info[diagecuindex].ecu_id == 2)
-    // {
-    //  sdata[slen++] = 0x00;  
-    //  sdata[slen++] = 0x00; 
-    //  sdata[slen++] = 0x07;
-    //  sdata[slen++] = 0xA4;
-    // }
-    did_data_len = foton_ecu_sev22_rsp[diagecuindex].sev22_data[didindex_inner].did_data_len;
-    did22_plen = slen;
-    slen = slen+2;
-    log_i(LOG_FOTON,"did_data_len(%d)",did_data_len);
-    sdata[slen++] = 0x22;
-    sdata[slen++] = 0x01;// did_number;
-    sdata[slen++] = foton_ecu_sev22[diagecuindex].did_22_rq[didindex_inner].DID[0];// did_par
-    sdata[slen++] = foton_ecu_sev22[diagecuindex].did_22_rq[didindex_inner].DID[1];// did_par
-	log_i(LOG_FOTON,"22 did(%02x %02x)",foton_ecu_sev22[diagecuindex].did_22_rq[didindex_inner].DID[0],foton_ecu_sev22[diagecuindex].did_22_rq[didindex_inner].DID[1]);
-    read_cnt_number = slen;
-    sdata[slen++] = 0;//read_cnt_22;
-	log_i(LOG_FOTON,"read_cnt_22 is %d",read_cnt_22);
-   for(i = 0 ;i<=read_cnt_22;i++)
-   {
-    ds_22_len = foton_sev22_ds[i].foton_ecu_sev22_rsp_2[diagecuindex].sev22_data[didindex_inner].did_data_len_ds;
-    diag_result = foton_sev22_ds[i].foton_ecu_sev22_rsp_2[diagecuindex].sev22_data[didindex_inner].did_data[0];
-    if(diag_result_last == UDS_REMOATEDIAG_RESPONSE_22 && diag_result != UDS_REMOATEDIAG_RESPONSE_22 && i!=0)
-    {
-        log_i(LOG_FOTON,"diag_result is 0x%x",diag_result);
-        continue;
-    }
-    else if(diag_result_last != UDS_REMOATEDIAG_RESPONSE_22 && diag_result != UDS_REMOATEDIAG_RESPONSE_22 && i!=0)
-    {
-        if( memcmp(foton_sev22_ds[i].foton_ecu_sev22_rsp_2[diagecuindex].sev22_data[didindex_inner].did_data,foton_sev22_ds[i-1].foton_ecu_sev22_rsp_2[diagecuindex].sev22_data[didindex_inner].did_data,ds_22_len) == 0)
-        {
-            log_i(LOG_FOTON,"diag_result is 0x%x ,negative response",diag_result);
-            continue;
-        }
-    }
-    else if(diag_result_last != UDS_REMOATEDIAG_RESPONSE_22 && diag_result == UDS_REMOATEDIAG_RESPONSE_22 && i!=0)
-    {
-        slen -= foton_sev22_ds[i-1].foton_ecu_sev22_rsp_2[diagecuindex].sev22_data[didindex_inner].did_data_len_ds;
-        log_i(LOG_FOTON,"diag_result is 0x%x ,negative response clear",diag_result);
-        sdata[read_cnt_number]--;
-    }
-    memcpy(sdata+slen,foton_sev22_ds[i].foton_ecu_sev22_rsp_2[diagecuindex].sev22_data[didindex_inner].did_data,ds_22_len);
-    slen = slen + ds_22_len;
-    diag_result_last = diag_result;
-    sdata[read_cnt_number]++;
-	if(foton_sev22_ds[i].foton_ecu_sev22_rsp_2[diagecuindex].sev22_data[didindex_inner].ok_or_not == SUCCESS)
-	{
-		log_i(LOG_FOTON,"diag data Packed up! diag_result : %d",diag_result);
-		break;
-	}
-   }
-    sdata[did22_plen] = (slen - did22_plen - 2)>>8;
-    sdata[did22_plen+1] = slen - did22_plen - 2;
-  }
-    }
- else if(remotediag_report_type == 1)//NRC 后续单独起个函数，此处不应重复上报
- {
-        sdata[slen++] = 0x7F;
-     sdata[slen++] = preremotediag_nrc_code;
- }
- sdata[plen++] = (slen - 24)>>8;
- sdata[plen++] = (slen - 24);
-
- sdata[mlen++] = (slen-24-15)>>8;
- sdata[mlen++] = (slen-24-15);
- 
- sdata[slen] = ft_checksum(sdata + 2, slen - 2);
+		sdata[slen++] = ((resp_canid >> 24) & 0xFF);
+		sdata[slen++] = ((resp_canid >> 16) & 0xFF);
+		sdata[slen++] = ((resp_canid >> 8) & 0xFF);
+		sdata[slen++] = ((resp_canid) & 0xFF);
+		did_data_len = foton_ecu_sev22_rsp[diagecuindex].sev22_data[didindex_inner].did_data_len;
+		did22_plen = slen;
+		slen = slen+2;
+		log_i(LOG_FOTON,"did_data_len(%d)",did_data_len);
+		sdata[slen++] = 0x22;
+		sdata[slen++] = 0x01;// did_number;
+		sdata[slen++] = foton_ecu_sev22[diagecuindex].did_22_rq[didindex_inner].DID[0];// did_par
+		sdata[slen++] = foton_ecu_sev22[diagecuindex].did_22_rq[didindex_inner].DID[1];// did_par
+		log_i(LOG_FOTON,"22 did(%02x %02x)",foton_ecu_sev22[diagecuindex].did_22_rq[didindex_inner].DID[0],foton_ecu_sev22[diagecuindex].did_22_rq[didindex_inner].DID[1]);
+		read_cnt_number = slen;
+		sdata[slen++] = 0;//read_cnt_22;
+		log_i(LOG_FOTON,"read_cnt_22 is %d",read_cnt_22);
+		for(i = 0 ;i<=read_cnt_22;i++)
+		{
+			ds_22_len = foton_sev22_ds[i].foton_ecu_sev22_rsp_2[diagecuindex].sev22_data[didindex_inner].did_data_len_ds;
+			diag_result = foton_sev22_ds[i].foton_ecu_sev22_rsp_2[diagecuindex].sev22_data[didindex_inner].did_data[0];
+			if(diag_result_last == UDS_REMOATEDIAG_RESPONSE_22 && diag_result != UDS_REMOATEDIAG_RESPONSE_22 && i!=0)
+			{
+				log_i(LOG_FOTON,"diag_result is 0x%x",diag_result);
+				continue;
+			}
+			else if(diag_result_last != UDS_REMOATEDIAG_RESPONSE_22 && diag_result != UDS_REMOATEDIAG_RESPONSE_22 && i!=0)
+			{
+				if( memcmp(foton_sev22_ds[i].foton_ecu_sev22_rsp_2[diagecuindex].sev22_data[didindex_inner].did_data,foton_sev22_ds[i-1].foton_ecu_sev22_rsp_2[diagecuindex].sev22_data[didindex_inner].did_data,ds_22_len) == 0)
+				{
+					log_i(LOG_FOTON,"diag_result is 0x%x ,negative response",diag_result);
+					continue;
+				}
+			}
+			else if(diag_result_last != UDS_REMOATEDIAG_RESPONSE_22 && diag_result == UDS_REMOATEDIAG_RESPONSE_22 && i!=0)
+			{
+				slen -= foton_sev22_ds[i-1].foton_ecu_sev22_rsp_2[diagecuindex].sev22_data[didindex_inner].did_data_len_ds;
+				log_i(LOG_FOTON,"diag_result is 0x%x ,negative response clear",diag_result);
+				sdata[read_cnt_number]--;
+			}
+			memcpy(sdata+slen,foton_sev22_ds[i].foton_ecu_sev22_rsp_2[diagecuindex].sev22_data[didindex_inner].did_data,ds_22_len);
+			slen = slen + ds_22_len;
+			diag_result_last = diag_result;
+			sdata[read_cnt_number]++;
+			if(foton_sev22_ds[i].foton_ecu_sev22_rsp_2[diagecuindex].sev22_data[didindex_inner].ok_or_not == SUCCESS)
+			{
+				log_i(LOG_FOTON,"diag data Packed up! diag_result : %d",diag_result);
+				break;
+			}
+		}
+		sdata[did22_plen] = (slen - did22_plen - 2)>>8;
+		sdata[did22_plen+1] = slen - did22_plen - 2;
   
- slen++;
- 
- REMOTEDIAG_LOCK();
- 
- res = sock_send_ext(state->socket, sdata, slen, NULL);
+    }
+	else if(remotediag_report_type == 1)//NRC 后续单独起个函数，此处不应重复上报
+	{
+		sdata[slen++] = 0x7F;
+		sdata[slen++] = preremotediag_nrc_code;
+	}
+	sdata[plen++] = (slen - 24)>>8;
+	sdata[plen++] = (slen - 24);
 
- protocol_dump(LOG_FOTON, "FOTON", sdata, slen, 1);
- 
- if (res < 0)
- {
-  log_e(LOG_FOTON, "socket send error, reset protocol");
- 
-  ft_reset(state);
-  REMOTEDIAG_UNLOCK();
-  return -1;
- }
- if (res == 0)
- {
-  log_e(LOG_FOTON, "unack list is full, send is canceled");
- }
- 
- REMOTEDIAG_UNLOCK();
- return 0;
+	sdata[mlen++] = (slen-24-15)>>8;
+	sdata[mlen++] = (slen-24-15);
+
+	sdata[slen] = ft_checksum(sdata + 2, slen - 2);
+
+	slen++;
+
+	REMOTEDIAG_LOCK();
+
+	res = sock_send_ext(state->socket, sdata, slen, NULL);
+
+	protocol_dump(LOG_FOTON, "FOTON", sdata, slen, 1);
+
+	if (res < 0)
+	{
+		log_e(LOG_FOTON, "socket send error, reset protocol");
+
+		ft_reset(state);
+		REMOTEDIAG_UNLOCK();
+		return -1;
+	}
+	if (res == 0)
+	{
+		log_e(LOG_FOTON, "unack list is full, send is canceled");
+	}
+
+	REMOTEDIAG_UNLOCK();
+	return 0;
 }
 
 void ft_set_remotediag_status(char state)
@@ -1469,24 +1331,12 @@ void ft_remotediag_report(ft_stat_t *state)
    {
        return;
    }
-
-   //foton_lc_rpt_t *rpt = NULL;
-   //  FOTON_REMOTEDIAG_DATA foton_remotediag_data;
-	//lc_state = state;
     unsigned char data[2048] = {0};
     unsigned char diag_sev = 0;
-	//unsigned char diag_sev_sub = 0;
 	unsigned char i= 0;
 	static unsigned char report_cnt = 0;
 	unsigned char ecu_total_number = 0;
 	unsigned char diag_sev_type = 0;
-	//unsigned int total_packet = 0;
-	//if(ft_allow_sleep)
-	//{
-		//return ;
-	//}
-	
-	//if ((state->online == 1) && (state->login == 1)&&(1 == remotediag_get_kl15())) 
 	if ((state->online == 1) && (state->login == 1)) 
 	{
         if( remotediag_report_busy_type )
@@ -1498,8 +1348,8 @@ void ft_remotediag_report(ft_stat_t *state)
         
 	    if(REMOTEDIAG_REPORT == remotediag_status)
 	    {
-	        log_i(LOG_FOTON,"remotediag report");
 			diag_sev = foton_diag_rsp_data.diag_sev;
+			log_o(LOG_FOTON,"remotediag report=%d",diag_sev);
 		    switch(diag_sev)
 		    {
                 case DIAG_SRV_14:
@@ -1528,12 +1378,12 @@ void ft_remotediag_report(ft_stat_t *state)
 				   {
 					   if(report_cnt == 0)
 					   {
-						for(i = 0;i<foton_diag_rsp_data.ecu_total_number;i++)
-						{
-							foton_diag_rsp_data.total_packet += foton_ecu_sev22_rsp[i].did_number ;
-						//    log_i(LOG_FOTON,"22 did_number(%d)",foton_ecu_sev22_rsp[i].did_number);
-						}
-						log_i(LOG_FOTON,"22 total_packet(%d)",foton_diag_rsp_data.total_packet);
+							for(i = 0;i<foton_diag_rsp_data.ecu_total_number;i++)
+							{
+								foton_diag_rsp_data.total_packet += foton_ecu_sev22_rsp[i].did_number ;
+								//log_i(LOG_FOTON,"22 did_number(%d)",foton_ecu_sev22_rsp[i].did_number);
+							}
+							log_i(LOG_FOTON,"22 total_packet(%d)",foton_diag_rsp_data.total_packet);
 					   }
 
 					   	foton_msg_remotediag_data_3(state,data,report_cnt);
@@ -1552,7 +1402,6 @@ void ft_remotediag_report(ft_stat_t *state)
 			      
 			    break;
 			}
-	        
 	    }
 		else if(REMOTEDIAG_REPORT_NRF == remotediag_status)
 		{
@@ -1560,7 +1409,6 @@ void ft_remotediag_report(ft_stat_t *state)
 			 ft_set_remotediag_status(REMOTEDIAG_REPORT_FINISH);
 		}
 	}
-	
 }
 #endif
 
@@ -2005,1032 +1853,6 @@ static int remoteDiag_uds_serv_22h(int port,int ecu_pid,int ecu_rid,unsigned cha
 
 /******************remotediag sev end**********************/
 
-void test_remotediag_14(void)
-{
-   int port,ecu_pid,ecu_rid;
-   int rep_len = 0;
-   char respone_data[512];
-   unsigned char subfun[6] = {0xff,0xff,0xff};
-   port = 0;
-   ecu_pid = 0x7E2;
-   ecu_rid = 0x7EA;
-   remoteDiag_uds_serv_14h(port,ecu_pid,ecu_rid,subfun,respone_data,&rep_len,0x00);
-   log_i(LOG_FOTON,"remotediag_14 len=%d",rep_len);
-}
-
-void test_remotediag_19(void)
-{
-   int port,ecu_pid,ecu_rid;
-   int rep_len = 0;
-   char respone_data[512];
-   unsigned char subfun[6] = {0x02,0x09};
-   port = 0;
-   ecu_pid = 0x7E2;
-   ecu_rid = 0x7EA;
-   remoteDiag_uds_serv_19h2(port,ecu_pid,ecu_rid,subfun,respone_data,&rep_len,0x00);
-   log_i(LOG_FOTON,"remotediag_19 len=%d",rep_len);
-}
-
-void test_remotediag_14_2ecu(void)
-{
-    memset(&foton_diag_rq_data,0,sizeof(FOTON_REMOTEDIAG_REQUEST));
-	memset(&foton_ecu_sev14,0,10*sizeof(FOTON_ECU_SEV14));
-	memset(&foton_ecu_sev19h2,0,10*sizeof(FOTON_ECU_SEV19H2));
-	memset(&foton_ecu_sev19h4,0,10*sizeof(FOTON_ECU_SEV19H4));
-	memset(&foton_ecu_sev22,0,10*sizeof(FOTON_ECU_SEV22));
-	
-	memset(&foton_diag_rsp_data,0,sizeof(FOTON_REMOTEDIAG_RESPONE));
-	//memset(&foton_ecu_sev14,0,10*sizeof(foton_ecu_sev14));
-	memset(&foton_ecu_sev19h2_rsp,0,10*sizeof(FOTON_ECU_SEV19H2_RSP));
-	memset(&foton_ecu_sev19h4_rsp,0,10*sizeof(FOTON_ECU_SEV19H4_RSP));
-	memset(&foton_ecu_sev22_rsp,0,10*sizeof(FOTON_ECU_SEV22_RSP));
-
-	memset(&foton_sev22_ds,0,REMOTEDIAG_DURATION_MAX_CNT*sizeof(FOTON_ECU_SEV22_RSP_22));
-	
-	foton_diag_rq_data.ecu_total_number=2;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_seq_number = 0x01;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_attribute = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_canid = 0x7E2;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x14;
-	foton_ecu_sev14[0].diag_14sev_sub[0] = 0xff;
-	foton_ecu_sev14[0].diag_14sev_sub[1] = 0xff;
-	foton_ecu_sev14[0].diag_14sev_sub[2] = 0xff;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_seq_number = 0x02;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_id = 0x01;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_attribute = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_canid = 0x7E1;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].diag_sev = 0x14;
-	foton_ecu_sev14[1].diag_14sev_sub[0] = 0xff;
-	foton_ecu_sev14[1].diag_14sev_sub[1] = 0xff;
-	foton_ecu_sev14[1].diag_14sev_sub[2] = 0xff;
-	ft_remotediag_uds_hanle();
-}
-
-void test_remotediag_14_3ecu(void)
-{
-    memset(&foton_diag_rq_data,0,sizeof(FOTON_REMOTEDIAG_REQUEST));
-	memset(&foton_ecu_sev14,0,10*sizeof(FOTON_ECU_SEV14));
-	memset(&foton_ecu_sev19h2,0,10*sizeof(FOTON_ECU_SEV19H2));
-	memset(&foton_ecu_sev19h4,0,10*sizeof(FOTON_ECU_SEV19H4));
-	memset(&foton_ecu_sev22,0,10*sizeof(FOTON_ECU_SEV22));
-	
-	memset(&foton_diag_rsp_data,0,sizeof(FOTON_REMOTEDIAG_RESPONE));
-	//memset(&foton_ecu_sev14,0,10*sizeof(foton_ecu_sev14));
-	memset(&foton_ecu_sev19h2_rsp,0,10*sizeof(FOTON_ECU_SEV19H2_RSP));
-	memset(&foton_ecu_sev19h4_rsp,0,10*sizeof(FOTON_ECU_SEV19H4_RSP));
-	memset(&foton_ecu_sev22_rsp,0,10*sizeof(FOTON_ECU_SEV22_RSP));
-
-	memset(&foton_sev22_ds,0,REMOTEDIAG_DURATION_MAX_CNT*sizeof(FOTON_ECU_SEV22_RSP_22));
-	
-	foton_diag_rq_data.ecu_total_number=3;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_seq_number = 0x01;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_attribute = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_canid = 0x7E2;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x14;
-	foton_ecu_sev14[0].diag_14sev_sub[0] = 0xff;
-	foton_ecu_sev14[0].diag_14sev_sub[1] = 0xff;
-	foton_ecu_sev14[0].diag_14sev_sub[2] = 0xff;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_seq_number = 0x02;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_id = 0x01;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_attribute = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_canid = 0x7E1;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].diag_sev = 0x14;
-	foton_ecu_sev14[1].diag_14sev_sub[0] = 0xff;
-	foton_ecu_sev14[1].diag_14sev_sub[1] = 0xff;
-	foton_ecu_sev14[1].diag_14sev_sub[2] = 0xff;
-	foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_seq_number = 0x03;
-	foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_id = 0x02;
-	foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_attribute = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_canid = 0x724;
-	foton_diag_rq_data.foton_diag_ecu_seq[2].diag_sev = 0x14;
-	foton_ecu_sev14[2].diag_14sev_sub[0] = 0xff;
-	foton_ecu_sev14[2].diag_14sev_sub[1] = 0xff;
-	foton_ecu_sev14[2].diag_14sev_sub[2] = 0xff;
-	ft_remotediag_uds_hanle();
-}
-
-
-void test_remotediag_192_2ecu(void)
-{
-    memset(&foton_diag_rq_data,0,sizeof(FOTON_REMOTEDIAG_REQUEST));
-	memset(&foton_ecu_sev14,0,10*sizeof(FOTON_ECU_SEV14));
-	memset(&foton_ecu_sev19h2,0,10*sizeof(FOTON_ECU_SEV19H2));
-	memset(&foton_ecu_sev19h4,0,10*sizeof(FOTON_ECU_SEV19H4));
-	memset(&foton_ecu_sev22,0,10*sizeof(FOTON_ECU_SEV22));
-	
-	memset(&foton_diag_rsp_data,0,sizeof(FOTON_REMOTEDIAG_RESPONE));
-	//memset(&foton_ecu_sev14,0,10*sizeof(foton_ecu_sev14));
-	memset(&foton_ecu_sev19h2_rsp,0,10*sizeof(FOTON_ECU_SEV19H2_RSP));
-	memset(&foton_ecu_sev19h4_rsp,0,10*sizeof(FOTON_ECU_SEV19H4_RSP));
-	memset(&foton_ecu_sev22_rsp,0,10*sizeof(FOTON_ECU_SEV22_RSP));
-
-	memset(&foton_sev22_ds,0,REMOTEDIAG_DURATION_MAX_CNT*sizeof(FOTON_ECU_SEV22_RSP_22));
-	
-	
-	foton_diag_rq_data.ecu_total_number=2;
-
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_seq_number = 0x01;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = 0x01;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_attribute = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_canid = 0x7E1;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x19;
-	foton_ecu_sev19h2[0].sev_sub = 0x02;
-	foton_ecu_sev19h2[0].dtc_ypte = 0x09;
-
-	
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_seq_number = 0x02;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_id = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_attribute = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_canid = 0x7E2;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].diag_sev = 0x19;
-	foton_ecu_sev19h2[1].sev_sub = 0x02;
-	foton_ecu_sev19h2[1].dtc_ypte = 0x09;
-
-	ft_remotediag_uds_hanle();
-}
-
-void test_remotediag_192_3ecu(void)
-{
-    memset(&foton_diag_rq_data,0,sizeof(FOTON_REMOTEDIAG_REQUEST));
-	memset(&foton_ecu_sev14,0,10*sizeof(FOTON_ECU_SEV14));
-	memset(&foton_ecu_sev19h2,0,10*sizeof(FOTON_ECU_SEV19H2));
-	memset(&foton_ecu_sev19h4,0,10*sizeof(FOTON_ECU_SEV19H4));
-	memset(&foton_ecu_sev22,0,10*sizeof(FOTON_ECU_SEV22));
-	
-	memset(&foton_diag_rsp_data,0,sizeof(FOTON_REMOTEDIAG_RESPONE));
-	//memset(&foton_ecu_sev14,0,10*sizeof(foton_ecu_sev14));
-	memset(&foton_ecu_sev19h2_rsp,0,10*sizeof(FOTON_ECU_SEV19H2_RSP));
-	memset(&foton_ecu_sev19h4_rsp,0,10*sizeof(FOTON_ECU_SEV19H4_RSP));
-	memset(&foton_ecu_sev22_rsp,0,10*sizeof(FOTON_ECU_SEV22_RSP));
-
-	memset(&foton_sev22_ds,0,REMOTEDIAG_DURATION_MAX_CNT*sizeof(FOTON_ECU_SEV22_RSP_22));
-	
-	foton_diag_rq_data.ecu_total_number=3;
-	
-
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_seq_number = 0x02;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = 0x01;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_attribute = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_canid = 0x7E1;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x19;
-	foton_ecu_sev19h2[0].sev_sub = 0x02;
-	foton_ecu_sev19h2[0].dtc_ypte = 0x09;
-
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_seq_number = 0x01;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_id = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_attribute = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_canid = 0x7E2;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].diag_sev = 0x19;
-	foton_ecu_sev19h2[1].sev_sub = 0x02;
-	foton_ecu_sev19h2[1].dtc_ypte = 0x09;
-
-	foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_seq_number = 0x03;
-	foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_id = 0x02;
-	foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_attribute = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_canid = 0x724;
-	foton_diag_rq_data.foton_diag_ecu_seq[2].diag_sev = 0x19;
-	foton_ecu_sev19h2[2].sev_sub = 0x02;
-	foton_ecu_sev19h2[2].dtc_ypte = 0x09;
-
-	ft_remotediag_uds_hanle();
-}
-
-
-
-void test_remotediag_194_ecu(int a)
-{
-	memset(&foton_diag_rq_data,0,sizeof(FOTON_REMOTEDIAG_REQUEST));
-	memset(&foton_ecu_sev14,0,10*sizeof(FOTON_ECU_SEV14));
-	memset(&foton_ecu_sev19h2,0,10*sizeof(FOTON_ECU_SEV19H2));
-	memset(&foton_ecu_sev19h4,0,10*sizeof(FOTON_ECU_SEV19H4));
-	memset(&foton_ecu_sev22,0,10*sizeof(FOTON_ECU_SEV22));
-	
-	memset(&foton_diag_rsp_data,0,sizeof(FOTON_REMOTEDIAG_RESPONE));
-	//memset(&foton_ecu_sev14,0,10*sizeof(foton_ecu_sev14));
-	memset(&foton_ecu_sev19h2_rsp,0,10*sizeof(FOTON_ECU_SEV19H2_RSP));
-	memset(&foton_ecu_sev19h4_rsp,0,10*sizeof(FOTON_ECU_SEV19H4_RSP));
-	memset(&foton_ecu_sev22_rsp,0,10*sizeof(FOTON_ECU_SEV22_RSP));
-
-	memset(&foton_sev22_ds,0,REMOTEDIAG_DURATION_MAX_CNT*sizeof(FOTON_ECU_SEV22_RSP_22));
-	
-	if(a == 1)
-	{
-			foton_diag_rq_data.ecu_total_number=1;
-
-			foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_seq_number = 0x01;
-			foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = 0x00;
-			foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_attribute = 0x00;
-			foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_canid = 0x7E2;
-			foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x19;
-			foton_ecu_sev19h4[0].sev_sub = 0x04;
-			foton_ecu_sev19h4[0].dtc_number = 0x01;
-			foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[0] = 0x12;
-			foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[1] = 0x00;
-			foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[2] = 0x43;
-			foton_ecu_sev19h4[0].freeze_record_code = 0xff; 
-	}
-	else if(a == 2)
-	{
-			foton_diag_rq_data.ecu_total_number=1;
-			foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_seq_number = 0x01;
-			foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = 0x01;
-			foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_attribute = 0x00;
-			foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_canid = 0x7E1;
-			foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x19;
-		    foton_ecu_sev19h4[0].sev_sub = 0x04;
-			foton_ecu_sev19h4[0].dtc_number = 0x02;
-			foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[0] = 0x13;
-			foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[1] = 0x01;
-			foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[2] = 0x22;
-			foton_ecu_sev19h4[0].freeze_record_code = 0xff;	
-			//foton_ecu_sev19h4[0].sev_sub = 0x04;
-			//foton_ecu_sev19h4[0].dtc_number = 0x01;
-			foton_ecu_sev19h4[0].dtc_1904_rq[1].dtc[0] = 0x13;
-			foton_ecu_sev19h4[0].dtc_1904_rq[1].dtc[1] = 0x02;
-			foton_ecu_sev19h4[0].dtc_1904_rq[1].dtc[2] = 0x22;
-			//foton_ecu_sev19h4[0].freeze_record_code = 0xff;	
-	}
-	else
-	{
-			foton_diag_rq_data.ecu_total_number=1;
-			foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_seq_number = 0x03;
-			foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = 0x02;
-			foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_attribute = 0x00;
-			foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_canid = 0x724;
-			foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x19;
-		    foton_ecu_sev19h4[0].sev_sub = 0x04;
-			foton_ecu_sev19h4[0].dtc_number = 0x01;
-			foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[0] = 0x12;
-			foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[1] = 0x03;
-			foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[2] = 0x00;
-			foton_ecu_sev19h4[0].freeze_record_code = 0xff;	
-	}
-	ft_remotediag_uds_hanle();
-
-	
-}
-
-void test_remotediag_194_2ecu(void)
-{
-	foton_diag_rq_data.ecu_total_number=2;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_seq_number = 0x01;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_attribute = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_canid = 0x7E2;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x19;
-    foton_ecu_sev19h4[0].sev_sub = 0x04;
-	foton_ecu_sev19h4[0].dtc_number = 0x01;
-	foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[0] = 0x12;
-	foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[1] = 0x00;
-	foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[2] = 0x43;
-	foton_ecu_sev19h4[0].freeze_record_code = 0xff;	
-
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_seq_number = 0x02;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_id = 0x01;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_attribute = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_canid = 0x7E1;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].diag_sev = 0x19;
-    foton_ecu_sev19h4[1].sev_sub = 0x04;
-	foton_ecu_sev19h4[1].dtc_number = 0x01;
-	foton_ecu_sev19h4[1].dtc_1904_rq[0].dtc[0] = 0x13;
-	foton_ecu_sev19h4[1].dtc_1904_rq[0].dtc[1] = 0x01;
-	foton_ecu_sev19h4[1].dtc_1904_rq[0].dtc[2] = 0x22;
-	foton_ecu_sev19h4[1].freeze_record_code = 0xff;	
-	ft_remotediag_uds_hanle();
-}
-
-void test_remotediag_194_3ecu(void)
-{
-	foton_diag_rq_data.ecu_total_number=3;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_seq_number = 0x01;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_attribute = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_canid = 0x7E2;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x19;
-    foton_ecu_sev19h4[0].sev_sub = 0x04;
-	foton_ecu_sev19h4[0].dtc_number = 0x01;
-	foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[0] = 0x12;
-	foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[1] = 0x00;
-	foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[2] = 0x43;
-	foton_ecu_sev19h4[0].freeze_record_code = 0xff;	
-
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_seq_number = 0x02;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_id = 0x01;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_attribute = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_canid = 0x7E1;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].diag_sev = 0x19;
-    foton_ecu_sev19h4[1].sev_sub = 0x04;
-	foton_ecu_sev19h4[1].dtc_number = 0x01;
-	foton_ecu_sev19h4[1].dtc_1904_rq[0].dtc[0] = 0x13;
-	foton_ecu_sev19h4[1].dtc_1904_rq[0].dtc[1] = 0x01;
-	foton_ecu_sev19h4[1].dtc_1904_rq[0].dtc[2] = 0x22;
-	foton_ecu_sev19h4[1].freeze_record_code = 0xff;	
-
-	foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_seq_number = 0x03;
-	foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_id = 0x02;
-	foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_attribute = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_canid = 0x724;
-	foton_diag_rq_data.foton_diag_ecu_seq[2].diag_sev = 0x19;
-    foton_ecu_sev19h4[2].sev_sub = 0x04;
-	foton_ecu_sev19h4[2].dtc_number = 0x01;
-	foton_ecu_sev19h4[2].dtc_1904_rq[0].dtc[0] = 0x12;
-	foton_ecu_sev19h4[2].dtc_1904_rq[0].dtc[1] = 0x03;
-	foton_ecu_sev19h4[2].dtc_1904_rq[0].dtc[2] = 0x00;
-	foton_ecu_sev19h4[2].freeze_record_code = 0xff;	
-	ft_remotediag_uds_hanle();
-}
-
-int DID_num = 0;
-int ECU_num = 0;
-int SEV_typ = 0;
-unsigned short DID_22[20];
-unsigned remote_sev_22_time = 0;
-int  ft_22_set_time(int argc, const char **argv)
-{ 
-	if (argc != 1)
-	{
-		shellprintf(" usage: ftsetreg <xxx>\r\n");
-		return -1;
-	}
-	remote_sev_22_time  = atoi(argv[0]);
-	log_i(LOG_FOTON,"ft_22 time=%d",remote_sev_22_time);
-	return 0;
-}
-
-void test_remotediag_22_test(void)
-{
-	int i = 0,j = 0;
-	foton_diag_rq_data.ecu_total_number=ECU_num;
-	for(;j < ECU_num;j++)
-	{
-		foton_diag_rq_data.foton_diag_ecu_seq[j].ecu_seq_number = j+1;
-		foton_diag_rq_data.foton_diag_ecu_seq[j].ecu_id = j;
-		foton_diag_rq_data.foton_diag_ecu_seq[j].ecu_attribute = 0x00;
-		switch(j)
-		{
-			case 0:
-				foton_diag_rq_data.foton_diag_ecu_seq[j].ecu_canid = 0x7E2;
-				break;
-			case 1:
-				foton_diag_rq_data.foton_diag_ecu_seq[j].ecu_canid = 0x7E1;
-				break;
-			case 2:
-				foton_diag_rq_data.foton_diag_ecu_seq[j].ecu_canid = 0x724;
-				break;
-				
-		}
-		foton_diag_rq_data.foton_diag_ecu_seq[j].diag_sev = 0x22;
-		foton_ecu_sev22[j].diag_sev_type = SEV_typ;
-		foton_ecu_sev22[j].diag_sev_time = remote_sev_22_time;
-		foton_ecu_sev22[j].did_total_number =DID_num;
-		for(;i<DID_num;i++)
-		{
-			foton_ecu_sev22[j].did_22_rq[i].DID[0] = DID_22[i]>>8;
-		    foton_ecu_sev22[j].did_22_rq[i].DID[1] = DID_22[i];
-		}
-	}
-	ft_remotediag_uds_hanle();
-}
-
-void test_remotediag_22_test_0109(unsigned char type,unsigned char ecu_id,unsigned char did_number,unsigned char diag_time)
-{
-	
-	memset(&foton_diag_rq_data,0,sizeof(FOTON_REMOTEDIAG_REQUEST));
-	memset(&foton_ecu_sev14,0,10*sizeof(FOTON_ECU_SEV14));
-	memset(&foton_ecu_sev19h2,0,10*sizeof(FOTON_ECU_SEV19H2));
-	memset(&foton_ecu_sev19h4,0,10*sizeof(FOTON_ECU_SEV19H4));
-	memset(&foton_ecu_sev22,0,10*sizeof(FOTON_ECU_SEV22));
-	
-	memset(&foton_diag_rsp_data,0,sizeof(FOTON_REMOTEDIAG_RESPONE));
-	//memset(&foton_ecu_sev14,0,10*sizeof(foton_ecu_sev14));
-	memset(&foton_ecu_sev19h2_rsp,0,10*sizeof(FOTON_ECU_SEV19H2_RSP));
-	memset(&foton_ecu_sev19h4_rsp,0,10*sizeof(FOTON_ECU_SEV19H4_RSP));
-	memset(&foton_ecu_sev22_rsp,0,10*sizeof(FOTON_ECU_SEV22_RSP));
-
-	memset(&foton_sev22_ds,0,REMOTEDIAG_DURATION_MAX_CNT*sizeof(FOTON_ECU_SEV22_RSP_22));
-	
-	if(type == 0)//fei data stream
-	{
-       foton_diag_rq_data.ecu_total_number = 0x01;
-	   foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x22;
-	   foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = ecu_id;
-	   foton_ecu_sev22[0].did_total_number = did_number;
-
-	   foton_ecu_sev22[0].diag_sev_type = type;
-	   foton_ecu_sev22[0].diag_sev_time = 0;
-	   
-	}
-	else if(type == 1)//data stream
-	{
-		foton_diag_rq_data.ecu_total_number = 0x01;
-	    foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x22;
-	    foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = ecu_id;
-		foton_ecu_sev22[0].did_total_number = did_number;
-		
-		foton_ecu_sev22[0].diag_sev_type = type;
-		foton_ecu_sev22[0].diag_sev_time = diag_time;
-		if(did_number == 1)
-		{
-		    if(ecu_id == 0)
-		    {
-				foton_ecu_sev22[0].did_22_rq[0].DID[0] = 0xE7;
-				foton_ecu_sev22[0].did_22_rq[0].DID[1] = 0x82;
-			}
-			else if(ecu_id == 1)
-			{
-				foton_ecu_sev22[0].did_22_rq[0].DID[0] = 0xE3;
-				foton_ecu_sev22[0].did_22_rq[0].DID[1] = 0x32;
-
-			}
-			else if(ecu_id == 2)
-			{
-                foton_ecu_sev22[0].did_22_rq[0].DID[0] = 0xE5;
-				foton_ecu_sev22[0].did_22_rq[0].DID[1] = 0x31;
-			}
-			
-		}
-		if(did_number == 2)
-		{
-		    if(ecu_id == 0)
-		    {
-		    foton_ecu_sev22[0].did_22_rq[0].DID[0] = 0xE7;
-            foton_ecu_sev22[0].did_22_rq[0].DID[1] = 0x81;
-            foton_ecu_sev22[0].did_22_rq[1].DID[0] = 0xE7;
-            foton_ecu_sev22[0].did_22_rq[1].DID[1] = 0x82;
-		    }
-			else if(ecu_id == 1)
-		    {
-		     foton_ecu_sev22[0].did_22_rq[0].DID[0] = 0xE3;
-            foton_ecu_sev22[0].did_22_rq[0].DID[1] =  0x31;
-            foton_ecu_sev22[0].did_22_rq[1].DID[0] = 0xE3;
-            foton_ecu_sev22[0].did_22_rq[1].DID[1] = 0x32;
-		    }
-			else if(ecu_id == 2)
-		    {
-		     foton_ecu_sev22[0].did_22_rq[0].DID[0] = 0xE5;
-            foton_ecu_sev22[0].did_22_rq[0].DID[1] = 0x30;
-            foton_ecu_sev22[0].did_22_rq[1].DID[0] = 0xE5;
-            foton_ecu_sev22[0].did_22_rq[1].DID[1] = 0x31;
-		    }
-			
-			
-		}
-		if(did_number == 5)
-		{
-			if(ecu_id == 1)
-		    {
-		    foton_ecu_sev22[0].did_22_rq[0].DID[0] = 0xE3;
-            foton_ecu_sev22[0].did_22_rq[0].DID[1] =  0x31;
-            foton_ecu_sev22[0].did_22_rq[1].DID[0] = 0xE3;
-            foton_ecu_sev22[0].did_22_rq[1].DID[1] =  0x32;
-            foton_ecu_sev22[0].did_22_rq[2].DID[0] = 0xE3;
-            foton_ecu_sev22[0].did_22_rq[2].DID[1] =  0x33;
-            foton_ecu_sev22[0].did_22_rq[3].DID[0] = 0xE3;
-            foton_ecu_sev22[0].did_22_rq[3].DID[1] =  0x34;
-            foton_ecu_sev22[0].did_22_rq[4].DID[0] = 0xE3;
-            foton_ecu_sev22[0].did_22_rq[4].DID[1] =  0x35;
-			}
-			
-		}
-		if(did_number == 10)
-		{
-		    if(ecu_id == 1)
-		    {
-		    foton_ecu_sev22[0].did_22_rq[0].DID[0] = 0xE3;
-            foton_ecu_sev22[0].did_22_rq[0].DID[1] =  0x31;
-            foton_ecu_sev22[0].did_22_rq[1].DID[0] = 0xE3;
-            foton_ecu_sev22[0].did_22_rq[1].DID[1] =  0x32;
-            foton_ecu_sev22[0].did_22_rq[2].DID[0] = 0xE3;
-            foton_ecu_sev22[0].did_22_rq[2].DID[1] =  0x33;
-            foton_ecu_sev22[0].did_22_rq[3].DID[0] = 0xE3;
-            foton_ecu_sev22[0].did_22_rq[3].DID[1] =  0x34;
-            foton_ecu_sev22[0].did_22_rq[4].DID[0] = 0xE3;
-            foton_ecu_sev22[0].did_22_rq[4].DID[1] =  0x35;
-			foton_ecu_sev22[0].did_22_rq[5].DID[0] = 0xE3;
-            foton_ecu_sev22[0].did_22_rq[5].DID[1] =  0x36;
-            foton_ecu_sev22[0].did_22_rq[6].DID[0] = 0xE3;
-            foton_ecu_sev22[0].did_22_rq[6].DID[1] =  0x38;
-            foton_ecu_sev22[0].did_22_rq[7].DID[0] = 0xE3;
-            foton_ecu_sev22[0].did_22_rq[7].DID[1] =  0x3A;
-            foton_ecu_sev22[0].did_22_rq[8].DID[0] = 0xE3;
-            foton_ecu_sev22[0].did_22_rq[8].DID[1] =  0x3C;
-            foton_ecu_sev22[0].did_22_rq[9].DID[0] = 0xE3;
-            foton_ecu_sev22[0].did_22_rq[9].DID[1] =  0x3D;
-			}
-			if(ecu_id == 0)
-		    {
-		    foton_ecu_sev22[0].did_22_rq[0].DID[0] = 0xE7;
-            foton_ecu_sev22[0].did_22_rq[0].DID[1] =  0x81;
-            foton_ecu_sev22[0].did_22_rq[1].DID[0] = 0xE7;
-            foton_ecu_sev22[0].did_22_rq[1].DID[1] =  0x82;
-            foton_ecu_sev22[0].did_22_rq[2].DID[0] = 0xE7;
-            foton_ecu_sev22[0].did_22_rq[2].DID[1] =  0x83;
-            foton_ecu_sev22[0].did_22_rq[3].DID[0] = 0xE7;
-            foton_ecu_sev22[0].did_22_rq[3].DID[1] =  0x84;
-            foton_ecu_sev22[0].did_22_rq[4].DID[0] = 0xE7;
-            foton_ecu_sev22[0].did_22_rq[4].DID[1] =  0x85;
-			foton_ecu_sev22[0].did_22_rq[5].DID[0] = 0xE7;
-            foton_ecu_sev22[0].did_22_rq[5].DID[1] =  0x86;
-			foton_ecu_sev22[0].did_22_rq[6].DID[0] = 0xE7;
-            foton_ecu_sev22[0].did_22_rq[6].DID[1] =  0x87;
-			foton_ecu_sev22[0].did_22_rq[7].DID[0] = 0xE7;
-            foton_ecu_sev22[0].did_22_rq[7].DID[1] =  0x88;
-			foton_ecu_sev22[0].did_22_rq[8].DID[0] = 0xE7;
-            foton_ecu_sev22[0].did_22_rq[8].DID[1] =  0x89;
-			foton_ecu_sev22[0].did_22_rq[9].DID[0] = 0xE7;
-            foton_ecu_sev22[0].did_22_rq[9].DID[1] =  0x8A;
-			}
-			if(ecu_id == 2)
-		    {
-		    foton_ecu_sev22[0].did_22_rq[0].DID[0] = 0xE5;
-            foton_ecu_sev22[0].did_22_rq[0].DID[1] =  0x30;
-            foton_ecu_sev22[0].did_22_rq[1].DID[0] = 0xE5;
-            foton_ecu_sev22[0].did_22_rq[1].DID[1] =  0x31;
-            foton_ecu_sev22[0].did_22_rq[2].DID[0] = 0xE5;
-            foton_ecu_sev22[0].did_22_rq[2].DID[1] =  0x32;
-            foton_ecu_sev22[0].did_22_rq[3].DID[0] = 0xE5;
-            foton_ecu_sev22[0].did_22_rq[3].DID[1] =  0x33;
-            foton_ecu_sev22[0].did_22_rq[4].DID[0] = 0xE5;
-            foton_ecu_sev22[0].did_22_rq[4].DID[1] =  0x34;
-			foton_ecu_sev22[0].did_22_rq[5].DID[0] = 0xE5;
-            foton_ecu_sev22[0].did_22_rq[5].DID[1] =  0x35;
-            foton_ecu_sev22[0].did_22_rq[6].DID[0] = 0xE5;
-            foton_ecu_sev22[0].did_22_rq[6].DID[1] =  0x36;
-            foton_ecu_sev22[0].did_22_rq[7].DID[0] = 0xE5;
-            foton_ecu_sev22[0].did_22_rq[7].DID[1] =  0x37;
-            foton_ecu_sev22[0].did_22_rq[8].DID[0] = 0xE5;
-            foton_ecu_sev22[0].did_22_rq[8].DID[1] =  0x38;
-            foton_ecu_sev22[0].did_22_rq[9].DID[0] = 0xE5;
-            foton_ecu_sev22[0].did_22_rq[9].DID[1] =  0x39;
-			}
-		
-		}
-
-	}
-	ft_remotediag_uds_hanle();
-}
-void test_remotediag_22_test_0109_2(unsigned char ecu_number,unsigned char did_number)
-{
-	//int i = 0,j = 0,m= 0;
-	
-	memset(&foton_diag_rq_data,0,sizeof(FOTON_REMOTEDIAG_REQUEST));
-	memset(&foton_ecu_sev14,0,10*sizeof(FOTON_ECU_SEV14));
-	memset(&foton_ecu_sev19h2,0,10*sizeof(FOTON_ECU_SEV19H2));
-	memset(&foton_ecu_sev19h4,0,10*sizeof(FOTON_ECU_SEV19H4));
-	memset(&foton_ecu_sev22,0,10*sizeof(FOTON_ECU_SEV22));
-	
-	memset(&foton_diag_rsp_data,0,sizeof(FOTON_REMOTEDIAG_RESPONE));
-	//memset(&foton_ecu_sev14,0,10*sizeof(foton_ecu_sev14));
-	memset(&foton_ecu_sev19h2_rsp,0,10*sizeof(FOTON_ECU_SEV19H2_RSP));
-	memset(&foton_ecu_sev19h4_rsp,0,10*sizeof(FOTON_ECU_SEV19H4_RSP));
-	memset(&foton_ecu_sev22_rsp,0,10*sizeof(FOTON_ECU_SEV22_RSP));
-
-	memset(&foton_sev22_ds,0,REMOTEDIAG_DURATION_MAX_CNT*sizeof(FOTON_ECU_SEV22_RSP_22));
-
-       foton_diag_rq_data.ecu_total_number = ecu_number;
-	   if(2 == ecu_number)
-	   {
-		   foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x22;
-		   foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = 1;
-		   foton_ecu_sev22[0].did_total_number = 1;
-		   
-		   foton_ecu_sev22[0].diag_sev_type = 0;
-		   foton_ecu_sev22[0].diag_sev_time = 0;
-		   foton_ecu_sev22[0].did_22_rq[0].DID[0] = 0xF1 ;
-		   foton_ecu_sev22[0].did_22_rq[0].DID[1] = 0x83 ;
-
-		   foton_diag_rq_data.foton_diag_ecu_seq[1].diag_sev = 0x22;
-		   foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_id = 0;
-		   foton_ecu_sev22[1].did_total_number = 1;
-		   
-		   foton_ecu_sev22[1].diag_sev_type = 0;
-		   foton_ecu_sev22[1].diag_sev_time = 0;
-		   foton_ecu_sev22[1].did_22_rq[0].DID[0] = 0xF1 ;
-		   foton_ecu_sev22[1].did_22_rq[0].DID[1] = 0x83 ;
-		   			 
-					
-	   }
-	   else if(3 == ecu_number)
-	   {
-	       if(3 == did_number)
-	       	{
-		   foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x22;
-		   foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = 1;
-		   foton_ecu_sev22[0].did_total_number = 1;
-					 
-		   foton_ecu_sev22[0].diag_sev_type = 0;
-		   foton_ecu_sev22[0].diag_sev_time = 0;
-		   foton_ecu_sev22[0].did_22_rq[0].DID[0] = 0xF1 ;
-		   foton_ecu_sev22[0].did_22_rq[0].DID[1] = 0x83 ;
-
-		   foton_diag_rq_data.foton_diag_ecu_seq[1].diag_sev = 0x22;
-		   foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_id = 0;
-		   foton_ecu_sev22[1].did_total_number = 1;
-		   
-		   foton_ecu_sev22[1].diag_sev_type = 0;
-		   foton_ecu_sev22[1].diag_sev_time = 0;
-		   foton_ecu_sev22[1].did_22_rq[0].DID[0] = 0xF1 ;
-		   foton_ecu_sev22[1].did_22_rq[0].DID[1] = 0x83 ;
-		   
-		    foton_diag_rq_data.foton_diag_ecu_seq[2].diag_sev = 0x22;
-		   foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_id = 2;
-		   foton_ecu_sev22[2].did_total_number = 1;
-		   
-		   foton_ecu_sev22[2].diag_sev_type = 0;
-		   foton_ecu_sev22[2].diag_sev_time = 0;
-		   foton_ecu_sev22[2].did_22_rq[0].DID[0] = 0xF1 ;
-		   foton_ecu_sev22[2].did_22_rq[0].DID[1] = 0x83 ;
-	       	}
-		   else if(10 == did_number)
-		   {
-              foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x22;
-		      foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = 1;
-		      foton_ecu_sev22[0].did_total_number = 4;
-					 
-		      foton_ecu_sev22[0].diag_sev_type = 0;
-		      foton_ecu_sev22[0].diag_sev_time = 0;
-			  	
-		      foton_ecu_sev22[0].did_22_rq[0].DID[0] = 0xF1 ;
-		      foton_ecu_sev22[0].did_22_rq[0].DID[1] = 0x83 ;
-			  foton_ecu_sev22[0].did_22_rq[1].DID[0] = 0xF1 ;
-		      foton_ecu_sev22[0].did_22_rq[1].DID[1] = 0x95 ;
-			  foton_ecu_sev22[0].did_22_rq[2].DID[0] = 0xF1 ;
-		      foton_ecu_sev22[0].did_22_rq[2].DID[1] = 0x93 ;
-			  foton_ecu_sev22[0].did_22_rq[3].DID[0] = 0xF1 ;
-		      foton_ecu_sev22[0].did_22_rq[3].DID[1] = 0xEE ;
-
-			  foton_diag_rq_data.foton_diag_ecu_seq[1].diag_sev = 0x22;
-		      foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_id = 0;
-		      foton_ecu_sev22[1].did_total_number = 3;
-					 
-		      foton_ecu_sev22[1].diag_sev_type = 0;
-		      foton_ecu_sev22[1].diag_sev_time = 0;
-			  	
-		      foton_ecu_sev22[1].did_22_rq[0].DID[0] = 0xF1 ;
-		      foton_ecu_sev22[1].did_22_rq[0].DID[1] = 0x83 ;
-			  foton_ecu_sev22[1].did_22_rq[1].DID[0] = 0xF1 ;
-		      foton_ecu_sev22[1].did_22_rq[1].DID[1] = 0xA1 ;
-			  foton_ecu_sev22[1].did_22_rq[2].DID[0] = 0xF1 ;
-		      foton_ecu_sev22[1].did_22_rq[2].DID[1] = 0x8A ;
-
-
-			   foton_diag_rq_data.foton_diag_ecu_seq[2].diag_sev = 0x22;
-		      foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_id = 2;
-		      foton_ecu_sev22[2].did_total_number = 3;
-					 
-		      foton_ecu_sev22[2].diag_sev_type = 0;
-		      foton_ecu_sev22[2].diag_sev_time = 0;
-			  	
-		      foton_ecu_sev22[2].did_22_rq[0].DID[0] = 0xF1 ;
-		      foton_ecu_sev22[2].did_22_rq[0].DID[1] = 0x83 ;
-			  foton_ecu_sev22[2].did_22_rq[1].DID[0] = 0xF1 ;
-		      foton_ecu_sev22[2].did_22_rq[1].DID[1] = 0x8A ;
-			  foton_ecu_sev22[2].did_22_rq[2].DID[0] = 0xF1 ;
-		      foton_ecu_sev22[2].did_22_rq[2].DID[1] = 0x90 ;
-
-		   }
-
-	   }
-		
-	ft_remotediag_uds_hanle();
-}
-void test_remotediag_22_test_0109_3(unsigned char ecu_number,unsigned char did_number,unsigned char time)
-{
-	   //int i = 0,j = 0,m= 0;
-		
-		memset(&foton_diag_rq_data,0,sizeof(FOTON_REMOTEDIAG_REQUEST));
-		memset(&foton_ecu_sev14,0,10*sizeof(FOTON_ECU_SEV14));
-		memset(&foton_ecu_sev19h2,0,10*sizeof(FOTON_ECU_SEV19H2));
-		memset(&foton_ecu_sev19h4,0,10*sizeof(FOTON_ECU_SEV19H4));
-		memset(&foton_ecu_sev22,0,10*sizeof(FOTON_ECU_SEV22));
-		
-		memset(&foton_diag_rsp_data,0,sizeof(FOTON_REMOTEDIAG_RESPONE));
-		//memset(&foton_ecu_sev14,0,10*sizeof(foton_ecu_sev14));
-		memset(&foton_ecu_sev19h2_rsp,0,10*sizeof(FOTON_ECU_SEV19H2_RSP));
-		memset(&foton_ecu_sev19h4_rsp,0,10*sizeof(FOTON_ECU_SEV19H4_RSP));
-		memset(&foton_ecu_sev22_rsp,0,10*sizeof(FOTON_ECU_SEV22_RSP));
-	
-		memset(&foton_sev22_ds,0,REMOTEDIAG_DURATION_MAX_CNT*sizeof(FOTON_ECU_SEV22_RSP_22));
-		
-		foton_diag_rq_data.ecu_total_number = ecu_number;
-
-	   if(2 == ecu_number)
-	   {
-	        foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x22;
-		   foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = 1;
-		   foton_ecu_sev22[0].did_total_number = 1;
-		   
-		   foton_ecu_sev22[0].diag_sev_type = 1;
-		   foton_ecu_sev22[0].diag_sev_time = time;
-		   foton_ecu_sev22[0].did_22_rq[0].DID[0] = 0xE3 ;
-		   foton_ecu_sev22[0].did_22_rq[0].DID[1] = 0x31 ;
-
-		   foton_diag_rq_data.foton_diag_ecu_seq[1].diag_sev = 0x22;
-		   foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_id = 0;
-		   foton_ecu_sev22[1].did_total_number = 1;
-		   
-		   foton_ecu_sev22[1].diag_sev_type = 1;
-		   foton_ecu_sev22[1].diag_sev_time = time;
-		   foton_ecu_sev22[1].did_22_rq[0].DID[0] = 0xE7 ;
-		   foton_ecu_sev22[1].did_22_rq[0].DID[1] = 0x81 ;
-	   }
-	   else  if(3 == ecu_number)
-	   {
-           if(3 == did_number)
-	       	{
-		   foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x22;
-		   foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = 1;
-		   foton_ecu_sev22[0].did_total_number = 1;
-					 
-		   foton_ecu_sev22[0].diag_sev_type = 1;
-		   foton_ecu_sev22[0].diag_sev_time = time;
-		   foton_ecu_sev22[0].did_22_rq[0].DID[0] = 0xE3 ;
-		   foton_ecu_sev22[0].did_22_rq[0].DID[1] = 0x31 ;
-
-		   foton_diag_rq_data.foton_diag_ecu_seq[1].diag_sev = 0x22;
-		   foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_id = 0;
-		   foton_ecu_sev22[1].did_total_number = 1;
-		   
-		    foton_ecu_sev22[1].diag_sev_type = 1;
-		   foton_ecu_sev22[1].diag_sev_time = time;
-		   foton_ecu_sev22[1].did_22_rq[0].DID[0] = 0xE7 ;
-		   foton_ecu_sev22[1].did_22_rq[0].DID[1] = 0x81 ;
-		   
-		    foton_diag_rq_data.foton_diag_ecu_seq[2].diag_sev = 0x22;
-		   foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_id = 2;
-		   foton_ecu_sev22[2].did_total_number = 1;
-		   
-		   foton_ecu_sev22[2].diag_sev_type = 1;
-		   foton_ecu_sev22[2].diag_sev_time = time;
-		   foton_ecu_sev22[2].did_22_rq[0].DID[0] = 0xE5 ;
-		   foton_ecu_sev22[2].did_22_rq[0].DID[1] = 0x30 ;
-	       	}
-		   else if(10 == did_number)
-		   {
-              foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x22;
-		      foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = 1;
-		      foton_ecu_sev22[0].did_total_number = 4;
-					 
-		      foton_ecu_sev22[0].diag_sev_type = 1;
-		      foton_ecu_sev22[0].diag_sev_time = time;
-			  	
-		      foton_ecu_sev22[0].did_22_rq[0].DID[0] = 0xE3 ;
-		      foton_ecu_sev22[0].did_22_rq[0].DID[1] = 0x31 ;
-			  foton_ecu_sev22[0].did_22_rq[1].DID[0] = 0xE3 ;
-		      foton_ecu_sev22[0].did_22_rq[1].DID[1] = 0x32 ;
-			  foton_ecu_sev22[0].did_22_rq[2].DID[0] = 0xE3 ;
-		      foton_ecu_sev22[0].did_22_rq[2].DID[1] = 0x33 ;
-			  foton_ecu_sev22[0].did_22_rq[3].DID[0] = 0xE3 ;
-		      foton_ecu_sev22[0].did_22_rq[3].DID[1] = 0x34 ;
-
-			  foton_diag_rq_data.foton_diag_ecu_seq[1].diag_sev = 0x22;
-		      foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_id = 0;
-		      foton_ecu_sev22[1].did_total_number = 3;
-					 
-		      foton_ecu_sev22[1].diag_sev_type = 1;
-		      foton_ecu_sev22[1].diag_sev_time = time;
-			  	
-		      foton_ecu_sev22[1].did_22_rq[0].DID[0] = 0xE7 ;
-		      foton_ecu_sev22[1].did_22_rq[0].DID[1] = 0x81 ;
-			  foton_ecu_sev22[1].did_22_rq[1].DID[0] = 0xE7 ;
-		      foton_ecu_sev22[1].did_22_rq[1].DID[1] = 0x82 ;
-			  foton_ecu_sev22[1].did_22_rq[2].DID[0] = 0xE7 ;
-		      foton_ecu_sev22[1].did_22_rq[2].DID[1] = 0x83 ;
-
-
-			   foton_diag_rq_data.foton_diag_ecu_seq[2].diag_sev = 0x22;
-		      foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_id = 2;
-		      foton_ecu_sev22[2].did_total_number = 3;
-					 
-		      foton_ecu_sev22[2].diag_sev_type = 1;
-		      foton_ecu_sev22[2].diag_sev_time = time;
-			  	
-		      foton_ecu_sev22[2].did_22_rq[0].DID[0] = 0xE5 ;
-		      foton_ecu_sev22[2].did_22_rq[0].DID[1] = 0x30 ;
-			  foton_ecu_sev22[2].did_22_rq[1].DID[0] = 0xE5 ;
-		      foton_ecu_sev22[2].did_22_rq[1].DID[1] = 0x31 ;
-			  foton_ecu_sev22[2].did_22_rq[2].DID[0] = 0xE5 ;
-		      foton_ecu_sev22[2].did_22_rq[2].DID[1] = 0x32 ;
-
-		   }
-	     
-
-	   }
-    ft_remotediag_uds_hanle();
-}
-
-void test_remotediag_19h4_0127(unsigned char ecu_number,unsigned char ecu_id,unsigned char dtc_number,int dtc1,int dtc2,int dtc3)
-{
-    //char i = 0;
-    memset(&foton_diag_rq_data,0,sizeof(FOTON_REMOTEDIAG_REQUEST));
-	memset(&foton_ecu_sev14,0,10*sizeof(FOTON_ECU_SEV14));
-	memset(&foton_ecu_sev19h2,0,10*sizeof(FOTON_ECU_SEV19H2));
-	memset(&foton_ecu_sev19h4,0,10*sizeof(FOTON_ECU_SEV19H4));
-	memset(&foton_ecu_sev22,0,10*sizeof(FOTON_ECU_SEV22));
-	
-	memset(&foton_diag_rsp_data,0,sizeof(FOTON_REMOTEDIAG_RESPONE));
-	//memset(&foton_ecu_sev14,0,10*sizeof(foton_ecu_sev14));
-	memset(&foton_ecu_sev19h2_rsp,0,10*sizeof(FOTON_ECU_SEV19H2_RSP));
-	memset(&foton_ecu_sev19h4_rsp,0,10*sizeof(FOTON_ECU_SEV19H4_RSP));
-	memset(&foton_ecu_sev22_rsp,0,10*sizeof(FOTON_ECU_SEV22_RSP));
-	
-	memset(&foton_sev22_ds,0,REMOTEDIAG_DURATION_MAX_CNT*sizeof(FOTON_ECU_SEV22_RSP_22));
-		
-	foton_diag_rq_data.ecu_total_number=ecu_number;//vcu 1: bms 2   mcu 3
-	if(ecu_number == 1)
-	{
-		if(ecu_id == 1)
-		{
-           foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_seq_number = 0x01;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = 0x00;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_attribute = 0x00;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_canid = 0x7E2;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x19;
-           foton_ecu_sev19h4[0].sev_sub = 0x04;
-		}
-		else if(ecu_id == 2)
-		{
-			foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_seq_number = 0x01;
-			foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = 0x01;
-			foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_attribute = 0x00;
-		    foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_canid = 0x7E1;
-		    foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x19;
-			foton_ecu_sev19h4[0].sev_sub = 0x04;
-		}
-		else if(ecu_id == 3)
-		{
-		    foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_seq_number = 0x01;
-			foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = 0x02;
-			foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_attribute = 0x00;
-		    foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_canid = 0x724;
-		    foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x19;
-			foton_ecu_sev19h4[0].sev_sub = 0x04;
-		}
-		
-		foton_ecu_sev19h4[0].dtc_number = dtc_number;
-	    if(dtc_number == 1)
-	    {
- 	       foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[0] = (dtc1>>16)&0xff;
- 	       foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[1] = (dtc1>>8)&0xff;
- 	       foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[2] = dtc1&0xff;
- 	       foton_ecu_sev19h4[0].freeze_record_code = 0xff;	
-	    }
-		else if(dtc_number == 2)
-		{
-			foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[0] = (dtc1>>16)&0xff;
-			foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[1] = (dtc1>>8)&0xff;
-			foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[2] = dtc1&0xff;
-			foton_ecu_sev19h4[0].dtc_1904_rq[1].dtc[0] = (dtc2>>16)&0xff;
-			foton_ecu_sev19h4[0].dtc_1904_rq[1].dtc[1] = (dtc2>>8)&0xff;
-			foton_ecu_sev19h4[0].dtc_1904_rq[1].dtc[2] = dtc2&0xff;
-			foton_ecu_sev19h4[0].freeze_record_code = 0xff; 
-
-		}
-
-	}
-	else if(ecu_number == 2)
-	{
-		if(ecu_id == 3)
-		{
-		   foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_seq_number = 0x01;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = 0x00;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_attribute = 0x00;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_canid = 0x7E2;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x19;
-           foton_ecu_sev19h4[0].sev_sub = 0x04;
-		   foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_seq_number = 0x02;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_id = 0x01;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_attribute = 0x00;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_canid = 0x7E1;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[1].diag_sev = 0x19;
-           foton_ecu_sev19h4[1].sev_sub = 0x04;
-		}
-		else if(ecu_id == 4)
-		{
-		   foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_seq_number = 0x01;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = 0x00;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_attribute = 0x00;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_canid = 0x7E2;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x19;
-           foton_ecu_sev19h4[0].sev_sub = 0x04;
-		   foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_seq_number = 0x02;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_id = 0x02;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_attribute = 0x00;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_canid = 0x724;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[1].diag_sev = 0x19;
-           foton_ecu_sev19h4[1].sev_sub = 0x04;
-		}
-		else if(ecu_id == 5)
-		{
-		   foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_seq_number = 0x01;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = 0x01;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_attribute = 0x00;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_canid = 0x7E1;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x19;
-           foton_ecu_sev19h4[0].sev_sub = 0x04;
-		   foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_seq_number = 0x02;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_id = 0x02;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_attribute = 0x00;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_canid = 0x724;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[1].diag_sev = 0x19;
-           foton_ecu_sev19h4[1].sev_sub = 0x04;		
-		}
-		foton_ecu_sev19h4[0].dtc_number = 0x01;
- 	    foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[0] = (dtc1>>16)&0xff;
- 	    foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[1] = (dtc1>>8)&0xff;
- 	    foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[2] = dtc1&0xff;
- 	    foton_ecu_sev19h4[0].freeze_record_code = 0xff;	
-		foton_ecu_sev19h4[1].dtc_number = 0x01;
-		foton_ecu_sev19h4[1].dtc_1904_rq[0].dtc[0] = (dtc2>>16)&0xff;
-		foton_ecu_sev19h4[1].dtc_1904_rq[0].dtc[1] = (dtc2>>8)&0xff;
-		foton_ecu_sev19h4[1].dtc_1904_rq[0].dtc[2] = dtc2&0xff;
-		foton_ecu_sev19h4[1].freeze_record_code = 0xff; 
-
-	}
-	else if(ecu_number == 3)
-	{
-		if(ecu_id == 6)
-		{
-		   foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_seq_number = 0x01;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = 0x00;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_attribute = 0x00;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_canid = 0x7E2;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x19;
-           foton_ecu_sev19h4[0].sev_sub = 0x04;
-		   foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_seq_number = 0x02;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_id = 0x01;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_attribute = 0x00;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_canid = 0x7E1;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[1].diag_sev = 0x19;
-           foton_ecu_sev19h4[1].sev_sub = 0x04;
-		   foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_seq_number = 0x03;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_id = 0x02;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_attribute = 0x00;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_canid = 0x724;
- 	       foton_diag_rq_data.foton_diag_ecu_seq[2].diag_sev = 0x19;
-           foton_ecu_sev19h4[2].sev_sub = 0x04;
-		}
-		foton_ecu_sev19h4[0].dtc_number = 0x01;
-		foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[0] = (dtc1>>16)&0xff;
- 	    foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[1] = (dtc1>>8)&0xff;
- 	    foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[2] = dtc1&0xff;
- 	    foton_ecu_sev19h4[0].freeze_record_code = 0xff;	
-		foton_ecu_sev19h4[1].dtc_number = 0x01;
-		foton_ecu_sev19h4[1].dtc_1904_rq[0].dtc[0] = (dtc2>>16)&0xff;
- 	    foton_ecu_sev19h4[1].dtc_1904_rq[0].dtc[1] = (dtc2>>8)&0xff;
- 	    foton_ecu_sev19h4[1].dtc_1904_rq[0].dtc[2] = dtc2&0xff;
- 	    foton_ecu_sev19h4[1].freeze_record_code = 0xff;	
-		foton_ecu_sev19h4[2].dtc_number = 0x01;
-		foton_ecu_sev19h4[2].dtc_1904_rq[0].dtc[0] = (dtc3>>16)&0xff;
- 	    foton_ecu_sev19h4[2].dtc_1904_rq[0].dtc[1] = (dtc3>>8)&0xff;
- 	    foton_ecu_sev19h4[2].dtc_1904_rq[0].dtc[2] = dtc3&0xff;
- 	    foton_ecu_sev19h4[2].freeze_record_code = 0xff;	
-	}
-	ft_remotediag_uds_hanle();
-
-	#if 0
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_seq_number = 0x01;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_id = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_attribute = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].ecu_canid = 0x7E2;
-	foton_diag_rq_data.foton_diag_ecu_seq[0].diag_sev = 0x19;
-    foton_ecu_sev19h4[0].sev_sub = 0x04;
-	foton_ecu_sev19h4[0].dtc_number = 0x01;
-	foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[0] = 0x12;
-	foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[1] = 0x00;
-	foton_ecu_sev19h4[0].dtc_1904_rq[0].dtc[2] = 0x43;
-	foton_ecu_sev19h4[0].freeze_record_code = 0xff;	
-
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_seq_number = 0x02;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_id = 0x01;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_attribute = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].ecu_canid = 0x7E1;
-	foton_diag_rq_data.foton_diag_ecu_seq[1].diag_sev = 0x19;
-    foton_ecu_sev19h4[1].sev_sub = 0x04;
-	foton_ecu_sev19h4[1].dtc_number = 0x01;
-	foton_ecu_sev19h4[1].dtc_1904_rq[0].dtc[0] = 0x13;
-	foton_ecu_sev19h4[1].dtc_1904_rq[0].dtc[1] = 0x01;
-	foton_ecu_sev19h4[1].dtc_1904_rq[0].dtc[2] = 0x22;
-	foton_ecu_sev19h4[1].freeze_record_code = 0xff;	
-
-	foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_seq_number = 0x03;
-	foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_id = 0x02;
-	foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_attribute = 0x00;
-	foton_diag_rq_data.foton_diag_ecu_seq[2].ecu_canid = 0x724;
-	foton_diag_rq_data.foton_diag_ecu_seq[2].diag_sev = 0x19;
-    foton_ecu_sev19h4[2].sev_sub = 0x04;
-	foton_ecu_sev19h4[2].dtc_number = 0x01;
-	foton_ecu_sev19h4[2].dtc_1904_rq[0].dtc[0] = 0x12;
-	foton_ecu_sev19h4[2].dtc_1904_rq[0].dtc[1] = 0x03;
-	foton_ecu_sev19h4[2].dtc_1904_rq[0].dtc[2] = 0x00;
-	foton_ecu_sev19h4[2].freeze_record_code = 0xff;	
-	ft_remotediag_uds_hanle();
-    #endif
-}
-
-
 int ft_remotediag_uds_hanle(void)
 {
     unsigned char i = 0 ,j = 0,count=0,m=0;
@@ -3080,33 +1902,6 @@ int ft_remotediag_uds_hanle(void)
         {
 
         }
-        // }
-
-        // if(0 == foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id)//VCU
-        // {
-        //     pid = 0x7E2; rid = 0x7EA;
-        // }
-        // else if(1 == foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id)//BMS
-        // {
-        // 	pid = 0x7E1; rid = 0x7E9;
-        // }
-        // else if(2 == foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id)//MCU
-        // {
-        // 	pid = 0x724; rid = 0x7A4;
-        // }
-        // else if(5 == foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id)//TBOX
-        // {
-        //     pid = 0x782; rid = 0x78a;
-        // }
-
-        // if(dev_get_part_no() == L179400000092)
-        // {
-        //     if(request_channel != 1)
-        //     {
-        //         log_o(LOG_FOTON, " remote diag req regulated to CAN2");
-        //         request_channel = 1;
-        //     }
-        // }
 
         switch(diag_sev)
    	    {
@@ -3166,74 +1961,70 @@ int ft_remotediag_uds_hanle(void)
 		    case DIAG_SRV_19:
 				if(0x02 == foton_ecu_sev19h2[i].sev_sub)
 				{   
-				   // foton_ecu_sev19h2_rsp[i].dtc_number = 1;
-					//foton_diag_rsp_data.diag_sev = 0x02;
-				  	foton_diag_rsp_data.diag_sev_sub = 0x02;
-
-				  requeset_subfun[0] = foton_ecu_sev19h2[i].sev_sub ;
-				  requeset_subfun[1] = foton_ecu_sev19h2[i].dtc_ypte ;
+					foton_diag_rsp_data.diag_sev_sub = 0x02;
+					requeset_subfun[0] = foton_ecu_sev19h2[i].sev_sub ;
+					requeset_subfun[1] = foton_ecu_sev19h2[i].dtc_ypte ;
 
 					remotediag_uds_code = 0;	
 					remotediag_rsp_sid = 0;
-				    for(j = 0;j < 3;j++)	
-				    {
-                        if(5 == foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id)
-                        {
-                            response_data_len = (int)Uds_Get_Dtc_data((unsigned char*)response_data);
-                            log_o(LOG_FOTON,"read tbox dtc %d ",response_data_len);
-                            //log_hex_dump(LOG_FOTON, response_data, response_data_len);
-                            memcpy(foton_ecu_sev19h2_rsp[i].dtc_data,response_data+2,response_data_len-2);
-                            foton_ecu_sev19h2_rsp[i].dtc_data_len = response_data_len-2;
+					for(j = 0;j < 3;j++)	
+					{
+						if(TBOX_BLOCK == foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id)
+						{
+							response_data_len = (int)Uds_Get_Dtc_data((unsigned char*)response_data);
+							log_o(LOG_FOTON,"read tbox dtc %d ",response_data_len);
+							//log_hex_dump(LOG_FOTON, response_data, response_data_len);
+							memcpy(foton_ecu_sev19h2_rsp[i].dtc_data,response_data+2,response_data_len-2);
+							foton_ecu_sev19h2_rsp[i].dtc_data_len = response_data_len-2;
 							foton_diag_rsp_data.diag_ecu_info[i].ok_or_not = SUCCESS;
-                            break;
-                        }
-                        
-                        result =  RemoteDiag_Uds_Serv_List[REMOTEDIAG_UDS_19H2SERV].ServFun(request_channel,\
-                        pid,rid,requeset_subfun,response_data,&response_data_len,old_ver);
-                        if(0xFFFFFFFF != remotediag_uds_code)
-				        { 
-                             if(0 == result)
-                             {
-							     foton_diag_rsp_data.diag_ecu_info[i].ok_or_not = SUCCESS;
-						     }
-						     else
-						     {
-                                if(uds_l_result() == 0x04)
-                                {
-                                    remotediag_uds_code = 0x02;
-                                }
-								 remotediag_nrc_code[i] = remotediag_uds_code;
-							     foton_diag_rsp_data.diag_ecu_info[i].ok_or_not = FAIL;
-						     }
-							 memcpy(foton_ecu_sev19h2_rsp[i].dtc_data,response_data,response_data_len);
-							 foton_ecu_sev19h2_rsp[i].dtc_data_len = response_data_len;
-                             break; 
-					    }
+							break;
+						}
+						
+						result =  RemoteDiag_Uds_Serv_List[REMOTEDIAG_UDS_19H2SERV].ServFun(request_channel,\
+						pid,rid,requeset_subfun,response_data,&response_data_len,old_ver);
+						if(0xFFFFFFFF != remotediag_uds_code)
+						{ 
+								if(0 == result)
+								{
+									foton_diag_rsp_data.diag_ecu_info[i].ok_or_not = SUCCESS;
+								}
+								else
+								{
+									if(uds_l_result() == 0x04)
+									{
+										remotediag_uds_code = 0x02;
+									}
+									remotediag_nrc_code[i] = remotediag_uds_code;
+									foton_diag_rsp_data.diag_ecu_info[i].ok_or_not = FAIL;
+								}
+								memcpy(foton_ecu_sev19h2_rsp[i].dtc_data,response_data,response_data_len);
+								foton_ecu_sev19h2_rsp[i].dtc_data_len = response_data_len;
+								break; 
+						}
 						else
 						{
-						    if(0x59 == remotediag_rsp_sid)
-					        {
-                                foton_diag_rsp_data.diag_ecu_info[i].ok_or_not = FAIL;
-						        remotediag_nrc_code[i] = 0x02;
-                                log_e(LOG_FOTON,"remotediag_nrc_code 0x02");
-							    break;
-						     }
-						     else
-						     {
-                                 foton_diag_rsp_data.diag_ecu_info[i].ok_or_not = FAIL;
-						         remotediag_nrc_code[i] = 0;
-					 	     }
-                             log_e(LOG_FOTON,"remotediag_uds_code %d",remotediag_uds_code);
+							if(0x59 == remotediag_rsp_sid)
+							{
+								foton_diag_rsp_data.diag_ecu_info[i].ok_or_not = FAIL;
+								remotediag_nrc_code[i] = 0x02;
+								log_e(LOG_FOTON,"remotediag_nrc_code 0x02");
+								break;
+							}
+							else
+							{
+								foton_diag_rsp_data.diag_ecu_info[i].ok_or_not = FAIL;
+								remotediag_nrc_code[i] = 0;
+							}
+							log_e(LOG_FOTON,"remotediag_uds_code %d",remotediag_uds_code);
 						}
 						foton_diag_rsp_data.diag_ecu_info[i].ok_or_not = FAIL;
 						remotediag_uds_code = 0;
-				    }
-					
+					}
 				}
 				else if(0x04 == foton_ecu_sev19h4[i].sev_sub)
 				{
-				  // foton_diag_rsp_data.diag_sev = 0x04;
-				  //  foton_ecu_sev19h4_rsp[i].dtc_number = 1;
+				    //foton_diag_rsp_data.diag_sev = 0x04;
+				    //foton_ecu_sev19h4_rsp[i].dtc_number = 1;
 				    foton_ecu_sev19h4_rsp[i].dtc_number = foton_ecu_sev19h4[i].dtc_number;
 					foton_diag_rsp_data.diag_sev_sub = 0x04;
                     for(m = 0 ;m<foton_ecu_sev19h4_rsp[i].dtc_number;m++)
@@ -3655,11 +2446,6 @@ static unsigned char first_enter_flag = 0;
 
 //zuohao Mave a var here,which defined in fota before.
 unsigned char g_remote_diag_charge_flag;
-void test_charge_remote_diag()
-{
-   ft_set_remotediag_status(REMOTEDIAG_START);
-}
-
 void ft_remotediag_handle_main()
 {
 	unsigned char diag_sev_duration = 0;
@@ -3731,85 +2517,6 @@ void ft_remotediag_handle_main()
                     }
                 }
             }
-#if 0
-
-            if(tm_get_time() - check_time >= 500)
-            {
-                if( 0 == foton_ecu_sev22[0].diag_sev_time )
-                {
-                    read_cnt_22 = 0;
-                    ft_remotediag_uds_hanle_22(read_cnt_22); //read once
-                    read_cnt_22 = read_cnt_22 + 1;
-                    ft_set_remotediag_status(REMOTEDIAG_FINISH);
-                    check_time = 0;
-                }
-                else
-                {
-                    if(first_enter_flag == 0)
-                    {
-                        read_cnt_22 = 0;
-                        first_enter_flag = 1;
-                    }
-                    if(read_cnt_22 < foton_ecu_sev22[0].diag_sev_time*2)
-                    {
-                        ft_remotediag_uds_hanle_22(read_cnt_22);
-                        read_cnt_22++;
-                    }
-                    else
-                    {
-                        ft_set_remotediag_status(REMOTEDIAG_FINISH);
-                        check_time = 0;
-                    }
-                }
-            }
-
-			remotediag_read_uds_cnt++;
-			if(remotediag_read_uds_cnt>2)
-			{
-			   remotediag_read_uds_cnt = 0;
-			   if(0 == foton_ecu_sev22[0].diag_sev_time)
-			   {
-			       read_cnt_22 = 0;
-                   ft_remotediag_uds_hanle_22(read_cnt_22); //read once
-                   read_cnt_22 = read_cnt_22 + 1; 
-                   ft_set_remotediag_status(REMOTEDIAG_FINISH);
-			   }
-			   else
-			   {
-			       if(first_enter_flag == 0)
-			       {
-                        check_time = tm_get_time();
-						first_enter_flag = 1;
-						read_cnt_22 = 0;
-				   }
-                   #if 1
-                   if(read_cnt_22 < foton_ecu_sev22[0].diag_sev_time*2)
-                   {
-                       log_e(LOG_FOTON,"diag sev time %d %d %d",foton_ecu_sev22[0].diag_sev_time,foton_ecu_sev22[0].diag_sev_time*2,read_cnt_22);
-				       ft_remotediag_uds_hanle_22(read_cnt_22);
-	                   read_cnt_22 = read_cnt_22 + 1;
-                   }
-                   else
-                   {
-                       ft_set_remotediag_status(REMOTEDIAG_FINISH);
-                   }
-                   #else
-			       if((tm_get_time() - check_time)< foton_ecu_sev22[0].diag_sev_time*1000)
-			       {
-                        log_e(LOG_FOTON,"diag sev time %d %d",foton_ecu_sev22[0].diag_sev_time,foton_ecu_sev22[0].diag_sev_time/2);
-				       ft_remotediag_uds_hanle_22(read_cnt_22);
-	                   read_cnt_22 = read_cnt_22 + 1; 
-			       }
-				   else
-				   {
-				       ft_set_remotediag_status(REMOTEDIAG_FINISH);
-				   }
-                   #endif
-
-			   }
-			   
-			}
-#endif
 		break;
 		case REMOTEDIAG_FINISH:
 			  first_enter_flag = 0;
@@ -3896,161 +2603,149 @@ int ft_hand_remotediag_request_ack(ft_stat_t *state,uint8_t *data,int len,int fl
 
 int ft_hand_remotediag_request(uint8_t *data,int len) 
 {
-#ifdef FUNC_CAR_38_POWERON
 	unsigned char ecu_total_number = 0 ;
-	
-  unsigned char ecu_seq_number = 0 ;
-  unsigned char ecu_id = 0 ;
-  unsigned char ecu_attribute = 0;
+	unsigned char ecu_seq_number = 0 ;
+	unsigned char ecu_id = 0 ;
+	unsigned char ecu_attribute = 0;
+	unsigned int ecu_canid = 0;
+	unsigned short ecu_data_len = 0;
+	unsigned char diag_sev = 0;
+	unsigned diag_14sev_sub[3] = {0};
+	unsigned char diag_19sev_sub = 0;
+	unsigned char dtc_1902type = 0;
+	unsigned char dtc_1904number = 0;
+	unsigned char did_22number = 0;
+	DTC_1904_RQ dtc_1904_rq[10];
+	unsigned char freeze_record_code = 0;
+	unsigned char diag_22sev_type = 0;
+	unsigned char diag_22sev_time = 0;
+	unsigned i = 0,j = 0;
+	unsigned int offset = 0;
+	offset = 2;
+	ecu_total_number = ((data[offset] <= MAX_ECU_NUMBER) ? data[offset] : MAX_ECU_NUMBER);
+	offset = offset +1;
 
-  unsigned int ecu_canid = 0;
-  unsigned short ecu_data_len = 0;
-  unsigned char diag_sev = 0;
+	memset(&foton_diag_rq_data,0,sizeof(FOTON_REMOTEDIAG_REQUEST));
+	memset(&foton_ecu_sev14,0,10*sizeof(FOTON_ECU_SEV14));
+	memset(&foton_ecu_sev19h2,0,10*sizeof(FOTON_ECU_SEV19H2));
+	memset(&foton_ecu_sev19h4,0,10*sizeof(FOTON_ECU_SEV19H4));
+	memset(&foton_ecu_sev22,0,REMOTEDIAG_22SERV_DID_MAX*sizeof(FOTON_ECU_SEV22));
+	memset(&foton_diag_rsp_data,0,sizeof(FOTON_REMOTEDIAG_RESPONE));
+	//memset(&foton_ecu_sev14,0,10*sizeof(foton_ecu_sev14));
+	memset(&foton_ecu_sev19h2_rsp,0,10*sizeof(FOTON_ECU_SEV19H2_RSP));
+	memset(&foton_ecu_sev19h4_rsp,0,10*sizeof(FOTON_ECU_SEV19H4_RSP));
+	memset(&foton_ecu_sev22_rsp,0,REMOTEDIAG_22SERV_DID_MAX*sizeof(FOTON_ECU_SEV22_RSP));
+	memset(&foton_sev22_ds,0,REMOTEDIAG_DURATION_MAX_CNT*sizeof(FOTON_ECU_SEV22_RSP_22));
 
-  unsigned diag_14sev_sub[3] = {0};
 
-  unsigned char diag_19sev_sub = 0;
-
-  unsigned char dtc_1902type = 0;
-
-  unsigned char dtc_1904number = 0;
-  unsigned char did_22number = 0;
-  DTC_1904_RQ dtc_1904_rq[10];
-  unsigned char freeze_record_code = 0;
-
-  unsigned char diag_22sev_type = 0;
-  unsigned char diag_22sev_time = 0;
-//   DID_22_RQ did_22_rq[10];
-
-  unsigned i = 0,j = 0;
-  unsigned int offset = 0;
- offset = 2;
- ecu_total_number = ((data[offset] <= MAX_ECU_NUMBER) ? data[offset] : MAX_ECU_NUMBER);
- offset = offset +1;
-
- memset(&foton_diag_rq_data,0,sizeof(FOTON_REMOTEDIAG_REQUEST));
- memset(&foton_ecu_sev14,0,10*sizeof(FOTON_ECU_SEV14));
- memset(&foton_ecu_sev19h2,0,10*sizeof(FOTON_ECU_SEV19H2));
- memset(&foton_ecu_sev19h4,0,10*sizeof(FOTON_ECU_SEV19H4));
- memset(&foton_ecu_sev22,0,REMOTEDIAG_22SERV_DID_MAX*sizeof(FOTON_ECU_SEV22));
- memset(&foton_diag_rsp_data,0,sizeof(FOTON_REMOTEDIAG_RESPONE));
- //memset(&foton_ecu_sev14,0,10*sizeof(foton_ecu_sev14));
- memset(&foton_ecu_sev19h2_rsp,0,10*sizeof(FOTON_ECU_SEV19H2_RSP));
- memset(&foton_ecu_sev19h4_rsp,0,10*sizeof(FOTON_ECU_SEV19H4_RSP));
- memset(&foton_ecu_sev22_rsp,0,REMOTEDIAG_22SERV_DID_MAX*sizeof(FOTON_ECU_SEV22_RSP));
- memset(&foton_sev22_ds,0,REMOTEDIAG_DURATION_MAX_CNT*sizeof(FOTON_ECU_SEV22_RSP_22));
-
- 
- foton_diag_rq_data.ecu_total_number = ecu_total_number;
-    log_o(LOG_POWERON_DIAG,"ecu_total_number(%d)",ecu_total_number);
-    for(i = 0;i < ecu_total_number;i++)
-    {
-    ecu_seq_number = data[offset++];
-    ecu_id = data[offset++];
-    ecu_attribute = data[offset++];
-    ecu_canid = (((uint32_t)data[offset])<<24) + (((uint32_t)data[offset+1])<<16) + (((uint32_t)data[offset+2])<<8) + data[offset+3];
-    offset = offset + 4;
-    ecu_data_len = (((uint32_t)data[offset])<<8)+ data[offset+1];
-    offset = offset + 2;
-    diag_sev = data[offset++];
-    log_i(LOG_FOTON,"ecu_id=0x%02x,ecu_canid=0x%04x,ecu_seq_number=0x%02x,diag_sev=0x%02x",ecu_id,ecu_canid,ecu_seq_number,diag_sev);
-    foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_seq_number = ecu_seq_number;
-    foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id = ecu_id;
-    foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_attribute = ecu_attribute;
-    foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_canid = ecu_canid;
-    foton_diag_rq_data.foton_diag_ecu_seq[i].diag_sev = diag_sev;
-    switch(diag_sev)
-    {
-    case DIAG_SRV_14:
-		diag_14sev_sub[0] = data[offset++];
-		diag_14sev_sub[1] = data[offset++];
-		diag_14sev_sub[2] = data[offset++];
-		foton_ecu_sev14[i].diag_14sev_sub[0] = diag_14sev_sub[0];
-		foton_ecu_sev14[i].diag_14sev_sub[1] = diag_14sev_sub[1];
-		foton_ecu_sev14[i].diag_14sev_sub[2] = diag_14sev_sub[2];
-    	break;
-    case DIAG_SRV_19:
-		diag_19sev_sub = data[offset++];   
-		if(0x02 == diag_19sev_sub)
+	foton_diag_rq_data.ecu_total_number = ecu_total_number;
+	log_o(LOG_POWERON_DIAG,"ecu_total_number(%d)",ecu_total_number);
+	for(i = 0;i < ecu_total_number;i++)
+	{
+		ecu_seq_number = data[offset++];
+		ecu_id = data[offset++];
+		ecu_attribute = data[offset++];
+		ecu_canid = (((uint32_t)data[offset])<<24) + (((uint32_t)data[offset+1])<<16) + (((uint32_t)data[offset+2])<<8) + data[offset+3];
+		offset = offset + 4;
+		ecu_data_len = (((uint32_t)data[offset])<<8)+ data[offset+1];
+		offset = offset + 2;
+		diag_sev = data[offset++];
+		log_i(LOG_FOTON,"ecu_id=0x%02x,ecu_canid=0x%04x,ecu_seq_number=0x%02x,diag_sev=0x%02x",ecu_id,ecu_canid,ecu_seq_number,diag_sev);
+		foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_seq_number = ecu_seq_number;
+		foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id = ecu_id;
+		foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_attribute = ecu_attribute;
+		foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_canid = ecu_canid;
+		foton_diag_rq_data.foton_diag_ecu_seq[i].diag_sev = diag_sev;
+		switch(diag_sev)
 		{
-		dtc_1902type = data[offset++];
-		foton_ecu_sev19h2[i].sev_sub = diag_19sev_sub;
-		foton_ecu_sev19h2[i].dtc_ypte = dtc_1902type;
-		}
-		else if(0x04 == diag_19sev_sub)
-		{
-		dtc_1904number = data[offset++];
-		dtc_1904number = ((dtc_1904number <= 10) ? dtc_1904number : 10);
-		for(j = 0;j < dtc_1904number;j++)
-		{
-		dtc_1904_rq[j].dtc[0] = data[offset++];
-		dtc_1904_rq[j].dtc[1] = data[offset++];
-		dtc_1904_rq[j].dtc[2] = data[offset++];
+			case DIAG_SRV_14:
+				diag_14sev_sub[0] = data[offset++];
+				diag_14sev_sub[1] = data[offset++];
+				diag_14sev_sub[2] = data[offset++];
+				foton_ecu_sev14[i].diag_14sev_sub[0] = diag_14sev_sub[0];
+				foton_ecu_sev14[i].diag_14sev_sub[1] = diag_14sev_sub[1];
+				foton_ecu_sev14[i].diag_14sev_sub[2] = diag_14sev_sub[2];
+				break;
+			case DIAG_SRV_19:
+				diag_19sev_sub = data[offset++];   
+				if(0x02 == diag_19sev_sub)
+				{
+					dtc_1902type = data[offset++];
+					foton_ecu_sev19h2[i].sev_sub = diag_19sev_sub;
+					foton_ecu_sev19h2[i].dtc_ypte = dtc_1902type;
+				}
+				else if(0x04 == diag_19sev_sub)
+				{
+					dtc_1904number = data[offset++];
+					dtc_1904number = ((dtc_1904number <= 10) ? dtc_1904number : 10);
+					for(j = 0;j < dtc_1904number;j++)
+					{
+						dtc_1904_rq[j].dtc[0] = data[offset++];
+						dtc_1904_rq[j].dtc[1] = data[offset++];
+						dtc_1904_rq[j].dtc[2] = data[offset++];
 
-		foton_ecu_sev19h4[i].dtc_1904_rq[j].dtc[0] = dtc_1904_rq[j].dtc[0];
-		foton_ecu_sev19h4[i].dtc_1904_rq[j].dtc[1] = dtc_1904_rq[j].dtc[1];
-		foton_ecu_sev19h4[i].dtc_1904_rq[j].dtc[2] = dtc_1904_rq[j].dtc[2];
-		}
-		freeze_record_code =  data[offset++];
+						foton_ecu_sev19h4[i].dtc_1904_rq[j].dtc[0] = dtc_1904_rq[j].dtc[0];
+						foton_ecu_sev19h4[i].dtc_1904_rq[j].dtc[1] = dtc_1904_rq[j].dtc[1];
+						foton_ecu_sev19h4[i].dtc_1904_rq[j].dtc[2] = dtc_1904_rq[j].dtc[2];
+					}
+					freeze_record_code =  data[offset++];
 
-		foton_ecu_sev19h4[i].sev_sub = diag_19sev_sub;
-		foton_ecu_sev19h4[i].dtc_number = dtc_1904number;
-		foton_ecu_sev19h4[i].freeze_record_code = freeze_record_code; 
-		}   
-    	break;
+					foton_ecu_sev19h4[i].sev_sub = diag_19sev_sub;
+					foton_ecu_sev19h4[i].dtc_number = dtc_1904number;
+					foton_ecu_sev19h4[i].freeze_record_code = freeze_record_code; 
+				}   
+				break;
 
-    case DIAG_SRV_22:
-		diag_22sev_type =  data[offset++];
-		diag_22sev_time =  data[offset++];
-		did_22number = (ecu_data_len - 3)/2 ;
-		did_22number = ((did_22number <= REMOTEDIAG_22SERV_DID_MAX) ? did_22number : REMOTEDIAG_22SERV_DID_MAX);
-		for(j = 0;j < did_22number;j++)
-		{
-			foton_ecu_sev22[i].did_22_rq[j].DID[0] = data[offset++];
-			foton_ecu_sev22[i].did_22_rq[j].DID[1] = data[offset++];
-			log_i(LOG_FOTON,"diag DID = 0x%02x 0x%02x",foton_ecu_sev22[i].did_22_rq[j].DID[0],foton_ecu_sev22[i].did_22_rq[j].DID[1]);
-		}
-		foton_ecu_sev22[i].diag_sev_type = diag_22sev_type;
-		foton_ecu_sev22[i].diag_sev_time = diag_22sev_time;
-		foton_ecu_sev22[i].did_total_number = did_22number;
-		log_i(LOG_FOTON,"tsp diag index = %d diag_22sev_type = 0x%02x time = 0x%02x did_total_number = 0x%02x",i,diag_22sev_type,diag_22sev_time,foton_ecu_sev22[i].did_total_number);
-    	break;
-    default:
-    	break;
-    } 
-    }
-
-    ft_set_remotediag_status(REMOTEDIAG_START);
-    log_i(LOG_POWERON_DIAG,"REMOTEDIAG START!");
- #endif
-    return 0;
+			case DIAG_SRV_22:
+				diag_22sev_type =  data[offset++];
+				diag_22sev_time =  data[offset++];
+				did_22number = (ecu_data_len - 3)/2 ;
+				did_22number = ((did_22number <= REMOTEDIAG_22SERV_DID_MAX) ? did_22number : REMOTEDIAG_22SERV_DID_MAX);
+				for(j = 0;j < did_22number;j++)
+				{
+					foton_ecu_sev22[i].did_22_rq[j].DID[0] = data[offset++];
+					foton_ecu_sev22[i].did_22_rq[j].DID[1] = data[offset++];
+					log_i(LOG_FOTON,"diag DID = 0x%02x 0x%02x",foton_ecu_sev22[i].did_22_rq[j].DID[0],foton_ecu_sev22[i].did_22_rq[j].DID[1]);
+				}
+				foton_ecu_sev22[i].diag_sev_type = diag_22sev_type;
+				foton_ecu_sev22[i].diag_sev_time = diag_22sev_time;
+				foton_ecu_sev22[i].did_total_number = did_22number;
+				log_i(LOG_FOTON,"tsp diag index = %d diag_22sev_type = 0x%02x time = 0x%02x did_total_number = 0x%02x",i,diag_22sev_type,diag_22sev_time,foton_ecu_sev22[i].did_total_number);
+				break;
+			default:
+				break;
+		} 
+	}
+	ft_set_remotediag_status(REMOTEDIAG_START);
+	log_i(LOG_POWERON_DIAG,"REMOTEDIAG START!");
+	return 0;
 }
 
 int ft_handle_remotediag(ft_stat_t *state, uint8_t *data, int len)
-  {
-   uint16_t cust_id = 0;
-   int flow_id = 0;
-   uint8_t time[6] = {0};
+{
+	uint16_t cust_id = 0;
+	int flow_id = 0;
+	uint8_t time[6] = {0};
 
-    memcpy(time, data, 6);
+	memcpy(time, data, 6);
 
-   flow_id = (*(data+6) <<16) + (*(data+7)<<8) + *(data+8);
+	flow_id = (*(data+6) <<16) + (*(data+7)<<8) + *(data+8);
 
-   data += 11;
+	data += 11;
 
-   cust_id = (*data++) <<8;
-   cust_id += *data++;
+	cust_id = (*data++) <<8;
+	cust_id += *data++;
 
-   log_i(LOG_FOTON,"cust_id = %x,len=%d",cust_id,len);
+	log_i(LOG_FOTON,"cust_id = %x,len=%d",cust_id,len);
 
-  switch (cust_id)
-   {
-    case 0x0101:
-     {
-      if(REMOTEDIAG_IDLE == remotediag_status)
-       {
+	switch (cust_id)
+	{
+		case 0x0101:
+		{
+			if(REMOTEDIAG_IDLE == remotediag_status)
+			{
 	   
-	    		memcpy(remote_diag_rq_time, time, 6);
+				memcpy(remote_diag_rq_time, time, 6);
                 if(ft_remotediag_tsp_msg_do_send(data,len) == 0)
                 {
                     if(0 == ft_hand_remotediag_request_ack(state,data,len,flow_id))
@@ -4063,9 +2758,6 @@ int ft_handle_remotediag(ft_stat_t *state, uint8_t *data, int len)
             {
                 memcpy(remote_diag_rq_busy_time, time, 6);
                 remotediag_report_busy_type = 1;
-                //remotediag_report_type = 1;
-                //preremotediag_nrc_code  = NRC_BUS_BUSY;
-                //ft_set_remotediag_status(REMOTEDIAG_REPORT_NRF);
             }
         }
         break;
