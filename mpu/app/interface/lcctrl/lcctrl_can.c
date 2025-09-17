@@ -37,13 +37,13 @@ int lcctrl_get_dbc_sig_val(int ctrl_sig_idx, double *val, unsigned int timeout)
 
     if (NULL == lcctrl_dbc_inf)
     {
-        log_e(LOG_LCCTRL, "DBC file is not loaded");
+        ERROR( "DBC file is not loaded");
         return -2;
     }
 
     if (0 == lcctrl_dbc_inf->ctrl_sig[ctrl_sig_idx])
     {
-        log_e(LOG_LCCTRL, "contrl index %d not defined in DBC file", ctrl_sig_idx);
+        ERROR( "contrl index %d not defined in DBC file", ctrl_sig_idx);
         return -1;
     }
 
@@ -74,13 +74,13 @@ int lcctrl_send_brd_info_to_mcu(ctrl_can_msg_info_t *caninfo)
 
     if (NULL == caninfo)
     {
-        log_e(LOG_LCCTRL, "caninfo pointer is NULL");
+        ERROR( "caninfo pointer is NULL");
         return -1;
     }
 
     if ( caninfo->typ > LCCTRL_CAN_TYP_MAX || caninfo->len > 16 || caninfo->port > 4 )
     {
-        log_e(LOG_LCCTRL, "caninfo parameter error");
+        ERROR( "caninfo parameter error");
         return -1;
     }
 
@@ -90,7 +90,7 @@ int lcctrl_send_brd_info_to_mcu(ctrl_can_msg_info_t *caninfo)
 
     if (scom_tl_send_frame(SCOM_TL_CMD_CUSTOM_CAN_SEND, SCOM_TL_SINGLE_FRAME, 0, buf, len))
     {
-        log_e(LOG_LCCTRL, "Fail to send msg to MCU");
+        ERROR( "Fail to send msg to MCU");
         return -2;
     }
 
@@ -127,7 +127,7 @@ static int lcctrl_parse_surfix(lcctrl_dbc_info_t *dbcinf, int sigid, const char 
     }
     else
     {
-        log_e(LOG_LCCTRL, "unkonwn local ctrl signal %s", sfx);
+        ERROR( "unkonwn local ctrl signal %s", sfx);
     }
 
     return 1;
@@ -205,7 +205,7 @@ int lcctrl_dbc_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
             break;
 
         case DBC_EVENT_RESET://can overtime
-            log_i(LOG_LCCTRL, "can timeout");
+            INFOR( "can timeout");
             break;
         default:
             break;

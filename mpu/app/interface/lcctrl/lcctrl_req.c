@@ -105,7 +105,7 @@ static void lcctrl_req_id_exec(void)
             }
             lcctrl_req_inf.reqtm = 0;
             lcctrl_req_inf.req_stat = LCCTRL_KEY_REQ_ING;
-            log_i(LOG_LCCTRL,"start to req key");
+            INFOR("start to req key");
         }
     }
 }
@@ -152,7 +152,7 @@ static void lcctrl_req_key_exec(void)
             }
             lcctrl_req_inf.reqtm = 0;
             lcctrl_req_inf.req_stat = LCCTRL_REQ_FINISH;
-            log_i(LOG_LCCTRL,"start to report");
+            INFOR("start to report");
         }
     }
 }
@@ -171,7 +171,7 @@ static int lcctrl_req_inf_check_differ(unsigned char *id, unsigned char *key)
             length = 6;
             if(memcmp(id, lcctrl_req_inf.data[i].local_id,length)!=0)
             {
-                log_e(LOG_LCCTRL,"i = %d", i);
+                ERROR("i = %d", i);
                 log_buf_dump(LOG_LCCTRL," tbox id",id, length);
                 log_buf_dump(LOG_LCCTRL,"local id",lcctrl_req_inf.data[i].local_id, length);
                 return 1;   //different
@@ -209,7 +209,7 @@ static int lcctrl_req_inf_check_differ(unsigned char *id, unsigned char *key)
         {
             if (memcmp(lcctrl_req_inf.data[i].secret_key, lcctrl_req_inf.data[j].secret_key, length)) //不相等
             {
-                log_e(LOG_LCCTRL,"i = %d,j = %d", i, j);
+                ERROR("i = %d,j = %d", i, j);
                 log_buf_dump(LOG_LCCTRL," key[i]", lcctrl_req_inf.data[i].secret_key, length);
                 log_buf_dump(LOG_LCCTRL,"local id",lcctrl_req_inf.data[j].secret_key, length);
                 return 1;
@@ -256,12 +256,13 @@ static void lcctrl_vin_change_req_finish(void)
     {
         memset(id_key, 0, sizeof(id_key));
         cfg_set_para(CFG_ITEM_BCM_CONTACT_ID_KEY, id_key, 22);
-        log_e(LOG_LCCTRL, "tsp vin is setted default or factory setted; reset tbox<->bcm id and keys!");
+        ERROR( "tsp vin is setted default or factory setted; reset tbox<->vdcu id and keys!");
         //send new id_key to mcu
+        //lcctrl_mcu_send(LCCTRL_MCU_ID_INDEX);
         rmtctl_idkey_set_send_handle(id_key); 
         return ;
     }
-
+    //计算VIN的MD5摘要
     MD5Init(&mdContext);
     MD5Update(&mdContext, (unsigned char *)vin, 17);
     MD5Final(&mdContext);
@@ -289,36 +290,41 @@ static void lcctrl_vin_change_req_finish(void)
             length = 22;
             cfg_set_para(CFG_ITEM_BCM_CONTACT_ID_KEY, id_key, length);
             log_buf_dump(LOG_LCCTRL,"0108:new id key", id_key, sizeof(id_key));
+            //lcctrl_veh_idkey_send_req_foton();//85A2
         }
     }
     else 
     {
         ptr_random = (unsigned int*)&id[0];
-        log_i(LOG_LCCTRL, "srand para = %08x", *ptr_random);
+        INFOR( "srand para = %08x", *ptr_random);
 
         srand(*ptr_random + base++);
 
         ptr_random = (unsigned int*)&id_key[6];
         *ptr_random = rand();
-        log_i(LOG_LCCTRL, "srand para = %08x", *ptr_random);
+        INFOR( "srand para = %08x", *ptr_random);
 
         ptr_random = (unsigned int*)&id_key[10];
         *ptr_random = rand();
-        log_i(LOG_LCCTRL, "srand para = %08x", *ptr_random);
+        INFOR( "srand para = %08x", *ptr_random);
 
         ptr_random = (unsigned int*)&id_key[14];
         *ptr_random = rand();
-        log_i(LOG_LCCTRL, "srand para = %08x", *ptr_random);
+        INFOR( "srand para = %08x", *ptr_random);
 
         ptr_random = (unsigned int*)&id_key[18];
         *ptr_random = rand();
-        log_i(LOG_LCCTRL, "srand para = %08x", *ptr_random);
+        INFOR( "srand para = %08x", *ptr_random);
 
         length = 22;
+        //cfg_set_para(CFG_ITEM_TSP_CONTACT_ID, &mdContext.digest[10], 6);   //tsp vehicle ID
         cfg_set_para(CFG_ITEM_BCM_CONTACT_ID_KEY, id_key, length);
-        log_e(LOG_LCCTRL, "id key changed because of tsp vin!");
+        ERROR( "id key changed because of tsp vin!");
+
+    //    lcctrl_veh_idkey_send_req_foton(); 秘钥上报平台
     }
     //send new id_key to mcu
+    //lcctrl_mcu_send(LCCTRL_MCU_ID_INDEX);
     rmtctl_idkey_set_send_handle(id_key);
 
 }

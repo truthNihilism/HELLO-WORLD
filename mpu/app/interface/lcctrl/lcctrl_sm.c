@@ -174,7 +174,7 @@ int ft_lcctrl_get_pass_code ( uint8_t cmd , unsigned char* pass_code , int pass_
 {
     if( pass_code == NULL || pass_len < CTRL_AUTH_PASSWORD_LENGTH )
     {
-        log_e( LOG_LCCTRL , "Input Parameter Invalid ,pass_code ->%d  pass_len -> %d " , (pass_code == NULL)?0:1 ,pass_len );
+        ERROR( "Input Parameter Invalid ,pass_code ->%d  pass_len -> %d " , (pass_code == NULL)?0:1 ,pass_len );
         return  0;
     }
     int i = 0;
@@ -188,7 +188,7 @@ int ft_lcctrl_get_pass_code ( uint8_t cmd , unsigned char* pass_code , int pass_
     }
     if( i >= CTRL_MAX )
     {
-        log_e( LOG_FOTON , " PassWord not find !!! " );
+        ERROR(" PassWord not find !!! " );
         return 0;
     }
 
@@ -202,7 +202,7 @@ int ft_lcctrl_get_pass_code_by_serial( uint8_t serial , unsigned char* pass_code
 {
     if( pass_code == NULL || pass_len < CTRL_AUTH_PASSWORD_LENGTH || serial < CTRL_UNLOCK_VEHI || serial >= CTRL_MAX )
     {
-        log_e( LOG_LCCTRL , "Input Parameter Invalid ,pass_code ->%d  pass_len -> %d , serial --> %d " , (pass_code == NULL)?0:1 ,pass_len,serial );
+        ERROR( "Input Parameter Invalid ,pass_code ->%d  pass_len -> %d , serial --> %d " , (pass_code == NULL)?0:1 ,pass_len,serial );
         return  0;
     }
     memcpy(pass_code , ctrl_cmd_type[serial].pass_code , CTRL_AUTH_PASSWORD_LENGTH );
@@ -261,7 +261,7 @@ int lcctrl_decode_tsp_cmd(lcctrl_msg_t* ctrl_msg)
             return 0;
 		/***Impossible to RUN here. TSP filter remote control******/
 		default:
-			log_e(LOG_LCCTRL, "receive ctrl cmd and not meet the agreetment 0x%02x",ctrl_msg->tsp_cmd.ctrlid);
+			ERROR( "receive ctrl cmd and not meet the agreetment 0x%02x",ctrl_msg->tsp_cmd.ctrlid);
 			return CTRL_NULL;
 	}
 }
@@ -285,7 +285,7 @@ int lcctrl_remote_op_before_event_action(ctrl_sm_t *sm, lcctrl_msg_t *msg, unsig
         else
         {
             sm->state = STATUS_WAIT_TIMOUT;
-            log_e(LOG_LCCTRL , "vehicle is invalid cmd error");
+            ERROR( "vehicle is invalid cmd error");
             return -1;
         }
 
@@ -296,8 +296,8 @@ int lcctrl_remote_op_before_event_action(ctrl_sm_t *sm, lcctrl_msg_t *msg, unsig
         //{
         //lcctrl_on_set_by_type(sm->typ);
         //}
-        log_i(LOG_LCCTRL, "%s", ctrl_cmd_name[sm->typ]);
-        log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+        INFOR( "%s", ctrl_cmd_name[sm->typ]);
+        INFOR( "sm->state = %d", sm->state);
 
         return 0;
     }
@@ -314,12 +314,13 @@ int lcctrl_remote_op_before_event_action(ctrl_sm_t *sm, lcctrl_msg_t *msg, unsig
         ask_tsp_msg.result.ctrl_cmd_result = FT_CTRL_EXECUTION_FAILURE;
         ask_tsp_msg.result.errorcode_st = *result;
         
-        log_e(LOG_LCCTRL, "ctrl cmd format error!, errorcode_st:0x%04x", *result);
+        ERROR( "ctrl cmd format error!, errorcode_st:0x%04x", *result);
         lcctrl_new_ack_foton(&ask_tsp_msg);
 
         return 1;
     }
 }
+
 
 /****************************************************************
 function:     lcctrl_get_remote_wake_mcu_flag
@@ -467,7 +468,12 @@ void lcctrl_state_check(int* sig, lcctrl_msg_t *msg, int* typ)
 
             ask_tsp_msg.ctrlid = msg->tsp_cmd.ctrlid;
             memcpy( ask_tsp_msg.flowid , msg->tsp_cmd.flowid , FT_CTRL_FLOWID_LENGTH );
-            log_e(LOG_LCCTRL, "ctrl cmd format error!");
+
+            // ask_tsp_msg.result.errorcode_st = FT_CTRL_AUTH_KEY_COORRECT;
+            // ask_tsp_msg.result.ctrl_cmd_result = FT_CTRL_RESULT_INVALID;
+
+            ERROR( "ctrl cmd format error!");
+            //lcctrl_ack_foton(&ask_tsp_msg);
         }
     }
 }
@@ -485,7 +491,7 @@ void lcctrl_remote_on_off(void)
 
 			ctrl_bcm_on_boradcast(BCM_RSQ_NO_RSQ);
 		}
-		log_e(LOG_LCCTRL, "ctrl bcm off");
+		ERROR( "ctrl bcm off");
 	}
 }
 
@@ -495,7 +501,7 @@ void lcctrl_remote_nm_wake_off(void)
 	{
         //ctrl_bcm_on_boradcast(BCM_RSQ_NO_RSQ);
         ctrl_nm_mcu(0);
-		log_e(LOG_LCCTRL, "remote awake off");
+		ERROR( "remote awake off");
 	}
 }
 
@@ -525,7 +531,7 @@ int ctrl_bcm_on_boradcast(int enable)//֪ͨbcm��ON,P204��0x478����
 
     if(scom_tl_send_frame(SCOM_TL_CMD_CUSTOM_CAN_SEND, 0, 0, msg, sizeof(msg)))
     {
-        log_e(LOG_LCCTRL, "Fail to send remte on to MCU");
+        ERROR( "Fail to send remte on to MCU");
         return 1;
     }
     return 0;
@@ -537,7 +543,7 @@ int ctrl_bcm_cold_machine(tsp_ctrl_msg* ctrl_ptr)
 	unsigned char msg[23];
 
 	//记录当前空调控制参数的日志，包括操作选项、除霜状态和温度设置
-	log_i(LOG_LCCTRL, "ctrlid:0x%x, holdtime:%d, temp:%d",  ctrl_ptr->ctrlid, ctrl_ptr->other_para.holdtime, ctrl_ptr->other_para.temp);
+	INFOR( "ctrlid:0x%x, holdtime:%d, temp:%d",  ctrl_ptr->ctrlid, ctrl_ptr->other_para.holdtime, ctrl_ptr->other_para.temp);
 
     switch(ctrl_ptr->ctrlid)
     {
@@ -568,7 +574,7 @@ int ctrl_bcm_cold_machine(tsp_ctrl_msg* ctrl_ptr)
 
 	if(scom_tl_send_frame(SCOM_TL_CMD_CUSTOM_CAN_SEND, 0, 0, msg, sizeof(msg)))
 	{
-		log_e(LOG_LCCTRL, "Fail to send airconditional ctrl to MCU");
+		ERROR( "Fail to send airconditional ctrl to MCU");
 		return 1;
 	}
 
@@ -580,10 +586,13 @@ int ctrl_bcm_cold_remotectrl(uint8_t lcctrl_code_type)
 	unsigned char msg[23];
 
 
+    //         break;
+    // }
+
 	log_buf_dump(LOG_LCCTRL, "<<<<<<<<<<<<<lcctrl send<<<<<<<<<<<<<", msg, sizeof(msg));
 	if(scom_tl_send_frame(SCOM_TL_CMD_CUSTOM_CAN_SEND, 0, 0, msg, sizeof(msg)))
 	{
-		log_e(LOG_LCCTRL, "Fail to send airconditional ctrl to MCU");
+		ERROR( "Fail to send airconditional ctrl to MCU");
 		return 1;
 	}
 
@@ -627,13 +636,13 @@ int ctrl_bcm_encrypt_send1(ctrl_can_typ type, unsigned char* buf, int codetype,i
 
     if(*stype == -1)
     {
-        log_e(LOG_LCCTRL, "sstye -1 !");
+        ERROR( "sstye -1 !");
         return 2;
     }
 
     if (lcctrl_send_brd_info_to_mcu(&caninfo))
     {
-        log_e(LOG_LCCTRL, "Fail to send encrypt msg to MCU");
+        ERROR( "Fail to send encrypt msg to MCU");
         return 1;
     }
 
@@ -647,7 +656,7 @@ int crtl_id_send (    ctrl_can_typ type,int cantype, int* stype )
     int vehicle_type = lcctrl_vehicle_check();
     if( vehicle_type < 0)
     {
-        log_e( LOG_LCCTRL , "vehicle type unknown , vehicle_type : %d",vehicle_type);
+        ERROR( "vehicle type unknown , vehicle_type : %d",vehicle_type);
         return -1;
     }
     
@@ -670,11 +679,11 @@ int crtl_id_send (    ctrl_can_typ type,int cantype, int* stype )
     
     caninfo.data[1] = 0x01;//wake
     
-    log_i( LOG_LCCTRL , "stype : %d  head code : 0x%02x  times : %d" , *stype , ctrl_cmd_type[*stype].head_code , caninfo.times_event);
+    INFOR( "stype : %d  head code : 0x%02x  times : %d" , *stype , ctrl_cmd_type[*stype].head_code , caninfo.times_event);
     
 	if (lcctrl_send_brd_info_to_mcu(&caninfo))
     {
-        log_e(LOG_LCCTRL, "Fail to send msg to MCU");
+        ERROR( "Fail to send msg to MCU");
 		return 1;
     }
 	return 0;
@@ -853,7 +862,7 @@ int lcctrl_cfg_param_cold_init(void)
         }
         else
         {
-            log_e(LOG_LCCTRL, "set lcctrl param is invalid");
+            ERROR( "set lcctrl param is invalid");
         }
     }
     else
@@ -919,3 +928,52 @@ int rmtctl_idkey_auth_send_handle(uint8_t id, uint8_t cmdid)
    return 0;
 
 }
+static int shcmd_rmtctl_xpc_test(unsigned argc, const char **argv)
+{
+    sh_print("rmtctl_xpc_test\n");
+
+    if (argc < 2)
+    {
+        sh_leave(-1, "Missing argument\n");
+        return -1;
+    }
+
+    unsigned int type_tmp = 0, typ_tmp = 0, ctrlid_tmp = 0;
+
+    int ret = sscanf(argv[1], "%x-%x-%x", &type_tmp, &typ_tmp, &ctrlid_tmp);
+    if (ret != 3)
+    {
+        sh_leave(-2, "Invalid argument '%s'\n", argv[1]);
+        return -2;
+    }
+
+    // 强制转换为 uint8_t，确保数值范围
+    uint8_t type = (uint8_t)type_tmp;
+    uint8_t typ = (uint8_t)typ_tmp;
+    uint8_t ctrlid = (uint8_t)ctrlid_tmp;
+
+    sh_print("rmtctl type %u, typ %u, ctrlid %u (0x%02x)\n", type, typ, ctrlid, ctrlid);
+
+    switch (type)
+    {
+        case 1:
+            rmtctl_NM_status_send_handle(typ, ctrlid, CTRL_NM_SET);
+            break;
+        case 2:
+            rmtctl_NM_status_send_handle(typ, ctrlid, CTRL_NM_CLEAN);
+            break;
+        case 3:
+            rmtctl_idkey_auth_send_handle(typ, ctrlid);
+            break;
+        default:
+            sh_print("Unknown type %u\n", type);
+            break;
+    }
+
+    sh_leave(0);
+    return 0;
+}
+DECLARE_SHCMD(rmtctl_xpc_test,
+        "get_result",
+        "Usage:rmtctl_command_test\n"
+        "<lcctrl rmtctl_command_test\n");

@@ -18,7 +18,7 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 
     if (LCCTRL_SIG_CTRCMD == *sig)
     {
-        log_e(LOG_LCCTRL, "typ = %d ,sm->typ = %d", *typ , sm->typ);
+        ERROR( "typ = %d ,sm->typ = %d", *typ , sm->typ);
         if(sm->typ != *typ)
         {
             return 1;
@@ -46,7 +46,7 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             //ctrl_nm_mcu(1);   //将远程唤醒状态， 通过xpc方式识别cmdid方式发送给mcu
             rmtctl_NM_status_send_handle(sm->typ, msg->tsp_cmd.ctrlid, CTRL_NM_SET); //0x18FFA04A
             sm->start_time = tm_get_time();
-            log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+            INFOR( "sm->state = %d", sm->state);
             break;
 
         case STATUS_WAIT_NM:
@@ -55,18 +55,18 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             {
                 sm->state = STATUS_ID_CMD;
                 sm->start_time = tm_get_time();
-                log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+                INFOR( "sm->state = %d", sm->state);
             }
             else if(tm_get_time() - sm->start_time >= NM_CHECK_TIMOUT)
-            {
+            {   
                 errorcode = FT_CTRL_ERROR_NETWORK_WAKE_UP_FAIL;
                 sm->state = STATUS_WAIT_TIMOUT;
-                log_e(LOG_LCCTRL, "wait nm timeout!");
-                log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+                ERROR( "wait nm timeout!");
+                INFOR( "sm->state = %d", sm->state);
             }
             else
             {
-                log_i(LOG_LCCTRL, "wait nm......");
+                INFOR( "wait nm......");
             }
             break;
 		case STATUS_ID_CMD: //mpu端发送id请求，然后等待响应结果
@@ -78,7 +78,7 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                     sm->state = STATUS_ENCRPYT_HANDSHAKE;
                     sm->start_time = tm_get_time();
                     sm->timeoutcunt = 0;
-                    log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+                    INFOR( "sm->state = %d", sm->state);
                 }
                 else
                 {
@@ -86,7 +86,7 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                     sm->timeoutcunt++;
                     if (sm->timeoutcunt > 3)
                     {
-                        log_e(LOG_LCCTRL, "STATUS_ID_CMD timeout after 3 retries");
+                        ERROR( "STATUS_ID_CMD timeout after 3 retries");
                         errorcode = FT_CTRL_ERROR_MODULE_TIMEOUT;
                         sm->state = STATUS_WAIT_TIMOUT;
                     }
@@ -94,7 +94,7 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                     {
                         // 还没超过3次，重新更新时间，准备重发
                         sm->start_time = tm_get_time();
-                        log_i(LOG_LCCTRL, "rmtctl_idkey_auth_send_handle failed, retry %d", sm->timeoutcunt);
+                        INFOR( "rmtctl_idkey_auth_send_handle failed, retry %d", sm->timeoutcunt);
                     }
                 }
             }
@@ -108,19 +108,19 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                 {
                     case CTRL_HANDSHAKE_FAIL:                       /*handshake fail*/
                         sm->state = STATUS_BCM_RESPONSE_NG;
-                        log_e(LOG_LCCTRL, "handshake error! sm state %d",sm->state);
+                        ERROR( "handshake error! sm state %d",sm->state);
                     break;
                     case CTRL_HANDSHAKE_TIMEOUT:                    /*handshake timeout*/
                         errorcode = FT_CTRL_ERROR_MODULE_TIMEOUT;
                         sm->state = STATUS_WAIT_TIMOUT;
-                        log_e(LOG_LCCTRL, "handshake result timeout! %d",sm->state);
+                        ERROR( "handshake result timeout! %d",sm->state);
                     break;
                     case CTRL_HANDSHAKE_SUCCESS:                    /*handshake success*/
                     case CTRL_HANDSHAKE_NO_CARE:                    /*handshake no care*/
                         sm->state = STATUS_WAIT_STATUS_FINISH;
                     //    lcctrl_freq_cmd_set( sm->typ );
                         sm->start_time = tm_get_time();
-                        log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+                        INFOR( "sm->state = %d", sm->state);
                     break;
                 }
             }
@@ -128,8 +128,8 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             {
                 sm->state = STATUS_WAIT_TIMOUT;
                 errorcode = FT_CTRL_ERROR_MODULE_TIMEOUT;
-                log_e(LOG_LCCTRL, "waiting hankshake timout");
-                log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+                ERROR( "waiting hankshake timout");
+                INFOR( "sm->state = %d", sm->state);
             }
         break;
 
@@ -138,13 +138,13 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             if(ret == CHECK_OK)
             {
                 sm->state = STATUS_CMD_FINISH;
-                log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+                INFOR( "sm->state = %d", sm->state);
             //    lcctrl_freq_cmd_set(0xff);
             }else if(ret == CHECK_NG_TIMEOUT || ret == CHECK_FAIL )
             {
                 sm->state = STATUS_EXE_CMD_FAIL;
-                log_e(LOG_LCCTRL, "waiting ctrl result fail! ret : %d",ret);
-                log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+                ERROR( "waiting ctrl result fail! ret : %d",ret);
+                INFOR( "sm->state = %d", sm->state);
             //    lcctrl_freq_cmd_set(0xff);
             }
         break;
@@ -154,8 +154,8 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 			// result = FT_CTRL_RESULT_EXE_SUCCESS;
 			// lcctrl_ask_tsp_result(&sm->typ, &result, &sm->typ);
             lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS, FT_CTRL_ERROR_NONE, &ask_tsp_msg); //计时时间到，主动关闭
-			log_e(LOG_LCCTRL, "ctrl cmd finished~ ^_^");
-			log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+			ERROR( "ctrl cmd finished~ ^_^");
+			INFOR( "sm->state = %d", sm->state);
 			break;
 
 		case STATUS_BCM_RESPONSE_NG:
@@ -163,7 +163,7 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 			// result = FT_CTRL_RESULT_VEH_AUTH_FAIL;//LC_OP_AUTH_ERROR;
 			// lcctrl_ask_tsp_result(&sm->typ, &result, &sm->typ);
             lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_FAILURE, FT_CTRL_ERROR_SECURITY_FAIL, &ask_tsp_msg); 
-			log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+			INFOR( "sm->state = %d", sm->state);
 			break;
 
 		case STATUS_WAIT_TIMOUT:
@@ -171,7 +171,7 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 			// result = FT_CTRL_RESULT_VEH_TIMEOUT;      //��ʱ
 			// lcctrl_ask_tsp_result(&sm->typ, &result, &sm->typ);
             lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_FAILURE, errorcode, &ask_tsp_msg); 
-			log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+			INFOR( "sm->state = %d", sm->state);
 			break;
 
         case STATUS_EXE_CMD_FAIL:
@@ -179,28 +179,28 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             // result = FT_CTRL_RESULT_EXE_FAIL;      //ִ��ʧ��
             // lcctrl_ask_tsp_result(&sm->typ, &result, &sm->typ);
             lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_FAILURE, FT_CTRL_ERROR_MODULE_EXECUTION_FAIL, &ask_tsp_msg); 
-            log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+            INFOR( "sm->state = %d", sm->state);
         break;
 
 		case STATUS_LOCAL_EVENT:
 			sm->state = STATUS_NM_OFF;
             //result = FT_CTRL_RESULT_VEH_TIMEOUT;
             //lcctrl_ask_tsp_result(&sm->typ, &result, &sm->typ);
-            log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+            INFOR( "sm->state = %d", sm->state);
 
                 sm->state = STATUS_NM_OFF;
             break;
         case STATUS_NM_OFF:
             if (rmtctl_NM_status_send_handle(sm->typ, msg->tsp_cmd.ctrlid, CTRL_NM_CLEAN))
             {
-                log_i(LOG_LCCTRL, "rmtctl_idkey_auth_send_handle failed, retry 1");
+                INFOR( "rmtctl_idkey_auth_send_handle failed, retry 1");
             	rmtctl_NM_status_send_handle(sm->typ, msg->tsp_cmd.ctrlid, CTRL_NM_CLEAN);
             }
             lcctrl_remote_wake_release_by_type(sm->typ);
             //lcctrl_remote_nm_wake_off();
             sm->state = 0;
             sm->start_time = 0;
-            log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+            INFOR( "sm->state = %d", sm->state);
             lcctrl_set_sleep_allow_inter(sm->typ, 1);
             break;
         default:

@@ -5756,7 +5756,7 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
                 signal value meaning
                 0x0:off;0x1:lock;0x2:unlock;0x3:not used
             */
-            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr]) <= 500) \
+            if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr]) <= 500) \
                 && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr]) == lock_vehi_result)))
             {
                 return CHECK_OK;
@@ -5770,9 +5770,9 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
         case CTRL_WINDOWN_10:
         case CTRL_WINDOWN_50:
         case CTRL_WINDOWN_100:
-            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_WinPsn_Drvr]) <= 500) \
+            if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_WinPsn_Drvr]) <= 500) \
                 && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VCU_WinPsn_Drvr]) == lock_vehi_result))\
-                && (tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_WinPsn_Pass]) <= 500) \
+                && (ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_WinPsn_Pass]) <= 500) \
                 && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VCU_WinPsn_Pass]) == lock_vehi_result)))
                     {
                         return CHECK_OK;
@@ -5784,7 +5784,7 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
             break;
 
         case CTRL_SEEK_VEHI_HORN:
-            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq]) <= 500) \
+            if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq]) <= 500) \
                 && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq]) == lock_vehi_result)))
                     {
                         return CHECK_OK;
@@ -5796,7 +5796,7 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
             break;
         
         case CTRL_SEEK_VEHI_LIGHT:
-            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VBUS_SearchVehLiCtrlSts]) <= 500) \
+            if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VBUS_SearchVehLiCtrlSts]) <= 500) \
                 && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VBUS_SearchVehLiCtrlSts]) == lock_vehi_result)))
             {
                 return CHECK_OK;
@@ -5807,7 +5807,7 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
             }
             break;
         case CTRL_SEEK_VEHI_LIGHTCHK:
-            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl]) <= 500) \
+            if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl]) <= 500) \
                 && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl]) == lock_vehi_result)))
             {
                 return CHECK_OK;
@@ -5830,7 +5830,7 @@ int Inst_ft_check_lcctrl_resp_hande_result(double* result , unsigned int timeout
         log_e(LOG_FOTON , "index not included in the dbc" );
         return 0;
     }
-    unsigned int time_cha = tm_get_time() - (dbc_get_signal_last_uptime(ft_inf->cycle_info[FT_CTRL_PEPS_HAND_RESP_RESULT])) ;
+    unsigned int time_cha = ft_get_tm_time() - (dbc_get_signal_last_uptime(ft_inf->cycle_info[FT_CTRL_PEPS_HAND_RESP_RESULT])) ;
     if( time_cha <= timeout )
     {
         *result = (dbc_get_signal_curr_value(ft_inf->cycle_info[FT_CTRL_PEPS_HAND_RESP_RESULT]));
@@ -5849,7 +5849,7 @@ int Inst_ft_check_lcctrl_M_resp_hande_result(double* result, unsigned int timeou
         return 0;
     }
     //计算当前时间与ft_inf对应信号的上次更新时间的差值，是否超时
-    unsigned int time_cha = tm_get_time() - (dbc_get_signal_last_uptime(ft_inf->cycle_info[FT_CTRL_PEPS_HAND_RESP_RESULT]));
+    unsigned int time_cha = ft_get_tm_time() - (dbc_get_signal_last_uptime(ft_inf->cycle_info[FT_CTRL_PEPS_HAND_RESP_RESULT]));
     if( time_cha <= timeout )
     {
         *result = (dbc_get_signal_curr_value(ft_inf->cycle_info[FT_CTRL_PEPS_HAND_RESP_RESULT]));
@@ -5867,7 +5867,7 @@ int Inst_ft_ctrl_nm_check(void)
         return -1;
     }
 
-    if( tm_get_time() - dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_RIGHT_LIGHT_STATE]) <= 2200)//5100)
+    if( ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_RIGHT_LIGHT_STATE]) <= 2200)//5100)
     {
         return CHECK_OK;
     }
@@ -6007,7 +6007,7 @@ int ft_nm_check(double* result , unsigned int timeout)
         return -1;
     }
 
-    if(tm_get_time() - (dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_PEPS_POWERMODE])) > timeout)
+    if(ft_get_tm_time() - (dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_PEPS_POWERMODE])) > timeout)
 	{
 		return -1;
 	}
@@ -6061,7 +6061,7 @@ uint8_t lcctrl_check_coldstatus_after_cmd(int* typ, unsigned int* target_result,
 	switch(*typ)
 	{
 		case CTRL_OPEN_COLD_MACHINE:
-            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA]) <= 1000) \
+            if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA]) <= 1000) \
             && ((uint8_t)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA]) == 0x2)))
             {
                 ;
@@ -6071,7 +6071,7 @@ uint8_t lcctrl_check_coldstatus_after_cmd(int* typ, unsigned int* target_result,
                 return FT_CTRL_ERROR_COLD_MACHINE_START_FAILED;
             }
 
-            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->cycle_info[FT_CTRL_VCU_TEMP_VAL]) <= 1000) \
+            if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->cycle_info[FT_CTRL_VCU_TEMP_VAL]) <= 1000) \
             && ((int)(dbc_get_signal_curr_value(ft_inf->cycle_info[FT_CTRL_VCU_TEMP_VAL]) == (int)temp)))
             //if((int)dbc_get_signal_value(ft_inf->cold_info[FT_CTRL_VCU_TEMP_VAL]) != (int)temp)
             {
@@ -6084,7 +6084,7 @@ uint8_t lcctrl_check_coldstatus_after_cmd(int* typ, unsigned int* target_result,
             break;
 
 		case CTRL_CLOSE_COLD_MACHINE:
-            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA]) <= 1000) \
+            if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA]) <= 1000) \
             && ((uint8_t)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA]) == 0x1)))        
           //  if((uint8_t)dbc_get_signal_value(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA]) != 0x1)
             {
@@ -6099,7 +6099,7 @@ uint8_t lcctrl_check_coldstatus_after_cmd(int* typ, unsigned int* target_result,
 		case CTRL_MANUAL_DEFROST:
             if (defrost == 1) //除霜开启
             {
-	            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA]) <= 1000) \
+	            if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA]) <= 1000) \
 	            && ((uint8_t)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA]) == 0x2)))        
 	            //if((uint8_t)dbc_get_signal_value(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA]) != 0x2)
 	            {
@@ -6112,7 +6112,7 @@ uint8_t lcctrl_check_coldstatus_after_cmd(int* typ, unsigned int* target_result,
             }
             else//除霜关闭
             {
-                if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA]) <= 1000) \
+                if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA]) <= 1000) \
                 && ((uint8_t)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA]) == 0x1)))        
                 {
                     return FT_CTRL_ERROR_NONE;

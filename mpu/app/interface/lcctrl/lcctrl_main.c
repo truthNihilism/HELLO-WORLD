@@ -58,7 +58,7 @@ int lcctrl_vehicle_check()
     {
         return 0;
     }
-    log_e( LOG_LCCTRL , "vehicle type error , %d" , veh_type );
+    ERROR( "vehicle type error , %d" , veh_type );
     return -1;
     #endif 
     return 1; //远控 L5默认按照M5车型
@@ -75,7 +75,7 @@ int lcctrl_get_contact_key( unsigned char* key , unsigned int len)
 {
     if( len < FT_CTRL_CONTACT_KEY_LENGTH || key == NULL)
     {
-        log_e( LOG_LCCTRL , "Input parameter invalid , length %d ",len);
+        ERROR( "Input parameter invalid , length %d ",len);
         return 0;
     }
 
@@ -100,7 +100,7 @@ int lcctrl_set_contact_key( unsigned char* key , unsigned int len)
 {
     if( len < FT_CTRL_CONTACT_KEY_LENGTH || key == NULL)
     {
-        log_e( LOG_LCCTRL , "Input parameter invalid , length %d ",len);
+        ERROR( "Input parameter invalid , length %d ",len);
         return 0;
     }
 
@@ -126,7 +126,7 @@ int lcctrl_get_contact_local_id( unsigned char* id , unsigned int len)
 {
     if( id == NULL || len < FT_CTRL_VEHICLE_ID_LENGTH )
     {
-        log_e( LOG_LCCTRL , "Input parameter invalid , length %d ",len);
+        ERROR( "Input parameter invalid , length %d ",len);
         return 0;
     }
     unsigned int length = 22;
@@ -150,7 +150,7 @@ int lcctrl_set_contact_local_id( unsigned char* id , unsigned int len)
 {
     if( len < FT_CTRL_VEHICLE_ID_LENGTH || id == NULL)
     {
-        log_e( LOG_LCCTRL , "Input parameter invalid , length %d ",len);
+        ERROR( "Input parameter invalid , length %d ",len);
         return 0;
     }
     unsigned int length = 22;
@@ -175,7 +175,7 @@ int lcctrl_get_contact_tsp_id( unsigned char* id , unsigned int len)
 {
     if( len < FT_CTRL_VEHICLE_ID_LENGTH || id == NULL )
     {
-        log_e( LOG_LCCTRL , "Input parameter invalid , length %d ",len);
+        ERROR( "Input parameter invalid , length %d ",len);
         return -1;
     }
     unsigned int length = FT_CTRL_VEHICLE_ID_LENGTH;
@@ -197,7 +197,7 @@ int lcctrl_set_contact_tsp_id( unsigned char* id , unsigned int len)
 {
     if( len < FT_CTRL_VEHICLE_ID_LENGTH || id == NULL)
     {
-        log_e( LOG_LCCTRL , "Input parameter invalid , length %d ",len);
+        ERROR( "Input parameter invalid , length %d ",len);
         return -1;
     }
     return cfg_set_para(CFG_ITEM_TSP_CONTACT_ID, id, FT_CTRL_VEHICLE_ID_LENGTH);
@@ -219,11 +219,13 @@ int ft_send_lcctrl_vin_change()
     msg.receiver = MPU_MID_LCCTRL;
     msg.msgid    = LCCTRL_MSG_VIN_CHANGE;
     msg.msglen   = 0;
-    log_e(LOG_LCCTRL , "send vin change");
+    ERROR( "send vin change");
     return tcom_send_msg(&msg, NULL);
 }
 
 
+// int lcctrl_ack_foton(tsp_ctrl_msg *cmd)
+// {
 int lcctrl_new_ack_foton(tsp_ctrl_msg *cmd)
 {
 	TCOM_MSG_HEADER msg;
@@ -235,10 +237,10 @@ int lcctrl_new_ack_foton(tsp_ctrl_msg *cmd)
 
     if (tcom_send_msg(&msg, cmd))
     {
-    	log_e(LOG_LCCTRL, "lcctrl -> tsp remote op cmd result send error!");
+    	ERROR( "lcctrl -> tsp remote op cmd result send error!");
         return LCCTRL_ERROR_INSIDE;
     }
-    log_i(LOG_LCCTRL, "lcctrl -> tsp remote op cmd result send success!");
+    INFOR( "lcctrl -> tsp remote op cmd result send success!");
     return LCCTRL_OK;
 }
 
@@ -254,12 +256,14 @@ int lcctrl_battheat_ack_foton(tsp_ctrl_msg *cmd)
 
     if (tcom_send_msg(&msg, cmd))
     {
-    	log_e(LOG_LCCTRL, "lcctrl -> tsp remote op cmd result send error!");
+    	ERROR( "lcctrl -> tsp remote op cmd result send error!");
         return LCCTRL_ERROR_INSIDE;
     }
-    log_i(LOG_LCCTRL, "lcctrl -> tsp remote op cmd result send success!");
+    INFOR( "lcctrl -> tsp remote op cmd result send success!");
     return LCCTRL_OK;
 }
+
+
 
 //远控打冷控制消息的ack给 FOTON 模块，通过tcom_send_msg接口
 int lcctrl_cold_ack_foton(tsp_ctrl_msg *cmd)
@@ -273,12 +277,16 @@ int lcctrl_cold_ack_foton(tsp_ctrl_msg *cmd)
 
     if (tcom_send_msg(&msg, cmd))
     {
-    	log_e(LOG_LCCTRL, "lcctrl -> tsp remote op cmd result send error!");
+    	ERROR( "lcctrl -> tsp remote op cmd result send error!");
         return LCCTRL_ERROR_INSIDE;
     }
-    log_i(LOG_LCCTRL, "lcctrl -> tsp remote op cmd result send success!");
+    INFOR( "lcctrl -> tsp remote op cmd result send success!");
     return LCCTRL_OK;
 }
+// int lc_send_foton_id_85A3(unsigned char *data,int len)
+// {
+// 	TCOM_MSG_HEADER msg;
+//     unsigned char tmp[(ECU_MAX+1)*8] = {0};
 
 int lcctrl_ask_new_tsp_result(int *type, unsigned char result, unsigned char errorcode, tsp_ctrl_msg* ctrl_ptr)
 {
@@ -287,12 +295,15 @@ int lcctrl_ask_new_tsp_result(int *type, unsigned char result, unsigned char err
     {
         return 1;
     }
+    
     ack_msg.result.ctrl_cmd_result = result;
     ack_msg.result.errorcode_st  = errorcode;
+
     ack_msg.ctrlid = lcctrl_get_cmd_type()[*type].head_code;// ctrl_cmd_type[*type].head_code;
     memcpy(ack_msg.flowid, ctrl_ptr->flowid, 6);
-    log_i(LOG_LCCTRL, "flowid 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x", ack_msg.flowid[0] , ack_msg.flowid[1] , ack_msg.flowid[2] , ack_msg.flowid[3] , ack_msg.flowid[4] , ack_msg.flowid[5]);
-    log_i(LOG_LCCTRL, "remote result 0x86A1 event id = %04x, ctrl_cmd_result:0x%02x, errorcode_st:0x%04x", ack_msg.ctrlid,ack_msg.result.ctrl_cmd_result, ack_msg.result.errorcode_st);
+    INFOR( "flowid 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x", ack_msg.flowid[0] , ack_msg.flowid[1] , ack_msg.flowid[2] , ack_msg.flowid[3] , ack_msg.flowid[4] , ack_msg.flowid[5]);
+    INFOR( "remote result 0x86A1 event id = %04x, ctrl_cmd_result:0x%02x, errorcode_st:0x%04x", ack_msg.ctrlid,ack_msg.result.ctrl_cmd_result, ack_msg.result.errorcode_st);
+
     return lcctrl_new_ack_foton(&ack_msg);
 }
 
@@ -309,8 +320,8 @@ int lcctrl_ask_cold_tsp_result(int *type, unsigned char result, unsigned char er
 
     ack_msg.ctrlid = lcctrl_get_cmd_type()[*type].head_code;// ctrl_cmd_type[*type].head_code;
     memcpy(ack_msg.flowid, ctrl_ptr->flowid, 6);
-    log_i(LOG_LCCTRL, "flowid 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x", ack_msg.flowid[0] , ack_msg.flowid[1] , ack_msg.flowid[2] , ack_msg.flowid[3] , ack_msg.flowid[4] , ack_msg.flowid[5]);
-    log_i(LOG_LCCTRL, "remote result 0x86A1 event id = %04x, ctrl_cmd_result:%02x, errorcode_st:%02x", ack_msg.ctrlid,ack_msg.result.ctrl_cmd_result, ack_msg.result.errorcode_st);
+    INFOR( "flowid 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x", ack_msg.flowid[0] , ack_msg.flowid[1] , ack_msg.flowid[2] , ack_msg.flowid[3] , ack_msg.flowid[4] , ack_msg.flowid[5]);
+    INFOR( "remote result 0x86A1 event id = %04x, ctrl_cmd_result:%02x, errorcode_st:%02x", ack_msg.ctrlid,ack_msg.result.ctrl_cmd_result, ack_msg.result.errorcode_st);
 
     return lcctrl_cold_ack_foton(&ack_msg);
 }
@@ -370,13 +381,13 @@ int control_scom_msg_proc(unsigned char *msg, unsigned int len)
 
     if (len < sizeof(SCOM_TL_MSG_HDR))
     {
-        log_e(LOG_LCCTRL, "invalid message,len:%u", len);
+        ERROR( "invalid message,len:%u", len);
         return -1;
     }
 
     if (((tl_hdr->msg_type & 0xf0) >> 4) != SCOM_TL_CHN_CUSTOM)
     {
-        log_e(LOG_LCCTRL, "invalid message,msgtype:%u, fct:%u", tl_hdr->msg_type, SCOM_TL_CHN_CUSTOM);
+        ERROR( "invalid message,msgtype:%u, fct:%u", tl_hdr->msg_type, SCOM_TL_CHN_CUSTOM);
         return -1;
     }
 
@@ -393,7 +404,7 @@ int control_scom_msg_proc(unsigned char *msg, unsigned int len)
             scom_forward_msg(MPU_MID_FOTON, AT_MSG_WAKETIMER_RESET, msg + sizeof(SCOM_TL_MSG_HDR), len - sizeof(SCOM_TL_MSG_HDR));
             break;
         default:
-            log_e(LOG_LCCTRL, "invalid message,msgtype:%u", tl_hdr->msg_type);
+            ERROR( "invalid message,msgtype:%u", tl_hdr->msg_type);
             break;
     }
     #endif
@@ -435,7 +446,7 @@ static int lcctrl_init_sync_mpu_to_mcu_key(void)
 		msg.receiver = MPU_MID_LCCTRL;
 		msg.msglen	 = length;
 
-		log_e(LOG_LCCTRL, "vin already not factory; but key_id is zero; restart key contact with vdcu");
+		ERROR( "vin already not factory; but key_id is zero; restart key contact with vdcu");
 			
 		return tcom_send_msg(&msg, key_id);
 	}
@@ -467,7 +478,7 @@ int lcctrl_key_id_by_vin()
 
         strcpy(lcctrl_vin , vin );
 
-        log_e(LOG_LCCTRL, "tsp vin is setted default or factory setted; reset tbox <-> bcm id and keys!");
+        ERROR( "tsp vin is setted default or factory setted; reset tbox <-> bcm id and keys!");
 
         return 1;
     }
@@ -475,12 +486,12 @@ int lcctrl_key_id_by_vin()
     log_o(LOG_LCCTRL,"lcctrl : %s   vin : %s",lcctrl_vin , vin);
     if(memcmp(vin , lcctrl_vin , 18) == 0)
     {
-        log_e(LOG_LCCTRL,"The VIN set is the same as before, no change will be made");
+        ERROR("The VIN set is the same as before, no change will be made");
         return -1;
     }
     else
     {
-        log_e(LOG_LCCTRL,"VIN exchange");
+        ERROR("VIN exchange");
     }
 
     strcpy(lcctrl_vin , vin );
@@ -493,7 +504,7 @@ int lcctrl_key_id_by_vin()
     memcpy( tsp_id , mdContext.digest + 10 , 6 );   //tsp id
 
     ptr_random = (unsigned int*)&id_key[0];
-    log_i(LOG_LCCTRL, "srand para = %08x", *ptr_random);
+    INFOR( "srand para = %08x", *ptr_random);
 
     //srand(*ptr_random);
     // ??????????
@@ -501,19 +512,19 @@ int lcctrl_key_id_by_vin()
 
     ptr_random = (unsigned int*)&id_key[6];
     *ptr_random = rand();
-    log_i(LOG_LCCTRL, "srand para = %08x", *ptr_random);
+    INFOR( "srand para = %08x", *ptr_random);
 
     ptr_random = (unsigned int*)&id_key[10];
     *ptr_random = rand();
-    log_i(LOG_LCCTRL, "srand para = %08x", *ptr_random);
+    INFOR( "srand para = %08x", *ptr_random);
 
     ptr_random = (unsigned int*)&id_key[14];
     *ptr_random = rand();
-    log_i(LOG_LCCTRL, "srand para = %08x", *ptr_random);
+    INFOR( "srand para = %08x", *ptr_random);
 
     ptr_random = (unsigned int*)&id_key[18];
     *ptr_random = rand();
-    log_i(LOG_LCCTRL, "srand para = %08x", *ptr_random);
+    INFOR( "srand para = %08x", *ptr_random);
 
     length = 22;
     cfg_get_para(CFG_ITEM_BCM_CONTACT_ID_KEY, old_id_key, &length);
@@ -521,7 +532,7 @@ int lcctrl_key_id_by_vin()
     if(memcmp(old_id_key, id_key, 22))
     {
         cfg_set_para(CFG_ITEM_BCM_CONTACT_ID_KEY, id_key, 22);
-        log_e(LOG_LCCTRL, "id key changed because of tsp vin!");
+        ERROR( "id key changed because of tsp vin!");
     }
 
     length = 6;
@@ -530,7 +541,7 @@ int lcctrl_key_id_by_vin()
     if(memcmp(old_tsp_id, tsp_id, 6))
     {
         cfg_set_para(CFG_ITEM_TSP_CONTACT_ID, tsp_id, 6);
-        log_e(LOG_LCCTRL, "tsp id changed because of tsp vin!");
+        ERROR( "tsp id changed because of tsp vin!");
     }
 
     return 0;
@@ -634,7 +645,7 @@ static void *lcctrl_main(void)
 
     if ((tcomfd = tcom_get_read_fd(MPU_MID_LCCTRL)) < 0)
     {
-        log_e(LOG_LCCTRL, "get module pipe failed, thread exit");
+        ERROR( "get module pipe failed, thread exit");
         return NULL;
     }
 
@@ -651,7 +662,7 @@ static void *lcctrl_main(void)
 
         if (res < 0)
         {
-            log_e(LOG_LCCTRL, "thread exit unexpectedly, error:%s", strerror(errno));
+            ERROR( "thread exit unexpectedly, error:%s", strerror(errno));
             break;
         }
 
@@ -691,7 +702,7 @@ static void *lcctrl_main(void)
 
             case LCCTRL_MSG_VIN_CHANGE:
                 #if 0
-                log_e(LOG_LCCTRL,"LCCTRL_MSG_VIN_CHANGE");
+                ERROR("LCCTRL_MSG_VIN_CHANGE");
                 lcctrl_key_id_by_vin();
                 sig = LCCTRL_VIN_CHANGE;
                 #endif
@@ -823,7 +834,7 @@ int lcctrl_run(void)
 
     if (ret != 0)
     {
-        log_e(LOG_LCCTRL, "pthread_create failed, error: %s", strerror(errno));
+        ERROR( "pthread_create failed, error: %s", strerror(errno));
         return ret;
     }
 
