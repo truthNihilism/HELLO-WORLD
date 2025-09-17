@@ -3869,7 +3869,9 @@ increment:
 int ft_aebs_dwarn_init(INIT_PHASE phase)
 {
     int ret = 0,i;
-
+    int result = 0;
+    pthread_mutexattr_t mutex_attr;
+    
     switch (phase)
     {
         case INIT_PHASE_INSIDE:
@@ -3886,6 +3888,12 @@ int ft_aebs_dwarn_init(INIT_PHASE phase)
             foton_aebs_dwarn_init_queue();
             
             memset(&ft_aebs_content_cache,0,sizeof(ft_aebs_content_cache));
+
+            result |= pthread_mutexattr_init(&mutex_attr);
+            result |= pthread_mutexattr_settype(&mutex_attr, PTHREAD_MUTEX_RECURSIVE);
+            result |= pthread_mutex_init(&ft_aebs_dwarnmtx, &mutex_attr);
+            log_o(LOG_FOTON, " ft_aebs_dwarnmtx creation %s", result?"fail":"success");
+            
             break;
 
         case INIT_PHASE_RESTORE:
