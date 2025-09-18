@@ -3899,8 +3899,8 @@ static int ft_drb_get_event_id(void)
     return cont;
 }
 
-#define FT_DRB_MAJOR_VERSION (6)
-#define FT_DRB_VERSION (3)
+#define FT_DRB_MAJOR_VERSION CUSTOM_EXTENSION_MAJOR_VER
+#define FT_DRB_VERSION       CUSTOM_EXTENSION_MINOR_VER
 uint8_t g_data[1024 + 128];
 extern uint32_t drb_tsp_get_item(uint8_t * buf, uint32_t * len, uint32_t * dataTime);
 extern void drb_tsp_confirm(void);
