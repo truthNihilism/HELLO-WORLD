@@ -29,6 +29,8 @@ extern char * ft_geticcid();
 
 extern char srv_evt_enable;
 
+extern uint32_t g_hardtype;
+
 //extern unsigned char fda_chunk_dbg;
 unsigned char fda_chunk_dbg = 0;
 unsigned char fda_data_source = 1; /* 0: can (default)   1: udp */
@@ -866,6 +868,10 @@ void fda_init(void)
 {
     int ii = 0;
 
+    if(g_hardtype == 0x33){
+        fda_data_source = 0;
+    }
+
     fda_filemgr_init();
     fda_compressor_init();
     fda_compressor_regcallback(&local_cb);
@@ -881,7 +887,7 @@ void fda_init(void)
     strcpy(ramfiles[0].filePath, FDA_TMP_PATH"fda0emmc.tmp");
     strcpy(ramfiles[1].filePath, FDA_TMP_PATH"fda1emmc.tmp");
     
-    printf(" [L5_STARTUP] fda_init done \n");
+    printf(" [L5_STARTUP] fda_init done (data src: %s)\n", fda_data_source ? "udp" : "can");
     return;
 }
 

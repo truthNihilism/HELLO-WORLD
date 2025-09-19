@@ -78,6 +78,7 @@
 int sock_tmp;
 int ft_pki_flag = 0;    //0:none pki 1:use pki
 //uint32_t g_resp_pending;
+uint32_t g_hardtype = 0x32; /* default to L5 */
 
 #define PROT_LOGIN        0x01
 #define PROT_REPORT       0x02
@@ -8800,12 +8801,14 @@ int ft_init(INIT_PHASE phase)
 int init_ft_init(void)
 {
     int ret = 0;
-
+    uint32_t cfglen = sizeof(g_hardtype);
+    
     printf(" [L5_STARTUP] mpu initing ... \n");
 
     //paramcb_resigster((paramcb_t *)PARAMCB_NODE(L5_ACTIVE),1);
     param_register_client();
-
+    cfg_get_para(CFG_ITEM_HARD_TYPE, &g_hardtype, &cfglen);
+    
 #if 0
     ret |= moduleModemNetDial_register_client("ModuleModemNM_Client_L5");
 #endif
