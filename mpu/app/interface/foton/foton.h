@@ -492,6 +492,25 @@ typedef struct
 #else //L5
 #define FT_PTF_CONFIG_WORD_BT_BYTE_OFFSET   9
 #define FT_PTF_CONFIG_WORD_BT_BITMASK       0X40    //bit6  蓝牙钥匙 [ 0x0：not configured 0x1：configured]
+// 车窗（Byte9，Bit3-2）2位
+#define WINDOW_BYTE_INDEX 9
+#define WINDOW_MASK 0x0C  // 0b0000 1100 (bit3=8, bit2=4)
+
+// 空调（Byte43，Bit4-2）3位
+#define AC_BYTE_INDEX 43
+#define AC_MASK 0x1C  // 0b0001 1100 (bit4=16, bit3=8, bit2=4)
+
+// 远程打冷（Byte53，Bit7）
+#define REMOTE_COOL_BYTE_INDEX 53
+#define REMOTE_COOL_MASK 0x80  // 0b1000 0000
+
+// 主驾座椅加热（Byte11，Bit0）
+#define SEAT_HEAT_BYTE_INDEX 11
+#define SEAT_HEAT_MASK 0x01  // 0b0000 0001
+
+// 方向盘（Byte35，Bit4-3）2位
+#define STEERING_BYTE_INDEX 35
+#define STEERING_MASK 0x18  // 0b0001 1000 (bit4=16, bit3=8)
 #endif
 
 extern int ft_platform_init();

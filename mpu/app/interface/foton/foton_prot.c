@@ -75,6 +75,7 @@
 #include "http_uploader_api.h"
 #include "xpc.h"
 #include "internal_signals.h"
+#include "shell.h"
 
 int sock_tmp;
 int ft_pki_flag = 0;    //0:none pki 1:use pki
@@ -6771,7 +6772,8 @@ static int ft_shell_set_register(int argc, const char **argv)
     return 0;    
 }
 
-static int ft_shell_setvin(int argc, const char **argv)
+//static int shcmd_ft_shell_setvin(int argc, const char **argv)
+static int shcmd_ft_shell_setvin(unsigned int argc, const char **argv)
 {
     if (argc != 1)
     {
@@ -6795,6 +6797,7 @@ static int ft_shell_setvin(int argc, const char **argv)
 
     return 0;
 }
+DECLARE_SHCMD(ft_shell_setvin, "ftsetvin", "Usage:set FOTON vin \n");
 
 static int ft_shell_setaddr(int argc, const char **argv)
 {
@@ -8980,7 +8983,7 @@ int ft_init(INIT_PHASE phase)
             ret |= pm_reg_handler(MPU_MID_FOTON, ft_allow_sleep_handler);
             #endif
             ret |= shell_cmd_register("ftstat", ft_shell_status, "show FOTON status");
-            ret |= shell_cmd_register("ftsetvin", ft_shell_setvin, "set FOTON vin");
+            //ret |= shell_cmd_register("ftsetvin", ft_shell_setvin, "set FOTON vin");
             ret |= shell_cmd_register("ftsetaddr", ft_shell_setaddr, "set FOTON server address");
             ret |= shell_cmd_register("ftsettmout", ft_shell_settmout, "set FOTON server timeout");
             ret |= shell_cmd_register("ftsetregtm", ft_shell_setregtm, "set FOTON register period");

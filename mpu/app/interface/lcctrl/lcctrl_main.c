@@ -38,6 +38,55 @@ static char lcctrl_vin[18];
 
 extern int  scom_dev_send(unsigned char *buf, unsigned int len);
 
+uint16_t  StringToHex(uint8_t *str, uint16_t strlen, uint8_t *hex)
+{
+	uint32_t Data = 0;
+	uint16_t Len = 0;
+	int ret;
+
+	if(str == NULL || hex == NULL)
+	{
+		return -1;
+	}
+
+	while( str && (strlen > 0))         	
+	{
+		 ret=sscanf((const char*)str,"%02X[0-9,A-F]",&Data);
+		 if(ret != 1)
+		 {
+			ERROR("StringToHex Error:<ret=%d>",ret);
+			break;
+		 }
+		 hex[Len++]=(uint8_t)Data;
+		 str += 2;                      						
+		 strlen -= 2;
+	}
+
+	//DDUMP("HU_DUMP_TITLE_RCV1", hex, Len);
+
+	return Len;                         					  
+}
+
+uint16_t  HexToString(uint8_t *hex, uint16_t len, uint8_t *str)
+{
+	uint16_t i = 0 , j = 0;
+
+    if( hex == NULL || str == NULL || !len)
+    {
+       return 0;
+    }
+
+	for(i = 0; i < len ; i++ )
+	{
+       uint8_t HiHalf = hex[i] >> 4;
+       uint8_t LoHalf = hex[i] & 0x0f;
+       str[j++] =(HiHalf <= 9)?(HiHalf + '0'):(HiHalf + 55);
+       str[j++] =(LoHalf <= 9)?(LoHalf + '0'):(LoHalf + 55);
+	}
+
+	// INFOR("HU_DUMP_TITLE_SND1:%s", str);
+	return j;
+}
 /****************************************************************
 function:     lcctrl_vehicle_check
 description:  check vehicle type if M4
@@ -79,15 +128,15 @@ int lcctrl_get_contact_key( unsigned char* key , unsigned int len)
         return 0;
     }
 
-    unsigned int length = 22;
+    unsigned int length = 45;
+    unsigned char id_key_str[45];
     unsigned char contact[22];
 
-    cfg_get_para(CFG_ITEM_BCM_CONTACT_ID_KEY, contact, &length);
+    cfg_get_para(CFG_ITEM_BCM_CONTACT_ID_KEY, id_key_str, &length);
     
+    StringToHex(id_key_str, length-1, contact);
     memcpy( key , contact + FT_CTRL_VEHICLE_ID_LENGTH , FT_CTRL_CONTACT_KEY_LENGTH );
 
-    return FT_CTRL_CONTACT_KEY_LENGTH;
-}
 
 /****************************************************************
 function:     lcctrl_set_contact_key
@@ -96,20 +145,8 @@ input:        buff , buff length
 output:       none
 return:       set length
 ****************************************************************/
-int lcctrl_set_contact_key( unsigned char* key , unsigned int len)
-{
-    if( len < FT_CTRL_CONTACT_KEY_LENGTH || key == NULL)
-    {
-        ERROR( "Input parameter invalid , length %d ",len);
-        return 0;
-    }
 
-    unsigned int length = 22;
-    unsigned char contact[22];
 
-    cfg_get_para( CFG_ITEM_BCM_CONTACT_ID_KEY , contact, &length);
-    memcpy( contact + FT_CTRL_VEHICLE_ID_LENGTH, key , FT_CTRL_CONTACT_KEY_LENGTH );
-    cfg_set_para( CFG_ITEM_BCM_CONTACT_ID_KEY , contact , length );
 
     return FT_CTRL_CONTACT_KEY_LENGTH;
 }
@@ -129,14 +166,14 @@ int lcctrl_get_contact_local_id( unsigned char* id , unsigned int len)
         ERROR( "Input parameter invalid , length %d ",len);
         return 0;
     }
-    unsigned int length = 22;
+    unsigned char id_key_str[45];
+    unsigned int length = 45;
     unsigned char contact[22];
-    cfg_get_para(CFG_ITEM_BCM_CONTACT_ID_KEY, contact, &length);
+    cfg_get_para(CFG_ITEM_BCM_CONTACT_ID_KEY, id_key_str, &length);
     
+    StringToHex(id_key_str, length-1, contact);
     memcpy( id , contact , FT_CTRL_VEHICLE_ID_LENGTH );
 
-    return FT_CTRL_VEHICLE_ID_LENGTH;
-}
 
 /****************************************************************
 function:     lcctrl_set_contact_local_id
@@ -146,19 +183,7 @@ output:       none
 return:       success -- local vehicle ID length
               fail    -- 0
 ****************************************************************/
-int lcctrl_set_contact_local_id( unsigned char* id , unsigned int len)
-{
-    if( len < FT_CTRL_VEHICLE_ID_LENGTH || id == NULL)
-    {
-        ERROR( "Input parameter invalid , length %d ",len);
-        return 0;
-    }
-    unsigned int length = 22;
-    unsigned char contact[22];
     
-    cfg_get_para(CFG_ITEM_BCM_CONTACT_ID_KEY, contact, &length);
-    memcpy( contact , id , FT_CTRL_VEHICLE_ID_LENGTH );
-    cfg_set_para( CFG_ITEM_BCM_CONTACT_ID_KEY , contact , length );
     
     return FT_CTRL_VEHICLE_ID_LENGTH;
 }
@@ -430,13 +455,15 @@ static int lcctrl_init_sync_mpu_to_mcu_key(void)
 	char vin[18];
 	unsigned char key_id[22];
 	unsigned int length = 18;
+    unsigned char id_key_str[45];
 	TCOM_MSG_HEADER msg;
 
 	length = 18;
 	cfg_get_eol_para(EOL_CFG_ITEM_FOTON_VIN, vin, &length);
 
-	length = 22;
-	cfg_get_para(CFG_ITEM_BCM_CONTACT_ID_KEY, key_id, &length);
+	length = 45;
+	cfg_get_para(CFG_ITEM_BCM_CONTACT_ID_KEY, id_key_str, &length);
+    StringToHex(id_key_str, length-1, key_id);
 
 	if(((array_zero((unsigned char*)vin, 18) == false  && memcmp(vin, VIN_DEFAUTL, 18)) && array_zero(key_id, 22))
 		||((array_zero((unsigned char*)vin, 18) == true  || memcmp(vin, VIN_DEFAUTL, 18) == 0) && array_zero(key_id, 22) == false))
@@ -556,7 +583,7 @@ int lcctrl_mcu_send(unsigned char msg_id)
 	msg[0] = msg_id;	
 	cfg_get_para(CFG_ITEM_BCM_CONTACT_ID_KEY, &msg[1], &len);
 
-	log_buf_dump(LOG_LCCTRL, "<<<<<<<<<<<<<lcctrl send<<<<<<<<<<<<<", msg, 23);
+	IDUMP("<<<<<<<<<<<<<lcctrl send<<<<<<<<<<<<<", msg, 23);
 	scom_tl_send_frame(SCOM_TL_CMD_CUSTOM_CAN_SEND, 0, 0, msg, 23);
 	
 	return 1;
@@ -581,7 +608,7 @@ int save_id_key_contact_bcm(unsigned char *oldmsg, unsigned char *newmsg)
 int scom_tl_mcu_resp_ctrl(unsigned char* body, int len)
 {
 	unsigned char cpydata[23];
-	log_buf_dump(LOG_LCCTRL, ">>>>>>>>>>>>>lcctrl recv>>>>>>>>>>>>>", body, len);
+	IDUMP(">>>>>>>>>>>>>lcctrl recv>>>>>>>>>>>>>", body, len);
 	
 	switch(body[0])	
  	{		
@@ -614,7 +641,7 @@ static int scom_tl_mcu_resp_ctrlnew(unsigned char* body, int len)
     tsp_ctrl_msg ack_msg;
     memset(&ack_msg, 0x00, sizeof(ack_msg));
 
-	log_buf_dump(LOG_LCCTRL, ">>>>>>>>>>>>>lcctrl recv>>>>>>>>>>>>>", body, len);
+	IDUMP(">>>>>>>>>>>>>lcctrl recv>>>>>>>>>>>>>", body, len);
     //根据mcu响应result:6流水号 + 1状态码 +1指令执行状态 + 2执行错误码 + 1剩余天数 + 1预约重复设置标志
     if (body[12] == FT_CTRL_OPEN_BATTERY_HEART)
     {
@@ -760,8 +787,8 @@ void ft_shell_lcctrl_info_show(int argc,char** argv)
     cfg_get_para(CFG_ITEM_TSP_CONTACT_ID, tspid, &length);   
 
     shellprintf("lcctrl info\r\n");
-    log_buf_dump(LOG_LCCTRL,"id key", id_key, sizeof(id_key));
-    log_buf_dump(LOG_LCCTRL,"tsp", tspid, sizeof(tspid));
+    IDUMP("id key", id_key, sizeof(id_key));
+    IDUMP("tsp", tspid, sizeof(tspid));
 
 }
 
@@ -779,8 +806,8 @@ void ft_shell_lcctrl_info_clean(int argc,char** argv)
     cfg_set_para(CFG_ITEM_TSP_CONTACT_ID, tspid, length); 
 
     shellprintf("lcctrl info\r\n");
-    log_buf_dump(LOG_LCCTRL,"id key", id_key, sizeof(id_key));
-    log_buf_dump(LOG_LCCTRL,"tsp", tspid, sizeof(tspid));
+    IDUMP("id key", id_key, sizeof(id_key));
+    IDUMP("tsp", tspid, sizeof(tspid));
 }
 
 int lcctrl_init(INIT_PHASE phase)

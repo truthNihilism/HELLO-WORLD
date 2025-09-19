@@ -252,51 +252,53 @@ uint64_t ft_get_tm_time()
     return ft_can_tag;
 }
 
-
-char ft_platform_get_battery_preheat()
-{
-    char ret = 0;
-#ifdef FUNC_CAR_38
-    ret = ft_platform.pt_M4L.battery_preheat;
-#endif
-    return ret;
-}
-char ft_platform_get_remote_cool()
-{
-    char ret = 0;
-#ifdef FUNC_CAR_38
-    ret = ft_platform.pt_M4L.remote_cool;
-#endif
-    return ret;
-}
-
-char ft_platform_get_charge_keepwarm()
-{
-    char ret = 0;
-#ifdef FUNC_CAR_38
-    ret = ft_platform.pt_M4L.charge_keepwarm;
-#endif
-    return ret;
-}
-
+// 读取蓝牙钥匙状态（Byte9，Bit6）
 char ft_platform_get_bluetooth_key()
 {
     char ret = 0;
-#ifdef FUNC_CAR_38
-    ret = ft_platform.pt_M4L.bluetooth_key;
-#else
     ret = ft_platform[FT_PTF_CONFIG_WORD_BT_BYTE_OFFSET] & FT_PTF_CONFIG_WORD_BT_BITMASK ? 1 : 0;
-#endif
     return ret;
+}
+
+// 读取车窗状态（Byte9，Bit3-2，2位） 支持：车窗为0x3：防夹+一键升降（全车）
+char ft_platform_get_window()
+{
+    unsigned char val = ft_platform[WINDOW_BYTE_INDEX] & WINDOW_MASK;
+    return (char)(val >> 2);  // 右移2位，低2位有效
+}
+
+// 读取空调状态（Byte43，Bit4-2，3位） 支持：空调为0x0
+char ft_platform_get_ac()
+{
+    unsigned char val = ft_platform[AC_BYTE_INDEX] & AC_MASK;
+    return (char)(val >> 2);  // 右移2位，低3位有效
+}
+
+// 读取远程打冷状态（Byte53，Bit7） 支持：冷藏车0x1
+char ft_platform_get_remote_cool()
+{
+    return (ft_platform[REMOTE_COOL_BYTE_INDEX] & REMOTE_COOL_MASK) ? 1 : 0;
+}
+
+char ft_platform_get_seat_heat()
+{
+    return (ft_platform[SEAT_HEAT_BYTE_INDEX] & SEAT_HEAT_MASK) ? 1 : 0;
+}
+
+// 读取方向盘状态（Byte35，Bit4-3，2位） 支持：方向盘为0x1：多功能方向盘（带加热功能）
+char ft_platform_get_steering()
+{
+    unsigned char val = ft_platform[STEERING_BYTE_INDEX] & STEERING_MASK;
+    return (char)(val >> 3);  // 右移3位，低2位有效
 }
 
 int ft_platform_init()
 {
 #ifdef FUNC_CAR_38
-    unsigned int len = FT_PTF_CONFIG_WORD_LENGTH;
-    memset(&ft_platform, 0 ,sizeof(platfrom_st));
-    cfg_get_eol_para(EOL_CFG_ITEM_PLATFORM_CAHR,&ft_platform,&len);
-    log_o ( LOG_FOTON , "get battery type %d",ft_platform_get_battery_preheat());
+    // unsigned int len = FT_PTF_CONFIG_WORD_LENGTH;
+    // memset(&ft_platform, 0 ,sizeof(platfrom_st));
+    // cfg_get_eol_para(EOL_CFG_ITEM_PLATFORM_CAHR,&ft_platform,&len);
+    // log_o ( LOG_FOTON , "get battery type %d",ft_platform_get_battery_preheat());
 #else //L5
     char bufstr[FT_PTF_CONFIG_WORD_LENGTH*2];
     unsigned char bufhex[FT_PTF_CONFIG_WORD_LENGTH];
@@ -329,7 +331,7 @@ static int data_mux_get(ft_info_t *ftinf, int factor, int * pId, int cnt)
         {
             iddef = 1;
             
-            if((tm_get_time() - dbc_get_signal_last_uptime(sigId)) < FT_CANDAT_TMOUT)
+            if((ft_get_tm_time() - dbc_get_signal_last_uptime(sigId)) < FT_CANDAT_TMOUT)
             {
                 if(dbc_get_signal_curr_value(ftinf->vehi.info[sigId]) == 0xfffffffe)
                 {

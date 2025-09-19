@@ -256,6 +256,7 @@ int lcctrl_decode_tsp_cmd(lcctrl_msg_t* ctrl_msg)
         case FT_CTRL_OPEN_COLD_MACHINE:
         case FT_CTRL_CLOSE_COLD_MACHINE:
         case FT_CTRL_MANUAL_DEFROST:
+        case FT_CTRL_TEMPERATURE_SET:
         case FT_CTRL_OPEN_CHARGE_KEEPWARM:
         case FT_CTRL_CLOSE_CHARGE_KEEPWARM:
             return 0;
@@ -527,7 +528,7 @@ int ctrl_bcm_on_boradcast(int enable)//֪ͨbcm��ON,P204��0x478����
     msg[1] = ON_RSQ_BYTE_POSTION;
     msg[2] = enable;
 
-    log_buf_dump(LOG_LCCTRL, "<<<<<<<<<<<<<lcctrl send<<<<<<<<<<<<<", msg, sizeof(msg));
+    IDUMP("<<<<<<<<<<<<<lcctrl send<<<<<<<<<<<<<", msg, sizeof(msg));
 
     if(scom_tl_send_frame(SCOM_TL_CMD_CUSTOM_CAN_SEND, 0, 0, msg, sizeof(msg)))
     {
@@ -565,12 +566,17 @@ int ctrl_bcm_cold_machine(tsp_ctrl_msg* ctrl_ptr)
             msg[1] = ctrl_ptr->other_para.defrost; // 1：开，2：关
             msg[2] = 0;
             break;
+        case FT_CTRL_TEMPERATURE_SET: //调温
+            msg[0] = LCCTRL_MCU_TEMPERATURE_SET_CMD_INDEX;
+            msg[1] = ctrl_ptr->other_para.temp + 40;
+            msg[2] = 0;
+            break;
         default:
             break;
     }
 
 
-	log_buf_dump(LOG_LCCTRL, "<<<<<<<<<<<<<lcctrl send<<<<<<<<<<<<<", msg, sizeof(msg));
+	IDUMP("<<<<<<<<<<<<<lcctrl send<<<<<<<<<<<<<", msg, sizeof(msg));
 
 	if(scom_tl_send_frame(SCOM_TL_CMD_CUSTOM_CAN_SEND, 0, 0, msg, sizeof(msg)))
 	{
@@ -589,7 +595,7 @@ int ctrl_bcm_cold_remotectrl(uint8_t lcctrl_code_type)
     //         break;
     // }
 
-	log_buf_dump(LOG_LCCTRL, "<<<<<<<<<<<<<lcctrl send<<<<<<<<<<<<<", msg, sizeof(msg));
+	IDUMP("<<<<<<<<<<<<<lcctrl send<<<<<<<<<<<<<", msg, sizeof(msg));
 	if(scom_tl_send_frame(SCOM_TL_CMD_CUSTOM_CAN_SEND, 0, 0, msg, sizeof(msg)))
 	{
 		ERROR( "Fail to send airconditional ctrl to MCU");
@@ -626,13 +632,13 @@ int ctrl_bcm_encrypt_send1(ctrl_can_typ type, unsigned char* buf, int codetype,i
     caninfo.data[14] = 0xff;
     caninfo.data[15] = 0xff;
 
-    log_buf_dump(LOG_LCCTRL, "<<<<<<<<<<<<<lcctrl before encrypt<<<<<<<<<<<<<", caninfo.data, 16);
+    IDUMP("<<<<<<<<<<<<<lcctrl before encrypt<<<<<<<<<<<<<", caninfo.data, 16);
 
     AEScrypt(caninfo.data, 16, id_key); 
 
-    log_buf_dump(LOG_LCCTRL, "<<<<<<<<<<<<<key<<<<<<<<<<<<<",id_key, 16);
+    IDUMP("<<<<<<<<<<<<<key<<<<<<<<<<<<<",id_key, 16);
 
-    log_buf_dump(LOG_LCCTRL, "<<<<<<<<<<<<<lcctrl send: after encrpt<<<<<<<<<<<<<", caninfo.data, 16);
+    IDUMP("<<<<<<<<<<<<<lcctrl send: after encrpt<<<<<<<<<<<<<", caninfo.data, 16);
 
     if(*stype == -1)
     {
