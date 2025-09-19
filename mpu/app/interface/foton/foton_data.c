@@ -40,6 +40,7 @@
 #include "foton_disp.h"
 #include "internal_signals.h"
 #include "../zoneddata/zd.h"
+#include "inst_se.h"
 
 /* vehicle type */
 /* vehicle information index */
@@ -1312,6 +1313,55 @@ uint32_t ft_gps_st_data_save(uint8_t* buf)
     return len;
 }
 
+uint8_t sign_type = 0;//0:无签名  1:SM2签名
+
+uint32_t ft_sign_data_save(uint8_t* buf,uint32_t buf_len,uint8_t* inbuf)
+{
+    uint32_t len = 0;  
+    unsigned int sig_len = 64;
+    unsigned char signature[64] = {0},r_value[32] = {0},s_value[32] = {0};// 提取R值和S值
+
+    buf[len++] = 0xFF;
+
+    //签名类型
+    buf[len++] = 0x01;//SM2
+
+    if((0 == inst_se_get_sm2_sign_with_za(inbuf, buf_len, signature, &sig_len)) && (64 == sig_len))
+    {
+        memcpy(r_value, signature, 32);      // 前32字节是R值
+        memcpy(s_value, signature + 32, 32); // 后32字节是S值
+
+        uint32_t R_len = 32;//签名R值长度
+        buf[len++] = R_len >> 8;
+        buf[len++] = R_len;
+
+        memcpy(buf +len, r_value, R_len);//签名R值
+        len += R_len;
+
+        uint32_t S_len = 32;//签名S值长度
+        buf[len++] = S_len >> 8;
+        buf[len++] = S_len;
+        
+        memcpy(buf +len, s_value, S_len);//签名S值
+        len += S_len;
+    }
+    else
+    {
+        uint32_t R_len = 0;//签名R值长度
+        buf[len++] = R_len >> 8;
+        buf[len++] = R_len;
+        uint32_t S_len = 0;//签名S值长度
+        buf[len++] = S_len >> 8;
+        buf[len++] = S_len;
+        ERROR("get sm2 sign error!");
+    }
+
+    // log_e(LOG_FOTON, "len %d",len);
+    // IDUMP("0xff",buf,len);
+
+    return len;
+}
+
 uint32_t ft_odo_data_save(uint8_t* buf)
 {
     uint32_t tmp = 0,len = 0;
@@ -2335,6 +2385,8 @@ static uint32_t ft_data_save_gps(ft_info_t *ftinf, uint8_t *buf)
         buf[len++] = 0x01;
     }
     
+    buf[len++] = 0x1;//坐标系
+
     /* longitude */
     buf[len++] = longitudeBak >> 24;
     buf[len++] = longitudeBak >> 16;
@@ -2991,7 +3043,10 @@ static uint32_t ft_data_save_all(ft_info_t *ftinf, uint8_t *buf, uint32_t uptime
 {
     uint32_t len = 0,fuel_data = 0;
     RTCTIME time;
+    uint8_t *signbuf = NULL;
     can_get_time(uptime, &time);
+
+    signbuf = buf +len;
 
     buf[len++] = time.year - 2000;
     buf[len++] = time.mon;
@@ -3023,12 +3078,12 @@ static uint32_t ft_data_save_all(ft_info_t *ftinf, uint8_t *buf, uint32_t uptime
     // {
     //     len += ft_data_save_extr(ftinf, buf + len);//06
     // }
-    len += ft_data_save_warn(ftinf, buf + len);//07
+    len += ft_data_save_warn(ftinf, buf + len);//06
 
     if (ftinf->vehi.vehi_type == FT_VEHITYPE_ELECT || ftinf->vehi.vehi_type == FT_VEHITYPE_HYBIRD)
     {
-        len += ft_data_save_cell(ftinf, buf + len);//08
-        len += ft_data_save_temp(ftinf, buf + len);//09
+        len += ft_data_save_cell(ftinf, buf + len);//07
+        len += ft_data_save_temp(ftinf, buf + len);//08
     }
     
     //custom extension
@@ -3037,8 +3092,10 @@ static uint32_t ft_data_save_all(ft_info_t *ftinf, uint8_t *buf, uint32_t uptime
         len +=ft_data_fuelcell_data(ftinf, buf + len);//30
     }
 
-    len += ft_gps_st_data_save(buf + len);//0x83
-    len += ft_data_gps_signal_strength( buf + len );//0xED
+    // len += ft_gps_st_data_save(buf + len);//0x83
+    // len += ft_data_gps_signal_strength( buf + len );//0xED
+
+    len += ft_sign_data_save(buf + len, len, signbuf);//0xFF
 
     if(gb_flag && gb_data != NULL && gb_len != NULL)
     {
@@ -4444,22 +4501,9 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         infoCount = 0;
                     }
                 }
-                on_last = onvalue;
+                // on_last = onvalue;
             }
             break;
-        #if 0
-        case DBC_EVENT_BATTSIG://CANEV_DATA事件可处理
-        {
-            if (!arg1){
-                break;
-            }
-            canpdu_t *pdu = (void*)arg1;
-            if (pdu->port == 1 && ft_batt_can_fitter(pdu->msid)) {
-                ft_check_batt_signal(ft_inf,pdu->msid);
-            }
-        }
-            break;
-        #endif
 
         default:
             break;
@@ -4991,6 +5035,9 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
 
                 faultState = 0;
                 for(int i = 0; i < arg2; i++, pdu = CAN_NEXT_PDU(pdu)){
+                    if (pdu->port == 1 && ft_batt_can_fitter(pdu->msid)) {
+                        ft_check_batt_signal(ft_inf,pdu->msid);
+                    }
                     ft_ext_tire_canmsg_analysis( (pdu->msid)&CAN_DEFINE_FLAG ,pdu->da08 );
 #ifdef FOTON_DM1                
                     J1939_can_callback(pdu);
@@ -5009,109 +5056,6 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
 #endif
                 }
 
-                while ( ft_inf && arg2--)
-                {
-                    #if 0
-#ifdef FOTON_ZONED_DATA
-                    if (msg->type == 'T'){
-                        zd_state_shift();
-                    }
-#endif
-                    #endif
-
-                    #if 0
-                    if (msg->type == 'T' && ++counter == 100)
-                    {
-                    	uint8_t onvalue; 
-						unsigned int len = 1;
-                        counter = 0;
-
-					    st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
-
-						if(onvalue)
-						{
-                            foton_dynainfo_switchON();
-                            foton_dynainfo_chk(ft_inf);
-						}
-						else
-						{
-						    foton_dynainfo_switchOFF();
-                            if(foton_dynainfo_determined() <= 0)
-                            {
-                                if(foton_dynainfo_getSwitch())
-                                    log_o(LOG_FOTON, " foton_dynainfo_reset (due to not finish)");
-                                
-                                foton_dynainfo_reset();
-                            }
-						}
-
-						if((((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE]))
-                            && (0 < dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE])))
-                            || onvalue )&& L5_cancat )
-						{
-							ft_is_allow_login = 1;
-							ft_allow_sleep = 0;
-							ft_data_periodic(ft_inf, ft_datintv, msg->uptime);
-						}
-						else
-						{
-							ft_is_allow_login = 0;
-							//continue;
-//							log_e(LOG_FOTON, "aaa");
-							if((i = can_sample_send_st()) != 0)
-                            {
-                                cb_foton_lock(i-1);
-                                if(can_sample_try_lock(i-1) == 0)
-                                {
-                                    can_sample_task[i-1].send_flag = 1;
-                                    can_sample_unlock(i-1);
-                                }
-                                cb_foton_unlock(i-1);
-                            }
-                            ft_set_odo_flag(0);
-//                          log_e(LOG_FOTON, "aaa try lock %d",i-1);
-						}
-						
-                        
-                    }
-                    else
-                    {
-                        if((msg->type == 'C') && (msg->port == 1))
-                        {
-                        	for(i = 0;i < FT_CAN_WHITELIST_NUM; i++ )
-                        	{
-                        		if(msg->MsgID == canid_whitelist[i])
-                        		{
-                        			can_sample_run(msg);
-									break;
-                        		}
-                        	}   
-                        }
-                        if (msg->type == 'C')
-                        {                            
-                            //add for ft_battcode
-                            ft_set_battcode(msg);
-                        }
-                        if((msg->type == 'C') && (msg->port == 2))
-                        {
-                            if(msg->msgid == 0x18FEC1EE || msg->MsgID == 0x431\
-                                  || msg->MsgID == 0x470 || msg->MsgID == 0x331)
-                            {
-                                uint8_t onvalue;
-                                unsigned int len = 1;
-                                st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
-                                if(onvalue)
-                                {
-                                    ft_set_odo_flag(1);
-                                }
-                            }
-                        }
-
-                    }
-                    
-                    msg++;
-                    #endif
-                }
                 break;
             }
 

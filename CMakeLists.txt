@@ -167,7 +167,7 @@ target_compile_options(${PROJECT_NAME} PUBLIC
     -DFOTON_L5_MERGE
     -DFOTON_FIRMWARE_INTB
     -DFOTON_AEBS_DWARN
-    -DFOTON_AUTO_REG
+    #-DFOTON_AUTO_REG
     -DFOTON_POWERON_DIAG
     -DFOTON_BIGDATA
     -DFOTON_DRIVE_BEHAVIOR
@@ -206,6 +206,9 @@ target_link_libraries(${PROJECT_NAME} ModulePMClientIf)
 target_link_libraries(${PROJECT_NAME} ModuleIDPSServiceIf)
 target_link_libraries(${PROJECT_NAME} ModuleSyncTimeClientIf)
 target_link_libraries(${PROJECT_NAME} rds)
+target_link_libraries(${PROJECT_NAME} inst_se)
+target_link_libraries(${PROJECT_NAME} xdjakey)
+target_link_libraries(${PROJECT_NAME} ciu98_se_sdk)
 
 #target_link_libraries(${PROJECT_NAME} gmssl gmcrypto ioTSecuSrv nts_se_sdk espi)
 target_link_libraries(${PROJECT_NAME} gmssl gmcrypto ioTSecuSrv)

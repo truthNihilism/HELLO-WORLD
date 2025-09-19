@@ -108,7 +108,9 @@ EX_DECLARE_SHCMD(ftemlocktest);
 EX_DECLARE_SHCMD(ftemsetbrake);
 EX_DECLARE_SHCMD(ftemsetacc);
 /* carlock function shell end*/
-
+#if G6_INSPECTION_CERT
+EX_DECLARE_SHCMD(sm2sign);
+#endif
 // EX_DECLARE_SHCMD(adaptshow);
 
 static int init_shcmd(void)
@@ -136,6 +138,9 @@ static int init_shcmd(void)
     sh_regcmd((shcmd_t *)SHCMD_NODE(showbatt),1);
 #ifdef FOTON_DM1
     sh_regcmd((shcmd_t *)SHCMD_NODE(dm1),1);
+#endif
+#if G6_INSPECTION_CERT
+    sh_regcmd((shcmd_t *)SHCMD_NODE(sm2sign),1);
 #endif
  
     /* test */

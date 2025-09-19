@@ -290,6 +290,12 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_DTC_PKI_ONE_WAY_AUTH_FAULT,
     PARA_CFG_ITEM_LASTCHG_LAT,
     PARA_CFG_ITEM_LASTCHG_LON,
+    PARA_G6_SEID_SFR,
+    PARA_G6_SE_STATU,
+    PARA_SE_PUB_KEY,
+    PARA_G6_SE_ADAPTIVE,
+    PARA_G6_SE_ID,
+    PARA_SE_SE_TYPE,
 };
 /*********************************************
 function:     param_set_by_id_u64
@@ -390,6 +396,58 @@ int param_set_by_id_string(PARAM_ITEM_ID id, char *data,unsigned char bc)
     strcpy((char *)paramer_info[id].val_s,data);
     int ret = moduleParamer_ParamerSetOpt_call((uint8_t *)&paramer_info[id], sizeof(paramer_struct),bc);
     if(ret) ERROR("Set paramer(%s,data:%s) is fail(%d)!",paramer_info[id].path,data,ret);
+    return ret;
+}
+
+int param_set_by_id_hex(PARAM_ITEM_ID id, char *data,unsigned char bc,unsigned int len)
+{
+    paramer_struct * pParam = NULL;
+    if(data == NULL)
+    {
+        ERROR("param ID(%u) data is null!!!",id);
+        return -1;
+    }
+
+    if(strlen(data) >=  sizeof(paramer_info[id].val_s))
+    {
+        ERROR("param ID(%u),  data len(%u) out of range!!! ",id,strlen(data));
+        return -1;
+    }
+
+    if(id >=  sizeof(paramer_info)/sizeof(paramer_struct))
+    {
+        ERROR("id request out of range!!! id:%d",id);
+        return -1;
+    }
+    
+    pParam = &(paramer_info[id]);
+    memset(pParam->val_s,0,sizeof(pParam->val_s));
+    char tmpbuf[5]="";
+    char buf[256]={0};
+    for(int i = 0;i<len;i++)
+    {
+        sprintf(tmpbuf,"%02hhX",(unsigned char)data[i]);
+        strcat(buf,tmpbuf);
+    }
+    memcpy(pParam->val_s,buf,strlen(buf));
+
+    int ret = moduleParamer_ParamerSetOpt_call((uint8_t *)&paramer_info[id], sizeof(paramer_struct),bc);
+    if(ret) ERROR("Set paramer(%s,data:%s) is fail(%d)!",paramer_info[id].path,data,ret);
+    return ret;
+}
+
+int param_set_by_id_u8(PARAM_ITEM_ID id, uint8_t data,unsigned char bc)
+{
+    if(id >=  sizeof(paramer_info)/sizeof(paramer_struct))
+    {
+        ERROR("id request out of range!!! id:%d",id);
+        return -1;
+    }
+
+    paramer_info[id].val_u = data;
+    int ret = moduleParamer_ParamerSetOpt_call((uint8_t *)&paramer_info[id], sizeof(paramer_struct),bc);
+
+    if(ret) ERROR("Set paramer(%s,data:%u) is fail(%d)!",paramer_info[id].path,data,ret);
     return ret;
 }
 

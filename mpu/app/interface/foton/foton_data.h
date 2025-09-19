@@ -1012,8 +1012,10 @@ void ft_print_batt_basic_info(ft_info_t *ftinf);
 void ft_init_batt_info(ft_info_t *ftinf);
 
 #define FOTON_GB32960_2025
-// #define FOTON_GB32960_2025_LOGIN
 
 uint64_t ft_get_tm_time();
+
+extern uint8_t sign_type;
+
 #endif
 

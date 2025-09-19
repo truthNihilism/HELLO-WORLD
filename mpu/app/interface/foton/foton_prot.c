@@ -74,6 +74,7 @@
 #include "can.h"
 #include "http_uploader_api.h"
 #include "internal_signals.h"
+#include "inst_se.h"
 
 int sock_tmp;
 int ft_pki_flag = 0;    //0:none pki 1:use pki
@@ -248,7 +249,7 @@ static uint16_t   ft_regdate;
 static uint16_t   ft_regseq;
 static char       ft_iccid[21];
 static char       ft_iccid_at[21];
-// static char       ft_battcode[64];
+static char       ft_battcode[64];
 static int        ft_ota_link_state = NM_OTA_LINK_FAULT;
 //static int 		  send_terinfo_cnt = 0;
 static unsigned char ft_login_stat_back = 0XFF;  //0:un login 1:login
@@ -1042,11 +1043,8 @@ void ft_security_certificate_info_reported(ft_stat_t *state)//add pki 230608
 static int ft_bigdata_pack_report(uint8_t *buf, ft_bigdata_pack_t *rpt,int buf_len)
 {
     int len;
-    #ifdef FOTON_GB32960_2025_LOGIN
-    len = ft_pack_head_2025(rpt->type, 0xfe, buf);		//FE代表应答?�识为命�?
-    #else
+
     len = ft_pack_head(rpt->type, 0xfe, buf);		//FE代表应答?�识为命�?
-    #endif
     
     buf[len++] = rpt->len >> 8;
     buf[len++] = rpt->len;
@@ -1069,11 +1067,7 @@ static int ft_aebs_dwarn_pack_report(uint8_t *buf, ft_aebs_dwarn_pack_t *rpt)
         return 0;
     }
     int len;
-    #ifdef FOTON_GB32960_2025_LOGIN
-    len = ft_pack_head_2025(rpt->type, rpt->dir, buf);	
-    #else
     len = ft_pack_head(rpt->type, rpt->dir, buf);	
-    #endif
     	
     buf[len++] = rpt->len >> 8;
     buf[len++] = rpt->len;
@@ -1093,11 +1087,8 @@ static int ft_dm1_pack_report(uint8_t *buf, ft_dm1_pack_t *rpt)
         return 0;
     }
     int len;
-    #ifdef FOTON_GB32960_2025_LOGIN
-    len = ft_pack_head_2025(rpt->type, rpt->dir, buf);		
-    #else
+
     len = ft_pack_head(rpt->type, rpt->dir, buf);		
-    #endif
     
     buf[len++] = rpt->len >> 8;
     buf[len++] = rpt->len;
@@ -1117,11 +1108,7 @@ static int ft_pack_regist(uint8_t *buf)
     tm_get_abstime(&time);
 
     /* header */
-    #ifdef FOTON_GB32960_2025_LOGIN
-    pos = ft_pack_head_2025(PROT_QUREY, 0x01, buf);
-    #else
-    pos = ft_pack_head(PROT_QUREY, 0x01, buf);	
-    #endif
+    pos = ft_pack_head(PROT_QUREY, 0x01, buf);
     
     /* jump length */
     len = pos + 2;
@@ -1422,7 +1409,7 @@ static int ft_pack_terinfo(uint8_t *buf)
     tm_get_abstime(&time);
 
     /* header */
-    pos = ft_pack_head_2025(PROT_QUREY, 0x01, buf);
+    pos = ft_pack_head(PROT_QUREY, 0x01, buf);
     /* jump length */
     len = pos + 2;
     /* time */
@@ -1816,7 +1803,7 @@ static int ft_pack_caltime(uint8_t *buf)
         tm_get_abstime(&time);
 
         /* header */
-        #ifdef FOTON_GB32960_2025_LOGIN
+        #ifdef FOTON_GB32960_2025
         pos = ft_pack_head_2025(PROT_CALTIME, 0xFE, buf);	
         #else
         pos = ft_pack_head(PROT_CALTIME, 0xFE, buf);
@@ -1852,11 +1839,7 @@ static int ft_pack_reg_query(uint8_t *buf)
         tm_get_abstime(&time);
 
         /* header */
-        #ifdef FOTON_GB32960_2025_LOGIN
-        pos = ft_pack_head_2025(PROT_REGIST_QUERY, 0xFE, buf);
-        #else
         pos = ft_pack_head(PROT_REGIST_QUERY, 0xFE, buf);
-        #endif
         
         /* jump length */
         len = pos + 2;
@@ -1900,7 +1883,7 @@ static int ft_pack_login(uint8_t *buf)
     }
 
     /* header */
-    #ifdef FOTON_GB32960_2025_LOGIN
+    #ifdef FOTON_GB32960_2025
     pos = ft_pack_head_2025(PROT_LOGIN, 0xfe, buf);
     #else
     pos = ft_pack_head(PROT_LOGIN, 0xfe, buf);
@@ -1922,7 +1905,7 @@ static int ft_pack_login(uint8_t *buf)
     memcpy(buf + len, ft_iccid, 20);
     len += 20;
 
-    #ifdef FOTON_GB32960_2025_LOGIN
+    #ifdef FOTON_GB32960_2025
     {
         int i,j;
         /* 电池管理系统数  */
@@ -1933,13 +1916,14 @@ static int ft_pack_login(uint8_t *buf)
             buf[len++] = ft_get_batt_pack_cnt(i+1);//电池管理系统序号从1开始
         }
         /* 动力蓄电池包编码 */
+        uint8_t ft_battcode[24] = {0};
         for (i = 0; i < batt_sysnum; i++) {
-            uint8_t ft_battcode[24] = {0};
             uint8_t packcnt = ft_get_batt_pack_cnt(i+1);//电池管理系统序号从1开始
             for (j = 0; j < packcnt; j++) {
                 uint8_t ret = ft_get_batt_code(i+1,j+1,ft_battcode);
                 if (ret < 0xff) {
                     log_e(LOG_FOTON, "get batt code error(%d %d %x)",i+1,j+1,ret);
+                    memset(ft_battcode,0x0,sizeof(ft_battcode));
                 } 
                 memcpy(buf + len, ft_battcode, 24);
                 len += 24;
@@ -1977,7 +1961,7 @@ static int ft_pack_logout(uint8_t *buf)
     tmp = ft_regseq == 1 ? 65531 : ft_regseq - 1;
     tm_get_abstime(&time);
 
-    #ifdef FOTON_GB32960_2025_LOGIN
+    #ifdef FOTON_GB32960_2025
     len = ft_pack_head_2025(PROT_LOGOUT, 0xfe, buf);
     #else
     len = ft_pack_head(PROT_LOGOUT, 0xfe, buf);
@@ -5308,8 +5292,7 @@ static int ft_makeup_pack(ft_stat_t *state, uint8_t *input, int len, int *uselen
 
     while (len--)
     {
-        
-        if (input[rlen] == '#' && input[rlen + 1] == '#')
+        if ((input[rlen] == '#' && input[rlen + 1] == '#') || (input[rlen] == '$' && input[rlen + 1] == '$'))
         {
             //log_o(LOG_FOTON,"input[rlen] = %c,input[rlen + 1] =%c",input[rlen],input[rlen + 1]);
             state->rcvlen  = 0;
@@ -7397,7 +7380,7 @@ static int ft_pack_heart(uint8_t *buf)
        //can_get_time(gb_can_tag_uptime, &time);
 
         /* header */
-        #ifdef FOTON_GB32960_2025_LOGIN
+        #ifdef FOTON_GB32960_2025
         pos = ft_pack_head_2025(PROT_HEART, 0xFE, buf);
         #else
         pos = ft_pack_head(PROT_HEART, 0xFE, buf);
@@ -7594,6 +7577,8 @@ static void *ft_main(void)
 
     //tm_start( ft_doorlck_timer , 1000 ,TIMER_TIMEOUT_REL_PERIOD);//
 
+    g6_se_init();
+
     while (1)
     {
         TCOM_MSG_HEADER msg;
@@ -7696,6 +7681,7 @@ static void *ft_main(void)
                 set_fota_poweroff_st(0);
                 ft_data_emergence(0);
                 ft_init_self_check();
+                g6_se_init();
                 break;
 
             case FT_MSG_CANON:
@@ -8621,7 +8607,7 @@ int ft_init(INIT_PHASE phase)
         case INIT_PHASE_INSIDE:
             memset(ft_vin, 0, sizeof(ft_vin));
             memset(ft_iccid, 0, sizeof(ft_iccid));
-            // memset(ft_battcode, 0, sizeof(ft_battcode));
+            memset(ft_battcode, 0, sizeof(ft_battcode));
             ft_addr.url[0] = 0;
             ft_addr.port   = 0;
             ft_timeout   = 5;
