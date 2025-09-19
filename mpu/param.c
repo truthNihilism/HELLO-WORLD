@@ -290,6 +290,7 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_DTC_PKI_ONE_WAY_AUTH_FAULT,
     PARA_CFG_ITEM_LASTCHG_LAT,
     PARA_CFG_ITEM_LASTCHG_LON,
+    PARA_AEBS_TSP_FLOWID,
 };
 /*********************************************
 function:     param_set_by_id_u64
