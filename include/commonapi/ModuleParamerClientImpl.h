@@ -341,6 +341,7 @@ typedef struct {
 #define PARA_G6_TSP_REGSEQ      {"cycle:g6_tsp/tbox_tsp_regseq="C_LONGLONG_UINT,              .val_u=0                                  }
 #define PARA_G6_ONLINE          {"customer:g6_tsp/online="C_LONGLONG_UINT,                    .val_u=0                                  }
 #define PARA_FOTON_ONLINE       {"customer:ft_tsp/online="C_LONGLONG_UINT,                    .val_u=0                                  }
+#define PARA_AEBS_TSP_FLOWID    {"customer:ft_tsp/aebs_flowid="C_LONGLONG_UINT,               .val_u= 0                                 }
 
 
 // #define PARA_GL10_TSP_REGSEQ    {"cycle:gl10_tsp/gl10_tsp_regseq="C_LONGLONG_UINT,           .val_u=0                                }
