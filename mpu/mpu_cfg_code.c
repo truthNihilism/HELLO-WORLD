@@ -304,7 +304,6 @@ static int Synchronize_configbyte_mcu(void )
 {
      int ret = 0;
      uint8_t function_hex[FUNCTION_CONFIG_HEX_LEN+1] = {0};
-	 char funconfig_str[64] = {0};
 	 static uint8_t sysvol_type_last = 0;
 	 static uint8_t vehicl_type_last = 0;
 	 uint8_t vehicl_type = 0;
@@ -324,49 +323,56 @@ static int Synchronize_configbyte_mcu(void )
 		return 0;  //此次不需要同步
      }
 
-     if(!prot_t->config_byte[0] || ((strlen(prot_t->config_byte) != FUNCTION_CONFIG_STR_LEN) && (strlen(prot_t->config_byte) != FUNCTION_CONFIG_HEX_LEN8*2)  ))
-     {
-          ERROR("config_byte is incorrect\n");
-          return -1;
-     }
+    if(funconfig_data_get(STR_TYPE, (uint8_t *)prot_t->config_byte, sizeof(prot_t->config_byte)))  //paramcb_gl20par TODO
+    {
+        ERROR("get config_byte string failed %02X-%02X\n",prot_t->config_byte[0],prot_t->config_byte[1]);
+        return -1; 
+    }
 
-	 vehicl_type =	get_funconfig_value(FUNC_VEHICLE_TYPE);
+    INFOR("get config_byte string :%02X-%02X\n",prot_t->config_byte[0],prot_t->config_byte[1]);
+    if(!prot_t->config_byte[0] || ((strlen(prot_t->config_byte) != FUNCTION_CONFIG_STR_LEN) && (strlen(prot_t->config_byte) != FUNCTION_CONFIG_HEX_LEN8*2)  ))
+    {
+        ERROR("config_byte is incorrect:%d byte0=%X len=%d\n",configbyte_sync_success,prot_t->config_byte[0],strlen(prot_t->config_byte));
+        return -1;
+    }
 
-     if(vehicl_type_last && (vehicl_type_last != vehicl_type))
-     {
+    vehicl_type =	get_funconfig_value(FUNC_VEHICLE_TYPE);
+
+    if(vehicl_type_last && (vehicl_type_last != vehicl_type))
+    {
         vehicl_type_last =  vehicl_type;
-	 	dbcset = 0;
-		ERROR("vehicl_type is change!\n");
-     }
-	 
-     //重新适配DBC
-     if(!dbcset)
-     {
-     	 dbcset = 1;
-    	 funconfig_set_dbc(1);  
-     }
-	 
-     //重新适配低电压报警阈值与智能补电阈值
-     funconfig_set_rechrvol_and_intechargvol(&prot_t->recharge_vol,&prot_t->intecharg_vol, &sysvol_type_last);
-	 
-     //获取16进制配置字内容并同步至MCU
-     if(funconfig_data_get(HEX_TYPE, function_hex, sizeof(function_hex)))  //获取16进制配置字内容
-     {
-		 ERROR("get config_byte hex failed\n");
-         return -1; 
-     }
-     IDUMP("funconfig_data_HEX",function_hex,FUNCTION_CONFIG_HEX_LEN);
-     ret = gl20_xpc_send_msg(MPU_CMD_CFG, function_hex, FUNCTION_CONFIG_HEX_LEN);
-     if(ret)
-     {
-          ERROR("configByte_sync_mcu error\n");
-          return -1;
-     }
-     
-     configbyte_sync_success = SYNC_OK;
-     INFOR("configByte_sync_mcu OK, configByte: %s\n", funconfig_str);
+        dbcset = 0;
+        ERROR("vehicl_type is change!\n");
+    }
+    
+    //重新适配DBC
+    if(!dbcset)
+    {
+        dbcset = 1;
+        funconfig_set_dbc(1);  
+    }
+    
+    //重新适配低电压报警阈值与智能补电阈值
+    funconfig_set_rechrvol_and_intechargvol(&prot_t->recharge_vol,&prot_t->intecharg_vol, &sysvol_type_last);
+    
+    //获取16进制配置字内容并同步至MCU
+    if(funconfig_data_get(HEX_TYPE, function_hex, sizeof(function_hex)))  //获取16进制配置字内容
+    {
+        ERROR("get config_byte hex failed\n");
+        return -1; 
+    }
+    IDUMP("funconfig_data_HEX",function_hex,FUNCTION_CONFIG_HEX_LEN);
+    ret = gl20_xpc_send_msg(MPU_CMD_CFG, function_hex, FUNCTION_CONFIG_HEX_LEN);
+    if(ret)
+    {
+        ERROR("configByte_sync_mcu error\n");
+        return -1;
+    }
+    
+    configbyte_sync_success = SYNC_OK;
+    INFOR("configByte_sync_mcu OK, configByte: %s\n", prot_t->config_byte);
 
-     return 0;
+    return 0;
 } 
 
 
@@ -595,7 +601,7 @@ void Synchronize_messages_reset(void )
 void Synchronize_messages_proc(void )
 {
     Synchronize_configbyte_mcu();
-    Synchronize_vincode_mcu();
+    //Synchronize_vincode_mcu();  //TBD
 #if 0
     Synchronize_rechargevol_mcu();
     Synchronize_intechargvol_mcu();

@@ -3977,8 +3977,8 @@ static int ft_drb_get_event_id(void)
     return cont;
 }
 
-#define FT_DRB_MAJOR_VERSION (6)
-#define FT_DRB_VERSION (3)
+#define FT_DRB_MAJOR_VERSION CUSTOM_EXTENSION_MAJOR_VER
+#define FT_DRB_VERSION       CUSTOM_EXTENSION_MINOR_VER
 uint8_t g_data[1024 + 128];
 extern uint32_t drb_tsp_get_item(uint8_t * buf, uint32_t * len, uint32_t * dataTime);
 extern void drb_tsp_confirm(void);
@@ -7533,6 +7533,28 @@ void ft_diag_on()
     ig_last_st = ig_st;
 }
 
+static void tsp_status_task(void)
+{
+    static uint8_t syn_flag = 0;
+    static uint64_t time_5s = 0;
+	uint64_t cur_time = tm_get_time();
+	if(((cur_time - time_5s) >= 5000)||(!syn_flag))
+    {  
+        syn_flag = 1;
+        time_5s = cur_time;  
+            /* Synchronize info to mcu*/
+		Synchronize_messages_proc();
+            /* update network status */
+        //gl20_get_nm_st(&gl20.state); 
+            /*emmc_st*/
+		//gl20_emmc_check(&gl20.state);
+            /* update gnss info */
+        //gl20_get_gnss_info();
+            /* p10 info */
+        //inst_get_p10_data();
+    }
+}
+
 
 static void *ft_main(void)
 {
@@ -7586,7 +7608,7 @@ static void *ft_main(void)
         int res;
 
         pm_keep_alive();
-        
+        tsp_status_task();
         memset(&msgdata , 0 ,sizeof(msgdata));
         res = protocol_wait_msg(MPU_MID_FOTON, tcomfd, &msg, &msgdata, 200);
         if (res < 0)
@@ -8549,6 +8571,7 @@ void modulePM_Pm_state_subscribe_cb_func(const uint8_t *data,uint32_t *data_len)
     {
         ft_allow_sleep = 0;         //sms wake up
         ft_set_sms_allow_login(1);
+        get_ft_state_st()->network = 1;
         sms_wake = 2 ;
         param_set_by_id_u64( PARA_CFG_ID_NET_SMS_WAKEUP , sms_wake , 1 );
     }
