@@ -10,6 +10,7 @@
 #include "file.h"
 #include "dir.h"
 
+#define PATH_HARD_TYPE_P4      "/mnt/sdcard/hardtypep4"
 
 static void remove_trailing_cr(char * line)
 {
@@ -239,7 +240,7 @@ int inst_hw_ver_read(char* path,char *ver,unsigned len)
 	FILE *fp;
 	char line[256] = {0};
     char *sfx = NULL ;
-
+    char *hwtag = NULL;
     if((!ver) || (len < 17)){ERROR("ver is null!");return -1;}
     if(!path){ERROR("path is null!");return -1;}
 	if( (access(path,F_OK)) == -1 ){ERROR("file does not exist");return -1;}
@@ -251,11 +252,15 @@ int inst_hw_ver_read(char* path,char *ver,unsigned len)
       ERROR("open route file error!!!");
       return -1;
     }
-	
+    if (access(PATH_HARD_TYPE_P4, F_OK) == 0){
+        hwtag = "P4HW";
+    }else{
+        hwtag = "L5HW";
+    }
 	while (fgets(line, sizeof(line), fp))
 	{
         INFOR("version info : %s",line);
-        if((sfx = strstr(line, "HW:")))
+        if((sfx = strstr(line, hwtag)))
         {
             int dLen = strlen(line);
 
@@ -284,7 +289,7 @@ int inst_sw_ver_read(char* path,char *ver,unsigned len)
 	FILE *fp;
 	char line[256] = {0};
     char *sfx = NULL ;
-
+    char *swtag = NULL;
     if((!ver) || (len < 17)){ERROR("ver is null!");return -1;}
     if(!path){ERROR("path is null!");return -1;}
 	if( (access(path,F_OK)) == -1 ){ERROR("file does not exist");return -1;}
@@ -296,11 +301,15 @@ int inst_sw_ver_read(char* path,char *ver,unsigned len)
       ERROR("open route file error!!!");
       return -1;
     }
-	
+    if (access(PATH_HARD_TYPE_P4, F_OK) == 0){
+        swtag = "P4SW";
+    }else{
+        swtag = "L5SW";
+    }
 	while (fgets(line, sizeof(line), fp))
 	{
         INFOR("version info : %s",line);
-        if((sfx = strstr(line, "SW:")))
+        if((sfx = strstr(line, swtag)))
         {
             int dLen = strlen(line);
 
