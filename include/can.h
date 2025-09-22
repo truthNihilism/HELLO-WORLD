@@ -59,33 +59,27 @@ enum {
 #define CAN_DEFINE_FLAG (0x1FFFFFFF)
 
 typedef struct {
-    uint32_t msid;
+    union
+    {
+        uint32_t  msid;
+        struct
+        {
+            uint32_t  id  : 29;  
+            uint32_t  esi : 1; //CAN FD 出错指示
+            uint32_t  brs : 1; //CAN FD 速率开关，使能标识
+            uint32_t  edl : 1; //扩展帧标识
+        };
+    };
     struct {
         uint8_t port;
         uint8_t size;
         uint8_t invalid;
         uint8_t state;
     };
-    uint64_t time;
-    /* added for FOTON begin */
-    uint32_t rts;                   /* us timestamp: lower four bytes of can reception time in us */
-    union
-    {
-        uint32_t  desc;
-        struct
-        {
-            uint8_t  fdf :  1;      /* can or canfd */
-            uint8_t  ide :  1;      /* standard or extended */
-            uint8_t  ft_brs :  1;   /* bit rate switch */
-            uint8_t  ft_esi :  1;   /* error state indicator, 1 indiates sender is in error passive */
-            uint8_t  dir :  1;      /* direction, 0: outgoing 1: incoming */
-            uint8_t  bits : 3;      /* reserved for future use */
-            uint8_t  byte1;         /* reserved for future use */
-            uint8_t  byte2;         /* reserved for future use */
-            uint8_t  byte3;         /* reserved for future use */
-        };
+    union {
+        uint64_t time;  //ms
+        uint64_t timeus;//us
     };
-    /* added for FOTON end */
     union {
         uint8_t  da08[0];
         uint32_t da32[0];
@@ -102,12 +96,12 @@ typedef struct{
     };
 }canpdu_64_t;
 
-ASSERT_EQ(sizeof(canpdu_t), 16 + 8);
+ASSERT_EQ(sizeof(canpdu_t), 16);
 
 #define CAN_NEXT_PDU(_cur) (\
 {\
     canpdu_t *_pdu = (canpdu_t*)_cur;\
-    (canpdu_t*)((uint64_t*)_pdu + ROUND_DIV((int)(_pdu->size), 8) + 3);\
+    (canpdu_t*)((uint64_t*)_pdu + ROUND_DIV((int)(_pdu->size), 8) + 2);\
 })
 
 extern void cancb_sleep_mode(void);
@@ -153,8 +147,8 @@ typedef struct {
         struct
         {
             uint32_t  id  : 29;  
-            uint32_t  esi : 1;//resever
-            uint32_t  brs : 1;//CAN FD 使能标识
+            uint32_t  esi : 1; //CAN FD 出错指示
+            uint32_t  brs : 1; //CAN FD 速率开关，使能标识
             uint32_t  edl : 1; //扩展帧标识
         };
     };

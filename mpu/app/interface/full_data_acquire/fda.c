@@ -193,10 +193,10 @@ static char * getAscTimeStr(unsigned int sec)
 
 static char * getDir(canpdu_t * msg)
 {
-    if(msg->dir == 1)
+    /*if(msg->dir == 1) //20250919 TODO
     {
         return "Tx";
-    }
+    }*/
 
     return "Rx";
 }
@@ -552,7 +552,11 @@ static void asc_formatter(unsigned char * pData, unsigned int len, struct gzFile
     char data[16];
     canpdu_t *  pdu;
     canpdu_64_t frame;
-
+    uint64_t timestampus = 0; 
+    uint8_t canfd_flag = 0;     //can fd
+    uint8_t canext_flag = 0;    //can extend
+    static uint64_t timestampms = 0;
+    uint64_t addus = 0;
     for(ii = 0; usedLen < len; ii++)
     {        
         if(((uint32_t)pData & 7) == 0){
@@ -564,32 +568,48 @@ static void asc_formatter(unsigned char * pData, unsigned int len, struct gzFile
 
         pData += (sizeof(canpdu_t) + pdu->size);
         usedLen += (sizeof(canpdu_t) + pdu->size);
-        
+
+        //timestampus = pdu->timeus;    //20250919 TODO 
+        if(timestampms != pdu->time){   //20250919 TODO
+            timestampms = pdu->time;
+            timestampus = timestampms * 1000;
+            addus = 0;
+        }else if(addus < 999){
+            timestampus += 50;
+        }
+        if(pdu->brs)                    //20250919 TODO
+        {
+            canfd_flag = 1;
+        }
+        if(pdu->edl)                    //20250919 TODO  (pdu->msid & 0x1fffffff) > 0x7FF)
+        {   
+            canext_flag = 1;
+        }
         // miscUptime: 49999 480000
         //snprintf(line, sizeof(line) - 1, "%0*u %0*u %01u %01u %08x", 10, msg.uptime, 10, msg.miscUptime, msg.port, msg.exten, msg.msgid);
         if(!uptime)
         {
-            uptime = pdu->rts;
+            uptime = timestampus;
         }
 
-        if(pdu->rts >= uptime)
+        if(timestampus >= uptime)
         {
-            us = pdu->rts + base - uptime;
+            us = timestampus + base - uptime;
             lastUS = us;
         }
         else
         {
-            log_e(LOG_FDA, "[FDA] us time wrapped (timeline reset, %u) lastUS 0x%x, curUS 0x%x", rstCnt++, lastUS, pdu->rts);
+            log_e(LOG_FDA, "[FDA] us time wrapped (timeline reset, %u) lastUS 0x%x, curUS 0x%x", rstCnt++, lastUS, timestampus);
 
-            us = lastUS + pdu->rts;
+            us = lastUS + timestampus;
             base = us;
-            uptime = pdu->rts;
+            uptime = timestampus;
         }
 
         // 0180898988 0000040204  0.038041 1 1 00000210 11 22 33 44 55 66 77 88
         // snprintf(line, sizeof(line) - 1, "%0*u %0*u %9.6f %01u %01u %08x", 10, msg.uptime, 10, msg.miscUptime, second, msg.port, msg.exten, msg.msgid);
-        if(pdu->fdf){
-            if(pdu->ide){
+        if(canfd_flag){
+            if(canext_flag){
                 snprintf(line, sizeof(line) - 1, "%u.%06u CANFD   %01u %s        %08Xx                                   %d  0  %01X %u", \
                 us / (1000 * 1000), us % (1000 * 1000), pdu->port, getDir(pdu),  pdu->msid, (pdu->size > 8)?0:1, getDLC(pdu->size), pdu->size);
             }else{
@@ -597,7 +617,7 @@ static void asc_formatter(unsigned char * pData, unsigned int len, struct gzFile
                 us / (1000 * 1000), us % (1000 * 1000), pdu->port, getDir(pdu),  pdu->msid, (pdu->size > 8)?0:1, getDLC(pdu->size), pdu->size);
             }
         }else{
-            if(pdu->ide){
+            if(canext_flag){
                 snprintf(line, sizeof(line) - 1, "%u.%06u %01u %xx %s d %u", us / (1000 * 1000), us % (1000 * 1000), pdu->port, pdu->msid & 0x1fffffff, getDir(pdu), pdu->size);
             }else{
                 snprintf(line, sizeof(line) - 1, "%u.%06u %01u %x %s d %u", us / (1000 * 1000), us % (1000 * 1000), pdu->port, pdu->msid, getDir(pdu), pdu->size);
@@ -614,7 +634,7 @@ static void asc_formatter(unsigned char * pData, unsigned int len, struct gzFile
             strcat(line, data);
         }
 
-        if(pdu->fdf)
+        if(canfd_flag)
         {
             int size;
             char numStr[128];
