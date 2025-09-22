@@ -29,6 +29,8 @@ extern char * ft_geticcid();
 
 extern char srv_evt_enable;
 
+extern uint32_t g_hardtype;
+
 //extern unsigned char fda_chunk_dbg;
 unsigned char fda_chunk_dbg = 0;
 unsigned char fda_data_source = 1; /* 0: can (default)   1: udp */
@@ -72,6 +74,7 @@ static unsigned int writeFail;
 static unsigned int bootUpChk = 1;
 
 static unsigned int gNoDataCnt;
+static unsigned int g_counter;
 
 extern uint32_t ft_get_cantag_uptime(void);
 
@@ -196,6 +199,27 @@ static char * getDir(canpdu_t * msg)
     }
 
     return "Rx";
+}
+
+static uint8_t getDLC(uint8_t size)
+{
+    if(size == 64){
+        return 0xF;
+    }else if(size == 48){
+        return 0xE;
+    }else if(size == 32){
+        return 0xD;
+    }else if(size == 24){
+        return 0xC;
+    }else if(size == 20){
+        return 0xB;
+    }else if(size == 16){
+        return 0xA;
+    }else if(size == 12){
+        return 0x9;
+    }else{
+        return size;
+    }
 }
 
 static int write_tmpfile(RAM_FILE * rf, char * msg, unsigned int len)
@@ -564,13 +588,20 @@ static void asc_formatter(unsigned char * pData, unsigned int len, struct gzFile
 
         // 0180898988 0000040204  0.038041 1 1 00000210 11 22 33 44 55 66 77 88
         // snprintf(line, sizeof(line) - 1, "%0*u %0*u %9.6f %01u %01u %08x", 10, msg.uptime, 10, msg.miscUptime, second, msg.port, msg.exten, msg.msgid);
-        if(pdu->ide)
-        {
-            snprintf(line, sizeof(line) - 1, "%u.%06u %01u %xx %s d %u", us / (1000 * 1000), us % (1000 * 1000), pdu->port, pdu->msid & 0x1fffffff, getDir(pdu), pdu->size);
-        }
-        else
-        {
-            snprintf(line, sizeof(line) - 1, "%u.%06u %01u %x %s d %u", us / (1000 * 1000), us % (1000 * 1000), pdu->port, pdu->msid, getDir(pdu), pdu->size);
+        if(pdu->fdf){
+            if(pdu->ide){
+                snprintf(line, sizeof(line) - 1, "%u.%06u CANFD   %01u %s        %08Xx                                   %d  0  %01X %u", \
+                us / (1000 * 1000), us % (1000 * 1000), pdu->port, getDir(pdu),  pdu->msid, (pdu->size > 8)?0:1, getDLC(pdu->size), pdu->size);
+            }else{
+                snprintf(line, sizeof(line) - 1, "%u.%06u CANFD   %01u %s        %03Xh                                   %d  0  %01X %u", \
+                us / (1000 * 1000), us % (1000 * 1000), pdu->port, getDir(pdu),  pdu->msid, (pdu->size > 8)?0:1, getDLC(pdu->size), pdu->size);
+            }
+        }else{
+            if(pdu->ide){
+                snprintf(line, sizeof(line) - 1, "%u.%06u %01u %xx %s d %u", us / (1000 * 1000), us % (1000 * 1000), pdu->port, pdu->msid & 0x1fffffff, getDir(pdu), pdu->size);
+            }else{
+                snprintf(line, sizeof(line) - 1, "%u.%06u %01u %x %s d %u", us / (1000 * 1000), us % (1000 * 1000), pdu->port, pdu->msid, getDir(pdu), pdu->size);
+            }
         }
 
         for(jj = 0; jj < pdu->size; jj++)
@@ -582,6 +613,17 @@ static void asc_formatter(unsigned char * pData, unsigned int len, struct gzFile
             data[size] = 0;
             strcat(line, data);
         }
+
+        if(pdu->fdf)
+        {
+            int size;
+            char numStr[128];
+            
+            size = snprintf(numStr, sizeof(numStr) - 1, "    0  0   %u 0 0 0 0 0", ++g_counter);
+            numStr[size] = 0;
+            strcat(line, numStr);
+        }
+        
         strcat(line, "\n");
 
         if(ii % ((RAM_BUF_MAXLEN * RAM_BUF_CNT / sizeof(CAN_MSG)) / 10) == 0)
@@ -664,6 +706,7 @@ static void chunk_compress(void)
                     {
                         rf->errCnt++;
                     }
+                    g_counter = 0;
                 }
                 pthread_mutex_lock(&fda_mutex);
             }
@@ -866,6 +909,10 @@ void fda_init(void)
 {
     int ii = 0;
 
+    if(g_hardtype == 0x33){
+        fda_data_source = 0;
+    }
+
     fda_filemgr_init();
     fda_compressor_init();
     fda_compressor_regcallback(&local_cb);
@@ -881,7 +928,7 @@ void fda_init(void)
     strcpy(ramfiles[0].filePath, FDA_TMP_PATH"fda0emmc.tmp");
     strcpy(ramfiles[1].filePath, FDA_TMP_PATH"fda1emmc.tmp");
     
-    printf(" [L5_STARTUP] fda_init done \n");
+    printf(" [L5_STARTUP] fda_init done (data src: %s)\n", fda_data_source ? "udp" : "can");
     return;
 }
 
