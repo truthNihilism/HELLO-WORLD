@@ -950,6 +950,7 @@ static  uint16_t ft_handle_ctrl_cmd(FT_LCCTRLNEW_ST *new_cmd)
             ident_st = 0;
             break;
         case FT_CTRL_OPEN_AIR_CONDITIIONER:
+            ident_st = Inst_ft_battheart_cmd_valid_check(new_cmd); //第一步
         case FT_CTRL_CLOSE_AIR_CONDITIONER:
         case FT_CTRL_OPEN_SEAT_HEATING:
         case FT_CTRL_CLOSE_SEAT_HEATING:

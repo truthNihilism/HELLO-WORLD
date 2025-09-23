@@ -17,7 +17,7 @@
 #include "lcctrl_cold.h"
 #include "cfg_api.h"
 #include "xpc.h"
-
+#include "lcctrl_air.h"
 
 static pthread_mutex_t lcctrl_remote_mcu_mutex;
 static pthread_mutex_t lcctrl_process_status;
@@ -53,6 +53,8 @@ ctrl_state_t ctrl_state =
         {(int)CTRL_WINDOWN_10, 	0xff, lcctrl_lock_seek, 0, 0, 0, 0, NULL}, 
         {(int)CTRL_WINDOWN_50, 	0xff, lcctrl_lock_seek, 0, 0, 0, 0, NULL}, 
         {(int)CTRL_WINDOWN_100, 0xff, lcctrl_lock_seek, 0, 0, 0, 0, NULL}, 
+        {(int)CTRL_OPEN_AIR_CONDITIIONER, 0xff, lcctrl_air_state, 0, 0, 0, 0, NULL},  //开启空调
+        {(int)CTRL_CLOSE_AIR_CONDITIONER, 0xff, lcctrl_air_state, 0, 0, 0, 0, NULL},  //关闭空调
         {(int)CTRL_OPEN_COLD_MACHINE  ,0xff,   lcctrl_cold_on,            0,  0,  0,  0,  NULL},//新增启动冷机
         {(int)CTRL_CLOSE_COLD_MACHINE ,0xff,   lcctrl_cold_off,           0,  0,  0,  0,  NULL},//新增关闭冷机
         {(int)CTRL_MANUAL_DEFROST  ,   0xff,   lcctrl_cold_set,           0,  0,  0,  0,  NULL},//除霜
@@ -82,7 +84,7 @@ FT_CTRL_ACCOUNT_ST ctrl_cmd_type[ CTRL_MAX ] = {
 	{   95, 	0x66 ,   {0x08, 0x00, 0x00, 0x00, 0x00}, 10}, //全开
 
     {1, 0x35, {0x00, 0x00, 0x01, 0x00, 0x00}, 10},
-    {1, 0x36, {0x00, 0x00, 0x02, 0x00, 0x00}, 10},
+    {0, 0x36, {0x00, 0x00, 0x02, 0x00, 0x00}, 10}, //远程关闭空调
     {1, 0xF6, {0xF6, 0x00, 0x00, 0x00, 0x00}, 10},
     {1, 0xF7, {0xF7, 0x00, 0x00, 0x00, 0x00}, 10},
     {1, 0xF8, {0xF8, 0x00, 0x00, 0x00, 0x00}, 10},
@@ -103,22 +105,32 @@ FT_CTRL_ACCOUNT_ST ctrl_cmd_type[ CTRL_MAX ] = {
 //control command name
 unsigned char ctrl_cmd_name[CTRL_NULL][50] = 
 {
-    {"Central control unlock"},
-    {"Central control lock"},
-    {"Daming Report Close"},
-    {"Daming Report Open"},
-    {"Car searching"},
-    {"control ig_on"},             //IG_ON
-    {"control engine ready"},      //发动机控制打开
-    {"control engine off"},        //动机控制关闭 
-    {"control cold machine open"}, //启动冷机
-    {"control cold machine close"},//关闭冷机
-    {"control manual defrost"},    //除霜
-    {"control temp set"},          //调温
-    {"control timing heart open"},    //定时加热开
-    {"control timing heart close"},   //定时加热关
-    {"control charge keepwarm open"}, //充电保温开
-    {"control charge keepwarm close"},//充电保温关
+    {"** unlock **"},  //解锁
+    {"** lock **"}, 
+    {"** seek vehi horn **"}, //寻车
+    {"** seek vehi light **"},
+    {"** seek vehi lightchk **"},
+    {"** windown **"},  //车窗
+    {"** windown 10 **"},
+    {"** windown 50 **"},
+    {"** windown 100 **"},
+    {"** open air **"}, //空调
+    {"** colse air **"},
+    {"** open seat heating **"}, //座椅
+    {"** close seat heating **"},
+    {"** open steeging wheel heating **"}, //方向盘
+    {"** close steeging whell heating **"},
+    {"** open scheduled charging **"}, //预约充电
+    {"** close scheduled charging **"},
+    {"** open instant charging **"}, //立即充电
+    {"** close instant charging **"},
+    {"** charg keep warm **"},
+    {"** charg keep warm **"},
+    {"** mirror heaing **"},
+    {"** mirror heaing **"},
+    {"** cold machine **"},
+    {"** ucold machinenlock **"},
+    {"** manual defrost **"},
     {"VIN CHANGE ID"},
 };
 

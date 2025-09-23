@@ -94,6 +94,11 @@ typedef enum
 
 }FT_CTRL_CODE;                      //control code
 
+typedef enum
+{
+    VALID     = 0, 
+    INVALID,
+}PARA_VALID;
 typedef struct
 {
     uint8_t errorcode_st;   //令执行错误码

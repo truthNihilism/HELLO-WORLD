@@ -5741,7 +5741,8 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
     if ( !(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr])      ||
          !(ft_inf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq]) ||
          !(ft_inf->trigger_info[FT_CTRL_VBUS_SearchVehLiCtrlSts]) ||
-         !(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl]) ) 
+         !(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl]) ||
+         !(ft_inf->trigger_info[FT_CTRL_VDCU_ACTempLevelDisp]) ) 
     {
         log_e(LOG_FOTON,"index not included in the dbc");
         return CHECK_ERROR;
@@ -5817,6 +5818,20 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
                 return CHECK_NG_CAN_TIMEOUT;
             }
             break;
+            
+        case CTRL_OPEN_AIR_CONDITIIONER:
+        {
+            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_ACTempLevelDisp]) <= 500) \
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_ACTempLevelDisp]) == lock_vehi_result)))
+            {
+                return CHECK_OK;
+            }
+            else
+            {
+                return CHECK_NG_CAN_TIMEOUT;
+            }
+            break;
+        }
         default:
             break;
     }
