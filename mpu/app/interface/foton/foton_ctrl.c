@@ -491,24 +491,16 @@ int Inst_ft_lcctrl_cmd_valid_check( FT_LCCTRL_ST* new_cmd )
 #endif
 
 //指令有效校验
-extern char ft_platform_get_battery_preheat();
 extern char ft_platform_get_remote_cool();
-extern char ft_platform_get_charge_keepwarm();
-extern char ft_platform_get_bluetooth_key();
 int Inst_ft_battheart_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
 {
     int mod = 0;
 
     //车型配置字检查,检查车型是否开启预约加热功能
-    if (ft_platform_get_battery_preheat() != 0x1)
-    {
-        log_e(LOG_FOTON, "get battery type %d",ft_platform_get_battery_preheat());
-        return FT_CTRL_ERROR_INVALID_COMMAND;
-    }
     //控制命令和控制参数检查
     switch( new_cmd->ctrl_cmd )
     {
-        case FT_CTRL_OPEN_BATTERY_HEART:
+        case FT_CTRL_OPEN_BATTERY_HEAT:
             //远控任务重复检查，当前只检测预开启电池加热指令
             if (new_cmd->ctrl_parameter.parid03 != 0x03)
             {
@@ -524,7 +516,7 @@ int Inst_ft_battheart_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
             }
             mod = FT_CTRL_CMD_MOD_BCM;
             break;
-        case FT_CTRL_CLOSE_BATTERY_HEART:
+        case FT_CTRL_CLOSE_BATTERY_HEAT:
             mod = FT_CTRL_CMD_MOD_BCM;
             break;
         default:
@@ -612,6 +604,12 @@ int Inst_ft_cold_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
                 return FT_CTRL_ERROR_INVALID_PARAMETER;
             }        
             break;
+        case FT_CTRL_TEMPERATURE_SET:
+            if (new_cmd->ctrl_parameter.holdparid06 != 0x06)
+            {
+                return FT_CTRL_ERROR_INVALID_PARAMETER;
+            }
+            break;
             
         default:
             log_e( LOG_FOTON , " invalid command 0x%x",new_cmd->ctrl_cmd);
@@ -689,11 +687,7 @@ int Inst_ft_cold_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
 
 int Inst_ft_charge_keepware_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
 {
-    if (ft_platform_get_charge_keepwarm() != 0x1)
-    {
-        log_e(LOG_FOTON, "get charge_keepwarm type %d",ft_platform_get_charge_keepwarm());
-        return FT_CTRL_ERROR_INVALID_COMMAND;
-    }
+
     if( (tm_get_time() - ft_newctrl[4].timestamp) > FT_CTRL_CMD_TTMEOUT_MAX )
     {
         log_e( LOG_FOTON , " clean command charge_keepwarm table ");
@@ -715,34 +709,7 @@ int Inst_ft_charge_keepware_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
     }
     return FT_CTRL_ERROR_NONE;
 }
-int Inst_ft_bluetooth_key_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
-{
-    if (ft_platform_get_bluetooth_key() != 0x1)
-    {
-        log_e(LOG_FOTON, "get bluetooth_key type %d",ft_platform_get_bluetooth_key());
-        return FT_CTRL_ERROR_INVALID_COMMAND;
-    }
-    if( (tm_get_time() - ft_newctrl[5].timestamp) > FT_CTRL_CMD_TTMEOUT_MAX )
-    {
-        log_e( LOG_FOTON , " clean command bluetooth_key table ");
-        memset( &ft_newctrl[5] , 0 , sizeof(FT_LCCTRLNEW_ST) );
-    }
-    if ( (tm_get_time() - ft_newctrl[5].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
-    {
-        log_e( LOG_FOTON , "Same command requset time interval less than 10s" );
-        return FT_CTRL_ERROR_COMMAND_TOO_FAST;
-    }
-    else
-    {
-        ft_newctrl[5].ctrl_cmd = new_cmd->ctrl_cmd;
-        ft_newctrl[5].timestamp = tm_get_time();
-        memcpy(ft_newctrl[5].flowid , new_cmd->flowid , 6);
-        ft_newctrl[5].tasknolen = new_cmd->tasknolen;
-        memcpy(ft_newctrl[5].taskno , new_cmd->taskno , new_cmd->tasknolen);
-        log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[5].ctrl_cmd,ft_newctrl[5].timestamp);
-    }
-    return FT_CTRL_ERROR_NONE;
-}
+
 
 void ft_lcctrl_set_id_key_resp(unsigned char num ) //收到平台应答后，设置�?1
 {
@@ -834,7 +801,7 @@ static void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
         case FT_CTRL_OPEN_MIRROR_HEATING:
         case FT_CTRL_CLOSE_MIRROR_HEATING:
             break;
-        case FT_CTRL_OPEN_BATTERY_HEART:
+        case FT_CTRL_OPEN_BATTERY_HEAT:
             for(i=0; i < st->ctrl_parno; i++)
             {
                 parameter_id = 0;
@@ -863,7 +830,7 @@ static void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
                 }
             }
             break;
-        case FT_CTRL_CLOSE_BATTERY_HEART:
+        case FT_CTRL_CLOSE_BATTERY_HEAT:
             break;
         case FT_CTRL_OPEN_COLD_MACHINE:
             for(i=0; i < st->ctrl_parno; i++)
@@ -922,7 +889,26 @@ static void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
                 }
             }
             break;
-
+        case FT_CTRL_TEMPERATURE_SET:
+            for(i=0; i < st->ctrl_parno; i++)
+            {
+                parameter_id = 0;
+                memcpy(&(parameter_id), data, sizeof(parameter_id));
+                data += sizeof(parameter_id);
+                if(parameter_id == 0x06)
+                {
+                    st->ctrl_parameter.holdparid06 = parameter_id;
+                    memcpy(&(st->ctrl_parameter.holdparid06len), data, sizeof(st->ctrl_parameter.holdparid06len));
+                    data += sizeof(st->ctrl_parameter.holdparid06len);
+                    memcpy(&(st->ctrl_parameter.temp), data, sizeof(st->ctrl_parameter.temp));
+                    st->ctrl_parameter.temp -= 40; //偏移量
+                }
+                else
+                {
+                    log_e( LOG_FOTON , "temp ctrl parameter error");
+                }
+            }
+            break;
         case FT_CTRL_OPEN_CHARGE_KEEPWARM:
         case FT_CTRL_CLOSE_CHARGE_KEEPWARM:
 
@@ -963,13 +949,15 @@ static  uint16_t ft_handle_ctrl_cmd(FT_LCCTRLNEW_ST *new_cmd)
         case FT_CTRL_OPEN_MIRROR_HEATING:
         case FT_CTRL_CLOSE_MIRROR_HEATING:
             break;
-        case FT_CTRL_OPEN_BATTERY_HEART:
-        case FT_CTRL_CLOSE_BATTERY_HEART:
+
+        case FT_CTRL_OPEN_BATTERY_HEAT:
+        case FT_CTRL_CLOSE_BATTERY_HEAT:
             ident_st = Inst_ft_battheart_cmd_valid_check(new_cmd);
             break;
         case FT_CTRL_OPEN_COLD_MACHINE:
         case FT_CTRL_CLOSE_COLD_MACHINE:
         case FT_CTRL_MANUAL_DEFROST:
+        case FT_CTRL_TEMPERATURE_SET:
             ident_st = Inst_ft_cold_cmd_valid_check(new_cmd);
             break;
         case FT_CTRL_OPEN_CHARGE_KEEPWARM:
@@ -1006,6 +994,7 @@ static uint16_t ft_ctrl_cmd_st(FT_LCCTRLNEW_ST *new_cmd)
         case FT_CTRL_OPEN_MIRROR_HEATING:
         case FT_CTRL_OPEN_COLD_MACHINE:
         case FT_CTRL_MANUAL_DEFROST:
+        case FT_CTRL_TEMPERATURE_SET:
             cmd_st = FT_CTRL_EXECUTION_SUCCESS_TIMING;
             break;
         case FT_CTRL_CLOSE_AIR_CONDITIONER:
@@ -1014,8 +1003,8 @@ static uint16_t ft_ctrl_cmd_st(FT_LCCTRLNEW_ST *new_cmd)
         case FT_CTRL_CLOSE_SCHEDULED_CHARGING:
         case FT_CTRL_CLOSE_INSTANT_CHARGING:
         case FT_CTRL_CLOSE_MIRROR_HEATING:
-        case FT_CTRL_OPEN_BATTERY_HEART:
-        case FT_CTRL_CLOSE_BATTERY_HEART:
+        case FT_CTRL_OPEN_BATTERY_HEAT:
+        case FT_CTRL_CLOSE_BATTERY_HEAT:
         case FT_CTRL_CLOSE_COLD_MACHINE:
         case FT_CTRL_OPEN_SCHEDULED_CHARGING:
         case FT_CTRL_OPEN_INSTANT_CHARGING:
@@ -1060,10 +1049,10 @@ int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
     log_i(LOG_FOTON ,"Recv control command 06A1: Cmd:0x%02x, ident_st ctrl_cmd_result:%02x" , new_cmd.ctrl_cmd ,re_dat.ident_st);
     if(re_dat.ident_st == FT_CTRL_ERROR_NONE) //ret cmd有效
     {
-        if ((new_cmd.ctrl_cmd == FT_CTRL_OPEN_BATTERY_HEART) || (new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEART))
+        if ((new_cmd.ctrl_cmd == FT_CTRL_OPEN_BATTERY_HEAT) || (new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEAT))
         {
             re_dat.cmd_st = FT_CTRL_EXECUTION_IN_PROGRESS;
-            if (new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEART)
+            if (new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEAT)
             {
                 re_dat.cmd_st = FT_CTRL_EXECUTION_SUCCESS;
             }
@@ -1072,7 +1061,7 @@ int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
             unsigned char battheat_buf[FT_CFG_ITEM_BATTERY_LEN] = {0};
             if (ft_newctrl[0].cmd_status == 1) //执行中
             {
-                if (new_cmd.ctrl_cmd == FT_CTRL_OPEN_BATTERY_HEART)	
+                if (new_cmd.ctrl_cmd == FT_CTRL_OPEN_BATTERY_HEAT)	
                 {   
                     //记录到参数表 预约加热格式：1预加热类型 + 1预约重复标识 + 2预约时间 + 6流水号
                     battheat_buf[0] = new_cmd.ctrl_cmd ;
@@ -1081,14 +1070,14 @@ int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
                     memcpy(battheat_buf+4, new_cmd.flowid, 6);
                 }
                 //清除
-                else if(new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEART)
+                else if(new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEAT)
                 {
                     log_i( LOG_FOTON ," Recv control close battery_heart do nothing");
                 }
             }
             else
             {
-                if (new_cmd.ctrl_cmd == FT_CTRL_OPEN_BATTERY_HEART)	
+                if (new_cmd.ctrl_cmd == FT_CTRL_OPEN_BATTERY_HEAT)	
                 {   
                     //记录到参数表 预约加热格式：1预加热类型 + 1预约重复标识 + 2预约时间 + 6流水号
                     battheat_buf[0] = new_cmd.ctrl_cmd ;
@@ -1097,7 +1086,7 @@ int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
                     memcpy(battheat_buf+4, new_cmd.flowid, 6);
                 }
                 //清除
-                else if(new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEART)
+                else if(new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEAT)
                 {
                     memset(&ft_newctrl[0] , 0 , sizeof(FT_LCCTRLNEW_ST) );
                 }
@@ -1337,7 +1326,7 @@ static int shcmd_ctrl_cmd_test(unsigned argc, const char **argv )
         sscanf((const char *)argv[3],"%x-%x-%x-%x", (unsigned int*)&time_order[26], (unsigned int*)&time_order[27],(unsigned int*)&time_order[28],(unsigned int*)&time_order[29]); //参数id01 维持时间  01-02-0E-10 
     }
 
-    log_buf_dump(LOG_LCCTRL, "<<<<<<<<<<<<<lcctrlnew shell send<<<<<<<<<<<<<", time_order, sizeof(time_order));
+    DDUMP("<<<<<<<<<<<<<lcctrlnew shell send<<<<<<<<<<<<<", time_order, sizeof(time_order));
     int i=0;
     for (i=0; i<sizeof(time_order); i++)
     {

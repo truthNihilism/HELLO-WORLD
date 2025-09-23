@@ -75,8 +75,8 @@ typedef enum
     FT_CTRL_CLOSE_SEAT_HEATING          = 0xF7,
     FT_CTRL_OPEN_STEERING_WHEEL_HEATING = 0xF8,//方向盘加热
     FT_CTRL_CLOSE_STEERING_WHEEL_HEATING= 0xF9,
-    FT_CTRL_OPEN_BATTERY_HEART          = 0xF0, //开启电池加热
-    FT_CTRL_CLOSE_BATTERY_HEART         = 0xF1, //关闭电池加热
+    FT_CTRL_OPEN_BATTERY_HEAT          = 0xF0, //开启电池加热
+    FT_CTRL_CLOSE_BATTERY_HEAT         = 0xF1, //关闭电池加热
     FT_CTRL_OPEN_SCHEDULED_CHARGING     =0xFA,  //预约充电
     FT_CTRL_CLOSE_SCHEDULED_CHARGING    =0xFB, 
     FT_CTRL_OPEN_INSTANT_CHARGING       =0xFC,  //立即充电
@@ -87,6 +87,7 @@ typedef enum
     FT_CTRL_OPEN_COLD_MACHINE           = 0x92, //启动冷机
     FT_CTRL_CLOSE_COLD_MACHINE          = 0x93, //关闭冷机
     FT_CTRL_MANUAL_DEFROST              = 0x94, //除霜
+    FT_CTRL_TEMPERATURE_SET             = 0x95, //调温
 
     // FT_CTRL_CLOSE_TIMING_HEART           = 0xF3, //定时加热关闭
     FT_CTRL_OPEN_CHARGE_KEEPWARM         = 0xF4, //充电保温开启
@@ -141,11 +142,11 @@ extern int lcctrl_get_contact_tsp_id( unsigned char* id , unsigned int len);
 extern int lcctrl_get_contact_local_id( unsigned char* id , unsigned int len);
 extern int lcctrl_get_contact_key( unsigned char* key , unsigned int len);
 extern int lcctrl_set_contact_tsp_id( unsigned char* id , unsigned int len);
-extern int lcctrl_set_contact_local_id( unsigned char* id , unsigned int len);
-extern int lcctrl_set_contact_key( unsigned char* key , unsigned int len);
 
 extern int ft_send_lcctrl_vin_change();
 extern void lcctrl_get_remote_wake_mcu_flag(unsigned char *buf);
+uint16_t  StringToHex(uint8_t *str, uint16_t strlen, uint8_t *hex);
+uint16_t  HexToString(uint8_t *hex, uint16_t len, uint8_t *str);
 
 
 
