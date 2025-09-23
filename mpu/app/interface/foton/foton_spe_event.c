@@ -20,8 +20,9 @@
 #include <limits.h>   
 #include <dirent.h>
 #include <sys/stat.h> 
-#include "log.h"
-#include "init.h"
+#include "can.h"
+#include "log_038.h"
+#include "init_038.h"
 #include "cfg_api.h"
 #include "curl/curl.h"
 #include "udef_cfg_api.h"
@@ -40,7 +41,7 @@
 #include "file_038.h"
 //#include "foton.h"
 //#include "sock_api.h"
-//#include "list.h"
+//#include "list_038.h"
 
 #if FT_SPE_CARTYPE_IS_VALID //事件功能启用
 
@@ -1285,6 +1286,7 @@ int ft_specific_event_set_switch(const unsigned char * data, int len)
     return(ret);
 }
 
+#ifdef FUNC_CAR_38
 /*
  * can data call back
  * @event: can message
@@ -1335,6 +1337,50 @@ static int ft_spe_event_can_callback(uint32_t event, uint32_t arg1, uint32_t arg
 
     return 0;
 }
+#else
+/*
+ * can data call back
+ * @event: can message
+ * @arg1: point to CAN_MSG
+ * @arg2: count of CAN_MSG
+ */
+static void cancb_ft_spe_event_can_callback(uint32_t event, long arg1, long arg2)
+{
+    switch (event)
+    {
+        case CANEV_ACTIVE:
+            ft_spe_canact = 1;
+            break;
+
+        case CANEV_DEACTIVE:
+            ft_spe_canact = 0;
+            break;
+
+        case CANEV_DATA:
+            {
+                int cnt = arg2;
+                canpdu_t *pdu;
+                if (!arg1){
+                    return;
+                }
+                pdu = (void*)arg1;
+                for (cnt = arg2; cnt; cnt--) {
+                    if (pdu->msid != -1){
+                        //printf("Testmsid=%X port=%X size=%X invalid=%X stat=%X\r\n",pdu->msid,pdu->port,pdu->size,pdu->invalid,pdu->state); //20250919
+                        //ft_spe_event_can_fill(msg);
+                    }
+                    pdu = CAN_NEXT_PDU(pdu);
+                }
+                break;
+            }
+        case CANEV_TAG:
+            break;
+        default:
+            break;
+    }
+}
+DECLARE_CANCB(ft_spe_event_can_callback);
+#endif
 
 /*
  * net wakeup
@@ -3228,10 +3274,13 @@ int ft_specific_event_init(INIT_PHASE phase)
                 ft_30s_offset[i] = 0;
                 ft_30s_offset_mask[i] = 0;
             }
-            log_o(LOG_FOTON, "spe event init V1.1");
+            printf("spe event Init V1.2");
+            log_o(LOG_FOTON, "spe event init V1.2");
+            #ifdef FUNC_CAR_38
             ret |= can_register_callback(ft_spe_event_can_callback); 
             ret |= shell_cmd_register("speswitch", ft_spe_switch, "make spe switch");
             ret |= shell_cmd_register("speevent", ft_spe_shell, "make spe event");
+            #endif
             //#if FT_SPE_CARTYPE_IS_P038 || FT_SPE_CARTYPE_IS_L5
             ft_dbctype = ft_get_car_type();
             log_o(LOG_FOTON, "ft_dbctype = %d",ft_dbctype);

@@ -5000,7 +5000,7 @@ static void dumpAllData(long arg1, long arg2)
     printf(" dd>");
     for(int i = 0; i < arg2; i++, pdu = CAN_NEXT_PDU(pdu))
     {
-        if(pdu->msid == 0x213){
+        if((pdu->msid&0x1fffffff) == 0x213){
             int ii;
             
             printf(" %x", pdu->msid);
@@ -5108,7 +5108,7 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
 
 #ifdef FOTON_FULLDATA_ACQ
                     #if 0
-                    if(pdu->msid == 0x213 && pdu->port == 0){
+                    if((pdu->msid&0x1fffffff) == 0x213 && pdu->port == 0){
                         static int lastData0;
                         canpdu_64_t * pdu64 = (canpdu_64_t *)pdu;
                         
@@ -5119,7 +5119,7 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
                         lastData0 = pdu64->da32[0];
                     }
 
-                    if(pdu->msid == 0x213 && pdu->port == 1){
+                    if((pdu->msid&0x1fffffff) == 0x213 && pdu->port == 1){
                         static int lastData1;
                         canpdu_64_t * pdu64 = (canpdu_64_t *)pdu;
                         

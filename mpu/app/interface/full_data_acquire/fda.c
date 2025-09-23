@@ -568,16 +568,19 @@ static void asc_formatter(unsigned char * pData, unsigned int len, struct gzFile
 
         pData += (sizeof(canpdu_t) + pdu->size);
         usedLen += (sizeof(canpdu_t) + pdu->size);
-
-        //timestampus = pdu->timeus;    //20250919 TODO 
-        if(timestampms != pdu->time){   //20250919 TODO
+#if 0   //20250919 TODO
+        timestampus = pdu->timeus;     
+#else
+        if((timestampms != pdu->time)||(ii==0)){   
             timestampms = pdu->time;
-            timestampus = timestampms * 1000;
+            timestampus = (timestampms << 10) - (timestampms << 4) - (timestampms << 3); //*1000
             addus = 0;
-        }else if(addus < 999){
-            timestampus += 50;
+        }else if(addus < 950){
+            addus += 20;
+            timestampus += 20;
         }
-        if(pdu->brs)                    //20250919 TODO
+#endif
+        if(pdu->brs)                    //20250919 TODO  (pdu->port != 1)
         {
             canfd_flag = 1;
         }
@@ -611,16 +614,16 @@ static void asc_formatter(unsigned char * pData, unsigned int len, struct gzFile
         if(canfd_flag){
             if(canext_flag){
                 snprintf(line, sizeof(line) - 1, "%u.%06u CANFD   %01u %s        %08Xx                                   %d  0  %01X %u", \
-                us / (1000 * 1000), us % (1000 * 1000), pdu->port, getDir(pdu),  pdu->msid, (pdu->size > 8)?0:1, getDLC(pdu->size), pdu->size);
+                us / (1000 * 1000), us % (1000 * 1000), pdu->port, getDir(pdu),  pdu->msid&0x1fffffff, (pdu->size > 8)?0:1, getDLC(pdu->size), pdu->size);
             }else{
                 snprintf(line, sizeof(line) - 1, "%u.%06u CANFD   %01u %s        %03Xh                                   %d  0  %01X %u", \
-                us / (1000 * 1000), us % (1000 * 1000), pdu->port, getDir(pdu),  pdu->msid, (pdu->size > 8)?0:1, getDLC(pdu->size), pdu->size);
+                us / (1000 * 1000), us % (1000 * 1000), pdu->port, getDir(pdu),  pdu->msid&0x1fffffff, (pdu->size > 8)?0:1, getDLC(pdu->size), pdu->size);
             }
         }else{
             if(canext_flag){
                 snprintf(line, sizeof(line) - 1, "%u.%06u %01u %xx %s d %u", us / (1000 * 1000), us % (1000 * 1000), pdu->port, pdu->msid & 0x1fffffff, getDir(pdu), pdu->size);
             }else{
-                snprintf(line, sizeof(line) - 1, "%u.%06u %01u %x %s d %u", us / (1000 * 1000), us % (1000 * 1000), pdu->port, pdu->msid, getDir(pdu), pdu->size);
+                snprintf(line, sizeof(line) - 1, "%u.%06u %01u %x %s d %u", us / (1000 * 1000), us % (1000 * 1000), pdu->port, pdu->msid&0x1fffffff, getDir(pdu), pdu->size);
             }
         }
 
