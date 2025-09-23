@@ -20,6 +20,8 @@
 #define DBC_TYPE_14                14              //dbc[14] P001皮卡
 #define DBC_TYPE_27                27              //dbc[27] P001皮卡
 #define DBC_TYPE_31                31              //dbc[31] P001皮卡
+#define DBC_TYPE_50                50              //dbc[50] L5
+#define DBC_TYPE_51                51              //dbc[51] P4混动
 #define DBC_TYPE_AUTO              255             //P038
 
 //图号(程序定义):

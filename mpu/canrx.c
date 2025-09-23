@@ -103,6 +103,7 @@ EX_DECLARE_CANCB(fota_getcan);
 EX_DECLARE_CANCB(gb_data_can_cb);
 EX_DECLARE_CANCB(gb_0_data_can_cb);
 EX_DECLARE_CANCB(gb_1_data_can_cb);
+EX_DECLARE_CANCB(ft_spe_event_can_callback);
 #ifdef FOTON_G5_CHECK
 EX_DECLARE_CANCB(g5_data_can_cb);
 #endif
@@ -130,6 +131,7 @@ static int init_cancb(void)
     ret |= cancb_resigster((cancb_t *)CANCB_NODE(gb_data_can_cb),1);
     ret |= cancb_resigster((cancb_t *)CANCB_NODE(gb_0_data_can_cb),1);
     ret |= cancb_resigster((cancb_t *)CANCB_NODE(gb_1_data_can_cb),1);
+    ret |= cancb_resigster((cancb_t *)CANCB_NODE(ft_spe_event_can_callback),1);
 #ifdef FOTON_G5_CHECK
     ret |= cancb_resigster((cancb_t *)CANCB_NODE(g5_data_can_cb),1);
 #endif
