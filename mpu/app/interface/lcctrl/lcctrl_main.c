@@ -510,7 +510,7 @@ int lcctrl_key_id_by_vin()
         return 1;
     }
 
-    log_o(LOG_LCCTRL,"lcctrl : %s   vin : %s",lcctrl_vin , vin);
+    INFOR("lcctrl : %s   vin : %s",lcctrl_vin , vin);
     if(memcmp(vin , lcctrl_vin , 18) == 0)
     {
         ERROR("The VIN set is the same as before, no change will be made");
@@ -599,7 +599,7 @@ int save_id_key_contact_bcm(unsigned char *oldmsg, unsigned char *newmsg)
 {
 	if(memcmp(oldmsg, newmsg, 22))
 	{
-		log_o(LOG_LCCTRL, "id key changed of vin");
+		INFOR( "id key changed of vin");
 		return cfg_set_para(CFG_ITEM_BCM_CONTACT_ID_KEY, newmsg, 22);
 	}
 	return 0;
@@ -643,7 +643,7 @@ static int scom_tl_mcu_resp_ctrlnew(unsigned char* body, int len)
 
 	IDUMP(">>>>>>>>>>>>>lcctrl recv>>>>>>>>>>>>>", body, len);
     //根据mcu响应result:6流水号 + 1状态码 +1指令执行状态 + 2执行错误码 + 1剩余天数 + 1预约重复设置标志
-    if (body[12] == FT_CTRL_OPEN_BATTERY_HEART)
+    if (body[12] == FT_CTRL_OPEN_BATTERY_HEAT)
     {
 	    memcpy(ack_msg.flowid, body, 6);
 	    ack_msg.result.ctrl_cmd_result = body[7]; //指令执行状态
@@ -652,8 +652,8 @@ static int scom_tl_mcu_resp_ctrlnew(unsigned char* body, int len)
 	    ack_msg.result.ctrl_clcye = (body[11] == 0x02) ? 1 : 0;
         ack_msg.ctrlid = body[12];
 
-	    log_o(LOG_LCCTRL ,"Recv control flowid : 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x", ack_msg.flowid[0],ack_msg.flowid[1],ack_msg.flowid[2],ack_msg.flowid[3],ack_msg.flowid[4],ack_msg.flowid[5]);
-        log_o(LOG_LCCTRL, "Recv result mcustatus:%x,ctrl_cmd_result:%02x, errorcode_st:%04x,ctrl_wakedays:%x,ctrl_clcye:%x",body[6], body[7],body[9],body[10],ack_msg.result.ctrl_clcye);
+	    INFOR("Recv control flowid : 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x", ack_msg.flowid[0],ack_msg.flowid[1],ack_msg.flowid[2],ack_msg.flowid[3],ack_msg.flowid[4],ack_msg.flowid[5]);
+        INFOR( "Recv result mcustatus:%x,ctrl_cmd_result:%02x, errorcode_st:%04x,ctrl_wakedays:%x,ctrl_clcye:%x",body[6], body[7],body[9],body[10],ack_msg.result.ctrl_clcye);
 	    lcctrl_battheat_ack_foton(&ack_msg);
     }
 
@@ -664,7 +664,7 @@ static void *lcctrl_main(void)
 {
     int tcomfd;
 	
-    log_o(LOG_LCCTRL, "LCCTRL thread running");
+    INFOR( "LCCTRL thread running");
 
     prctl(PR_SET_NAME, "LCCTRL");
 

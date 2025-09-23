@@ -75,8 +75,8 @@ typedef enum
     FT_CTRL_CLOSE_SEAT_HEATING          = 0xF7,
     FT_CTRL_OPEN_STEERING_WHEEL_HEATING = 0xF8,//方向盘加热
     FT_CTRL_CLOSE_STEERING_WHEEL_HEATING= 0xF9,
-    FT_CTRL_OPEN_BATTERY_HEART          = 0xF0, //开启电池加热
-    FT_CTRL_CLOSE_BATTERY_HEART         = 0xF1, //关闭电池加热
+    FT_CTRL_OPEN_BATTERY_HEAT          = 0xF0, //开启电池加热
+    FT_CTRL_CLOSE_BATTERY_HEAT         = 0xF1, //关闭电池加热
     FT_CTRL_OPEN_SCHEDULED_CHARGING     =0xFA,  //预约充电
     FT_CTRL_CLOSE_SCHEDULED_CHARGING    =0xFB, 
     FT_CTRL_OPEN_INSTANT_CHARGING       =0xFC,  //立即充电

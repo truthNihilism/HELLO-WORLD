@@ -107,7 +107,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 				param_cold.type = sm->typ;
 				param_cold.hold_time = sm->hold_time;
 				int ret = cfg_set_para(CFG_ITEM_REMOTE_COLD, &param_cold, len);
-				log_o(LOG_LCCTRL, "set lcc main cold param to cfg, ret = %d, len %d", ret, len);
+				INFOR( "set lcc main cold param to cfg, ret = %d, len %d", ret, len);
 			}
 			break;
 		case STATUS_ID_CMD_IGON:
@@ -442,7 +442,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
                 param_cold.type = sm->typ;
                 param_cold.hold_time = sm->hold_time;
                 int ret = cfg_set_para(CFG_ITEM_REMOTE_COLD, &param_cold, len);
-                log_o(LOG_LCCTRL, "set lcc main cold param to cfg, ret = %d, len %d", ret, len);
+                INFOR( "set lcc main cold param to cfg, ret = %d, len %d", ret, len);
             }
 			if(tm_get_time() - sm->start_time >= sm->hold_time)
 			{
@@ -518,7 +518,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 		    memset(&param_cold, 0, sizeof(lcc_cfg_param_t));
             param_cold.is_valid = 0;
             int ret = cfg_set_para(CFG_ITEM_REMOTE_COLD, &param_cold, len);
-			log_o(LOG_LCCTRL, "set lcc main cold param to cfg, ret = %d, len %d", ret, len);
+			INFOR( "set lcc main cold param to cfg, ret = %d, len %d", ret, len);
             lcctrl_on_release_by_type(sm->typ);
             INFOR( "%s, sm->state = %d", ctrl_cmd_name[lcctrl_cmd_type], sm->state);
             sm->state = STATUS_NM_OFF;
@@ -552,7 +552,7 @@ int lcctrl_cold_on(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 	//平台下发启动冷机指令，终端发起IG_ON-->READY(启动发动机)-->发送启动冷机指令
 	if (LCCTRL_SIG_CTRCMD == *sig)
    	{	
-        log_o(LOG_LCCTRL, "typ = %d ,sm->typ = %d", *typ , sm->typ);
+        INFOR( "typ = %d ,sm->typ = %d", *typ , sm->typ);
         if(sm->typ != *typ)
         {
             return 1;
@@ -770,7 +770,7 @@ int lcctrl_defrost_and_settemp_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg,
             sm->receive_time = 0;
             sm->hold_time = 0;
 			len = sizeof(lcc_cfg_param_t);
-			log_o(LOG_LCCTRL, "set lcc main cold param to cfg, ret = %d, len %d", ret, len);
+			INFOR( "set lcc main cold param to cfg, ret = %d, len %d", ret, len);
             sm->state = STATUS_NM_OFF;
             INFOR( "%s, sm->state = %d", ctrl_cmd_name[sm->typ], sm->state);
             break;		
@@ -815,7 +815,7 @@ int lcctrl_cold_off(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 
 	if (LCCTRL_SIG_CTRCMD == *sig && sm->typ == *typ)
 	{	
-		log_o(LOG_LCCTRL, "typ = %d ,sm->typ = %d", *typ , sm->typ);
+		INFOR( "typ = %d ,sm->typ = %d", *typ , sm->typ);
 		*sig = LCCTRL_SIG_TIMEOUT;	
 		//errorcode = check_before_remote_cold_event();
 		if(lcctrl_remote_cold_before_event_action(sm, msg, errorcode, &sm->typ) != 0)

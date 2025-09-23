@@ -2438,7 +2438,7 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
         buf[len++] = dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VCU_WinPsn_Drvr]);
         buf[len++] =  dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VCU_WinPsn_Pass]);
     }
-    FT_LCCTRLNEW_ST *re_cmd_heart = ft_lcctrl_get_ctrlcmd(FT_CTRL_OPEN_BATTERY_HEART);
+    FT_LCCTRLNEW_ST *re_cmd_heart = ft_lcctrl_get_ctrlcmd(FT_CTRL_OPEN_BATTERY_HEAT);
     if (re_cmd_heart != NULL)
     {
         buf[len++] = re_cmd_heart->ctrl_parameter.ordertime[1]; //分钟
@@ -4805,7 +4805,7 @@ int ft_get_chg_state(void)
 extern ft_stat_t state;
 //extern int ft_charge_info_collect_report(ft_stat_t *state);
 extern int ft_total_elec_offset_std( ft_info_t *ftinf , unsigned int elec);
-extern void lcctrl_vin_change_can_cb(CAN_MSG *msg);
+void lcctrl_vin_change_can_cb(uint32_t msid , uint8_t* da08, uint8_t size);
 
 static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
 {
@@ -4894,6 +4894,7 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
                 canpdu_t * pdu = CAN_ARGV_PDU(arg1);
                 for(int i = 0; i < arg2; i++, pdu = CAN_NEXT_PDU(pdu)){
                     ft_ext_tire_canmsg_analysis( (pdu->msid)&CAN_DEFINE_FLAG ,pdu->da08 );
+                    lcctrl_vin_change_can_cb((pdu->msid)&CAN_DEFINE_FLAG ,pdu->da08, pdu->size); // 请求车辆id和密钥的响应处理，记录到lcctrl_res_data
 #ifdef FOTON_DM1                
                     J1939_can_callback(pdu);
 #endif
@@ -4909,115 +4910,6 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
                     }
                     //}
 #endif
-                }
-
-                CAN_MSG *msg = (CAN_MSG *)arg1;
-                while ( ft_inf && arg2--)
-                {
-                    if (msg->type == 'C')
-                    {
-                        lcctrl_vin_change_can_cb(msg); // 请求车辆id和密钥的响应处理，记录到lcctrl_res_data
-                    }
-                    #if 0
-#ifdef FOTON_ZONED_DATA
-                    if (msg->type == 'T'){
-                        zd_state_shift();
-                    }
-#endif
-                    #endif
-
-                    #if 0
-                    if (msg->type == 'T' && ++counter == 100)
-                    {
-                    	uint8_t onvalue; 
-						unsigned int len = 1;
-                        counter = 0;
-
-					    st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
-
-						if(onvalue)
-						{
-                            foton_dynainfo_switchON();
-                            foton_dynainfo_chk(ft_inf);
-						}
-						else
-						{
-						    foton_dynainfo_switchOFF();
-                            if(foton_dynainfo_determined() <= 0)
-                            {
-                                if(foton_dynainfo_getSwitch())
-                                    log_o(LOG_FOTON, " foton_dynainfo_reset (due to not finish)");
-                                
-                                foton_dynainfo_reset();
-                            }
-						}
-
-						if((((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE]))
-                            && (0 < dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE])))
-                            || onvalue )&& L5_cancat )
-						{
-							ft_is_allow_login = 1;
-							ft_allow_sleep = 0;
-							ft_data_periodic(ft_inf, ft_datintv, msg->uptime);
-						}
-						else
-						{
-							ft_is_allow_login = 0;
-							//continue;
-//							log_e(LOG_FOTON, "aaa");
-							if((i = can_sample_send_st()) != 0)
-                            {
-                                cb_foton_lock(i-1);
-                                if(can_sample_try_lock(i-1) == 0)
-                                {
-                                    can_sample_task[i-1].send_flag = 1;
-                                    can_sample_unlock(i-1);
-                                }
-                                cb_foton_unlock(i-1);
-                            }
-                            ft_set_odo_flag(0);
-//                          log_e(LOG_FOTON, "aaa try lock %d",i-1);
-						}
-						
-                        
-                    }
-                    else
-                    {
-                        if((msg->type == 'C') && (msg->port == 1))
-                        {
-                        	for(i = 0;i < FT_CAN_WHITELIST_NUM; i++ )
-                        	{
-                        		if(msg->MsgID == canid_whitelist[i])
-                        		{
-                        			can_sample_run(msg);
-									break;
-                        		}
-                        	}   
-                        }
-                        if (msg->type == 'C')
-                        {                            
-                            //add for ft_battcode
-                            ft_set_battcode(msg);
-                        }
-                        if((msg->type == 'C') && (msg->port == 2))
-                        {
-                            if(msg->msgid == 0x18FEC1EE || msg->MsgID == 0x431\
-                                  || msg->MsgID == 0x470 || msg->MsgID == 0x331)
-                            {
-                                uint8_t onvalue;
-                                unsigned int len = 1;
-                                st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
-                                if(onvalue)
-                                {
-                                    ft_set_odo_flag(1);
-                                }
-                            }
-                        }
-
-                    }
-                    
-                    msg++;
-                    #endif
                 }
                 break;
             }

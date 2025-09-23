@@ -500,7 +500,7 @@ int Inst_ft_battheart_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
     //控制命令和控制参数检查
     switch( new_cmd->ctrl_cmd )
     {
-        case FT_CTRL_OPEN_BATTERY_HEART:
+        case FT_CTRL_OPEN_BATTERY_HEAT:
             //远控任务重复检查，当前只检测预开启电池加热指令
             if (new_cmd->ctrl_parameter.parid03 != 0x03)
             {
@@ -516,7 +516,7 @@ int Inst_ft_battheart_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
             }
             mod = FT_CTRL_CMD_MOD_BCM;
             break;
-        case FT_CTRL_CLOSE_BATTERY_HEART:
+        case FT_CTRL_CLOSE_BATTERY_HEAT:
             mod = FT_CTRL_CMD_MOD_BCM;
             break;
         default:
@@ -801,7 +801,7 @@ static void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
         case FT_CTRL_OPEN_MIRROR_HEATING:
         case FT_CTRL_CLOSE_MIRROR_HEATING:
             break;
-        case FT_CTRL_OPEN_BATTERY_HEART:
+        case FT_CTRL_OPEN_BATTERY_HEAT:
             for(i=0; i < st->ctrl_parno; i++)
             {
                 parameter_id = 0;
@@ -830,7 +830,7 @@ static void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
                 }
             }
             break;
-        case FT_CTRL_CLOSE_BATTERY_HEART:
+        case FT_CTRL_CLOSE_BATTERY_HEAT:
             break;
         case FT_CTRL_OPEN_COLD_MACHINE:
             for(i=0; i < st->ctrl_parno; i++)
@@ -889,7 +889,26 @@ static void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
                 }
             }
             break;
-
+        case FT_CTRL_TEMPERATURE_SET:
+            for(i=0; i < st->ctrl_parno; i++)
+            {
+                parameter_id = 0;
+                memcpy(&(parameter_id), data, sizeof(parameter_id));
+                data += sizeof(parameter_id);
+                if(parameter_id == 0x06)
+                {
+                    st->ctrl_parameter.holdparid06 = parameter_id;
+                    memcpy(&(st->ctrl_parameter.holdparid06len), data, sizeof(st->ctrl_parameter.holdparid06len));
+                    data += sizeof(st->ctrl_parameter.holdparid06len);
+                    memcpy(&(st->ctrl_parameter.temp), data, sizeof(st->ctrl_parameter.temp));
+                    st->ctrl_parameter.temp -= 40; //偏移量
+                }
+                else
+                {
+                    log_e( LOG_FOTON , "temp ctrl parameter error");
+                }
+            }
+            break;
         case FT_CTRL_OPEN_CHARGE_KEEPWARM:
         case FT_CTRL_CLOSE_CHARGE_KEEPWARM:
 
@@ -929,8 +948,9 @@ static  uint16_t ft_handle_ctrl_cmd(FT_LCCTRLNEW_ST *new_cmd)
         case FT_CTRL_OPEN_MIRROR_HEATING:
         case FT_CTRL_CLOSE_MIRROR_HEATING:
             break;
-        case FT_CTRL_OPEN_BATTERY_HEART:
-        case FT_CTRL_CLOSE_BATTERY_HEART:
+
+        case FT_CTRL_OPEN_BATTERY_HEAT:
+        case FT_CTRL_CLOSE_BATTERY_HEAT:
             ident_st = Inst_ft_battheart_cmd_valid_check(new_cmd);
             break;
         case FT_CTRL_OPEN_COLD_MACHINE:
@@ -982,8 +1002,8 @@ static uint16_t ft_ctrl_cmd_st(FT_LCCTRLNEW_ST *new_cmd)
         case FT_CTRL_CLOSE_SCHEDULED_CHARGING:
         case FT_CTRL_CLOSE_INSTANT_CHARGING:
         case FT_CTRL_CLOSE_MIRROR_HEATING:
-        case FT_CTRL_OPEN_BATTERY_HEART:
-        case FT_CTRL_CLOSE_BATTERY_HEART:
+        case FT_CTRL_OPEN_BATTERY_HEAT:
+        case FT_CTRL_CLOSE_BATTERY_HEAT:
         case FT_CTRL_CLOSE_COLD_MACHINE:
         case FT_CTRL_OPEN_SCHEDULED_CHARGING:
         case FT_CTRL_OPEN_INSTANT_CHARGING:
@@ -1028,10 +1048,10 @@ int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
     log_i(LOG_FOTON ,"Recv control command 06A1: Cmd:0x%02x, ident_st ctrl_cmd_result:%02x" , new_cmd.ctrl_cmd ,re_dat.ident_st);
     if(re_dat.ident_st == FT_CTRL_ERROR_NONE) //ret cmd有效
     {
-        if ((new_cmd.ctrl_cmd == FT_CTRL_OPEN_BATTERY_HEART) || (new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEART))
+        if ((new_cmd.ctrl_cmd == FT_CTRL_OPEN_BATTERY_HEAT) || (new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEAT))
         {
             re_dat.cmd_st = FT_CTRL_EXECUTION_IN_PROGRESS;
-            if (new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEART)
+            if (new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEAT)
             {
                 re_dat.cmd_st = FT_CTRL_EXECUTION_SUCCESS;
             }
@@ -1040,7 +1060,7 @@ int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
             unsigned char battheat_buf[FT_CFG_ITEM_BATTERY_LEN] = {0};
             if (ft_newctrl[0].cmd_status == 1) //执行中
             {
-                if (new_cmd.ctrl_cmd == FT_CTRL_OPEN_BATTERY_HEART)	
+                if (new_cmd.ctrl_cmd == FT_CTRL_OPEN_BATTERY_HEAT)	
                 {   
                     //记录到参数表 预约加热格式：1预加热类型 + 1预约重复标识 + 2预约时间 + 6流水号
                     battheat_buf[0] = new_cmd.ctrl_cmd ;
@@ -1049,14 +1069,14 @@ int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
                     memcpy(battheat_buf+4, new_cmd.flowid, 6);
                 }
                 //清除
-                else if(new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEART)
+                else if(new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEAT)
                 {
                     log_i( LOG_FOTON ," Recv control close battery_heart do nothing");
                 }
             }
             else
             {
-                if (new_cmd.ctrl_cmd == FT_CTRL_OPEN_BATTERY_HEART)	
+                if (new_cmd.ctrl_cmd == FT_CTRL_OPEN_BATTERY_HEAT)	
                 {   
                     //记录到参数表 预约加热格式：1预加热类型 + 1预约重复标识 + 2预约时间 + 6流水号
                     battheat_buf[0] = new_cmd.ctrl_cmd ;
@@ -1065,7 +1085,7 @@ int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
                     memcpy(battheat_buf+4, new_cmd.flowid, 6);
                 }
                 //清除
-                else if(new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEART)
+                else if(new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEAT)
                 {
                     memset(&ft_newctrl[0] , 0 , sizeof(FT_LCCTRLNEW_ST) );
                 }

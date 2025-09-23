@@ -122,7 +122,7 @@ static int lcctrl_parse_surfix(lcctrl_dbc_info_t *dbcinf, int sigid, const char 
     //Temporary Appointment-----type 00: the control channel
     if (0 == type)
     {
-        log_o(LOG_LCCTRL, "konwn local ctrl signal %s", sfx);
+        INFOR( "konwn local ctrl signal %s", sfx);
         dbcinf->ctrl_sig[index] =  sigid;
     }
     else

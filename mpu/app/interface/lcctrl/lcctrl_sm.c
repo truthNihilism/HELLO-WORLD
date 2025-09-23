@@ -193,7 +193,7 @@ int ft_lcctrl_get_pass_code ( uint8_t cmd , unsigned char* pass_code , int pass_
     }
 
     memcpy(pass_code , ctrl_cmd_type[i].pass_code , CTRL_AUTH_PASSWORD_LENGTH );
-    log_o( LOG_LCCTRL , "cmd %d :pass_code: %X %X %X %X %X" , cmd , pass_code[0], pass_code[1], pass_code[2], pass_code[3], pass_code[4]);
+    INFOR( "cmd %d :pass_code: %X %X %X %X %X" , cmd , pass_code[0], pass_code[1], pass_code[2], pass_code[3], pass_code[4]);
 
     return CTRL_AUTH_PASSWORD_LENGTH;
 }
@@ -224,7 +224,7 @@ return:       FT_CTRL_CMD_LIST(specific instruction)
 ****************************************************************/
 int lcctrl_decode_tsp_cmd(lcctrl_msg_t* ctrl_msg)
 {
-    log_o( LOG_LCCTRL , "ctrl id : 0x%02x  ,  flowid : 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x  ,  ctrl para : 0x%02x  ctrl opt : 0x%02x"\
+    INFOR( "ctrl id : 0x%02x  ,  flowid : 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x  ,  ctrl para : 0x%02x  ctrl opt : 0x%02x"\
         ,ctrl_msg->tsp_cmd.ctrlid,ctrl_msg->tsp_cmd.flowid[0],ctrl_msg->tsp_cmd.flowid[1],ctrl_msg->tsp_cmd.flowid[2],ctrl_msg->tsp_cmd.flowid[3]\
         ,ctrl_msg->tsp_cmd.flowid[4],ctrl_msg->tsp_cmd.flowid[5],ctrl_msg->tsp_cmd.other_para.ctrlpara,ctrl_msg->tsp_cmd.other_para.ctrlopt);
     
@@ -245,8 +245,8 @@ int lcctrl_decode_tsp_cmd(lcctrl_msg_t* ctrl_msg)
         case FT_CTRL_CLOSE_SEAT_HEATING:
         case FT_CTRL_OPEN_STEERING_WHEEL_HEATING:
         case FT_CTRL_CLOSE_STEERING_WHEEL_HEATING:
-        case FT_CTRL_OPEN_BATTERY_HEART:
-        case FT_CTRL_CLOSE_BATTERY_HEART:
+        case FT_CTRL_OPEN_BATTERY_HEAT:
+        case FT_CTRL_CLOSE_BATTERY_HEAT:
         case FT_CTRL_OPEN_SCHEDULED_CHARGING:
         case FT_CTRL_CLOSE_SCHEDULED_CHARGING:
         case FT_CTRL_OPEN_INSTANT_CHARGING:
@@ -841,12 +841,12 @@ int lcctrl_cfg_param_cold_init(void)
                     tmp = param.end_time - cur_time;
                     if(STATUS_CMD_CONTINUE != param.sm_state)
                     {
-                        log_o(LOG_LCCTRL, "set lcctrl param on off");
+                        INFOR( "set lcctrl param on off");
                         ctrl_state.ctrl_sm[i].state = STATUS_ON_OFF;
                     }
                     else
                     {
-                        log_o(LOG_LCCTRL, "set lcctrl param continue");
+                        INFOR( "set lcctrl param continue");
                         ctrl_state.ctrl_sm[i].state = param.sm_state;
                     }
                     if(tmp > 0 && tmp <= 3*60*60)
@@ -858,8 +858,8 @@ int lcctrl_cfg_param_cold_init(void)
                     }
                     ctrl_state.ctrl_sm[i].start_time = 0;
                     ctrl_state.ctrl_sm[i].hold_time = hold_time*1000;
-                    log_o(LOG_LCCTRL, "set lcctrl param");
-                    log_o(LOG_LCCTRL, "hold time(%lld)", ctrl_state.ctrl_sm[i].hold_time);
+                    INFOR( "set lcctrl param");
+                    INFOR( "hold time(%lld)", ctrl_state.ctrl_sm[i].hold_time);
                     lcctrl_remote_wake_set_by_type(i);
                     lcctrl_on_set_by_type(i);
                     break;
@@ -873,7 +873,7 @@ int lcctrl_cfg_param_cold_init(void)
     }
     else
     {
-        log_o(LOG_LCCTRL, "get lcctrl param fail");
+        INFOR( "get lcctrl param fail");
     }
     return 0;
 }

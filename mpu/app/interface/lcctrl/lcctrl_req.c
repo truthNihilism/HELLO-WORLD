@@ -6,6 +6,7 @@
 #include "lcctrl_sm.h"
 #include "aes.h"
 #include "xpc.h"
+#include "can.h"
 #include "foton_data.h"
 
 static lcctrl_req_inf_t lcctrl_req_inf;
@@ -76,7 +77,7 @@ static void lcctrl_req_id_exec(void)
         canid = LCCTRL_REQ_CANID;
         candata = LCCTRL_REQ_ID;
     }
-    log_o(LOG_LCCTRL,"canid :%X   candata:%X", canid, candata);
+    INFOR("canid :%X   candata:%X", canid, candata);
 
     if(lcctrl_req_inf.reqtm == 0)
     {
@@ -99,7 +100,7 @@ static void lcctrl_req_id_exec(void)
                     {
                         lcctrl_req_inf.data[i].ack_id = 1;
                         memcpy(lcctrl_req_inf.data[i].local_id, lcctrl_res_data[i].buf, lcctrl_res_data[i].buflen);
-                        log_o(LOG_LCCTRL,"i = %d", i);
+                        INFOR("lcctrl_res_data i = %d", i);
                         IDUMP( "save local_id", lcctrl_req_inf.data[i].local_id,lcctrl_res_data[i].buflen);
                     }
                 }
@@ -123,7 +124,7 @@ static void lcctrl_req_key_exec(void)
         candata = LCCTRL_REQ_KEY;
     }
 
-    log_o(LOG_LCCTRL,"canid :%X   candata:%X", canid, candata);
+    INFOR("canid :%X   candata:%X", canid, candata);
 
     if(lcctrl_req_inf.reqtm == 0)
     {
@@ -145,7 +146,7 @@ static void lcctrl_req_key_exec(void)
                     {
                         lcctrl_req_inf.data[i].ack_key = 1;
                         memcpy(lcctrl_req_inf.data[i].secret_key, lcctrl_res_data[i].buf, lcctrl_res_data[i].buflen);
-                        log_o(LOG_LCCTRL,"i = %d", i);
+                        INFOR("lcctrl_res_data i = %d", i);
                         IDUMP( "res secret key", lcctrl_req_inf.data[i].secret_key,16);
                         //log_buf_dump(LOG_LCCTRL,  "res secret key", lcctrl_req_inf.data[i].secret_key,lcctrl_res_data[i].buflen);
                     }
@@ -179,14 +180,14 @@ static int lcctrl_req_inf_check_differ(unsigned char *id, unsigned char *key)
             }
             else
             {
-                log_o(LOG_LCCTRL,"i = %d", i);
+                INFOR("lcctrl_res_data i = %d", i);
                 IDUMP(" tbox id",id, length);
                 IDUMP("local id",lcctrl_req_inf.data[i].local_id, length);
             }
         }
         else
         {
-            log_o(LOG_LCCTRL,"data[%d] ackid = %d, ackkey = %d", i, lcctrl_req_inf.data[i].ack_id, lcctrl_req_inf.data[i].ack_key);
+            INFOR("data[%d] ackid = %d, ackkey = %d", i, lcctrl_req_inf.data[i].ack_id, lcctrl_req_inf.data[i].ack_key);
         }
     }
 
@@ -194,7 +195,7 @@ static int lcctrl_req_inf_check_differ(unsigned char *id, unsigned char *key)
 
     for(i = 0; i<ECU_MAX; i++)
     {
-        log_o(LOG_LCCTRL,"data[%d] ackid = %d, ackkey = %d", i, lcctrl_req_inf.data[i].ack_id, lcctrl_req_inf.data[i].ack_key);
+        INFOR("data[%d] ackid = %d, ackkey = %d", i, lcctrl_req_inf.data[i].ack_id, lcctrl_req_inf.data[i].ack_key);
         if((lcctrl_req_inf.data[i].ack_id == 1) && (lcctrl_req_inf.data[i].ack_key == 1))
         {
             memcpy(key, lcctrl_req_inf.data[i].secret_key, 16);
@@ -205,7 +206,7 @@ static int lcctrl_req_inf_check_differ(unsigned char *id, unsigned char *key)
     for(j = i + 1; j < ECU_MAX; j++)
     {
         length = 16;
-        log_o(LOG_LCCTRL,"data[%d] ackid = %d, ackkey = %d", j, lcctrl_req_inf.data[j].ack_id, lcctrl_req_inf.data[j].ack_key);
+        INFOR("data[%d] ackid = %d, ackkey = %d", j, lcctrl_req_inf.data[j].ack_id, lcctrl_req_inf.data[j].ack_key);
         if((lcctrl_req_inf.data[j].ack_id == 1) && (lcctrl_req_inf.data[j].ack_key == 1))
         {
             if (memcmp(lcctrl_req_inf.data[i].secret_key, lcctrl_req_inf.data[j].secret_key, length)) //不相等
@@ -217,7 +218,7 @@ static int lcctrl_req_inf_check_differ(unsigned char *id, unsigned char *key)
             }
             else //相等
             {
-                log_o(LOG_LCCTRL,"i = %d,j = %d", i, j);
+                INFOR("i = %d,j = %d", i, j);
                 IDUMP(" key[i]", lcctrl_req_inf.data[i].secret_key, length);
                 IDUMP("local id",lcctrl_req_inf.data[j].secret_key, length);
             }
@@ -370,10 +371,8 @@ void lcctrl_vin_change_req(void)
     return;
 }
 
-void lcctrl_vin_change_can_cb(CAN_MSG *msg)
+void lcctrl_vin_change_can_cb(uint32_t msid , uint8_t* da08, uint8_t size)
 {
-    unsigned char order[ECU_MAX] = {0};
-    static unsigned char last_order[ECU_MAX] = {0};
     int ecuid = 0; //0:DCM, 1:BCM
     //unsigned int dcm_id_canid = 0, dcm_key_canid = 0, bcm_id_canid = 0, bcm_key_canid = 0, 
     unsigned int vdcu_id_canid = 0, vdcu_key_canid = 0;
@@ -382,7 +381,8 @@ void lcctrl_vin_change_can_cb(CAN_MSG *msg)
     vdcu_id_canid = VDCU_RES_ID_CANID;
     vdcu_key_canid = VDCU_RES_KEY_CANID;
 
-    if(msg->type == 'C')
+    //if(msg->type == 'C')
+    if((msid== 0x18FFE927) || (msid == 0x18FFEA27))
     {
         if((lcctrl_req_inf.reqtm == 0) && (ft_get_tm_time() - lcctrl_req_inf.reqtm > 2*1000))
         {
@@ -390,44 +390,33 @@ void lcctrl_vin_change_can_cb(CAN_MSG *msg)
         }
         if(lcctrl_req_inf.req_stat == LCCTRL_ID_REQ_ING)
         {
-            if((vdcu_id_canid) && (msg->msgid == vdcu_id_canid))
+            
+            if((vdcu_id_canid) && (msid == vdcu_id_canid))
                 ecuid = ECU_VDCU;
             else
                 return;
 
+            //INFOR("lcctrl req id msid  0x%x", msid);
+            IDUMP("<<<<<<<<<<<<<lcctrl recv id<<<<<<<<<<<<<", (unsigned char*)da08, size);
             lcctrl_res_data[ecuid].buflen = 6;
             lcctrl_res_data[ecuid].ack = 1;
-            memcpy(lcctrl_res_data[ecuid].buf, msg->Data, lcctrl_res_data[ecuid].buflen);
+            memcpy(lcctrl_res_data[ecuid].buf, da08, lcctrl_res_data[ecuid].buflen);
             
         }
         else if(lcctrl_req_inf.req_stat == LCCTRL_KEY_REQ_ING)
         {
-            if((vdcu_key_canid) && (msg->msgid == vdcu_key_canid))
+
+            if((vdcu_key_canid) && (msid == vdcu_key_canid))
                 ecuid = ECU_VDCU;
             else
                 return;
             
+            lcctrl_res_data[ecuid].buflen = 16;
+            lcctrl_res_data[ecuid].ack = 1;
+            memcpy(lcctrl_res_data[ecuid].buf, da08, lcctrl_res_data[ecuid].buflen);
+            //INFOR("lcctrl req key msid 0x%x", msid);
+            IDUMP("<<<<<<<<<<<<<lcctrl recv key<<<<<<<<<<<<<", (unsigned char*)da08, size);
             //vdcu
-            order[ecuid] = msg->Data[0];
-
-            if(order[ecuid] != last_order[ecuid] + 1)
-            {
-                last_order[ecuid] = 0;
-                return;
-            }
-
-            last_order[ecuid] = order[ecuid];
-            if((lcctrl_res_data[ecuid].buflen + msg->len - 1) > LCCTRL_KEY_SIZE_MAX)
-            {
-                memcpy(lcctrl_res_data[ecuid].buf+lcctrl_res_data[ecuid].buflen, msg->Data + 1, (LCCTRL_KEY_SIZE_MAX - lcctrl_res_data[ecuid].buflen));
-                lcctrl_res_data[ecuid].buflen += (LCCTRL_KEY_SIZE_MAX - lcctrl_res_data[ecuid].buflen);             
-                lcctrl_res_data[ecuid].ack = 1;
-                last_order[ecuid] = 0;
-                return;
-            }
-            
-            memcpy(lcctrl_res_data[ecuid].buf+lcctrl_res_data[ecuid].buflen,msg->Data + 1,msg->len - 1);
-            lcctrl_res_data[ecuid].buflen += msg->len - 1;
         }
 
     }
