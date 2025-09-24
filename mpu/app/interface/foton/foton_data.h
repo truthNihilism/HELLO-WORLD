@@ -716,7 +716,8 @@
 #define FT_CTRL_VCU_DCChgByApMinuteStartFb     0x0c//  预约直流充电设置开始时间-分
 #define FT_CTRL_VCU_LDCChgByApHourEndFb        0x0d//  预约直流充电设置结束时间-时
 #define FT_CTRL_VCU_DCChgByApMinuteEndFb       0x0e//  预约直流充电设置结束时间-分 0x14250027
-#define FT_CTRL_CYCLE_MAX         (FT_CTRL_VCU_DCChgByApMinuteEndFb + 1)
+#define FT_CTRL_VDCU_Local_event               0x0f   //VDCU本地事件 VDCU_0x102500EF
+#define FT_CTRL_CYCLE_MAX         (FT_CTRL_VDCU_Local_event + 1)
 
 /* battery information index */
 #define FT_BINF_BATTSIGUNBALANCE     0x3fe

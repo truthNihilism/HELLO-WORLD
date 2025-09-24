@@ -18,6 +18,7 @@
 #include "cfg_api.h"
 #include "xpc.h"
 #include "lcctrl_air.h"
+#include "lcctrl_charging.h"
 
 static pthread_mutex_t lcctrl_remote_mcu_mutex;
 static pthread_mutex_t lcctrl_process_status;
@@ -55,15 +56,22 @@ ctrl_state_t ctrl_state =
         {(int)CTRL_WINDOWN_100, 0xff, lcctrl_lock_seek, 0, 0, 0, 0, NULL}, 
         {(int)CTRL_OPEN_AIR_CONDITIIONER, 0xff, lcctrl_air_state, 0, 0, 0, 0, NULL},  //开启空调
         {(int)CTRL_CLOSE_AIR_CONDITIONER, 0xff, lcctrl_air_state, 0, 0, 0, 0, NULL},  //关闭空调
+        {(int)CTRL_OPEN_SEAT_HEATING, 	0xff, lcctrl_cold_on, 0, 0, 0, 0, NULL},    //座椅加热
+        {(int)CTRL_CLOSE_SEAT_HEATING, 	0xff, lcctrl_cold_off, 0, 0, 0, 0, NULL}, 
+        {(int)CTRL_OPEN_STEERING_WHEEL_HEATING, 0xff, lcctrl_cold_set, 0, 0, 0, 0, NULL},//方向盘加热
+        {(int)CTRL_CLOSE_STEERING_WHEEL_HEATING, 0xff, lcctrl_cold_on, 0, 0, 0, 0, NULL}, 
+        {(int)CTRL_OPEN_MIRROR_HEATING, 	0xff, lcctrl_cold_off, 0, 0, 0, 0, NULL},  //后视镜加热
+        {(int)CTRL_CLOSE_MIRROR_HEATING, 	0xff, lcctrl_cold_set, 0, 0, 0, 0, NULL},
+        {(int)CTRL_OPEN_SCHEDULED_CHARGING, 0xff, lcctrl_charging, 0, 0, 0, 0, NULL}, //预约充电
+        {(int)CTRL_CLOSE_SCHEDULED_CHARGING, 0xff, lcctrl_charging, 0, 0, 0, 0, NULL},
+        {(int)CTRL_OPEN_INSTANT_CHARGING, 0xff, lcctrl_charging, 0, 0, 0, 0, NULL}, //立即充电
+        {(int)CTRL_CLOSE_INSTANT_CHARGING, 0xff, lcctrl_charging, 0, 0, 0, 0, NULL}, 
+        {(int)CTRL_OPEN_CHARGE_KEEPWARM, 0xff, lcctrl_charging, 0, 0, 0, 0, NULL},  //充电保温
+        {(int)CTRL_CLOSE_CHARGE_KEEPWARM, 0xff, lcctrl_charging, 0, 0, 0, 0, NULL},
         {(int)CTRL_OPEN_COLD_MACHINE  ,0xff,   lcctrl_cold_on,            0,  0,  0,  0,  NULL},//新增启动冷机
         {(int)CTRL_CLOSE_COLD_MACHINE ,0xff,   lcctrl_cold_off,           0,  0,  0,  0,  NULL},//新增关闭冷机
-        {(int)CTRL_MANUAL_DEFROST  ,   0xff,   lcctrl_cold_set,           0,  0,  0,  0,  NULL},//除霜
-        {(int)CTRL_OPEN_COLD_MACHINE, 0xff, lcctrl_cold_on, 0, 0, 0, 0, NULL}, //新增启动冷机
-        {(int)CTRL_CLOSE_COLD_MACHINE, 0xff, lcctrl_cold_off, 0, 0, 0, 0, NULL}, //新增关闭冷机
-        {(int)CTRL_MANUAL_DEFROST, 0xff, lcctrl_cold_set, 0, 0, 0, 0, NULL}, //除霜
-        {(int)CTRL_OPEN_COLD_MACHINE  ,0xff,   lcctrl_cold_on,            0,  0,  0,  0,  NULL},//新增启动冷机
-        {(int)CTRL_CLOSE_COLD_MACHINE ,0xff,   lcctrl_cold_off,           0,  0,  0,  0,  NULL},//新增关闭冷机
-        {(int)CTRL_MANUAL_DEFROST  ,   0xff,   lcctrl_cold_set,           0,  0,  0,  0,  NULL},//除霜
+        {(int)CTRL_MANUAL_DEFROST  ,   0xff,   lcctrl_cold_on,0,  0,  0,  0,  NULL},//除霜
+        {(int)CTRL_TEMPERATURE_SET ,   0xff,   lcctrl_cold_on,0,  0,  0,  0,  NULL},//调温+启动冷机
     //    {(int)CTRL_OPEN_BATTERY_HEART,    0xff,   lcctrlnew_lock_seek,               0,  0,  0,  0,  NULL},
     //    {(int)CTRL_CLOSE_BATTERY_HEART,   0xff,   lcctrlnew_lock_seek,               0,  0,  0,  0,  NULL},
         //{(int)CTRL_VIN_CHANGE_VERTIFY_ID  , 0xff, lcctrl_vertify_id,          0,  0,  0,  0,  NULL},
@@ -73,33 +81,34 @@ ctrl_state_t ctrl_state =
 
 FT_CTRL_ACCOUNT_ST ctrl_cmd_type[ CTRL_MAX ] = {
     /* ctrl_result  ,  cmd id             ,       cmd password                timeout */
-    {    0  , 0x61 , { 0x02 , 0x00 , 0x00 , 0x00 , 0x00 } , 5 },     //CTRL_UNLOCK_VEHI
-    {    1  , 0x62 , { 0x01 , 0x00 , 0x00 , 0x00 , 0x00 } , 5 },     //CTRL_LOCK_VEHI
-    {    1  , 0xA1 , { 0xA1 , 0x00 , 0x00 , 0x00 , 0x00 } , 5 },     //CTRL_SEEK_VEHI_HORN
-    {    1  , 0xA2 , { 0xA2 , 0x00 , 0x00 , 0x00 , 0x00 } , 5 },     //CTRL_SEEK_VEHI_LIGHT
-    {    1  , 0xA0 , { 0xA0 , 0x00 , 0x00 , 0x00 , 0x00 } , 5 },     //CTRL_SEEK_VEHI_LIGHTCHK
-	{   5,  	0x65 ,   {0x04, 0x00, 0x00, 0x00, 0x00}, 10}, //全关
-	{   10,   	0x70 ,   {0x09, 0x00, 0x00, 0x00, 0x00}, 10},
-	{   50, 	0x68 ,   {0x06, 0x00, 0x00, 0x00, 0x00}, 10},
-	{   95, 	0x66 ,   {0x08, 0x00, 0x00, 0x00, 0x00}, 10}, //全开
+    {CTRL_UNLOCK_VEHI,   0  , 0x61 , { 0x02 , 0x00 , 0x00 , 0x00 , 0x00 } , 5 },     //CTRL_UNLOCK_VEHI
+    {CTRL_LOCK_VEHI,    1  , 0x62 , { 0x01 , 0x00 , 0x00 , 0x00 , 0x00 } , 5 },     //CTRL_LOCK_VEHI
+    {CTRL_SEEK_VEHI_HORN,    1  , 0xA1 , { 0xA1 , 0x00 , 0x00 , 0x00 , 0x00 } , 5 },     //CTRL_SEEK_VEHI_HORN
+    {CTRL_SEEK_VEHI_LIGHT,    1  , 0xA2 , { 0xA2 , 0x00 , 0x00 , 0x00 , 0x00 } , 5 },     //CTRL_SEEK_VEHI_LIGHT
+    {CTRL_SEEK_VEHI_LIGHTCHK,   1  , 0xA0 , { 0xA0 , 0x00 , 0x00 , 0x00 , 0x00 } , 5 },     //CTRL_SEEK_VEHI_LIGHTCHK
+	{CTRL_WINDOWN,   5,      0x65 ,   {0x04, 0x00, 0x00, 0x00, 0x00}, 10}, //全关
+	{CTRL_WINDOWN_10,   10,   	0x70 ,   {0x09, 0x00, 0x00, 0x00, 0x00}, 10},
+	{CTRL_WINDOWN_50,   50, 	0x68 ,   {0x06, 0x00, 0x00, 0x00, 0x00}, 10},
+	{CTRL_WINDOWN_100,   95, 	0x66 ,   {0x08, 0x00, 0x00, 0x00, 0x00}, 10}, //全开
 
-    {1, 0x35, {0x00, 0x00, 0x01, 0x00, 0x00}, 10},
-    {0, 0x36, {0x00, 0x00, 0x02, 0x00, 0x00}, 10}, //远程关闭空调
-    {1, 0xF6, {0xF6, 0x00, 0x00, 0x00, 0x00}, 10},
-    {1, 0xF7, {0xF7, 0x00, 0x00, 0x00, 0x00}, 10},
-    {1, 0xF8, {0xF8, 0x00, 0x00, 0x00, 0x00}, 10},
-    {1, 0xF9, {0xF9, 0x00, 0x00, 0x00, 0x00}, 10},
-    {1, 0xF0, {0xF0, 0x00, 0x00, 0x00, 0x00}, 60},
-    {1, 0xF1, {0xF1, 0x00, 0x00, 0x00, 0x00}, 10},//--未输入
-    {1, 0xFA, {0xFA, 0x00, 0x00, 0x00, 0x00}, 10},
-    {1, 0xFB, {0xFB, 0x00, 0x00, 0x00, 0x00}, 10},
-    {1, 0xFC, {0xFC, 0x00, 0x00, 0x00, 0x00}, 60},
-    {1, 0xFD, {0xFD, 0x00, 0x00, 0x00, 0x00}, 30},
-    {1, 0xFE, {0xFE, 0x00, 0x00, 0x00, 0x00}, 10},
-    {1, 0x92, {0x00, 0x00, 0x01, 0x00, 0x00}, 30}, //未输入
-    {1, 0x93, {0x00, 0x00, 0x02, 0x00, 0x00}, 10},
-    {1, 0x94, {0x00, 0x00, 0x00, 0x00, 0x00}, 10},
-    {1, 0x95, {0x00, 0x00, 0x00, 0x00, 0x00}, 10},
+    {CTRL_OPEN_AIR_CONDITIIONER, 1, 0x35, {0x00, 0x00, 0x01, 0x00, 0x00}, 10}, //远程空调
+    {CTRL_CLOSE_AIR_CONDITIONER, 0, 0x36, {0x00, 0x00, 0x02, 0x00, 0x00}, 10}, 
+    {CTRL_OPEN_SEAT_HEATING, 1, 0xF6, {0xF6, 0x00, 0x00, 0x00, 0x00}, 10}, //座椅加热 
+    {CTRL_CLOSE_SEAT_HEATING,1, 0xF7, {0xF7, 0x00, 0x00, 0x00, 0x00}, 10},
+    {CTRL_OPEN_STEERING_WHEEL_HEATING,1, 0xF8, {0xF8, 0x00, 0x00, 0x00, 0x00}, 10}, //方向盘加热
+    {CTRL_CLOSE_STEERING_WHEEL_HEATING, 1, 0xF9, {0xF9, 0x00, 0x00, 0x00, 0x00}, 10},
+    {CTRL_OPEN_MIRROR_HEATING,1, 0xA3, {0xA3, 0x00, 0x00, 0x00, 0x00}, 10}, //后视镜加热
+    {CTRL_CLOSE_MIRROR_HEATING, 1, 0xA4, {0xA4, 0x00, 0x00, 0x00, 0x00}, 10},
+    {CTRL_OPEN_SCHEDULED_CHARGING,1, 0xFA, {0xFA, 0x00, 0x00, 0x00, 0x00}, 10}, //预约充电
+    {CTRL_CLOSE_SCHEDULED_CHARGING,0, 0xFB, {0xFB, 0x00, 0x00, 0x00, 0x00}, 10},
+    {CTRL_OPEN_INSTANT_CHARGING, 1, 0xFC, {0xFC, 0x00, 0x00, 0x00, 0x00}, 60}, //立即充电 开启和关闭判断不通的信号，但是值都是0x1
+    {CTRL_CLOSE_INSTANT_CHARGING, 1, 0xFD, {0xFD, 0x00, 0x00, 0x00, 0x00}, 30},
+    {CTRL_OPEN_CHARGE_KEEPWARM, 1, 0xF4, {0xF4, 0x00, 0x00, 0x00, 0x00}, 10}, //充电保温 0x14250027
+    {CTRL_CLOSE_CHARGE_KEEPWARM, 0, 0xF5, {0xF5, 0x00, 0x00, 0x00, 0x00}, 10},
+    {CTRL_OPEN_COLD_MACHINE, 2, 0x92, {0x00, 0x00, 0x01, 0x00, 0x00}, 30}, //冷机 0x18FFCF63  0x2开 0x1关
+    {CTRL_CLOSE_COLD_MACHINE,1, 0x93, {0x00, 0x00, 0x02, 0x00, 0x00}, 10},
+    {CTRL_MANUAL_DEFROST, 2, 0x94, {0x00, 0x00, 0x00, 0x00, 0x00}, 10},  //除霜 0x2开 0x1关
+    {CTRL_TEMPERATURE_SET,1, 0x95, {0x00, 0x00, 0x00, 0x00, 0x00}, 10},  //流程图没有判断条件
 };
 
 //control command name
@@ -182,49 +191,11 @@ input:        cmd code , void buff
 output:       passwod code
 return:       password length
 ****************************************************************/
-int ft_lcctrl_get_pass_code ( uint8_t cmd , unsigned char* pass_code , int pass_len)
-{
-    if( pass_code == NULL || pass_len < CTRL_AUTH_PASSWORD_LENGTH )
-    {
-        ERROR( "Input Parameter Invalid ,pass_code ->%d  pass_len -> %d " , (pass_code == NULL)?0:1 ,pass_len );
-        return  0;
-    }
-    int i = 0;
 
-    for( i = 0; i < CTRL_MAX ; i++)
-    {
-        if( ctrl_cmd_type[i].head_code == cmd )
-        {
-            break;
-        }
-    }
-    if( i >= CTRL_MAX )
-    {
-        ERROR(" PassWord not find !!! " );
-        return 0;
-    }
 
-    memcpy(pass_code , ctrl_cmd_type[i].pass_code , CTRL_AUTH_PASSWORD_LENGTH );
-    INFOR( "cmd %d :pass_code: %X %X %X %X %X" , cmd , pass_code[0], pass_code[1], pass_code[2], pass_code[3], pass_code[4]);
 
-    return CTRL_AUTH_PASSWORD_LENGTH;
-}
 
-int ft_lcctrl_get_pass_code_by_serial( uint8_t serial , unsigned char* pass_code , int pass_len )
-{
-    if( pass_code == NULL || pass_len < CTRL_AUTH_PASSWORD_LENGTH || serial < CTRL_UNLOCK_VEHI || serial >= CTRL_MAX )
-    {
-        ERROR( "Input Parameter Invalid ,pass_code ->%d  pass_len -> %d , serial --> %d " , (pass_code == NULL)?0:1 ,pass_len,serial );
-        return  0;
-    }
-    memcpy(pass_code , ctrl_cmd_type[serial].pass_code , CTRL_AUTH_PASSWORD_LENGTH );
-    return CTRL_AUTH_PASSWORD_LENGTH;
-}
 
-const FT_CTRL_ACCOUNT_ST* lcctrl_get_cmd_type()
-{
-    return (const FT_CTRL_ACCOUNT_ST*)ctrl_cmd_type;
-}
 
 
 /****************************************************************
@@ -617,127 +588,6 @@ int ctrl_bcm_cold_remotectrl(uint8_t lcctrl_code_type)
 	return 0;	
 }
 
-//通过lcctrl_send_brd_info_to_mcu接口发送秘钥数据CAN报文到mcu[msgid=0X18FFE74A] 
-int ctrl_bcm_encrypt_send1(ctrl_can_typ type, unsigned char* buf, int codetype,int* stype)
-{
-    ctrl_can_msg_info_t caninfo = {0};
-    unsigned char id_key[16] = {0};
-
-    lcctrl_get_contact_key(id_key , 16);
-
-    int vehicle_type = lcctrl_vehicle_check();
-
-    caninfo.typ = type;
-    caninfo.id = vehicle_type?(LCCTRL_ENCRYPT_CANID_B):(LCCTRL_ENCRYPT_CANID_A);
-    caninfo.period = 50;//10ms改为50ms
-    caninfo.port = 1;
-    caninfo.times_event = 3;
-    caninfo.len = 16;
-
-    memset((unsigned char*)caninfo.data, 0, sizeof(caninfo.data));
-    
-    ft_lcctrl_get_pass_code_by_serial(*stype , caninfo.data,5);//0~4
-    lcctrl_get_contact_local_id( &caninfo.data[5] , 6 );//����id
-
-    memcpy(&caninfo.data[11], &buf[1], 3);
-
-    caninfo.data[14] = 0xff;
-    caninfo.data[15] = 0xff;
-
-    IDUMP("<<<<<<<<<<<<<lcctrl before encrypt<<<<<<<<<<<<<", caninfo.data, 16);
-
-    AEScrypt(caninfo.data, 16, id_key); 
-
-    IDUMP("<<<<<<<<<<<<<key<<<<<<<<<<<<<",id_key, 16);
-
-    IDUMP("<<<<<<<<<<<<<lcctrl send: after encrpt<<<<<<<<<<<<<", caninfo.data, 16);
-
-    if(*stype == -1)
-    {
-        ERROR( "sstye -1 !");
-        return 2;
-    }
-
-    if (lcctrl_send_brd_info_to_mcu(&caninfo))
-    {
-        ERROR( "Fail to send encrypt msg to MCU");
-        return 1;
-    }
-
-    return 0;
-}
-
-int crtl_id_send (    ctrl_can_typ type,int cantype, int* stype )
-{
-    ctrl_can_msg_info_t caninfo = {0};
-
-    int vehicle_type = lcctrl_vehicle_check();
-    if( vehicle_type < 0)
-    {
-        ERROR( "vehicle type unknown , vehicle_type : %d",vehicle_type);
-        return -1;
-    }
-    
-    caninfo.id = vehicle_type?(LCCTRL_RSQ_BCM_CANID_B):(LCCTRL_RSQ_BCM_CANID_A);
-    caninfo.period = 200;
-    caninfo.port = 1;
-    caninfo.len = 8;
-    caninfo.typ = type;
-
-    switch( cantype )
-    {
-        case LCCTRL_WAKE:
-            caninfo.times_event = 3;
-            break;
-        case LCCTRL_CMD:
-            caninfo.data[0] = ctrl_cmd_type[*stype].head_code;
-            caninfo.times_event = vehicle_type?3:1;
-            break;
-    }
-    
-    caninfo.data[1] = 0x01;//wake
-    
-    INFOR( "stype : %d  head code : 0x%02x  times : %d" , *stype , ctrl_cmd_type[*stype].head_code , caninfo.times_event);
-    
-	if (lcctrl_send_brd_info_to_mcu(&caninfo))
-    {
-        ERROR( "Fail to send msg to MCU");
-		return 1;
-    }
-	return 0;
-
-}
-
-/*
-int crtl_id_send(ctrl_can_typ type, unsigned int canid, int* stype)
-{
-
-	ctrl_can_msg_info_t caninfo = {0};
-
-	caninfo.typ = type;
-	caninfo.id = canid;
-	caninfo.period = 100;
-	caninfo.port = 1;
-	caninfo.times_event = 4;
-	caninfo.len = 8;
-
-	memset((unsigned char*)caninfo.data, 0, sizeof(caninfo.data));
-	caninfo.data[0] = cmd_byte[*stype][1];
-
-	log_buf_dump(LOG_LCCTRL, "<<<<<<<<<<<<<lcctrl send<<<<<<<<<<<<<", (unsigned char*)&caninfo, sizeof(caninfo));
-
-	if (lcctrl_send_brd_info_to_mcu(&caninfo))
-    {
-        log_e(LOG_LCCTRL, "Fail to send msg to MCU");
-		return 1;
-    }
-	return 0;
-
-	return 0;
-
-}
-*/
-
 //����Ӧģ�鱨���Ƿ�ʱ
 int Inst_ctrl_nm_check()
 {
@@ -792,6 +642,10 @@ int ctrl_result_check(ctrl_sm_t *sm)
     if( check_ret == CHECK_OK)
     {
         return CHECK_OK;
+    }
+    else if( check_ret == CHECK_FAIL )
+    {
+        return CHECK_FAIL;
     }
 
 

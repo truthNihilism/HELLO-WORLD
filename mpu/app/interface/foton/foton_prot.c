@@ -4837,7 +4837,6 @@ static int ft_sms_do_logout(ft_stat_t *state)
     return 0;
 }
 
-extern int get_cold_allow_logout(void);
 static int ft_do_logout(ft_stat_t *state)
 {
     uint8_t onvalue; 

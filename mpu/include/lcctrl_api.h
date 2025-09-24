@@ -30,6 +30,8 @@ typedef enum
     CTRL_CLOSE_SEAT_HEATING,
     CTRL_OPEN_STEERING_WHEEL_HEATING,//方向盘加热
     CTRL_CLOSE_STEERING_WHEEL_HEATING,
+    CTRL_OPEN_MIRROR_HEATING, //后视镜加热
+    CTRL_CLOSE_MIRROR_HEATING,
     CTRL_OPEN_SCHEDULED_CHARGING,    //预约充电
     CTRL_CLOSE_SCHEDULED_CHARGING, 
     CTRL_OPEN_INSTANT_CHARGING,      //立即充电
@@ -39,12 +41,11 @@ typedef enum
     // CTRL_CLOSE_TIMING_HEART,
     CTRL_OPEN_CHARGE_KEEPWARM,//充电保温开启
     CTRL_CLOSE_CHARGE_KEEPWARM,
-    CTRL_OPEN_MIRROR_HEATING, //后视镜加热
-    CTRL_CLOSE_MIRROR_HEATING,
 
     CTRL_OPEN_COLD_MACHINE, //启动冷机
     CTRL_CLOSE_COLD_MACHINE,//关闭冷机
     CTRL_MANUAL_DEFROST,    //除霜
+    CTRL_TEMPERATURE_SET,   //调温
     CTRL_VIN_CHANGE_VERTIFY_ID,//IN更改验证ID
     CTRL_NULL,              //代表空操作
     CTRL_MAX,
@@ -135,8 +136,6 @@ typedef struct
 
 extern int lcctrl_init(INIT_PHASE phase);
 extern int lcctrl_run(void);
-extern int ft_lcctrl_get_pass_code ( uint8_t cmd , unsigned char* pass_code ,int pass_len);
-extern int ft_lcctrl_get_pass_code_by_serial( uint8_t serial , unsigned char* pass_code , int pass_len );
 
 extern int lcctrl_get_contact_tsp_id( unsigned char* id , unsigned int len);
 extern int lcctrl_get_contact_local_id( unsigned char* id , unsigned int len);
@@ -225,7 +224,7 @@ typedef struct
 
 int lcctrl_new_ack_foton(tsp_ctrl_msg *cmd);
 int lcctrl_ask_new_tsp_result(int *type, unsigned char result, unsigned char errorcode, tsp_ctrl_msg* ctrl_ptr);
-int lcctrl_ask_cold_tsp_result(int *type, unsigned char result, unsigned char errorcode, int* current_typ, tsp_ctrl_msg* ctrl_ptr);
+//int lcctrl_ask_cold_tsp_result(int *type, unsigned char result, unsigned char errorcode, int* current_typ, tsp_ctrl_msg* ctrl_ptr);
 int lcctrl_run(void);
 int lcctrl_init(INIT_PHASE phase);
 

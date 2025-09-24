@@ -34,6 +34,12 @@ int Command_Correspondence_Table(int *id,int *cmd)
          *id = CTRL_CLOSE_STEERING_WHEEL_HEATING;
          *cmd = FT_CTRL_CLOSE_STEERING_WHEEL_HEATING;
         break;
+    case CTRL_OPEN_COLD_MACHINE:
+    case CTRL_MANUAL_DEFROST:
+    case CTRL_TEMPERATURE_SET:
+         *id = CTRL_CLOSE_COLD_MACHINE;
+         *cmd = FT_CTRL_CLOSE_COLD_MACHINE;
+        break;
     default:
         log_o(LOG_LCCTRL, "ERROR not fund");
         break;

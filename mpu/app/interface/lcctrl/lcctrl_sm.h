@@ -31,6 +31,7 @@ typedef enum
 
 typedef struct
 {
+    uint8_t ctrl_type;
     uint8_t ctrl_rst;                                //control result
     uint8_t head_code;                               //command code
     uint8_t pass_code[CTRL_AUTH_PASSWORD_LENGTH];    //password code
@@ -165,16 +166,8 @@ typedef enum
    STATUS_ID_CMD,
    STATUS_WAIT_RANDOM_MSG,
    STATUS_ENCRPYT_HANDSHAKE,
-   STATUS_ID_CMD_IGON,               //命令标识状态。
-   STATUS_ID_CMD_READY,
-   STATUS_ID_CMD_IGOFF,
 
-   STATUS_WAIT_STATUS_IGON,          //等待状态完成。
-   STATUS_WAIT_STATUS_READY,
-   STATUS_WAIT_STATUS_IGOFF,
-   STATUS_WAIT_ENGINE_ON,       //10
 
-   STATUS_BCM_RESPONSE_OK,
    STATUS_WAIT_STATUS_FINISH,
    STATUS_CMD_FINISH,
    STATUS_CMD_CONTINUE,
@@ -194,12 +187,9 @@ typedef enum
 
    STATUS_LOCAL_EVNET_AFTER_ON,
    STATUS_BCM_RESPONSE_NG,
-   STATUS_BCM_RESPONSE_IGOFF_NG,      //BCM响应失败状态--use
    STATUS_WAIT_TIMOUT,
-   STATUS_WAIT_IGOFF_TIMOUT,          //等待超时状态--use
    STATUS_EXE_CMD_FAIL,
    STATUS_ON_OFF_PERSON_EVENT_ACTION,
-   STATUS_CONTIUNE_LOCAL_HAPPEN,    //30  //持续时，本地事件触发
 
    STATUS_RECV_ENGINE_OFF,
    STATUS_ID_CODE_POWEER_OFF_COMMAND,
@@ -257,8 +247,8 @@ int ctrl_bcm_on_boradcast(int enable);
 int ctrl_bcm_cold_machine(tsp_ctrl_msg* ctrl_ptr);
 int ctrl_bcm_cold_remotectrl(uint8_t lcctrl_code_type);
 int ctrl_bcm_timingheat_remotectrl(uint8_t ctrlid);
-int ctrl_bcm_encrypt_send1(ctrl_can_typ type, unsigned char* buf, int codetype,int* stype);
-int crtl_id_send( ctrl_can_typ type,int cantype, int* stype );
+// int ctrl_bcm_encrypt_send1(ctrl_can_typ type, unsigned char* buf, int codetype,int* stype);
+// int crtl_id_send( ctrl_can_typ type,int cantype, int* stype );
 int ctrl_nm_check(void);
 int ctrl_hardline_on_check(void);
 int ctrl_cmd_resp_check(double* val, unsigned int timeout);
@@ -268,7 +258,6 @@ int ctrl_air_result_check(ctrl_sm_t *sm, tsp_ctrl_msg* air_ctrl);
 int ctrl_chair_heat_result_check(ctrl_sm_t *sm, unsigned int seat_ctrl);
 extern int lcctrl_remote_op_before_event_action(ctrl_sm_t *sm, lcctrl_msg_t *msg, unsigned int* result, int* current_type);
 
-extern const FT_CTRL_ACCOUNT_ST* lcctrl_get_cmd_type();
 int lcctrl_cfg_param_cold_init(void);
 int rmtctl_NM_status_send_handle(uint8_t id, uint8_t cmdid, uint8_t ctrl_type);
 int rmtctl_idkey_auth_send_handle(uint8_t id, uint8_t cmdid);
