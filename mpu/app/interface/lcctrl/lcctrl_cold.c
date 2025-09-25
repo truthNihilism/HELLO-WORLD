@@ -92,7 +92,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 		case STATUS_ID_CMD: //mpu端发送请求id和key，然后等待认证响应结果
             if (tm_get_time() - sm->start_time > 500) // 等待500ms后发送认证请求
             {
-                if (rmtctl_idkey_auth_send_handle(sm->typ, msg->tsp_cmd.ctrlid) == 0)
+                if (rmtctl_idkey_auth_send_handle(sm->typ, msg->tsp_cmd.ctrlid,msg) == 0)
                 {
                     // 发送成功，切换状态，重置计时和重试次数
                     sm->state = STATUS_ENCRPYT_HANDSHAKE;
@@ -226,7 +226,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
                 int comid = sm->typ;
                 int comcode = msg->tsp_cmd.ctrlid;
                 Command_Correspondence_Table(&comid,&comcode);
-                if (rmtctl_idkey_auth_send_handle(sm->typ, msg->tsp_cmd.ctrlid) == 0)
+                if (rmtctl_idkey_auth_send_handle(sm->typ, msg->tsp_cmd.ctrlid,msg) == 0)
                 {
                     // 发送成功，切换状态，重置计时和重试次数
                     sm->state = STATUS_HANDSHAKE_POWEER_OFF_COMMAND;

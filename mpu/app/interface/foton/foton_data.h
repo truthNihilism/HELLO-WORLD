@@ -915,5 +915,11 @@ void ft_data_ctrl_onecycle_report(void);
 void ft_data_ctrl_onechange_report(uint8_t timingheat_staus, uint8_t timingheat_value);
 
 uint64_t ft_get_tm_time();
+char ft_platform_get_bluetooth_key();
+char ft_platform_get_ac();
+char ft_platform_get_window();
+char ft_platform_get_remote_cool();
+char ft_platform_get_seat_heat();
+char ft_platform_get_steering();
 #endif
 
