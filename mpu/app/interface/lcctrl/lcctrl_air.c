@@ -106,7 +106,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
         {
             if (tm_get_time() - sm->start_time > 500) // 等待500ms后发送认证请求
             {
-                if (rmtctl_idkey_auth_send_handle(sm->typ, msg->tsp_cmd.ctrlid) == 0)
+                if (rmtctl_idkey_auth_send_handle(sm->typ, msg->tsp_cmd.ctrlid, msg) == 0)
                 {
                     // 发送成功，切换状态，重置计时和重试次数
                     sm->state = STATUS_ENCRPYT_HANDSHAKE;
@@ -238,7 +238,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             int comcode = msg->tsp_cmd.ctrlid;
             Command_Correspondence_Table(&comid,&comcode);
             log_o(LOG_LCCTRL, "id(%d), code(%X)", comid, comcode);
-            if (rmtctl_idkey_auth_send_handle(comid, comcode) == 0)
+            if (rmtctl_idkey_auth_send_handle(comid, comcode, msg) == 0)
             {
                 // 发送成功，切换状态，重置计时和重试次数
                 sm->state = STATUS_HANDSHAKE_POWEER_OFF_COMMAND;
@@ -380,9 +380,6 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 int lcctrl_air_on(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 {
     static uint32_t result = FT_CTRL_ERROR_NONE;/*According to this result, ASK to TSP module*/
-    static uint8_t errorcode = 0;
-    int ret = -1,len = 0;;
-    double temp = 0;
     static tsp_ctrl_msg ask_tsp_msg;
 
     if (LCCTRL_SIG_CTRCMD == *sig) //远控指令开始 
@@ -423,7 +420,7 @@ int lcctrl_air_on(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 
 int lcctrl_air_off(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 {
-	static uint32_t errorcode = 0xf;	
+    static uint32_t result = FT_CTRL_ERROR_NONE;/*According to this result, ASK to TSP module*/
 	static tsp_ctrl_msg ask_tsp_msg;
 	
 	if (LCCTRL_SIG_HOLD_MACHINE_TIMOUT_OR_CHECKFAIL == *sig) /*timeout to turn off the cold.*/
@@ -446,11 +443,12 @@ int lcctrl_air_off(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 	{	
 		log_o(LOG_LCCTRL, "typ = %d ,sm->typ = %d", *typ , sm->typ);
 		*sig = LCCTRL_SIG_TIMEOUT;	
-		//errorcode = check_before_remote_cold_event();
-		if(lcctrl_remote_cold_before_event_action(sm, msg, errorcode, &sm->typ) != 0)
-		{
-			return -1;
-		}	
+        result = check_before_remote_operate_event(); //7.前置条件检查
+
+        if(lcctrl_remote_op_before_event_action(sm, msg, &result,&sm->typ) != 0) //设置不允许终端休眠
+        {
+            return -1;
+        }
 
 		memcpy(&ask_tsp_msg, &msg->tsp_cmd, sizeof(ask_tsp_msg));
 		sm->state = STATUS_ON_CMD;

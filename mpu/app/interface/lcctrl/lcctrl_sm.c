@@ -921,7 +921,7 @@ int rmtctl_NM_status_send_handle(uint8_t id, uint8_t cmdid, uint8_t ctrl_type)
 
 }
 
-int rmtctl_idkey_auth_send_handle(uint8_t id, uint8_t cmdid)
+int rmtctl_idkey_auth_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg)
 {
    int retv = 0;
    unsigned code = 0;
@@ -932,6 +932,19 @@ int rmtctl_idkey_auth_send_handle(uint8_t id, uint8_t cmdid)
    command_dat.ctrl_type = CTRL_AUTH_IDKEY;
    command_dat.id = id;
    command_dat.cmd = cmdid;
+
+    switch (command_dat.cmd)
+    {
+        case CTRL_OPEN_AIR_CONDITIIONER:
+        {
+            command_dat.air_mode  = msg->tsp_cmd.other_para.airmode;
+            command_dat.SetTemp   = msg->tsp_cmd.other_para.temp;
+        }  
+            break;
+        default:
+            break;
+    }
+
 
    IDUMP("CMD SEND:",&command_dat,sizeof(command_dat));
     // 通过xpc_call接口发送命令，参数格式为：code + 数据指针 + 数据长度
@@ -981,7 +994,7 @@ static int shcmd_rmtctl_xpc_test(unsigned argc, const char **argv)
             rmtctl_NM_status_send_handle(typ, ctrlid, CTRL_NM_CLEAN);
             break;
         case 3:
-            rmtctl_idkey_auth_send_handle(typ, ctrlid);
+//           rmtctl_idkey_auth_send_handle(typ, ctrlid);
             break;
         default:
             sh_print("Unknown type %u\n", type);

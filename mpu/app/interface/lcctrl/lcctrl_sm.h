@@ -113,10 +113,10 @@ typedef enum
     LCCTRL_SIG_AIR_OFF_UNDER_ENGINE_OFF,		//Turn off engine. If the air conditioner is on at this time, turn off the air conditioner first and then turn off the engine.
     LCCTRL_SIG_ENGINE_OFF_UNDER_AIR_OFF,
 
-    LCCTRL_SIG_MAIN_SEAT_OFF_UNDER_ENGINE_OFF,          //Ö÷×ùÒÎ¼ÓÈÈÊÕµ½¹Ø±Õ·¢¶¯»úÖ¸Áî
-    LCCTRL_SIG_MAIN_SEAT_VENT_OFF_UNDER_ENGINE_OFF,     //Ö÷×ùÒÎÍ¨·çÊÕµ½¹Ø±Õ·¢¶¯»úÖ¸Áî
-    LCCTRL_SIG_SECOND_SEAT_OFF_UNDER_ENGINE_OFF,        //¸±×ùÒÎ¼ÓÈÈÊÕµ½¹Ø±Õ·¢¶¯»úÖ¸Áî
-    LCCTRL_SIG_SECOND_SEAT_VENT_OFF_UNDER_ENGINE_OFF,   //¸±×ùÒÎÍ¨·çÊÕµ½¹Ø±Õ·¢¶¯»úÖ¸Áî
+    LCCTRL_SIG_MAIN_SEAT_OFF_UNDER_ENGINE_OFF,          //ï¿½ï¿½ï¿½ï¿½ï¿½Î¼ï¿½ï¿½ï¿½ï¿½Õµï¿½ï¿½Ø±Õ·ï¿½ï¿½ï¿½ï¿½ï¿½Ö¸ï¿½ï¿½
+    LCCTRL_SIG_MAIN_SEAT_VENT_OFF_UNDER_ENGINE_OFF,     //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Í¨ï¿½ï¿½ï¿½Õµï¿½ï¿½Ø±Õ·ï¿½ï¿½ï¿½ï¿½ï¿½Ö¸ï¿½ï¿½
+    LCCTRL_SIG_SECOND_SEAT_OFF_UNDER_ENGINE_OFF,        //ï¿½ï¿½ï¿½ï¿½ï¿½Î¼ï¿½ï¿½ï¿½ï¿½Õµï¿½ï¿½Ø±Õ·ï¿½ï¿½ï¿½ï¿½ï¿½Ö¸ï¿½ï¿½
+    LCCTRL_SIG_SECOND_SEAT_VENT_OFF_UNDER_ENGINE_OFF,   //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Í¨ï¿½ï¿½ï¿½Õµï¿½ï¿½Ø±Õ·ï¿½ï¿½ï¿½ï¿½ï¿½Ö¸ï¿½ï¿½
     LCCTRL_SIG_ENGINE_OFF_UNDER_SEAT,
 
     LCCTRL_SIG_ENGINE_OFF_UNDER_MAIN_SEAT_HEAT,
@@ -165,11 +165,11 @@ typedef enum
    STATUS_ID_CMD,
    STATUS_WAIT_RANDOM_MSG,
    STATUS_ENCRPYT_HANDSHAKE,
-   STATUS_ID_CMD_IGON,               //ÃüÁî±êÊ¶×´Ì¬¡£
+   STATUS_ID_CMD_IGON,               //ï¿½ï¿½ï¿½ï¿½ï¿½Ê¶×´Ì¬ï¿½ï¿½
    STATUS_ID_CMD_READY,
    STATUS_ID_CMD_IGOFF,
 
-   STATUS_WAIT_STATUS_IGON,          //µÈ´ý×´Ì¬Íê³É¡£
+   STATUS_WAIT_STATUS_IGON,          //ï¿½È´ï¿½×´Ì¬ï¿½ï¿½É¡ï¿½
    STATUS_WAIT_STATUS_READY,
    STATUS_WAIT_STATUS_IGOFF,
    STATUS_WAIT_ENGINE_ON,       //10
@@ -194,12 +194,12 @@ typedef enum
 
    STATUS_LOCAL_EVNET_AFTER_ON,
    STATUS_BCM_RESPONSE_NG,
-   STATUS_BCM_RESPONSE_IGOFF_NG,      //BCMÏìÓ¦Ê§°Ü×´Ì¬--use
+   STATUS_BCM_RESPONSE_IGOFF_NG,      //BCMï¿½ï¿½Ó¦Ê§ï¿½ï¿½×´Ì¬--use
    STATUS_WAIT_TIMOUT,
-   STATUS_WAIT_IGOFF_TIMOUT,          //µÈ´ý³¬Ê±×´Ì¬--use
+   STATUS_WAIT_IGOFF_TIMOUT,          //ï¿½È´ï¿½ï¿½ï¿½Ê±×´Ì¬--use
    STATUS_EXE_CMD_FAIL,
    STATUS_ON_OFF_PERSON_EVENT_ACTION,
-   STATUS_CONTIUNE_LOCAL_HAPPEN,    //30  //³ÖÐøÊ±£¬±¾µØÊÂ¼þ´¥·¢
+   STATUS_CONTIUNE_LOCAL_HAPPEN,    //30  //ï¿½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Â¼ï¿½ï¿½ï¿½ï¿½ï¿½
 
    STATUS_RECV_ENGINE_OFF,
    STATUS_ID_CODE_POWEER_OFF_COMMAND,
@@ -212,25 +212,25 @@ typedef enum
 }lcctrl_status_t;
 typedef struct
 {
-    unsigned char ctrl_type;        //Ô¶¿ØÀàÐÍ
-    unsigned char id;               //id--ÐÂÔöid Ë÷Òý
+    unsigned char ctrl_type;        //Ô¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+    unsigned char id;               //id--ï¿½ï¿½ï¿½ï¿½id ï¿½ï¿½ï¿½ï¿½
     unsigned char cmd;              //cmd
-    unsigned char air_mode;         //¿Õµ÷Ä£Ê½
-    unsigned char TempLevel;        //ÀäÅ¯µµÎ»
-    unsigned char DefrostReq;       //Ç°³ýËª 0x0£ºNo Req 0x1£ºOff 0x2£ºOn
-    unsigned char Cockpit_Cleaning; //×ù²ÕÇå½à¹¦ÄÜ0x0£ºNo Req 0x1£ºOff 0x2£ºOn
-    unsigned char AcMaxSwt;         //¼±ËÙÖÆÀä¿ª¹Ø 0x0£ºNo Req 0x1£ºOff 0x2£ºOn
-    unsigned char HeatingMaxSwt;    //¼±ËÙÖÆÈÈ 0x0£ºNo Req 0x1£ºOff 0x2£ºOn
-    unsigned char DrSeatHeatSw;     //Ö÷¼Ý×ùÒÎ¼ÓÈÈµµÎ»/·½ÏòÅÌ¼ÓÈÈµµÎ» 0x0£ºNo Req,  0x1£ºOFF, 0x2£ºLevel1, 0x3£ºLevel2, 0x4£ºLevel3
-    unsigned char DCChargngByApntmntHourStart;      //	Ô¤Ô¼Ö±Á÷³äµçÉèÖÃ¿ªÊ¼Ê±¼ä-Ê±
-    unsigned char DCChargingByApntmntMinuteStart;   //Ô¤Ô¼Ö±Á÷³äµçÉèÖÃ¿ªÊ¼Ê±¼ä-·Ö
-    unsigned char DCChargingByApntmnReplication_St; //Ô¤Ô¼Ö±Á÷³äµç¹¦ÄÜÆµ´ÎÉèÖÃ
-    unsigned char DCChargngByApntmntHourEnd;        //Ô¤Ô¼Ö±Á÷³äµçÉèÖÃ½áÊøÊ±¼ä-Ê±
-    unsigned char DCChargingByApntmntMinuteEnd;     //Ô¤Ô¼Ö±Á÷³äµçÉèÖÃ½áÊøÊ±¼ä-·Ö
+    unsigned char air_mode;         //ï¿½Õµï¿½Ä£Ê½
+    unsigned char TempLevel;        //ï¿½ï¿½Å¯ï¿½ï¿½Î»
+    unsigned char DefrostReq;       //Ç°ï¿½ï¿½Ëª 0x0ï¿½ï¿½No Req 0x1ï¿½ï¿½Off 0x2ï¿½ï¿½On
+    unsigned char Cockpit_Cleaning; //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½à¹¦ï¿½ï¿½0x0ï¿½ï¿½No Req 0x1ï¿½ï¿½Off 0x2ï¿½ï¿½On
+    unsigned char AcMaxSwt;         //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ä¿ªï¿½ï¿½ 0x0ï¿½ï¿½No Req 0x1ï¿½ï¿½Off 0x2ï¿½ï¿½On
+    unsigned char HeatingMaxSwt;    //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 0x0ï¿½ï¿½No Req 0x1ï¿½ï¿½Off 0x2ï¿½ï¿½On
+    unsigned char DrSeatHeatSw;     //ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Î¼ï¿½ï¿½Èµï¿½Î»/ï¿½ï¿½ï¿½ï¿½ï¿½Ì¼ï¿½ï¿½Èµï¿½Î» 0x0ï¿½ï¿½No Req,  0x1ï¿½ï¿½OFF, 0x2ï¿½ï¿½Level1, 0x3ï¿½ï¿½Level2, 0x4ï¿½ï¿½Level3
+    unsigned char DCChargngByApntmntHourStart;      //	Ô¤Ô¼Ö±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã¿ï¿½Ê¼Ê±ï¿½ï¿½-Ê±
+    unsigned char DCChargingByApntmntMinuteStart;   //Ô¤Ô¼Ö±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã¿ï¿½Ê¼Ê±ï¿½ï¿½-ï¿½ï¿½
+    unsigned char DCChargingByApntmnReplication_St; //Ô¤Ô¼Ö±ï¿½ï¿½ï¿½ï¿½ç¹¦ï¿½ï¿½Æµï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+    unsigned char DCChargngByApntmntHourEnd;        //Ô¤Ô¼Ö±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½-Ê±
+    unsigned char DCChargingByApntmntMinuteEnd;     //Ô¤Ô¼Ö±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ã½ï¿½ï¿½ï¿½Ê±ï¿½ï¿½-ï¿½ï¿½
 
    //0x18FFED4A 
-    unsigned char SetTemp;        //Éè¶¨ÎÂ¶È
-    unsigned char set;      //set type ÖÜÆÚÀàÐÍ£¬µ¥´Î»òÖÜÆÚ
+    unsigned char SetTemp;        //ï¿½è¶¨ï¿½Â¶ï¿½
+    unsigned char set;      //set type ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Í£ï¿½ï¿½ï¿½ï¿½Î»ï¿½ï¿½ï¿½ï¿½ï¿½
     unsigned char time[2];  //time
     unsigned char id_key[23];
     unsigned char flowid[6];
@@ -271,7 +271,7 @@ extern int lcctrl_remote_op_before_event_action(ctrl_sm_t *sm, lcctrl_msg_t *msg
 extern const FT_CTRL_ACCOUNT_ST* lcctrl_get_cmd_type();
 int lcctrl_cfg_param_cold_init(void);
 int rmtctl_NM_status_send_handle(uint8_t id, uint8_t cmdid, uint8_t ctrl_type);
-int rmtctl_idkey_auth_send_handle(uint8_t id, uint8_t cmdid);
+int rmtctl_idkey_auth_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg);
 
 #endif //__LCCTRL_SM_H__
 

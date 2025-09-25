@@ -50,6 +50,26 @@ typedef enum
     CTRL_MAX,
 } FT_CTRL_CMD_LIST;                 //command list
 
+
+typedef enum
+{
+    CTRL_LOCK_UNLOCK_VEHI = 0,
+    CTRL_NEW_CMD_WINDOWN ,					    //Window Control   0% 
+    CTRL_AIR_CONDITIIONER, //空调
+    CTRL_SEAT_HEATING,  //座椅加热
+    CTRL_STEERING_WHEEL_HEATING,//方向盘加热G,
+    CTRL_SCHEDULED_CHARGING,    //预约充电
+    CTRL_INSTANT_CHARGING,      //立即充电
+    // CTRL_OPEN_TIMING_HEART, //定时加热开启
+    CTRLCHARGE_KEEPWARM,//充电保温开启
+    CTRL_OPENMIRROR_HEATING, //后视镜加热
+    CTRL_COLD_MACHINE, //启动冷机
+    CTRL_NEW_CMD_MANUAL_DEFROST,    //除霜
+    CTRL_NEW_CMD_VIN_CHANGE_VERTIFY_ID,//IN更改验证ID
+    CTRL_NEW_CMD_NULL,              //代表空操作
+    CTRL_NEW_CMD_MAX,
+} FT_CTRL_NEW_CMD;                 //command list
+
 typedef enum
 {
     FT_CTRL_CMD_MOD_BCM     = 0,
@@ -117,6 +137,7 @@ typedef struct
     uint8_t orderRes;           //预约重复标识 
     uint16_t holdtime;          //打冷持续时间 单位:s
     int8_t temp;                //打冷设定温度 
+    uint8_t airmode;             //空调模式
     uint8_t defrost;             //除霜开关 1：开，2：关
 }ctrl_asy_para_t;//Accessory parameter
 

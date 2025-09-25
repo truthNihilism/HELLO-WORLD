@@ -159,9 +159,42 @@ static int ft_tcom_send_lcctrl( FT_LCCTRLNEW_ST* re_cmd )
     send.ctrlid = re_cmd->ctrl_cmd;                         //ID
     send.other_para.ctrlopt = re_cmd->ctrl_cmd_ex;          //子命令 
 
-    send.other_para.holdtime = re_cmd->ctrl_parameter.holdtime;//打冷持续时间 单位:s
-    send.other_para.temp = re_cmd->ctrl_parameter.temp;        //打冷设定温度 
-    send.other_para.defrost = re_cmd->ctrl_parameter.defrost;  //除霜开关 1：开，2：关
+    switch (send.ctrlid)
+    {
+        case FT_CTRL_OPEN_AIR_CONDITIIONER:
+        {
+            send.other_para.holdtime = re_cmd->ctrl_parameter.holdtime;//持续时间 单位:s
+            send.other_para.temp = re_cmd->ctrl_parameter.temp;        //设定温度 
+            send.other_para.airmode = re_cmd->ctrl_parameter.airmode;  //除霜开关 1：开，2：关
+            break;
+        }
+        case FT_CTRL_CLOSE_AIR_CONDITIONER:
+        case FT_CTRL_OPEN_SEAT_HEATING:
+        case FT_CTRL_CLOSE_SEAT_HEATING:
+        case FT_CTRL_OPEN_STEERING_WHEEL_HEATING:
+        case FT_CTRL_CLOSE_STEERING_WHEEL_HEATING:
+        case FT_CTRL_OPEN_SCHEDULED_CHARGING:
+        case FT_CTRL_CLOSE_SCHEDULED_CHARGING:
+        case FT_CTRL_OPEN_INSTANT_CHARGING:
+        case FT_CTRL_CLOSE_INSTANT_CHARGING:
+        case FT_CTRL_OPEN_MIRROR_HEATING:
+        case FT_CTRL_CLOSE_MIRROR_HEATING:
+        case FT_CTRL_OPEN_BATTERY_HEAT:
+        case FT_CTRL_CLOSE_BATTERY_HEAT:
+        case FT_CTRL_OPEN_COLD_MACHINE:
+        case FT_CTRL_CLOSE_COLD_MACHINE:
+        case FT_CTRL_MANUAL_DEFROST:
+        case FT_CTRL_TEMPERATURE_SET:
+        case FT_CTRL_OPEN_CHARGE_KEEPWARM:
+        case FT_CTRL_CLOSE_CHARGE_KEEPWARM:
+        default:
+            log_e(LOG_FOTON, "invalid command 0x%02x", send.ctrlid);
+            break;
+    }
+    // send.other_para.holdtime = re_cmd->ctrl_parameter.holdtime;//打冷持续时间 单位:s
+    // send.other_para.temp = re_cmd->ctrl_parameter.temp;        //打冷设定温度 
+    // send.other_para.defrost = re_cmd->ctrl_parameter.defrost;  //除霜开关 1：开，2：关
+    
     memcpy( send.flowid, re_cmd->flowid, FT_CTRL_FLOWID_LENGTH);//流水号
     log_i(LOG_FOTON,"flowid[%x %x %x %x %x %x]",re_cmd->flowid[0],re_cmd->flowid[1],re_cmd->flowid[2],re_cmd->flowid[3],re_cmd->flowid[4],re_cmd->flowid[5]);
     log_i(LOG_FOTON,"ctrl_cmd[%x],ctrl_cmd_ex[%x],holdtime[%d], temp[%d], defrost[%d]",re_cmd->ctrl_cmd, re_cmd->ctrl_cmd_ex, re_cmd->ctrl_parameter.holdtime, re_cmd->ctrl_parameter.temp, re_cmd->ctrl_parameter.defrost);
@@ -684,6 +717,73 @@ int Inst_ft_cold_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
     return FT_CTRL_ERROR_NONE;
 }
 
+int Inst_ft_air_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
+{
+
+    //车型配置字检查,检查车型是否开启空调功能
+    if (ft_platform_get_ac() != 0x0)
+    {
+        log_e(LOG_FOTON, "get air type %d",ft_platform_get_ac());
+        return FT_CTRL_ERROR_INVALID_COMMAND;
+    }
+    //控制命令和控制参数检查
+    switch( new_cmd->ctrl_cmd )
+    {
+        case FT_CTRL_OPEN_AIR_CONDITIIONER:
+            if ( (new_cmd->ctrl_parameter.holdparid01 != 0x01) ||
+                 (new_cmd->ctrl_parameter.holdparid02 != 0x02) ||
+                 (new_cmd->ctrl_parameter.holdparid06 != 0x06))
+            {
+                return FT_CTRL_ERROR_INVALID_PARAMETER;
+            }
+        case FT_CTRL_CLOSE_AIR_CONDITIONER:
+            break;
+            
+        default:
+            log_e( LOG_FOTON , " invalid command 0x%x",new_cmd->ctrl_cmd);
+            return FT_CTRL_ERROR_INVALID_COMMAND;//command unknown
+    }
+    
+    if ( (tm_get_time() - ft_newctrl[2].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
+    {
+        log_e( LOG_FOTON , "Same command requset time interval less than 10s [2]" );
+        return FT_CTRL_ERROR_COMMAND_TOO_FAST;
+    }
+    else
+    {
+        if (new_cmd->ctrl_cmd == FT_CTRL_OPEN_AIR_CONDITIIONER)
+        {
+            ft_newctrl[CTRL_AIR_CONDITIIONER].ctrl_cmd = new_cmd->ctrl_cmd;
+            ft_newctrl[CTRL_AIR_CONDITIIONER].timestamp = tm_get_time();
+            memcpy(ft_newctrl[CTRL_AIR_CONDITIIONER].flowid , new_cmd->flowid , 6);
+            ft_newctrl[CTRL_AIR_CONDITIIONER].ctrl_parameter.holdtime = new_cmd->ctrl_parameter.holdtime; 
+            ft_newctrl[CTRL_AIR_CONDITIIONER].ctrl_parameter.airmode = new_cmd->ctrl_parameter.airmode; 
+            ft_newctrl[CTRL_AIR_CONDITIIONER].ctrl_parameter.temp = new_cmd->ctrl_parameter.temp; 
+            ft_newctrl[CTRL_AIR_CONDITIIONER].tasknolen = new_cmd->tasknolen;
+            memcpy(ft_newctrl[CTRL_AIR_CONDITIIONER].taskno , new_cmd->taskno , new_cmd->tasknolen);
+            log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[2].ctrl_cmd,ft_newctrl[2].timestamp);
+            log_o( LOG_FOTON , "air param hold(%d) airmode(%d) trmp(%d)", ft_newctrl[CTRL_AIR_CONDITIIONER].ctrl_parameter.holdtime,
+                                                                          ft_newctrl[CTRL_AIR_CONDITIIONER].ctrl_parameter.airmode,
+                                                                          ft_newctrl[CTRL_AIR_CONDITIIONER].ctrl_parameter.temp);
+        }
+        else if (new_cmd->ctrl_cmd == FT_CTRL_CLOSE_AIR_CONDITIONER)
+        {
+            memset(&ft_newctrl[CTRL_AIR_CONDITIIONER] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+            ft_newctrl[CTRL_AIR_CONDITIIONER].ctrl_cmd = new_cmd->ctrl_cmd;
+            ft_newctrl[CTRL_AIR_CONDITIIONER].timestamp = tm_get_time();
+            memcpy(ft_newctrl[CTRL_AIR_CONDITIIONER].flowid , new_cmd->flowid , 6);
+            ft_newctrl[CTRL_AIR_CONDITIIONER].tasknolen = new_cmd->tasknolen;
+            memcpy(ft_newctrl[CTRL_AIR_CONDITIIONER].taskno , new_cmd->taskno , new_cmd->tasknolen);
+            log_o( LOG_FOTON , "ctrl command 0x%x",new_cmd->ctrl_cmd);
+        }
+        else{
+            log_e( LOG_FOTON , " invalid command 0x%x",new_cmd->ctrl_cmd);
+        }
+    }
+    return FT_CTRL_ERROR_NONE;
+}
+
+
 
 int Inst_ft_charge_keepware_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
 {
@@ -789,6 +889,50 @@ static void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
         case FT_CTRL_WINDOWN_100:
             break;
         case FT_CTRL_OPEN_AIR_CONDITIIONER:
+        {
+            for(i=0; i < st->ctrl_parno; i++)
+            {
+                parameter_id = 0;
+                memcpy(&(parameter_id), data, sizeof(parameter_id));
+                data += sizeof(parameter_id);
+                if (parameter_id == 0x01) //持续时间
+                {
+                    st->ctrl_parameter.holdparid01 = parameter_id;
+                    memcpy(&(st->ctrl_parameter.holdparid01len), data, sizeof(st->ctrl_parameter.holdparid01len));
+                    data += sizeof(st->ctrl_parameter.holdparid01len);
+                    memcpy(&(st->ctrl_parameter.holdtime), data, sizeof(st->ctrl_parameter.holdtime));
+                    st->ctrl_parameter.holdtime = Reverse16(st->ctrl_parameter.holdtime); 
+                    data += sizeof(st->ctrl_parameter.holdtime);
+                    log_o( LOG_FOTON ,"parameter_id[%x] holdtime[%d] holdparid01len[%d]" , parameter_id, st->ctrl_parameter.holdtime,st->ctrl_parameter.holdparid01len );
+                }
+                else if(parameter_id == 0x02) //空调模式
+                {
+                    st->ctrl_parameter.holdparid02 = parameter_id;
+                    memcpy(&(st->ctrl_parameter.holdparid02len), data, sizeof(st->ctrl_parameter.holdparid02len));
+                    data += sizeof(st->ctrl_parameter.holdparid02len);
+                    memcpy(&(st->ctrl_parameter.airmode), data, sizeof(st->ctrl_parameter.airmode));
+                    //st->ctrl_parameter.airmode ; //偏移量
+                    data += sizeof(st->ctrl_parameter.airmode);
+                    log_o( LOG_FOTON ," Recv control command : parameter_id[%x] airmode[%d]" , parameter_id, st->ctrl_parameter.airmode );
+                }                
+                else if(parameter_id == 0x06) //温度
+                {
+                    st->ctrl_parameter.holdparid06 = parameter_id;
+                    memcpy(&(st->ctrl_parameter.holdparid06len), data, sizeof(st->ctrl_parameter.holdparid06len));
+                    data += sizeof(st->ctrl_parameter.holdparid06len);
+                    memcpy(&(st->ctrl_parameter.temp), data, sizeof(st->ctrl_parameter.temp));
+                    st->ctrl_parameter.temp -= 40; //偏移量
+                    data += sizeof(st->ctrl_parameter.temp);
+                    log_o( LOG_FOTON ," Recv control command : parameter_id[%x] temp[%d]" , parameter_id, st->ctrl_parameter.temp );
+                }
+                else
+                {
+                    log_e( LOG_FOTON , "open air ctrl parameter error");
+                }
+                
+            }            
+        }
+            break;
         case FT_CTRL_CLOSE_AIR_CONDITIONER:
         case FT_CTRL_OPEN_SEAT_HEATING:
         case FT_CTRL_CLOSE_SEAT_HEATING:
@@ -936,7 +1080,7 @@ static  uint16_t ft_handle_ctrl_cmd(FT_LCCTRLNEW_ST *new_cmd)
             ident_st = 0;
             break;
         case FT_CTRL_OPEN_AIR_CONDITIIONER:
-            ident_st = Inst_ft_battheart_cmd_valid_check(new_cmd); //第一步
+            ident_st = Inst_ft_air_cmd_valid_check(new_cmd); //第一步
         case FT_CTRL_CLOSE_AIR_CONDITIONER:
         case FT_CTRL_OPEN_SEAT_HEATING:
         case FT_CTRL_CLOSE_SEAT_HEATING:

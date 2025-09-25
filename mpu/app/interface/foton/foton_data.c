@@ -5715,7 +5715,7 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
             
         case CTRL_OPEN_AIR_CONDITIIONER:
         {
-            if((tm_get_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_ACTempLevelDisp]) <= 500) \
+            if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_ACTempLevelDisp]) <= 500) \
                 && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_ACTempLevelDisp]) == lock_vehi_result)))
             {
                 return CHECK_OK;
