@@ -161,43 +161,6 @@ unsigned char ctrl_remote_error[][64] =
 	{"13: Accelerator pedal opening is greater than 0%"},
 };
 
-/*
-unsigned char ctrl_remote_engine_error[][128] = 
-{
-	{"0: Control content error"},
-	{"1: Response timeout"},
-	{"2: Bus communication error"},
-	{"3: ACC not off or car not sleep"},
-	{"4: Authentication Failure"},
-	{"5: Doors and cover open"},
-	{"6: Voltage not in range"},
-	{"7: Handbrake invalid "},
-	{"8: Fuel level below 20% "},
-	{"9: Current communication failure"},
-	{"10: Alarm of fortification status "},
-	{"11: Gear status change"},
-	{"12: Door maneuver  "},
-	{"13: Accelerator pedal valid"},
-	{"14: Non-P or N gear "},
-	{"0xF: Invalid"},
-};
-*/
-
-
-/****************************************************************
-function:     ft_lcctrl_get_pass_code
-description:  foton remote control get command password
-input:        cmd code , void buff
-output:       passwod code
-return:       password length
-****************************************************************/
-
-
-
-
-
-
-
 /****************************************************************
 function:     lcctrl_decode_tsp_cmd
 description:  more decode tsp command

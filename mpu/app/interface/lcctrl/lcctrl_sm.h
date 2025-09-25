@@ -114,10 +114,10 @@ typedef enum
     LCCTRL_SIG_AIR_OFF_UNDER_ENGINE_OFF,		//Turn off engine. If the air conditioner is on at this time, turn off the air conditioner first and then turn off the engine.
     LCCTRL_SIG_ENGINE_OFF_UNDER_AIR_OFF,
 
-    LCCTRL_SIG_MAIN_SEAT_OFF_UNDER_ENGINE_OFF,          //�����μ����յ��رշ�����ָ��
-    LCCTRL_SIG_MAIN_SEAT_VENT_OFF_UNDER_ENGINE_OFF,     //������ͨ���յ��رշ�����ָ��
-    LCCTRL_SIG_SECOND_SEAT_OFF_UNDER_ENGINE_OFF,        //�����μ����յ��رշ�����ָ��
-    LCCTRL_SIG_SECOND_SEAT_VENT_OFF_UNDER_ENGINE_OFF,   //������ͨ���յ��رշ�����ָ��
+    LCCTRL_SIG_MAIN_SEAT_OFF_UNDER_ENGINE_OFF,          //主座椅加热收到关闭发动机指令
+    LCCTRL_SIG_MAIN_SEAT_VENT_OFF_UNDER_ENGINE_OFF,     //主座椅通风收到关闭发动机指令
+    LCCTRL_SIG_SECOND_SEAT_OFF_UNDER_ENGINE_OFF,        //副座椅加热收到关闭发动机指令
+    LCCTRL_SIG_SECOND_SEAT_VENT_OFF_UNDER_ENGINE_OFF,   //副座椅通风收到关闭发动机指令
     LCCTRL_SIG_ENGINE_OFF_UNDER_SEAT,
 
     LCCTRL_SIG_ENGINE_OFF_UNDER_MAIN_SEAT_HEAT,
@@ -166,41 +166,19 @@ typedef enum
    STATUS_ID_CMD,
    STATUS_WAIT_RANDOM_MSG,
    STATUS_ENCRPYT_HANDSHAKE,
-   STATUS_ID_CMD_IGON,               //�����ʶ״̬��
-   STATUS_ID_CMD_READY,
-   STATUS_ID_CMD_IGOFF,
-
-   STATUS_WAIT_STATUS_IGON,          //�ȴ�״̬��ɡ�
-   STATUS_WAIT_STATUS_READY,
-   STATUS_WAIT_STATUS_IGOFF,
-   STATUS_WAIT_ENGINE_ON,       //10
-
    STATUS_WAIT_STATUS_FINISH,
    STATUS_CMD_FINISH,
    STATUS_CMD_CONTINUE,
    STATUS_COLD_HOLD_TIMOUT,      //15
 
    STATUS_AIR_HOLD_TIMOUT_WAIT_CLMOFF,
-   //STATUS_MAIN_SEAT_HEAT_HOLD_TIMEOUT,
-   //STATUS_MAIN_SEAT_HEAT_HOLD_TIMEOUT_WAIT_OFF,
-   //STATUS_MAIN_SEAT_VENT_HOLD_TIMEOUT,
-   //STATUS_MAIN_SEAT_VENT_HOLD_TIMEOUT_WAIT_OFF,     //20
-
-   //STATUS_SECOND_SEAT_HEAT_HOLD_TIMEOUT,
-   //STATUS_SECOND_SEAT_HEAT_HOLD_TIMEOUT_WAIT_OFF,
-   //STATUS_SECOND_SEAT_VENT_HOLD_TIMEOUT,
-   //STATUS_SECOND_SEAT_VENT_HOLD_TIMEOUT_WAIT_OFF,
    STATUS_LOCAL_EVENT,          //25
 
    STATUS_LOCAL_EVNET_AFTER_ON,
    STATUS_BCM_RESPONSE_NG,
-   STATUS_BCM_RESPONSE_IGOFF_NG,      //BCM��Ӧʧ��״̬--use
    STATUS_WAIT_TIMOUT,
-   STATUS_WAIT_IGOFF_TIMOUT,          //�ȴ���ʱ״̬--use
    STATUS_EXE_CMD_FAIL,
    STATUS_ON_OFF_PERSON_EVENT_ACTION,
-   STATUS_CONTIUNE_LOCAL_HAPPEN,    //30  //����ʱ�������¼�����
-
    STATUS_RECV_ENGINE_OFF,
    STATUS_ID_CODE_POWEER_OFF_COMMAND,
    STATUS_HANDSHAKE_POWEER_OFF_COMMAND,
@@ -212,25 +190,25 @@ typedef enum
 }lcctrl_status_t;
 typedef struct
 {
-    unsigned char ctrl_type;        //Զ������
-    unsigned char id;               //id--����id ����
+    unsigned char ctrl_type;        //远控类型
+    unsigned char id;               //id--新增id 索引
     unsigned char cmd;              //cmd
-    unsigned char air_mode;         //�յ�ģʽ
-    unsigned char TempLevel;        //��ů��λ
-    unsigned char DefrostReq;       //ǰ��˪ 0x0��No Req 0x1��Off 0x2��On
-    unsigned char Cockpit_Cleaning; //������๦��0x0��No Req 0x1��Off 0x2��On
-    unsigned char AcMaxSwt;         //�������俪�� 0x0��No Req 0x1��Off 0x2��On
-    unsigned char HeatingMaxSwt;    //�������� 0x0��No Req 0x1��Off 0x2��On
-    unsigned char DrSeatHeatSw;     //�������μ��ȵ�λ/�����̼��ȵ�λ 0x0��No Req,  0x1��OFF, 0x2��Level1, 0x3��Level2, 0x4��Level3
-    unsigned char DCChargngByApntmntHourStart;      //	ԤԼֱ��������ÿ�ʼʱ��-ʱ
-    unsigned char DCChargingByApntmntMinuteStart;   //ԤԼֱ��������ÿ�ʼʱ��-��
-    unsigned char DCChargingByApntmnReplication_St; //ԤԼֱ����繦��Ƶ������
-    unsigned char DCChargngByApntmntHourEnd;        //ԤԼֱ��������ý���ʱ��-ʱ
-    unsigned char DCChargingByApntmntMinuteEnd;     //ԤԼֱ��������ý���ʱ��-��
+    unsigned char air_mode;         //空调模式
+    unsigned char TempLevel;        //冷暖档位
+    unsigned char DefrostReq;       //前除霜 0x0：No Req 0x1：Off 0x2：On
+    unsigned char Cockpit_Cleaning; //座舱清洁功能0x0：No Req 0x1：Off 0x2：On
+    unsigned char AcMaxSwt;         //急速制冷开关 0x0：No Req 0x1：Off 0x2：On
+    unsigned char HeatingMaxSwt;    //急速制热 0x0：No Req 0x1：Off 0x2：On
+    unsigned char DrSeatHeatSw;     //主驾座椅加热档位/方向盘加热档位 0x0：No Req,  0x1：OFF, 0x2：Level1, 0x3：Level2, 0x4：Level3
+    unsigned char DCChargngByApntmntHourStart;      //	预约直流充电设置开始时间-时
+    unsigned char DCChargingByApntmntMinuteStart;   //预约直流充电设置开始时间-分
+    unsigned char DCChargingByApntmnReplication_St; //预约直流充电功能频次设置
+    unsigned char DCChargngByApntmntHourEnd;        //预约直流充电设置结束时间-时
+    unsigned char DCChargingByApntmntMinuteEnd;     //预约直流充电设置结束时间-分
 
    //0x18FFED4A 
-    unsigned char SetTemp;        //�趨�¶�
-    unsigned char set;      //set type �������ͣ����λ�����
+    unsigned char SetTemp;        //设定温度
+    unsigned char set;      //set type 周期类型，单次或周期
     unsigned char time[2];  //time
     unsigned char id_key[23];
     unsigned char flowid[6];
