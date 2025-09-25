@@ -36,22 +36,3 @@ int check_before_remote_operate_event(void)
 
     return FT_CTRL_ERROR_NONE;
 }
-
-//执行远程引擎事件之前条件检查
-int check_before_remote_cold_event(void)
-{
-
-	if(ctrl_state.remote_wake_need != (uint64_t)0)
-	{
-		/*alreadey under remote 已经处于远程唤醒状态 */
-		return 0xf;
-	}
-    // 如果 KL75 ACC信号有效，返回 ACC 未处于睡眠状态
-	if(dev_get_KL75_signal())
-	{
-		return FT_CTRL_ERROR_NOT_OFF_GEAR;
-	}
-	
-	return 0xf;
-}
-

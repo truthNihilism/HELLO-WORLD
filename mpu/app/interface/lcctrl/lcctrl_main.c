@@ -324,42 +324,13 @@ int lcctrl_ask_new_tsp_result(int *type, unsigned char result, unsigned char err
     ack_msg.result.ctrl_cmd_result = result;
     ack_msg.result.errorcode_st  = errorcode;
 
-    ack_msg.ctrlid = lcctrl_get_cmd_type()[*type].head_code;// ctrl_cmd_type[*type].head_code;
+    ack_msg.ctrlid = ctrl_ptr->ctrlid;//lcctrl_get_cmd_type()[*type].head_code;
     memcpy(ack_msg.flowid, ctrl_ptr->flowid, 6);
     INFOR( "flowid 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x", ack_msg.flowid[0] , ack_msg.flowid[1] , ack_msg.flowid[2] , ack_msg.flowid[3] , ack_msg.flowid[4] , ack_msg.flowid[5]);
     INFOR( "remote result 0x86A1 event id = %04x, ctrl_cmd_result:0x%02x, errorcode_st:0x%04x", ack_msg.ctrlid,ack_msg.result.ctrl_cmd_result, ack_msg.result.errorcode_st);
 
     return lcctrl_new_ack_foton(&ack_msg);
 }
-
-//打冷响应0x86A1 发送控制消息的ack给 FOTON 模块
-int lcctrl_ask_cold_tsp_result(int *type, unsigned char result, unsigned char errorcode, int* current_typ, tsp_ctrl_msg* ctrl_ptr)
-{
-    tsp_ctrl_msg ack_msg;
-    if(*current_typ == CTRL_NULL)
-    {
-        return 1;
-    }
-    ack_msg.result.errorcode_st  = errorcode;
-    ack_msg.result.ctrl_cmd_result = result;
-
-    ack_msg.ctrlid = lcctrl_get_cmd_type()[*type].head_code;// ctrl_cmd_type[*type].head_code;
-    memcpy(ack_msg.flowid, ctrl_ptr->flowid, 6);
-    INFOR( "flowid 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x", ack_msg.flowid[0] , ack_msg.flowid[1] , ack_msg.flowid[2] , ack_msg.flowid[3] , ack_msg.flowid[4] , ack_msg.flowid[5]);
-    INFOR( "remote result 0x86A1 event id = %04x, ctrl_cmd_result:%02x, errorcode_st:%02x", ack_msg.ctrlid,ack_msg.result.ctrl_cmd_result, ack_msg.result.errorcode_st);
-
-    return lcctrl_cold_ack_foton(&ack_msg);
-}
-
-/**
- * External interface, which is called by other threads to control whether dormancy is allowed
- * @param[in]    allow ----   Whether dormancy is allowed, 0:not 1:allowed
- * @return       0: Setting success 	Others: Setting failure
- * @ref
- * @see
- * @note         Reentrant, which can be called in multiple threads at the same time
- *
-*/
 
 /**
  * Internal interface, which controls whether dormancy is allowed by state machine 

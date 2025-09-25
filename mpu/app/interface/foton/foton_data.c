@@ -5656,6 +5656,11 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
             {
                 return CHECK_OK;
             }
+            else if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr]) <= 500) \
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr]) != lock_vehi_result)))
+            {
+                return CHECK_FAIL;
+            }
             else
             {
                 return CHECK_NG_NOT_TIMEOUT;
@@ -5684,6 +5689,11 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
                     {
                         return CHECK_OK;
                     }
+            else if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq]) <= 500) \
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq]) != lock_vehi_result)))
+            {
+                return CHECK_FAIL;
+            }
             else
             {
                 return CHECK_NG_CAN_TIMEOUT;
@@ -5696,6 +5706,11 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
             {
                 return CHECK_OK;
             }
+            else if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VBUS_SearchVehLiCtrlSts]) <= 500) \
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VBUS_SearchVehLiCtrlSts]) != lock_vehi_result)))
+            {
+                return CHECK_FAIL;
+            }
                 else
                 {
                     return CHECK_NG_CAN_TIMEOUT;
@@ -5706,6 +5721,11 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
                 && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl]) == lock_vehi_result)))
             {
                 return CHECK_OK;
+            }
+            else if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl]) <= 500) \
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl]) != lock_vehi_result)))
+            {
+                return CHECK_FAIL;
             }
             else
             {
@@ -5926,6 +5946,14 @@ int ft_nm_check(double* result , unsigned int timeout)
 	return 0;
 }
 
+int ft_check_local_event_status(void)
+{
+    if ((uint8_t)(dbc_get_signal_curr_value(ft_inf->cycle_info[FT_CTRL_VDCU_Local_event]) == 0x01))
+    {
+        return FT_CTRL_ERROR_LOCAL_WORKING_MODE;
+    }
+    return FT_CTRL_ERROR_NONE;
+}
 int ft_check_operate_status(void)
 {
     if ((uint8_t)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA]) != 0x02))

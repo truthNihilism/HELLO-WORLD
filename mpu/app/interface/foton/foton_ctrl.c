@@ -1139,7 +1139,7 @@ static uint16_t ft_ctrl_cmd_st(FT_LCCTRLNEW_ST *new_cmd)
         case FT_CTRL_OPEN_COLD_MACHINE:
         case FT_CTRL_MANUAL_DEFROST:
         case FT_CTRL_TEMPERATURE_SET:
-            cmd_st = FT_CTRL_EXECUTION_SUCCESS_TIMING;
+            cmd_st = FT_CTRL_EXECUTION_IN_PROGRESS;
             break;
         case FT_CTRL_CLOSE_AIR_CONDITIONER:
         case FT_CTRL_CLOSE_SEAT_HEATING:
