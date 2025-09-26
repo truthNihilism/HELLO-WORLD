@@ -54,8 +54,8 @@ ctrl_state_t ctrl_state =
         {(int)CTRL_WINDOWN_10, 	0xff, lcctrl_lock_seek, 0, 0, 0, 0, NULL}, 
         {(int)CTRL_WINDOWN_50, 	0xff, lcctrl_lock_seek, 0, 0, 0, 0, NULL}, 
         {(int)CTRL_WINDOWN_100, 0xff, lcctrl_lock_seek, 0, 0, 0, 0, NULL}, 
-        {(int)CTRL_OPEN_AIR_CONDITIIONER, 0xff, lcctrl_air_state, 0, 0, 0, 0, NULL},  //开启空调
-        {(int)CTRL_CLOSE_AIR_CONDITIONER, 0xff, lcctrl_air_state, 0, 0, 0, 0, NULL},  //关闭空调
+        {(int)CTRL_OPEN_AIR_CONDITIIONER, 0xff, lcctrl_air_on, 0, 0, 0, 0, NULL},  //开启空调
+        {(int)CTRL_CLOSE_AIR_CONDITIONER, 0xff, lcctrl_air_off, 0, 0, 0, 0, NULL},  //关闭空调
         {(int)CTRL_OPEN_SEAT_HEATING, 	0xff, lcctrl_cold_on, 0, 0, 0, 0, NULL},    //座椅加热
         {(int)CTRL_CLOSE_SEAT_HEATING, 	0xff, lcctrl_cold_off, 0, 0, 0, 0, NULL}, 
         {(int)CTRL_OPEN_STEERING_WHEEL_HEATING, 0xff, lcctrl_cold_set, 0, 0, 0, 0, NULL},//方向盘加热
@@ -92,7 +92,7 @@ FT_CTRL_ACCOUNT_ST ctrl_cmd_type[ CTRL_MAX ] = {
 	{CTRL_WINDOWN_100,   95, 	0x66 ,   {0x08, 0x00, 0x00, 0x00, 0x00}, 10}, //全开
 
     {CTRL_OPEN_AIR_CONDITIIONER, 1, 0x35, {0x00, 0x00, 0x01, 0x00, 0x00}, 10}, //远程空调
-    {CTRL_CLOSE_AIR_CONDITIONER, 0, 0x36, {0x00, 0x00, 0x02, 0x00, 0x00}, 10}, 
+    {CTRL_CLOSE_AIR_CONDITIONER, 1, 0x36, {0x00, 0x00, 0x02, 0x00, 0x00}, 10}, 
     {CTRL_OPEN_SEAT_HEATING, 1, 0xF6, {0xF6, 0x00, 0x00, 0x00, 0x00}, 10}, //座椅加热 
     {CTRL_CLOSE_SEAT_HEATING,1, 0xF7, {0xF7, 0x00, 0x00, 0x00, 0x00}, 10},
     {CTRL_OPEN_STEERING_WHEEL_HEATING,1, 0xF8, {0xF8, 0x00, 0x00, 0x00, 0x00}, 10}, //方向盘加热
@@ -170,7 +170,7 @@ return:       FT_CTRL_CMD_LIST(specific instruction)
 ****************************************************************/
 int lcctrl_decode_tsp_cmd(lcctrl_msg_t* ctrl_msg)
 {
-    INFOR( "ctrl id : 0x%02x  ,  flowid : 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x  ,  ctrl para : 0x%02x  ctrl opt : 0x%02x"\
+    log_o( LOG_LCCTRL , "ctrl id : 0x%02x  ,  flowid : 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x  ,  ctrl para : 0x%02x  ctrl opt : 0x%02x"\
         ,ctrl_msg->tsp_cmd.ctrlid,ctrl_msg->tsp_cmd.flowid[0],ctrl_msg->tsp_cmd.flowid[1],ctrl_msg->tsp_cmd.flowid[2],ctrl_msg->tsp_cmd.flowid[3]\
         ,ctrl_msg->tsp_cmd.flowid[4],ctrl_msg->tsp_cmd.flowid[5],ctrl_msg->tsp_cmd.other_para.ctrlpara,ctrl_msg->tsp_cmd.other_para.ctrlopt);
     
@@ -185,8 +185,11 @@ int lcctrl_decode_tsp_cmd(lcctrl_msg_t* ctrl_msg)
         case FT_CTRL_WINDOWN_10:
         case FT_CTRL_WINDOWN_50:
         case FT_CTRL_WINDOWN_100:
+                return CTRL_WINDOWN_100;
         case FT_CTRL_OPEN_AIR_CONDITIIONER:
+                return CTRL_OPEN_AIR_CONDITIIONER;
         case FT_CTRL_CLOSE_AIR_CONDITIONER:
+                return CTRL_OPEN_AIR_CONDITIIONER;
         case FT_CTRL_OPEN_SEAT_HEATING:
         case FT_CTRL_CLOSE_SEAT_HEATING:
         case FT_CTRL_OPEN_STEERING_WHEEL_HEATING:
@@ -208,7 +211,7 @@ int lcctrl_decode_tsp_cmd(lcctrl_msg_t* ctrl_msg)
             return 0;
 		/***Impossible to RUN here. TSP filter remote control******/
 		default:
-			ERROR( "receive ctrl cmd and not meet the agreetment 0x%02x",ctrl_msg->tsp_cmd.ctrlid);
+                log_e(LOG_LCCTRL, "receive ctrl cmd and not meet the agreetment 0x%02x",ctrl_msg->tsp_cmd.ctrlid);
 			return CTRL_NULL;
 	}
 }
@@ -620,6 +623,42 @@ int ctrl_result_check(ctrl_sm_t *sm)
     return CHECK_NG_NOT_TIMEOUT;
 }
 
+int ctrl_power_result_check(ctrl_sm_t *sm ,lcctrl_msg_t* msg)
+{
+    unsigned int timeout_wait = (unsigned int)ctrl_cmd_type[sm->typ].timeout * 1000;
+    unsigned char expected_result = 0;
+    expected_result = ctrl_cmd_type[sm->typ].ctrl_rst;
+    switch (sm->typ)
+    {
+        case CTRL_OPEN_AIR_CONDITIIONER:
+        {
+            expected_result = msg->tsp_cmd.other_para.temp;
+        }  
+            break;
+        case CTRL_CLOSE_AIR_CONDITIONER:
+        {
+            expected_result = ctrl_cmd_type[sm->typ].ctrl_rst;
+        }  
+            break;
+        default:
+            break;
+    }
+    log_o(LOG_LCCTRL, "expected_result(%d)",expected_result);
+    int check_ret = Inst_lcctrl_check_status_after_cmd(&(sm->typ), &expected_result);
+    if( check_ret == CHECK_OK)
+    {
+        return CHECK_OK;
+    }
+    else if( check_ret == CHECK_FAIL )
+    {
+        return CHECK_FAIL;
+    }
+    if( tm_get_time() - sm->start_time >= timeout_wait )
+    {
+        return CHECK_NG_TIMEOUT;
+    }
+    return CHECK_NG_NOT_TIMEOUT;
+}
 
 int lcctrl_sm_ex(int* sig, lcctrl_msg_t *msg, int* type)
 {

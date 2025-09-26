@@ -83,7 +83,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             sm->state = STATUS_WAIT_NM;
             rmtctl_NM_status_send_handle(sm->typ, msg->tsp_cmd.ctrlid, CTRL_NM_SET); //0x18FFA04A
             sm->start_time = tm_get_time();
-            log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+            log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
             break;
         }
         case STATUS_WAIT_NM:                    //9.受控模块发出应用报文
@@ -93,18 +93,18 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             {
                 sm->state = STATUS_ID_CMD;
                 sm->start_time = tm_get_time();
-                log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+                log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
             }
             else if(tm_get_time() - sm->start_time >= NM_CHECK_TIMOUT) //唤醒超时 失败
             {
                 errorcode = FT_CTRL_ERROR_NETWORK_WAKE_UP_FAIL;
                 sm->state = STATUS_WAIT_TIMOUT;
                 log_e(LOG_LCCTRL, "wait nm timeout!");
-                log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+                log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
             }
             else
             {
-                log_i(LOG_LCCTRL, "wait nm......");
+                log_o(LOG_LCCTRL, "wait nm......");
             }
             break;
         }
@@ -118,7 +118,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                     sm->state = STATUS_ENCRPYT_HANDSHAKE;
                     sm->start_time = tm_get_time();
                     sm->timeoutcunt = 0;
-                    log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+                    log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
                 }
                 else
                 {
@@ -133,7 +133,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                     {
                         // 还没超过3次，重新更新时间，准备重发
                         sm->start_time = tm_get_time();
-                        log_i(LOG_LCCTRL, "rmtctl_idkey_auth_send_handle failed, retry %d", sm->timeoutcunt);
+                        log_o(LOG_LCCTRL, "rmtctl_idkey_auth_send_handle failed, retry %d", sm->timeoutcunt);
                     }
                 }
             }
@@ -160,7 +160,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                         sm->state = STATUS_WAIT_STATUS_FINISH;
                     //    lcctrl_freq_cmd_set( sm->typ );
                         sm->start_time = tm_get_time();
-                        log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+                        log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
                     break;
                 }
             }
@@ -169,24 +169,28 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                 sm->state = STATUS_WAIT_TIMOUT;
                 errorcode = FT_CTRL_ERROR_MODULE_TIMEOUT;
                 log_e(LOG_LCCTRL, "waiting hankshake timout");
-                log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+                log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
             }
             break;
         }
         case STATUS_WAIT_STATUS_FINISH:         //17. 远控执行结果反馈
         {
-            ret = ctrl_result_check(sm);
+            ret = ctrl_power_result_check(sm,msg);
             if(ret == CHECK_OK)
             {
                 sm->state = STATUS_CMD_FINISH; 
-                log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+                log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
             //    lcctrl_freq_cmd_set(0xff);
             }else if(ret == CHECK_NG_TIMEOUT || ret == CHECK_FAIL )
             {
                 sm->state = STATUS_EXE_CMD_FAIL;
                 log_e(LOG_LCCTRL, "waiting ctrl result fail! ret : %d",ret);
-                log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+                log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
             //    lcctrl_freq_cmd_set(0xff);
+            }
+            else
+            {
+                log_o(LOG_LCCTRL, "waiting execution result");
             }
             break;
         }
@@ -195,7 +199,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 			sm->state = STATUS_CMD_CONTINUE;
             lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS_TIMING, FT_CTRL_ERROR_NONE, &ask_tsp_msg); //上报 执行成功(计时中)
 			log_e(LOG_LCCTRL, "ctrl cmd finished~ ^_^");
-			log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+			log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
 			break;
         }
 
@@ -209,12 +213,12 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                 memset(&param_air[num], 0, len);
                 len = sizeof(lcc_cfg_param_t);
                 param_air[num].is_valid = 1;
-                param_air[num].end_time = cur_time + sm->hold_time/1000;
+                param_air[num].end_time = cur_time + sm->hold_time/1000;//UFC
                 param_air[num].sm_state = sm->state;
                 param_air[num].type = sm->typ;
                 param_air[num].hold_time = sm->hold_time;
                 //int ret = cfg_set_para(CFG_ITEM_REMOTE_COLD, &param_air, len);
-                log_o(LOG_LCCTRL, "set lcc main cold param to cfg, ret = %d, len %d", ret, len);
+                log_o(LOG_LCCTRL, "set lcc main cold param to cfg, ret = %d, len %d cur_time(%lld)", ret, len,cur_time);
             }
 
              
@@ -250,7 +254,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                 sm->state = STATUS_HANDSHAKE_POWEER_OFF_COMMAND;
                 sm->start_time = tm_get_time();
                 sm->timeoutcunt = 0;
-                log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+                log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
             }
             else
             {
@@ -265,7 +269,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                 {
                     // 还没超过3次，重新更新时间，准备重发
                     sm->start_time = tm_get_time();
-                    log_i(LOG_LCCTRL, "rmtctl_idkey_auth_send_handle failed, retry %d", sm->timeoutcunt);
+                    log_o(LOG_LCCTRL, "rmtctl_idkey_auth_send_handle failed, retry %d", sm->timeoutcunt);
                 }
             }
             break;
@@ -291,7 +295,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                         sm->state = STATUS_WAIT_FINISH_POWEER_OFF_COMMAND;
                     //    lcctrl_freq_cmd_set( sm->typ );
                         sm->start_time = tm_get_time();
-                        log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+                        log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
                     break;
                 }
             }
@@ -300,23 +304,23 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                 sm->state = STATUS_WAIT_TIMOUT;
                 errorcode = FT_CTRL_ERROR_MODULE_TIMEOUT;
                 log_e(LOG_LCCTRL, "waiting hankshake timout");
-                log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+                log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
             }
             break;
         }
         case STATUS_WAIT_FINISH_POWEER_OFF_COMMAND: //等待远控执行结果
         {
-            ret = ctrl_result_check(sm);
+            ret = ctrl_power_result_check(sm,msg);
             if(ret == CHECK_OK)
             {
                 sm->state = STATUS_CMD_FINISH; 
-                log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+                log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
             //    lcctrl_freq_cmd_set(0xff);
             }else if(ret == CHECK_NG_TIMEOUT || ret == CHECK_FAIL )
             {
                 sm->state = STATUS_EXE_CMD_FAIL;
                 log_e(LOG_LCCTRL, "waiting ctrl result fail! ret : %d",ret);
-                log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+                log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
             //    lcctrl_freq_cmd_set(0xff);
             }
             break;
@@ -326,7 +330,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 			sm->state = STATUS_NM_OFF;
             lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS_TIMING_PHASE, FT_CTRL_ERROR_NONE, &ask_tsp_msg); //上报 执行成功(计时阶段)
 			log_e(LOG_LCCTRL, "power off cmd finished~ ^_^");
-			log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+			log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
             break;
         }
 
@@ -336,7 +340,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 			// result = FT_CTRL_RESULT_VEH_AUTH_FAIL;//LC_OP_AUTH_ERROR;
 			// lcctrl_ask_tsp_result(&sm->typ, &result, &sm->typ);
             lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_FAILURE, FT_CTRL_ERROR_SECURITY_FAIL, &ask_tsp_msg); 
-			log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+			log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
 			break;
         }
 		case STATUS_WAIT_TIMOUT:
@@ -345,19 +349,19 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 			// result = FT_CTRL_RESULT_VEH_TIMEOUT;      //��ʱ
 			// lcctrl_ask_tsp_result(&sm->typ, &result, &sm->typ);
             lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_FAILURE, errorcode, &ask_tsp_msg); 
-			log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+			log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
 			break;
         }
         case STATUS_EXE_CMD_FAIL:
         {
             sm->state = STATUS_NM_OFF;
             lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_FAILURE, FT_CTRL_ERROR_MODULE_EXECUTION_FAIL, &ask_tsp_msg); 
-            log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+            log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
             break;
         }
 		case STATUS_LOCAL_EVENT:
         {
-            log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+            log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
             sm->state = STATUS_NM_OFF;
             break;
         }
@@ -365,14 +369,14 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
         {
             if (rmtctl_NM_status_send_handle(sm->typ, msg->tsp_cmd.ctrlid, CTRL_NM_CLEAN))
             {
-                log_i(LOG_LCCTRL, "rmtctl_idkey_auth_send_handle failed, retry 1");
+                log_o(LOG_LCCTRL, "rmtctl_idkey_auth_send_handle failed, retry 1");
             	rmtctl_NM_status_send_handle(sm->typ, msg->tsp_cmd.ctrlid, CTRL_NM_CLEAN);
             }
             lcctrl_remote_wake_release_by_type(sm->typ);
             //lcctrl_remote_nm_wake_off();
             sm->state = 0;
             sm->start_time = 0;
-            log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+            log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
             lcctrl_set_sleep_allow_inter(sm->typ, 1);
             break;
         }
@@ -399,7 +403,7 @@ int lcctrl_air_on(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
         {
             *sig = LCCTRL_SIG_TIMEOUT;
 
-            result = check_before_remote_operate_event(); //7.前置条件检查
+            //result = check_before_remote_operate_event(); //7.前置条件检查
 
             if(lcctrl_remote_op_before_event_action(sm, msg, &result,&sm->typ) != 0) //设置不允许终端休眠
             {
@@ -412,7 +416,7 @@ int lcctrl_air_on(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 		sm->receive_time = tm_get_time();
 		sm->hold_time = ask_tsp_msg.other_para.holdtime * 1000; //持续时间S
 
-		log_i(LOG_LCCTRL, "start_time(%llu) keep time = %d s, %llu ms",sm->start_time, ask_tsp_msg.other_para.holdtime, sm->hold_time);	
+		log_o(LOG_LCCTRL, "start_time(%llu) keep time = %d s, %llu ms",sm->start_time, ask_tsp_msg.other_para.holdtime, sm->hold_time);	
     }
     // else if()
     // {

@@ -187,6 +187,7 @@ static int ft_tcom_send_lcctrl( FT_LCCTRLNEW_ST* re_cmd )
         case FT_CTRL_TEMPERATURE_SET:
         case FT_CTRL_OPEN_CHARGE_KEEPWARM:
         case FT_CTRL_CLOSE_CHARGE_KEEPWARM:
+            break;
         default:
             log_e(LOG_FOTON, "invalid command 0x%02x", send.ctrlid);
             break;
@@ -744,7 +745,7 @@ int Inst_ft_air_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
             return FT_CTRL_ERROR_INVALID_COMMAND;//command unknown
     }
     
-    if ( (tm_get_time() - ft_newctrl[2].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
+    if ( (tm_get_time() - ft_newctrl[CTRL_AIR_CONDITIIONER].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
     {
         log_e( LOG_FOTON , "Same command requset time interval less than 10s [2]" );
         return FT_CTRL_ERROR_COMMAND_TOO_FAST;
@@ -761,7 +762,7 @@ int Inst_ft_air_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
             ft_newctrl[CTRL_AIR_CONDITIIONER].ctrl_parameter.temp = new_cmd->ctrl_parameter.temp; 
             ft_newctrl[CTRL_AIR_CONDITIIONER].tasknolen = new_cmd->tasknolen;
             memcpy(ft_newctrl[CTRL_AIR_CONDITIIONER].taskno , new_cmd->taskno , new_cmd->tasknolen);
-            log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[2].ctrl_cmd,ft_newctrl[2].timestamp);
+            log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %lld ", ft_newctrl[2].ctrl_cmd,ft_newctrl[2].timestamp);
             log_o( LOG_FOTON , "air param hold(%d) airmode(%d) trmp(%d)", ft_newctrl[CTRL_AIR_CONDITIIONER].ctrl_parameter.holdtime,
                                                                           ft_newctrl[CTRL_AIR_CONDITIIONER].ctrl_parameter.airmode,
                                                                           ft_newctrl[CTRL_AIR_CONDITIIONER].ctrl_parameter.temp);
@@ -815,6 +816,65 @@ void ft_lcctrl_set_id_key_resp(unsigned char num ) //收到平台应答后，设
 {
     unsigned int length = 1;
     cfg_set_para(CFG_ITEM_ID_KEY_PLATFROM_RESPONSE, &num, length);
+}
+int temp_value_conversion(int temp)
+{
+    int can_value = 0xFF;
+    switch (temp)
+    {
+    case 17:
+        can_value = 0x01;
+        break;
+    case 18:
+        can_value = 0x03;
+        break;
+    case 19:
+        can_value = 0x05;
+        break;
+    case 20:
+        can_value = 0x07;
+        break;
+    case 21:
+        can_value = 0x09;
+        break;
+    case 22:
+        can_value = 0x0B;
+        break;
+    case 23:
+        can_value = 0x0D;
+        break;
+    case 24:
+        can_value = 0x0F;
+        break;
+    case 25:
+        can_value = 0x11;
+        break;
+    case 26:
+        can_value = 0x13;
+        break;
+    case 27:
+        can_value = 0x15;
+        break;
+    case 28:
+        can_value = 0x17;
+        break;
+    case 29:
+        can_value = 0x19;
+        break;
+    case 30:
+        can_value = 0x1B;
+        break;
+    case 31:
+        can_value = 0x1D;
+        break;
+    case 32:
+        can_value = 0x1F;
+        break;
+    default:
+        log_o( LOG_FOTON , "error param temp %d ", temp);
+        break;
+    }
+    return can_value;
 }
 
 void ft_lcctrl_check_enrcy_resp(  ft_stat_t *state )//上报平台后是否应答，未应答重新上�?
@@ -921,7 +981,7 @@ static void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
                     memcpy(&(st->ctrl_parameter.holdparid06len), data, sizeof(st->ctrl_parameter.holdparid06len));
                     data += sizeof(st->ctrl_parameter.holdparid06len);
                     memcpy(&(st->ctrl_parameter.temp), data, sizeof(st->ctrl_parameter.temp));
-                    st->ctrl_parameter.temp -= 40; //偏移量
+                    st->ctrl_parameter.temp = temp_value_conversion(st->ctrl_parameter.temp);
                     data += sizeof(st->ctrl_parameter.temp);
                     log_o( LOG_FOTON ," Recv control command : parameter_id[%x] temp[%d]" , parameter_id, st->ctrl_parameter.temp );
                 }
