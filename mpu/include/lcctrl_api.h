@@ -10,7 +10,7 @@
 #define FT_CTRL_RAND_LENGRH             3   //remote control random number length
 #define FT_CTRL_VEHICLE_ID_LENGTH       6
 #define FT_CTRL_CONTACT_KEY_LENGTH      16
-#define FT_CTRL_NEWCMD_MAX              16  //控制命令模块的最大值
+#define FT_CTRL_NEWCMD_MAX              CTRL_NEW_CMD_MAX  //控制命令模块的最大值
 
 typedef enum
 {
@@ -55,19 +55,22 @@ typedef enum
 typedef enum
 {
     CTRL_LOCK_UNLOCK_VEHI = 0,
+    CTRL_SEEK_VEHI,
     CTRL_NEW_CMD_WINDOWN ,					    //Window Control   0% 
     CTRL_AIR_CONDITIIONER, //空调
     CTRL_SEAT_HEATING,  //座椅加热
     CTRL_STEERING_WHEEL_HEATING,//方向盘加热G,
+    CTRL_OPENMIRROR_HEATING,    //后视镜加热
     CTRL_SCHEDULED_CHARGING,    //预约充电
     CTRL_INSTANT_CHARGING,      //立即充电
     // CTRL_OPEN_TIMING_HEART, //定时加热开启
     CTRLCHARGE_KEEPWARM,//充电保温开启
-    CTRL_OPENMIRROR_HEATING, //后视镜加热
     CTRL_COLD_MACHINE, //启动冷机
-    CTRL_NEW_CMD_MANUAL_DEFROST,    //除霜
-    CTRL_NEW_CMD_VIN_CHANGE_VERTIFY_ID,//IN更改验证ID
-    CTRL_NEW_CMD_NULL,              //代表空操作
+    CTRL_CLEAN_DEFROST,        //除霜
+    CTRL_BATTERY_HEAT1,         //电池加热
+    CTRL_BATTERY_HEAT2,
+    // CTRL_NEW_CMD_VIN_CHANGE_VERTIFY_ID,//IN更改验证ID
+    // CTRL_NEW_CMD_NULL,              //代表空操作
     CTRL_NEW_CMD_MAX,
 } FT_CTRL_NEW_CMD;                 //command list
 
@@ -96,23 +99,24 @@ typedef enum
     FT_CTRL_CLOSE_SEAT_HEATING          = 0xF7,
     FT_CTRL_OPEN_STEERING_WHEEL_HEATING = 0xF8,//方向盘加热
     FT_CTRL_CLOSE_STEERING_WHEEL_HEATING= 0xF9,
-    FT_CTRL_OPEN_BATTERY_HEAT          = 0xF0, //开启电池加热
-    FT_CTRL_CLOSE_BATTERY_HEAT         = 0xF1, //关闭电池加热
+    FT_CTRL_OPEN_MIRROR_HEATING          =0xA3, //后视镜加热
+    FT_CTRL_CLOSE_MIRROR_HEATING         =0xA4,
     FT_CTRL_OPEN_SCHEDULED_CHARGING     =0xFA,  //预约充电
     FT_CTRL_CLOSE_SCHEDULED_CHARGING    =0xFB, 
     FT_CTRL_OPEN_INSTANT_CHARGING       =0xFC,  //立即充电
     FT_CTRL_CLOSE_INSTANT_CHARGING      =0xFD, 
-    FT_CTRL_OPEN_MIRROR_HEATING         =0xA3, //后视镜加热
-    FT_CTRL_CLOSE_MIRROR_HEATING        =0xA4,
+    FT_CTRL_OPEN_CHARGE_KEEPWARM         = 0xF4, //充电保温开启
+    FT_CTRL_CLOSE_CHARGE_KEEPWARM        = 0xF5, //充电保温关闭
 
     FT_CTRL_OPEN_COLD_MACHINE           = 0x92, //启动冷机
     FT_CTRL_CLOSE_COLD_MACHINE          = 0x93, //关闭冷机
     FT_CTRL_MANUAL_DEFROST              = 0x94, //除霜
     FT_CTRL_TEMPERATURE_SET             = 0x95, //调温
 
+    FT_CTRL_OPEN_BATTERY_HEAT          = 0xF0, //开启电池加热
+    FT_CTRL_CLOSE_BATTERY_HEAT         = 0xF1, //关闭电池加热
     // FT_CTRL_CLOSE_TIMING_HEART           = 0xF3, //定时加热关闭
-    FT_CTRL_OPEN_CHARGE_KEEPWARM         = 0xF4, //充电保温开启
-    FT_CTRL_CLOSE_CHARGE_KEEPWARM        = 0xF5, //充电保温关闭
+
 
 }FT_CTRL_CODE;                      //control code
 

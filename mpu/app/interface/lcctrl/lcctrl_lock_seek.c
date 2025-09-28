@@ -147,6 +147,10 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                 INFOR( "sm->state = %d", sm->state);
             //    lcctrl_freq_cmd_set(0xff);
             }
+            else
+            {
+                INFOR( "waiting ctrl result...");
+            }
         break;
 
 		case STATUS_CMD_FINISH:

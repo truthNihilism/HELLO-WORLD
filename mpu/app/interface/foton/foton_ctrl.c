@@ -525,7 +525,190 @@ int Inst_ft_lcctrl_cmd_valid_check( FT_LCCTRL_ST* new_cmd )
 #endif
 
 //指令有效校验
-extern char ft_platform_get_remote_cool();
+int Inst_ft_lockvehi_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
+{
+    if( (tm_get_time() - ft_newctrl[CTRL_LOCK_UNLOCK_VEHI].timestamp) > FT_CTRL_CMD_TTMEOUT_MAX )
+    {
+        log_e( LOG_FOTON , " clean command lock or unlock table ");
+        memset( &ft_newctrl[CTRL_LOCK_UNLOCK_VEHI] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+    }
+    if ( (tm_get_time() - ft_newctrl[CTRL_LOCK_UNLOCK_VEHI].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
+    {
+        log_e( LOG_FOTON , "Same command requset time interval less than 10s" );
+        return FT_CTRL_ERROR_COMMAND_TOO_FAST;
+    }
+    else
+    {
+        ft_newctrl[CTRL_LOCK_UNLOCK_VEHI].ctrl_cmd = new_cmd->ctrl_cmd;
+        ft_newctrl[CTRL_LOCK_UNLOCK_VEHI].timestamp = tm_get_time();
+        memcpy(ft_newctrl[CTRL_LOCK_UNLOCK_VEHI].flowid , new_cmd->flowid , 6);
+        ft_newctrl[CTRL_LOCK_UNLOCK_VEHI].tasknolen = new_cmd->tasknolen;
+        memcpy(ft_newctrl[CTRL_LOCK_UNLOCK_VEHI].taskno , new_cmd->taskno , new_cmd->tasknolen);
+        log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[CTRL_LOCK_UNLOCK_VEHI].ctrl_cmd,ft_newctrl[CTRL_LOCK_UNLOCK_VEHI].timestamp);
+    }
+    return FT_CTRL_ERROR_NONE;
+}
+int Inst_ft_seekvehi_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
+{
+    if( (tm_get_time() - ft_newctrl[CTRL_SEEK_VEHI].timestamp) > FT_CTRL_CMD_TTMEOUT_MAX )
+    {
+        log_e( LOG_FOTON , " clean command seekwehi table ");
+        memset( &ft_newctrl[CTRL_SEEK_VEHI] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+    }
+    if ( (tm_get_time() - ft_newctrl[CTRL_SEEK_VEHI].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
+    {
+        log_e( LOG_FOTON , "Same command requset time interval less than 10s" );
+        return FT_CTRL_ERROR_COMMAND_TOO_FAST;
+    }
+    else
+    {
+        ft_newctrl[CTRL_SEEK_VEHI].ctrl_cmd = new_cmd->ctrl_cmd;
+        ft_newctrl[CTRL_SEEK_VEHI].timestamp = tm_get_time();
+        memcpy(ft_newctrl[CTRL_SEEK_VEHI].flowid , new_cmd->flowid , 6);
+        ft_newctrl[CTRL_SEEK_VEHI].tasknolen = new_cmd->tasknolen;
+        memcpy(ft_newctrl[CTRL_SEEK_VEHI].taskno , new_cmd->taskno , new_cmd->tasknolen);
+        log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[CTRL_SEEK_VEHI].ctrl_cmd,ft_newctrl[CTRL_SEEK_VEHI].timestamp);
+    }
+    return FT_CTRL_ERROR_NONE;
+}
+int Inst_ft_window_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
+{
+    if (ft_platform_get_window() != 0x3)
+    {
+        log_e(LOG_FOTON, "get window type %d",ft_platform_get_window());
+        return FT_CTRL_ERROR_INVALID_COMMAND;
+    }
+    if( (tm_get_time() - ft_newctrl[CTRL_NEW_CMD_WINDOWN].timestamp) > FT_CTRL_CMD_TTMEOUT_MAX )
+    {
+        log_e( LOG_FOTON , " clean command window table ");
+        memset( &ft_newctrl[CTRL_NEW_CMD_WINDOWN] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+    }
+    if ( (tm_get_time() - ft_newctrl[CTRL_NEW_CMD_WINDOWN].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
+    {
+        log_e( LOG_FOTON , "Same command requset time interval less than 10s" );
+        return FT_CTRL_ERROR_COMMAND_TOO_FAST;
+    }
+    else
+    {
+        ft_newctrl[CTRL_NEW_CMD_WINDOWN].ctrl_cmd = new_cmd->ctrl_cmd;
+        ft_newctrl[CTRL_NEW_CMD_WINDOWN].timestamp = tm_get_time();
+        memcpy(ft_newctrl[CTRL_NEW_CMD_WINDOWN].flowid , new_cmd->flowid , 6);
+        ft_newctrl[CTRL_NEW_CMD_WINDOWN].tasknolen = new_cmd->tasknolen;
+        memcpy(ft_newctrl[CTRL_NEW_CMD_WINDOWN].taskno , new_cmd->taskno , new_cmd->tasknolen);
+        log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[CTRL_NEW_CMD_WINDOWN].ctrl_cmd,ft_newctrl[CTRL_NEW_CMD_WINDOWN].timestamp);
+    }
+    return FT_CTRL_ERROR_NONE;
+}
+int Inst_ft_seatheating_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
+{
+    if (ft_platform_get_seat_heat() != 0x1)
+    {
+        log_e(LOG_FOTON, "get seatheating type %d",ft_platform_get_seat_heat());
+        return FT_CTRL_ERROR_INVALID_COMMAND;
+    }
+    if ( (tm_get_time() - ft_newctrl[CTRL_SEAT_HEATING].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
+    {
+        log_e( LOG_FOTON , "Same command requset time interval less than 10s" );
+        return FT_CTRL_ERROR_COMMAND_TOO_FAST;
+    }
+    else
+    {
+        ft_newctrl[CTRL_SEAT_HEATING].ctrl_cmd = new_cmd->ctrl_cmd;
+        ft_newctrl[CTRL_SEAT_HEATING].timestamp = tm_get_time();
+        memcpy(ft_newctrl[CTRL_SEAT_HEATING].flowid , new_cmd->flowid , 6);
+        ft_newctrl[CTRL_SEAT_HEATING].tasknolen = new_cmd->tasknolen;
+        memcpy(ft_newctrl[CTRL_SEAT_HEATING].taskno , new_cmd->taskno , new_cmd->tasknolen);
+        log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[CTRL_SEAT_HEATING].ctrl_cmd,ft_newctrl[CTRL_SEAT_HEATING].timestamp);
+    }
+    return FT_CTRL_ERROR_NONE;
+}
+int Inst_ft_steering_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
+{
+    if (ft_platform_get_steering() != 0x1)
+    {
+        log_e(LOG_FOTON, "get steering type %d",ft_platform_get_steering());
+        return FT_CTRL_ERROR_INVALID_COMMAND;
+    }
+    if ( (tm_get_time() - ft_newctrl[CTRL_STEERING_WHEEL_HEATING].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
+    {
+        log_e( LOG_FOTON , "Same command requset time interval less than 10s" );
+        return FT_CTRL_ERROR_COMMAND_TOO_FAST;
+    }
+    else
+    {
+        ft_newctrl[CTRL_STEERING_WHEEL_HEATING].ctrl_cmd = new_cmd->ctrl_cmd;
+        ft_newctrl[CTRL_STEERING_WHEEL_HEATING].timestamp = tm_get_time();
+        memcpy(ft_newctrl[CTRL_STEERING_WHEEL_HEATING].flowid , new_cmd->flowid , 6);
+        ft_newctrl[CTRL_STEERING_WHEEL_HEATING].tasknolen = new_cmd->tasknolen;
+        memcpy(ft_newctrl[CTRL_STEERING_WHEEL_HEATING].taskno , new_cmd->taskno , new_cmd->tasknolen);
+        log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[CTRL_STEERING_WHEEL_HEATING].ctrl_cmd,ft_newctrl[CTRL_STEERING_WHEEL_HEATING].timestamp);
+    }
+    return FT_CTRL_ERROR_NONE;
+}
+int Inst_ft_mirrorheating_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
+{
+    if ( (tm_get_time() - ft_newctrl[CTRL_OPENMIRROR_HEATING].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
+    {
+        log_e( LOG_FOTON , "Same command requset time interval less than 10s" );
+        return FT_CTRL_ERROR_COMMAND_TOO_FAST;
+    }
+    else
+    {
+        ft_newctrl[CTRL_OPENMIRROR_HEATING].ctrl_cmd = new_cmd->ctrl_cmd;
+        ft_newctrl[CTRL_OPENMIRROR_HEATING].timestamp = tm_get_time();
+        memcpy(ft_newctrl[CTRL_OPENMIRROR_HEATING].flowid , new_cmd->flowid , 6);
+        ft_newctrl[CTRL_OPENMIRROR_HEATING].tasknolen = new_cmd->tasknolen;
+        memcpy(ft_newctrl[CTRL_OPENMIRROR_HEATING].taskno , new_cmd->taskno , new_cmd->tasknolen);
+        log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[CTRL_OPENMIRROR_HEATING].ctrl_cmd,ft_newctrl[CTRL_OPENMIRROR_HEATING].timestamp);
+    }
+    return FT_CTRL_ERROR_NONE;
+}
+int Inst_ft_scheduled_charging_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
+{
+    if( (tm_get_time() - ft_newctrl[CTRL_SCHEDULED_CHARGING].timestamp) > FT_CTRL_CMD_TTMEOUT_MAX )
+    {
+        log_e( LOG_FOTON , " clean command scheduled_chargin table ");
+        memset( &ft_newctrl[CTRL_SCHEDULED_CHARGING] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+    }
+    if ( (tm_get_time() - ft_newctrl[CTRL_SCHEDULED_CHARGING].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
+    {
+        log_e( LOG_FOTON , "Same command requset time interval less than 10s" );
+        return FT_CTRL_ERROR_COMMAND_TOO_FAST;
+    }
+    else
+    {
+        ft_newctrl[CTRL_SCHEDULED_CHARGING].ctrl_cmd = new_cmd->ctrl_cmd;
+        ft_newctrl[CTRL_SCHEDULED_CHARGING].timestamp = tm_get_time();
+        memcpy(ft_newctrl[CTRL_SCHEDULED_CHARGING].flowid , new_cmd->flowid , 6);
+        ft_newctrl[CTRL_SCHEDULED_CHARGING].tasknolen = new_cmd->tasknolen;
+        memcpy(ft_newctrl[CTRL_SCHEDULED_CHARGING].taskno , new_cmd->taskno , new_cmd->tasknolen);
+        log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[CTRL_SCHEDULED_CHARGING].ctrl_cmd,ft_newctrl[CTRL_SCHEDULED_CHARGING].timestamp);
+    }
+    return FT_CTRL_ERROR_NONE;
+}
+int Inst_ft_instant_charging_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
+{
+    if( (tm_get_time() - ft_newctrl[CTRL_INSTANT_CHARGING].timestamp) > FT_CTRL_CMD_TTMEOUT_MAX )
+    {
+        log_e( LOG_FOTON , " clean command instant_charging table ");
+        memset( &ft_newctrl[CTRL_INSTANT_CHARGING] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+    }
+    if ( (tm_get_time() - ft_newctrl[CTRL_INSTANT_CHARGING].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
+    {
+        log_e( LOG_FOTON , "Same command requset time interval less than 10s" );
+        return FT_CTRL_ERROR_COMMAND_TOO_FAST;
+    }
+    else
+    {
+        ft_newctrl[CTRL_INSTANT_CHARGING].ctrl_cmd = new_cmd->ctrl_cmd;
+        ft_newctrl[CTRL_INSTANT_CHARGING].timestamp = tm_get_time();
+        memcpy(ft_newctrl[CTRL_INSTANT_CHARGING].flowid , new_cmd->flowid , 6);
+        ft_newctrl[CTRL_INSTANT_CHARGING].tasknolen = new_cmd->tasknolen;
+        memcpy(ft_newctrl[CTRL_INSTANT_CHARGING].taskno , new_cmd->taskno , new_cmd->tasknolen);
+        log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[CTRL_INSTANT_CHARGING].ctrl_cmd,ft_newctrl[CTRL_INSTANT_CHARGING].timestamp);
+    }
+    return FT_CTRL_ERROR_NONE;
+}
 int Inst_ft_battheart_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
 {
     int mod = 0;
@@ -559,42 +742,42 @@ int Inst_ft_battheart_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
     }
 
     //控制间隔小于10s 或 有指令执行就返回error
-    if ( (ft_newctrl[1].ctrl_cmd != 0) && ((tm_get_time() - ft_newctrl[1].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT )) 
+    if ( (ft_newctrl[CTRL_BATTERY_HEAT2].ctrl_cmd != 0) && ((tm_get_time() - ft_newctrl[CTRL_BATTERY_HEAT2].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT )) 
     {
         log_e( LOG_FOTON , "Same command requset time interval less than 10s [1]");
         return FT_CTRL_ERROR_COMMAND_TOO_FAST;
     }
     
-    if ( (tm_get_time() - ft_newctrl[0].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
+    if ( (tm_get_time() - ft_newctrl[CTRL_BATTERY_HEAT1].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
     {
         log_e( LOG_FOTON , "Same command requset time interval less than 10s [0]" );
         return FT_CTRL_ERROR_COMMAND_TOO_FAST;
     }
     else
     {
-        if (ft_newctrl[0].cmd_status == 1)
+        if (ft_newctrl[CTRL_BATTERY_HEAT1].cmd_status == 1)
         {
-            ft_newctrl[1].ctrl_cmd = new_cmd->ctrl_cmd;
-            ft_newctrl[1].timestamp = tm_get_time();
-            memcpy(ft_newctrl[1].flowid , new_cmd->flowid , 6);
-            memcpy(ft_newctrl[1].ctrl_parameter.ordertime , new_cmd->ctrl_parameter.ordertime , 2);
-            ft_newctrl[1].ctrl_parameter.orderheat_reset = new_cmd->ctrl_parameter.orderheat_reset; 
-            ft_newctrl[1].tasknolen = new_cmd->tasknolen;
-            memcpy(ft_newctrl[1].taskno , new_cmd->taskno , new_cmd->tasknolen);
+            ft_newctrl[CTRL_BATTERY_HEAT2].ctrl_cmd = new_cmd->ctrl_cmd;
+            ft_newctrl[CTRL_BATTERY_HEAT2].timestamp = tm_get_time();
+            memcpy(ft_newctrl[CTRL_BATTERY_HEAT2].flowid , new_cmd->flowid , 6);
+            memcpy(ft_newctrl[CTRL_BATTERY_HEAT2].ctrl_parameter.ordertime , new_cmd->ctrl_parameter.ordertime , 2);
+            ft_newctrl[CTRL_BATTERY_HEAT2].ctrl_parameter.orderheat_reset = new_cmd->ctrl_parameter.orderheat_reset; 
+            ft_newctrl[CTRL_BATTERY_HEAT2].tasknolen = new_cmd->tasknolen;
+            memcpy(ft_newctrl[CTRL_BATTERY_HEAT2].taskno , new_cmd->taskno , new_cmd->tasknolen);
 
-            log_e(LOG_FOTON,"ft_newctrl[1] set ctrl_cmd[%x],ctrl_cmd_ex[%x],ordertime[%d][%d]",ft_newctrl[1].ctrl_cmd,ft_newctrl[1].ctrl_cmd_ex,ft_newctrl[1].ctrl_parameter.ordertime[0],ft_newctrl[1].ctrl_parameter.ordertime[1]);
-            log_e(LOG_FOTON,"ft_newctrl[1] set orderheat_reset[%x],flowid[%x %x %x %x %x %x]",ft_newctrl[1].ctrl_parameter.orderheat_reset,ft_newctrl[1].flowid[0],ft_newctrl[1].flowid[1],ft_newctrl[1].flowid[2],ft_newctrl[1].flowid[3],ft_newctrl[1].flowid[4],ft_newctrl[1].flowid[5]);
+            log_e(LOG_FOTON,"ft_newctrl[CTRL_BATTERY_HEAT2] set ctrl_cmd[%x],ctrl_cmd_ex[%x],ordertime[%d][%d]",ft_newctrl[CTRL_BATTERY_HEAT2].ctrl_cmd,ft_newctrl[CTRL_BATTERY_HEAT2].ctrl_cmd_ex,ft_newctrl[CTRL_BATTERY_HEAT2].ctrl_parameter.ordertime[0],ft_newctrl[CTRL_BATTERY_HEAT2].ctrl_parameter.ordertime[1]);
+            log_e(LOG_FOTON,"ft_newctrl[CTRL_BATTERY_HEAT2] set orderheat_reset[%x],flowid[%x %x %x %x %x %x]",ft_newctrl[CTRL_BATTERY_HEAT2].ctrl_parameter.orderheat_reset,ft_newctrl[CTRL_BATTERY_HEAT2].flowid[0],ft_newctrl[CTRL_BATTERY_HEAT2].flowid[1],ft_newctrl[CTRL_BATTERY_HEAT2].flowid[2],ft_newctrl[CTRL_BATTERY_HEAT2].flowid[3],ft_newctrl[CTRL_BATTERY_HEAT2].flowid[4],ft_newctrl[CTRL_BATTERY_HEAT2].flowid[5]);
               
         }
         else
         {
-            ft_newctrl[0].ctrl_cmd = new_cmd->ctrl_cmd;
-            ft_newctrl[0].timestamp = tm_get_time();
-            memcpy(ft_newctrl[0].flowid , new_cmd->flowid , 6);
-            memcpy(ft_newctrl[0].ctrl_parameter.ordertime , new_cmd->ctrl_parameter.ordertime , 2);
-            ft_newctrl[0].ctrl_parameter.orderheat_reset = new_cmd->ctrl_parameter.orderheat_reset; 
-            ft_newctrl[0].tasknolen = new_cmd->tasknolen;
-            memcpy(ft_newctrl[0].taskno , new_cmd->taskno , new_cmd->tasknolen);
+            ft_newctrl[CTRL_BATTERY_HEAT1].ctrl_cmd = new_cmd->ctrl_cmd;
+            ft_newctrl[CTRL_BATTERY_HEAT1].timestamp = tm_get_time();
+            memcpy(ft_newctrl[CTRL_BATTERY_HEAT1].flowid , new_cmd->flowid , 6);
+            memcpy(ft_newctrl[CTRL_BATTERY_HEAT1].ctrl_parameter.ordertime , new_cmd->ctrl_parameter.ordertime , 2);
+            ft_newctrl[CTRL_BATTERY_HEAT1].ctrl_parameter.orderheat_reset = new_cmd->ctrl_parameter.orderheat_reset; 
+            ft_newctrl[CTRL_BATTERY_HEAT1].tasknolen = new_cmd->tasknolen;
+            memcpy(ft_newctrl[CTRL_BATTERY_HEAT1].taskno , new_cmd->taskno , new_cmd->tasknolen);
         }
 
         log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[mod].ctrl_cmd,ft_newctrl[mod].timestamp);
@@ -650,18 +833,18 @@ int Inst_ft_cold_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
             return FT_CTRL_ERROR_INVALID_COMMAND;//command unknown
     }
 
-    if( (tm_get_time() - ft_newctrl[6].timestamp) > FT_CTRL_CMD_TTMEOUT_MAX )
+    if( (tm_get_time() - ft_newctrl[CTRL_CLEAN_DEFROST].timestamp) > FT_CTRL_CMD_TTMEOUT_MAX )
     {
         log_e( LOG_FOTON , " clean command cold table ");
-        memset( &ft_newctrl[6] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+        memset( &ft_newctrl[CTRL_CLEAN_DEFROST] , 0 , sizeof(FT_LCCTRLNEW_ST) );
     }
     
-    if ( (tm_get_time() - ft_newctrl[2].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
+    if ( (tm_get_time() - ft_newctrl[CTRL_COLD_MACHINE].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
     {
         log_e( LOG_FOTON , "Same command requset time interval less than 10s [2]" );
         return FT_CTRL_ERROR_COMMAND_TOO_FAST;
     }
-    else if ( (tm_get_time() - ft_newctrl[6].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
+    else if ( (tm_get_time() - ft_newctrl[CTRL_CLEAN_DEFROST].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
     {
         log_e( LOG_FOTON , "Same command requset time interval less than 10s [3]" );
         return FT_CTRL_ERROR_COMMAND_TOO_FAST;
@@ -670,14 +853,14 @@ int Inst_ft_cold_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
     {
         if (new_cmd->ctrl_cmd == FT_CTRL_OPEN_COLD_MACHINE)
         {
-            ft_newctrl[2].ctrl_cmd = new_cmd->ctrl_cmd;
-            ft_newctrl[2].timestamp = tm_get_time();
-            memcpy(ft_newctrl[2].flowid , new_cmd->flowid , 6);
-            ft_newctrl[2].ctrl_parameter.holdtime = new_cmd->ctrl_parameter.holdtime; 
-            ft_newctrl[2].ctrl_parameter.temp = new_cmd->ctrl_parameter.temp; 
-            ft_newctrl[2].tasknolen = new_cmd->tasknolen;
-            memcpy(ft_newctrl[2].taskno , new_cmd->taskno , new_cmd->tasknolen);
-            log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[2].ctrl_cmd,ft_newctrl[2].timestamp);
+            ft_newctrl[CTRL_COLD_MACHINE].ctrl_cmd = new_cmd->ctrl_cmd;
+            ft_newctrl[CTRL_COLD_MACHINE].timestamp = tm_get_time();
+            memcpy(ft_newctrl[CTRL_COLD_MACHINE].flowid , new_cmd->flowid , 6);
+            ft_newctrl[CTRL_COLD_MACHINE].ctrl_parameter.holdtime = new_cmd->ctrl_parameter.holdtime; 
+            ft_newctrl[CTRL_COLD_MACHINE].ctrl_parameter.temp = new_cmd->ctrl_parameter.temp; 
+            ft_newctrl[CTRL_COLD_MACHINE].tasknolen = new_cmd->tasknolen;
+            memcpy(ft_newctrl[CTRL_COLD_MACHINE].taskno , new_cmd->taskno , new_cmd->tasknolen);
+            log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[CTRL_COLD_MACHINE].ctrl_cmd,ft_newctrl[CTRL_COLD_MACHINE].timestamp);
             unsigned char cold_buf[FT_CFG_ITEM_BATTERY_LEN] = {0};
             cold_buf[0] = new_cmd->ctrl_cmd ;
             cold_buf[1] = new_cmd->tasknolen; 
@@ -687,12 +870,12 @@ int Inst_ft_cold_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
         }
         else if (new_cmd->ctrl_cmd == FT_CTRL_CLOSE_COLD_MACHINE)
         {
-            memset(&ft_newctrl[2] , 0 , sizeof(FT_LCCTRLNEW_ST) );
-            ft_newctrl[2].ctrl_cmd = new_cmd->ctrl_cmd;
-            ft_newctrl[2].timestamp = tm_get_time();
-            memcpy(ft_newctrl[2].flowid , new_cmd->flowid , 6);
-            ft_newctrl[2].tasknolen = new_cmd->tasknolen;
-            memcpy(ft_newctrl[2].taskno , new_cmd->taskno , new_cmd->tasknolen);
+            memset(&ft_newctrl[CTRL_COLD_MACHINE] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+            ft_newctrl[CTRL_COLD_MACHINE].ctrl_cmd = new_cmd->ctrl_cmd;
+            ft_newctrl[CTRL_COLD_MACHINE].timestamp = tm_get_time();
+            memcpy(ft_newctrl[CTRL_COLD_MACHINE].flowid , new_cmd->flowid , 6);
+            ft_newctrl[CTRL_COLD_MACHINE].tasknolen = new_cmd->tasknolen;
+            memcpy(ft_newctrl[CTRL_COLD_MACHINE].taskno , new_cmd->taskno , new_cmd->tasknolen);
             log_o( LOG_FOTON , "ctrl command 0x%x",new_cmd->ctrl_cmd);
             unsigned char cold_buf[FT_CFG_ITEM_BATTERY_LEN] = {0};
             cold_buf[0] = new_cmd->ctrl_cmd ;
@@ -703,13 +886,13 @@ int Inst_ft_cold_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
         }
         else if (new_cmd->ctrl_cmd == FT_CTRL_MANUAL_DEFROST)
         {
-            ft_newctrl[6].ctrl_cmd = new_cmd->ctrl_cmd;
-            ft_newctrl[6].timestamp = tm_get_time();
-            memcpy(ft_newctrl[6].flowid , new_cmd->flowid , 6);
-            ft_newctrl[6].ctrl_parameter.defrost = new_cmd->ctrl_parameter.defrost; 
-            ft_newctrl[6].tasknolen = new_cmd->tasknolen;
-            memcpy(ft_newctrl[6].taskno , new_cmd->taskno , new_cmd->tasknolen);
-            log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[6].ctrl_cmd,ft_newctrl[6].timestamp);
+            ft_newctrl[CTRL_CLEAN_DEFROST].ctrl_cmd = new_cmd->ctrl_cmd;
+            ft_newctrl[CTRL_CLEAN_DEFROST].timestamp = tm_get_time();
+            memcpy(ft_newctrl[CTRL_CLEAN_DEFROST].flowid , new_cmd->flowid , 6);
+            ft_newctrl[CTRL_CLEAN_DEFROST].ctrl_parameter.defrost = new_cmd->ctrl_parameter.defrost; 
+            ft_newctrl[CTRL_CLEAN_DEFROST].tasknolen = new_cmd->tasknolen;
+            memcpy(ft_newctrl[CTRL_CLEAN_DEFROST].taskno , new_cmd->taskno , new_cmd->tasknolen);
+            log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[CTRL_CLEAN_DEFROST].ctrl_cmd,ft_newctrl[CTRL_CLEAN_DEFROST].timestamp);
         }
         else{
             log_e( LOG_FOTON , " invalid command 0x%x",new_cmd->ctrl_cmd);
@@ -762,7 +945,7 @@ int Inst_ft_air_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
             ft_newctrl[CTRL_AIR_CONDITIIONER].ctrl_parameter.temp = new_cmd->ctrl_parameter.temp; 
             ft_newctrl[CTRL_AIR_CONDITIIONER].tasknolen = new_cmd->tasknolen;
             memcpy(ft_newctrl[CTRL_AIR_CONDITIIONER].taskno , new_cmd->taskno , new_cmd->tasknolen);
-            log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %lld ", ft_newctrl[2].ctrl_cmd,ft_newctrl[2].timestamp);
+            log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[CTRL_COLD_MACHINE].ctrl_cmd,ft_newctrl[CTRL_COLD_MACHINE].timestamp);
             log_o( LOG_FOTON , "air param hold(%d) airmode(%d) trmp(%d)", ft_newctrl[CTRL_AIR_CONDITIIONER].ctrl_parameter.holdtime,
                                                                           ft_newctrl[CTRL_AIR_CONDITIIONER].ctrl_parameter.airmode,
                                                                           ft_newctrl[CTRL_AIR_CONDITIIONER].ctrl_parameter.temp);
@@ -789,24 +972,24 @@ int Inst_ft_air_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
 int Inst_ft_charge_keepware_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
 {
 
-    if( (tm_get_time() - ft_newctrl[4].timestamp) > FT_CTRL_CMD_TTMEOUT_MAX )
+    if( (tm_get_time() - ft_newctrl[CTRLCHARGE_KEEPWARM].timestamp) > FT_CTRL_CMD_TTMEOUT_MAX )
     {
         log_e( LOG_FOTON , " clean command charge_keepwarm table ");
-        memset( &ft_newctrl[4] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+        memset( &ft_newctrl[CTRLCHARGE_KEEPWARM] , 0 , sizeof(FT_LCCTRLNEW_ST) );
     }
-    if ( (tm_get_time() - ft_newctrl[4].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
+    if ( (tm_get_time() - ft_newctrl[CTRLCHARGE_KEEPWARM].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
     {
         log_e( LOG_FOTON , "Same command requset time interval less than 10s" );
         return FT_CTRL_ERROR_COMMAND_TOO_FAST;
     }
     else
     {
-        ft_newctrl[4].ctrl_cmd = new_cmd->ctrl_cmd;
-        ft_newctrl[4].timestamp = tm_get_time();
-        memcpy(ft_newctrl[4].flowid , new_cmd->flowid , 6);
-        ft_newctrl[4].tasknolen = new_cmd->tasknolen;
-        memcpy(ft_newctrl[4].taskno , new_cmd->taskno , new_cmd->tasknolen);
-        log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[4].ctrl_cmd,ft_newctrl[4].timestamp);
+        ft_newctrl[CTRLCHARGE_KEEPWARM].ctrl_cmd = new_cmd->ctrl_cmd;
+        ft_newctrl[CTRLCHARGE_KEEPWARM].timestamp = tm_get_time();
+        memcpy(ft_newctrl[CTRLCHARGE_KEEPWARM].flowid , new_cmd->flowid , 6);
+        ft_newctrl[CTRLCHARGE_KEEPWARM].tasknolen = new_cmd->tasknolen;
+        memcpy(ft_newctrl[CTRLCHARGE_KEEPWARM].taskno , new_cmd->taskno , new_cmd->tasknolen);
+        log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[CTRLCHARGE_KEEPWARM].ctrl_cmd,ft_newctrl[CTRLCHARGE_KEEPWARM].timestamp);
     }
     return FT_CTRL_ERROR_NONE;
 }
@@ -1130,28 +1313,42 @@ static  uint16_t ft_handle_ctrl_cmd(FT_LCCTRLNEW_ST *new_cmd)
     {
         case FT_CTRL_UNLOCK_DOOR:
         case FT_CTRL_LOCK_DOOR:
+            ident_st = Inst_ft_lockvehi_cmd_valid_check(new_cmd);
+            break;
         case FT_CTRL_SEEK_VEHI_HORN:
         case FT_CTRL_SEEK_VEHI_LIGHT:
         case FT_CTRL_SEEK_VEHI_LIGHTCHK:
+            ident_st = Inst_ft_seekvehi_cmd_valid_check(new_cmd);
+            break;
         case FT_CTRL_WINDOWN:
         case FT_CTRL_WINDOWN_10:
         case FT_CTRL_WINDOWN_50:
         case FT_CTRL_WINDOWN_100:
-            ident_st = 0;
+            ident_st = Inst_ft_window_cmd_valid_check(new_cmd);
             break;
         case FT_CTRL_OPEN_AIR_CONDITIIONER:
-            ident_st = Inst_ft_air_cmd_valid_check(new_cmd); //第一步
         case FT_CTRL_CLOSE_AIR_CONDITIONER:
+            ident_st = Inst_ft_air_cmd_valid_check(new_cmd); //第一步
+            break;
         case FT_CTRL_OPEN_SEAT_HEATING:
         case FT_CTRL_CLOSE_SEAT_HEATING:
+            ident_st = Inst_ft_seatheating_cmd_valid_check(new_cmd);
+            break;
         case FT_CTRL_OPEN_STEERING_WHEEL_HEATING:
         case FT_CTRL_CLOSE_STEERING_WHEEL_HEATING:
+            ident_st = Inst_ft_steering_cmd_valid_check(new_cmd);
+            break;
         case FT_CTRL_OPEN_SCHEDULED_CHARGING:
         case FT_CTRL_CLOSE_SCHEDULED_CHARGING:
+            ident_st = Inst_ft_scheduled_charging_cmd_valid_check(new_cmd);
+            break;
         case FT_CTRL_OPEN_INSTANT_CHARGING:
         case FT_CTRL_CLOSE_INSTANT_CHARGING:
+            ident_st = Inst_ft_instant_charging_cmd_valid_check(new_cmd);
+            break;
         case FT_CTRL_OPEN_MIRROR_HEATING:
         case FT_CTRL_CLOSE_MIRROR_HEATING:
+            ident_st = Inst_ft_mirrorheating_cmd_valid_check(new_cmd);
             break;
 
         case FT_CTRL_OPEN_BATTERY_HEAT:
@@ -1253,17 +1450,51 @@ int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
     log_i(LOG_FOTON ,"Recv control command 06A1: Cmd:0x%02x, ident_st ctrl_cmd_result:%02x" , new_cmd.ctrl_cmd ,re_dat.ident_st);
     if(re_dat.ident_st == FT_CTRL_ERROR_NONE) //ret cmd有效
     {
-        if ((new_cmd.ctrl_cmd == FT_CTRL_OPEN_BATTERY_HEAT) || (new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEAT))
+        switch (new_cmd.ctrl_cmd)
         {
-            re_dat.cmd_st = FT_CTRL_EXECUTION_IN_PROGRESS;
+            case FT_CTRL_UNLOCK_DOOR:
+            case FT_CTRL_LOCK_DOOR:
+            case FT_CTRL_SEEK_VEHI_HORN:
+            case FT_CTRL_SEEK_VEHI_LIGHT:
+            case FT_CTRL_SEEK_VEHI_LIGHTCHK:
+            case FT_CTRL_WINDOWN:
+            case FT_CTRL_WINDOWN_10:
+            case FT_CTRL_WINDOWN_50:
+            case FT_CTRL_WINDOWN_100:
+            case FT_CTRL_CLOSE_AIR_CONDITIONER:
+            case FT_CTRL_CLOSE_SEAT_HEATING:
+            case FT_CTRL_CLOSE_STEERING_WHEEL_HEATING:
+            case FT_CTRL_CLOSE_SCHEDULED_CHARGING:
+            case FT_CTRL_CLOSE_INSTANT_CHARGING:
+            case FT_CTRL_CLOSE_MIRROR_HEATING:
+            case FT_CTRL_CLOSE_COLD_MACHINE:
+            case FT_CTRL_OPEN_SCHEDULED_CHARGING:
+            case FT_CTRL_OPEN_INSTANT_CHARGING:
+            case FT_CTRL_OPEN_CHARGE_KEEPWARM:
+            case FT_CTRL_CLOSE_CHARGE_KEEPWARM:
+                ft_lcctrl_do_send( FT_EXTEND_DOWN_ACK_UP , new_cmd.flowid , 0 , TSPTOTBOX_CONTROL_CMD_NEW , FT_CTRL_UP_ANSWER );
+                ft_tcom_send_lcctrl( &new_cmd );//发送到LCCTRL去处理
+                return 0;
+            case FT_CTRL_OPEN_AIR_CONDITIIONER:
+            case FT_CTRL_OPEN_SEAT_HEATING:
+            case FT_CTRL_OPEN_STEERING_WHEEL_HEATING:
+            case FT_CTRL_OPEN_MIRROR_HEATING:
+            case FT_CTRL_OPEN_COLD_MACHINE:
+            case FT_CTRL_MANUAL_DEFROST:
+            case FT_CTRL_TEMPERATURE_SET:
+                ft_tcom_send_lcctrl( &new_cmd );//发送到LCCTRL去处理
+                break;
+            case FT_CTRL_OPEN_BATTERY_HEAT:
+            case FT_CTRL_CLOSE_BATTERY_HEAT:
+                //re_dat.cmd_st = FT_CTRL_EXECUTION_IN_PROGRESS;
             if (new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEAT)
             {
                 re_dat.cmd_st = FT_CTRL_EXECUTION_SUCCESS;
             }
 
-            log_i( LOG_FOTON , "command valid cmd_status[%x]", ft_newctrl[0].cmd_status);
+                log_e( LOG_FOTON , "command valid cmd_status[%x]", ft_newctrl[CTRL_BATTERY_HEAT1].cmd_status);
             unsigned char battheat_buf[FT_CFG_ITEM_BATTERY_LEN] = {0};
-            if (ft_newctrl[0].cmd_status == 1) //执行中
+                if (ft_newctrl[CTRL_BATTERY_HEAT1].cmd_status == 1) //执行中
             {
                 if (new_cmd.ctrl_cmd == FT_CTRL_OPEN_BATTERY_HEAT)	
                 {   
@@ -1292,13 +1523,17 @@ int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
                 //清除
                 else if(new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEAT)
                 {
-                    memset(&ft_newctrl[0] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+                        memset(&ft_newctrl[CTRL_BATTERY_HEAT1] , 0 , sizeof(FT_LCCTRLNEW_ST) );
                 }
             }
             cfg_set_para(CFG_ITEM_BATTERY_HEART, battheat_buf, FT_CFG_ITEM_BATTERY_LEN);
+                ft_tcom_send_lcctrl( &new_cmd );//发送到LCCTRL去处理
+                break;
+            default:
+                log_e(LOG_FOTON, "invalid command 0x%02x", new_cmd.ctrl_cmd);
+                break;
         }
 
-        ft_tcom_send_lcctrl( &new_cmd );//发送到LCCTRL去处理
     }
     else{
         re_dat.cmd_st = FT_CTRL_EXECUTION_FAILURE;
@@ -1330,7 +1565,7 @@ int ft_lcctrl_battheat_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
 {
     if ( cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_SUCCESS_TIMING)
     {
-        ft_newctrl[0].cmd_status = 1;
+        ft_newctrl[CTRL_BATTERY_HEAT1].cmd_status = 1;
     }
     //前提条件单次预约情况，命令id=0xF0，收到mcu端返回异常和正常结束时清理数据[包含单次和30天周期结束]
     else if ( cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_INTERRUPTED_LCTASK || cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_TIMED_OUT_LCTASK || \
@@ -1340,7 +1575,7 @@ int ft_lcctrl_battheat_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
         {
 
             log_i(LOG_FOTON,"End of cycle, clean ft_newctrl");
-            memset(&ft_newctrl[0] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+            memset(&ft_newctrl[CTRL_BATTERY_HEAT1] , 0 , sizeof(FT_LCCTRLNEW_ST) );
             cmd->result.ctrl_cmd_result = FT_CTRL_EXECUTION_REPEAT_LCTASK;
         }
     }
@@ -1357,9 +1592,9 @@ int ft_lcctrl_battheat_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
     
     unsigned char re_dat_buf[128] = {0};
     int re_dat_buf_len = 0;
-    int taskno_len = ft_newctrl[0].tasknolen;
+    int taskno_len = ft_newctrl[CTRL_BATTERY_HEAT1].tasknolen;
     re_dat_buf[0] = taskno_len;
-    memcpy(re_dat_buf+1, ft_newctrl[0].taskno, taskno_len);
+    memcpy(re_dat_buf+1, ft_newctrl[CTRL_BATTERY_HEAT1].taskno, taskno_len);
     memcpy(re_dat_buf+1+taskno_len, cmd->flowid, 6);
     re_dat_buf[taskno_len+7] = cmd->result.ctrl_cmd_result;
 
@@ -1375,14 +1610,14 @@ int ft_lcctrl_battheat_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
     {
         if (cmd->result.ctrl_clcye)//周期
         {
-            ft_newctrl[0].cmd_status = 0;
+            ft_newctrl[CTRL_BATTERY_HEAT1].cmd_status = 0;
             //同时把指令2(指令2存在)同步到指令1，指令2清空，保持指令1是执行指令，指令待2待更新指令
-            if (ft_newctrl[1].ctrl_cmd)
+            if (ft_newctrl[CTRL_BATTERY_HEAT2].ctrl_cmd)
             {
-                memset(&ft_newctrl[0] , 0 , sizeof(FT_LCCTRLNEW_ST) );
-                ft_newctrl[0] = ft_newctrl[1];
-                memset(&ft_newctrl[1] , 0 , sizeof(FT_LCCTRLNEW_ST) );
-                ft_tcom_send_lcctrl_new(&ft_newctrl[0]);  //下发新的指令到mcu
+                memset(&ft_newctrl[CTRL_BATTERY_HEAT1] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+                ft_newctrl[CTRL_BATTERY_HEAT1] = ft_newctrl[CTRL_BATTERY_HEAT2];
+                memset(&ft_newctrl[CTRL_BATTERY_HEAT2] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+                ft_tcom_send_lcctrl_new(&ft_newctrl[CTRL_BATTERY_HEAT1]);  //下发新的指令到mcu
 
             }
 
@@ -1390,13 +1625,13 @@ int ft_lcctrl_battheat_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
         else//单次
         {   
             log_i(LOG_FOTON,"End of once, clean ft_newctrl");           
-            memset(&ft_newctrl[0] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+            memset(&ft_newctrl[CTRL_BATTERY_HEAT1] , 0 , sizeof(FT_LCCTRLNEW_ST) );
             //同时把指令2(指令2存在)同步到指令1，指令2清空，保持指令1是执行指令，指令待2待更新指令
-            if (ft_newctrl[1].ctrl_cmd)
+            if (ft_newctrl[CTRL_BATTERY_HEAT2].ctrl_cmd)
             {
-                ft_newctrl[0] = ft_newctrl[1];
-                memset(&ft_newctrl[1] , 0 , sizeof(FT_LCCTRLNEW_ST) );
-                ft_tcom_send_lcctrl_new(&ft_newctrl[0]); //下发新的指令到mcu
+                ft_newctrl[CTRL_BATTERY_HEAT1] = ft_newctrl[CTRL_BATTERY_HEAT2];
+                memset(&ft_newctrl[CTRL_BATTERY_HEAT2] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+                ft_tcom_send_lcctrl_new(&ft_newctrl[CTRL_BATTERY_HEAT1]); //下发新的指令到mcu
             }
         }
         ft_data_ctrl_onecycle_report(); //预加热结束后上报一次周期结果
@@ -1410,9 +1645,9 @@ int ft_lcctrl_new_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
 {
     unsigned char re_dat_buf[128] = {0};
     int re_dat_buf_len = 0;
-    int taskno_len = ft_newctrl[4].tasknolen;
+    int taskno_len = ft_newctrl[CTRLCHARGE_KEEPWARM].tasknolen;
     re_dat_buf[0] = taskno_len;
-    memcpy(re_dat_buf+1, ft_newctrl[4].taskno, taskno_len);
+    memcpy(re_dat_buf+1, ft_newctrl[CTRLCHARGE_KEEPWARM].taskno, taskno_len);
     memcpy(re_dat_buf+1+taskno_len, cmd->flowid, 6);
     re_dat_buf[taskno_len+7] = cmd->result.ctrl_cmd_result;
     re_dat_buf[taskno_len+9] = cmd->result.errorcode_st;
@@ -1425,10 +1660,10 @@ int ft_lcctrl_cold_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
 
     unsigned char re_dat_buf[128] = {0};
     int re_dat_buf_len = 0;
-    int taskno_len = (cmd->ctrlid == FT_CTRL_MANUAL_DEFROST) ? ft_newctrl[6].tasknolen : ft_newctrl[2].tasknolen;
+    int taskno_len = (cmd->ctrlid == FT_CTRL_MANUAL_DEFROST) ? ft_newctrl[CTRL_CLEAN_DEFROST].tasknolen : ft_newctrl[CTRL_COLD_MACHINE].tasknolen;
     re_dat_buf[0] = taskno_len;
-    memcpy(re_dat_buf+1, (cmd->ctrlid == FT_CTRL_MANUAL_DEFROST)  ? ft_newctrl[6].taskno : ft_newctrl[2].taskno, taskno_len);
-    memcpy(re_dat_buf+1+taskno_len, (cmd->ctrlid == FT_CTRL_MANUAL_DEFROST) ? ft_newctrl[6].flowid : ft_newctrl[2].flowid, 6);
+    memcpy(re_dat_buf+1, (cmd->ctrlid == FT_CTRL_MANUAL_DEFROST)  ? ft_newctrl[CTRL_CLEAN_DEFROST].taskno : ft_newctrl[CTRL_COLD_MACHINE].taskno, taskno_len);
+    memcpy(re_dat_buf+1+taskno_len, (cmd->ctrlid == FT_CTRL_MANUAL_DEFROST) ? ft_newctrl[CTRL_CLEAN_DEFROST].flowid : ft_newctrl[CTRL_COLD_MACHINE].flowid, 6);
     re_dat_buf[taskno_len+7] = cmd->result.ctrl_cmd_result;
     re_dat_buf[taskno_len+9] = cmd->result.errorcode_st;
     re_dat_buf_len = 1 + taskno_len + 6 + 1 + 2;
@@ -1443,23 +1678,9 @@ int ft_lcctrl_charge_keepwarm_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
 {
     unsigned char re_dat_buf[128] = {0};
     int re_dat_buf_len = 0;
-    int taskno_len = ft_newctrl[4].tasknolen;
+    int taskno_len = ft_newctrl[CTRLCHARGE_KEEPWARM].tasknolen;
     re_dat_buf[0] = taskno_len;
-    memcpy(re_dat_buf+1, ft_newctrl[4].taskno, taskno_len);
-    memcpy(re_dat_buf+1+taskno_len, cmd->flowid, 6);
-    re_dat_buf[taskno_len+7] = cmd->result.ctrl_cmd_result;
-    re_dat_buf[taskno_len+9] = cmd->result.errorcode_st;
-    re_dat_buf_len = 1 + taskno_len + 6 + 1 + 2;
-    ft_lcctrl_do_send( FT_EXTEND_UP,  re_dat_buf, re_dat_buf_len, TBOXTOTSP_CONTROL_RESULT_NEW, FT_CTRL_UP_COMMAND );
-    return 0;
-}
-int ft_lcctrl_bluetooth_key_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
-{
-    unsigned char re_dat_buf[128] = {0};
-    int re_dat_buf_len = 0;
-    int taskno_len = ft_newctrl[5].tasknolen;
-    re_dat_buf[0] = taskno_len;
-    memcpy(re_dat_buf+1, ft_newctrl[5].taskno, taskno_len);
+    memcpy(re_dat_buf+1, ft_newctrl[CTRLCHARGE_KEEPWARM].taskno, taskno_len);
     memcpy(re_dat_buf+1+taskno_len, cmd->flowid, 6);
     re_dat_buf[taskno_len+7] = cmd->result.ctrl_cmd_result;
     re_dat_buf[taskno_len+9] = cmd->result.errorcode_st;

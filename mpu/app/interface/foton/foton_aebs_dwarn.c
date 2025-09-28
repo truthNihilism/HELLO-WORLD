@@ -5277,7 +5277,7 @@ int ft_terminal_para_report_judge(ft_stat_t *state)
 {
     static int login_flag = 1;
 
-	if(state->online == 1 && login_flag == 1 && ( dev_get_KL15_signal() || ft_get_chg_state()) && (get_bt_diag_st() == PON_BT_DIAG_ST_FINISH))
+	if(state->online == 1 && login_flag == 1 && (( dev_get_KL15_signal() && (get_bt_diag_st() == PON_BT_DIAG_ST_FINISH)) || ft_get_chg_state()))
 	{
 		ft_aebs_dwarn_8401(ft_get_event_flowid());
 		login_flag = 0;

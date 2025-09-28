@@ -94,7 +94,6 @@ extern int ft_lcctrl_battheat_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd);
 extern int ft_lcctrl_cold_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd);
 extern int ft_lcctrl_charge_keepwarm_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd);
 extern int ft_lcctrl_new_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd);
-extern int ft_lcctrl_bluetooth_key_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd);
 
 /* extern function list */
 extern int Inst_ft_lcctrl_recv_proc( FT_LCCTRL_TSP_MSG_ID msgid,unsigned char* data,int length);

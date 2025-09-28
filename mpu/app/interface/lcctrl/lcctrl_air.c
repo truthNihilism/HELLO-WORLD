@@ -403,7 +403,7 @@ int lcctrl_air_on(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
         {
             *sig = LCCTRL_SIG_TIMEOUT;
 
-            //result = check_before_remote_operate_event(); //7.前置条件检查
+            result = check_before_remote_operate_event(); //7.前置条件检查
 
             if(lcctrl_remote_op_before_event_action(sm, msg, &result,&sm->typ) != 0) //设置不允许终端休眠
             {

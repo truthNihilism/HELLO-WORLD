@@ -170,48 +170,68 @@ return:       FT_CTRL_CMD_LIST(specific instruction)
 ****************************************************************/
 int lcctrl_decode_tsp_cmd(lcctrl_msg_t* ctrl_msg)
 {
-    log_o( LOG_LCCTRL , "ctrl id : 0x%02x  ,  flowid : 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x  ,  ctrl para : 0x%02x  ctrl opt : 0x%02x"\
+    INFOR( "ctrl id : 0x%02x  ,  flowid : 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x  ,  ctrl para : 0x%02x  ctrl opt : 0x%02x"\
         ,ctrl_msg->tsp_cmd.ctrlid,ctrl_msg->tsp_cmd.flowid[0],ctrl_msg->tsp_cmd.flowid[1],ctrl_msg->tsp_cmd.flowid[2],ctrl_msg->tsp_cmd.flowid[3]\
         ,ctrl_msg->tsp_cmd.flowid[4],ctrl_msg->tsp_cmd.flowid[5],ctrl_msg->tsp_cmd.other_para.ctrlpara,ctrl_msg->tsp_cmd.other_para.ctrlopt);
     
 	switch(ctrl_msg->tsp_cmd.ctrlid)
 	{
         case FT_CTRL_UNLOCK_DOOR:
+            return CTRL_UNLOCK_VEHI;
         case FT_CTRL_LOCK_DOOR:
+            return CTRL_LOCK_VEHI;
         case FT_CTRL_SEEK_VEHI_HORN:
+            return CTRL_SEEK_VEHI_HORN;
         case FT_CTRL_SEEK_VEHI_LIGHT:
+            return CTRL_SEEK_VEHI_LIGHT;
         case FT_CTRL_SEEK_VEHI_LIGHTCHK:
+            return CTRL_SEEK_VEHI_LIGHTCHK;
         case FT_CTRL_WINDOWN:
+            return CTRL_WINDOWN;
         case FT_CTRL_WINDOWN_10:
+            return CTRL_WINDOWN_10;
         case FT_CTRL_WINDOWN_50:
+            return CTRL_WINDOWN_50;
         case FT_CTRL_WINDOWN_100:
                 return CTRL_WINDOWN_100;
         case FT_CTRL_OPEN_AIR_CONDITIIONER:
                 return CTRL_OPEN_AIR_CONDITIIONER;
         case FT_CTRL_CLOSE_AIR_CONDITIONER:
-                return CTRL_OPEN_AIR_CONDITIIONER;
+                return CTRL_CLOSE_AIR_CONDITIONER;
         case FT_CTRL_OPEN_SEAT_HEATING:
+            return CTRL_OPEN_SEAT_HEATING;
         case FT_CTRL_CLOSE_SEAT_HEATING:
+            return CTRL_CLOSE_SEAT_HEATING;
         case FT_CTRL_OPEN_STEERING_WHEEL_HEATING:
+            return CTRL_OPEN_STEERING_WHEEL_HEATING;
         case FT_CTRL_CLOSE_STEERING_WHEEL_HEATING:
-        case FT_CTRL_OPEN_BATTERY_HEAT:
-        case FT_CTRL_CLOSE_BATTERY_HEAT:
-        case FT_CTRL_OPEN_SCHEDULED_CHARGING:
-        case FT_CTRL_CLOSE_SCHEDULED_CHARGING:
-        case FT_CTRL_OPEN_INSTANT_CHARGING:
-        case FT_CTRL_CLOSE_INSTANT_CHARGING:
+            return CTRL_CLOSE_STEERING_WHEEL_HEATING;
         case FT_CTRL_OPEN_MIRROR_HEATING:
+            return CTRL_OPEN_MIRROR_HEATING;
         case FT_CTRL_CLOSE_MIRROR_HEATING:
-        case FT_CTRL_OPEN_COLD_MACHINE:
-        case FT_CTRL_CLOSE_COLD_MACHINE:
-        case FT_CTRL_MANUAL_DEFROST:
-        case FT_CTRL_TEMPERATURE_SET:
+            return CTRL_CLOSE_MIRROR_HEATING;
+        case FT_CTRL_OPEN_SCHEDULED_CHARGING:
+            return CTRL_OPEN_SCHEDULED_CHARGING;
+        case FT_CTRL_CLOSE_SCHEDULED_CHARGING:
+            return CTRL_CLOSE_SCHEDULED_CHARGING;
+        case FT_CTRL_OPEN_INSTANT_CHARGING:
+            return CTRL_OPEN_INSTANT_CHARGING;
+        case FT_CTRL_CLOSE_INSTANT_CHARGING:
+            return CTRL_CLOSE_INSTANT_CHARGING;
         case FT_CTRL_OPEN_CHARGE_KEEPWARM:
+            return CTRL_OPEN_CHARGE_KEEPWARM;
         case FT_CTRL_CLOSE_CHARGE_KEEPWARM:
-            return 0;
+            return CTRL_CLOSE_CHARGE_KEEPWARM;
+        case FT_CTRL_OPEN_COLD_MACHINE: //开冷机和调温走同一流程
+        case FT_CTRL_TEMPERATURE_SET:
+            return CTRL_OPEN_COLD_MACHINE;
+        case FT_CTRL_CLOSE_COLD_MACHINE:
+            return CTRL_CLOSE_COLD_MACHINE;
+        case FT_CTRL_MANUAL_DEFROST:
+            return CTRL_MANUAL_DEFROST;
 		/***Impossible to RUN here. TSP filter remote control******/
 		default:
-                log_e(LOG_LCCTRL, "receive ctrl cmd and not meet the agreetment 0x%02x",ctrl_msg->tsp_cmd.ctrlid);
+			ERROR( "receive ctrl cmd and not meet the agreetment 0x%02x",ctrl_msg->tsp_cmd.ctrlid);
 			return CTRL_NULL;
 	}
 }

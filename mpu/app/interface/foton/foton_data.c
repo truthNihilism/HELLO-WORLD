@@ -5621,6 +5621,63 @@ int Inst_lcctrl_check_data_freq()
 }
 #endif
 /* test */
+static int check_window_status(int ctrl_type)
+{
+    uint64_t now = ft_get_tm_time();
+
+    // 获取主驾和副驾车窗开度值
+    int win_drvr_val = (int)dbc_get_signal_curr_value(ft_inf->cycle_info[FT_CTRL_VCU_WinPsn_Drvr]);
+    int win_pass_val = (int)dbc_get_signal_curr_value(ft_inf->cycle_info[FT_CTRL_VCU_WinPsn_Pass]);
+
+    // 获取主驾和副驾车窗信号更新时间差
+    uint64_t drvr_diff = now - dbc_get_signal_last_uptime(ft_inf->cycle_info[FT_CTRL_VCU_WinPsn_Drvr]);
+    uint64_t pass_diff = now - dbc_get_signal_last_uptime(ft_inf->cycle_info[FT_CTRL_VCU_WinPsn_Pass]);
+
+    // 定义开度范围
+    int low = 0, high = 0;
+
+    switch(ctrl_type)
+    {
+        case CTRL_WINDOWN:      // 0% ~ 5%
+            low = 0;
+            high = 5;
+            break;
+        case CTRL_WINDOWN_10:   // 8% ~ 12%
+            low = 8;
+            high = 12;
+            break;
+        case CTRL_WINDOWN_50:   // 45% ~ 55%
+            low = 45;
+            high = 55;
+            break;
+        case CTRL_WINDOWN_100:  // 95% ~ 100%
+            low = 95;
+            high = 100;
+            break;
+        default:
+            INFOR("win_drvr_val win_pass_val default");
+            return CHECK_NG_CAN_TIMEOUT; // 未知类型直接返回错误
+    }
+
+    // 判断信号更新时间是否超时
+    if (drvr_diff > 500 || pass_diff > 500)
+    {
+        INFOR("drvr_diff:%f pass_diff:%f",drvr_diff,pass_diff);
+        return CHECK_NG_CAN_TIMEOUT;
+    }
+
+    // 判断车窗开度是否在范围内，且等于锁车结果
+    if ((win_drvr_val >= low && win_drvr_val <= high) &&
+        (win_pass_val >= low && win_pass_val <= high))
+    {
+        return CHECK_OK;
+    }
+    else
+    {
+        INFOR("win_drvr_val:%d win_pass_val:%d",win_drvr_val,win_pass_val);
+        return CHECK_NG_CAN_TIMEOUT;
+    }
+}
 int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
 {
     if( ft_inf == NULL )
@@ -5636,7 +5693,8 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
          !(ft_inf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq]) ||
          !(ft_inf->trigger_info[FT_CTRL_VBUS_SearchVehLiCtrlSts]) ||
          !(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl]) ||
-         !(ft_inf->trigger_info[FT_CTRL_VDCU_ACTempLevelDisp]) ) 
+         !(ft_inf->trigger_info[FT_CTRL_VDCU_ACTempLevelDisp]) ||
+         !(ft_inf->cycle_info[FT_CTRL_VCU_WinPsn_Drvr]) ) 
     {
         log_e(LOG_FOTON,"index not included in the dbc");
         return CHECK_ERROR;
@@ -5670,18 +5728,7 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
         case CTRL_WINDOWN_10:
         case CTRL_WINDOWN_50:
         case CTRL_WINDOWN_100:
-            if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_WinPsn_Drvr]) <= 500) \
-                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VCU_WinPsn_Drvr]) == lock_vehi_result))\
-                && (ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_WinPsn_Pass]) <= 500) \
-                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VCU_WinPsn_Pass]) == lock_vehi_result)))
-                    {
-                        return CHECK_OK;
-                    }
-                else
-                {
-                    return CHECK_NG_CAN_TIMEOUT;
-            }
-            break;
+            return check_window_status(*typ);
 
         case CTRL_SEEK_VEHI_HORN:
             if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq]) <= 500) \
