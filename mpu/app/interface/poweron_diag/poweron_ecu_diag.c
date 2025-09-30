@@ -36,7 +36,7 @@ enum
     POWERON_DIAG_TIMEOUT = MPU_MID_POWERON_DIAG,
     //POWERON_DIAG_DTC_CHECK,
 };
-
+extern uint32_t g_hardtype;
 #ifdef FUNC_CAR_38_POWERON
 #define TBOX_RX_CANID         0x78A //can response
 static ECU_DIAG_PARA poweron_diag_ecu[ECU_DIAG_MAX] =
@@ -254,7 +254,7 @@ char poweron_get_diag_state()
     return poweron_diag_state;
 }
 
-#define BLUETOOTH_OVER_TIME        120          //超时时间秒:60
+#define BLUETOOTH_OVER_TIME        60          //超时时间秒:60
 extern char ft_platform_get_bluetooth_key();
 void poweron_diag_check_ign(void)
 {
@@ -286,7 +286,6 @@ void poweron_diag_check_ign(void)
         tsp_bluetooth_init();
         bt_diag_finish_st = 0;
     }
-
     if( bt_diag_finish_st && ( get_bt_diag_st() != PON_BT_DIAG_ST_FINISH ) &&  ( ( tm_get_time() - bt_stat_time ) <= BLUETOOTH_OVER_TIME*1000 )) //( poweron_get_diag_state() >= POWERON_DIAG_PACK ) ) //20250813
     {   //three_ecu => all_ecu => bt_diag (same time)
         if(ft_platform_get_bluetooth_key())
@@ -404,6 +403,10 @@ int poweron_diag_execute_1902(DIAG_ECU *ecu_info, char *response_data, int *resp
     uint32_t rxlen = sizeof(rxbuf);
     poweron_diag_code = 0;
 	poweron_rsp_sid = 0;
+    if(g_hardtype == FUNC_VEHTYPE_P4){  //20250930
+        log_i(LOG_POWERON_DIAG, "execute_1902 exist by p4");
+        return -1;
+    }
     id = ecu_info->ecu_para.uds_ecuid;
     ret = diag_doip_request_open_client("net3",ecu_name[id]);
     if(ret)
@@ -504,7 +507,10 @@ int poweron_diag_execute(POWERON_DIAG_PACK_INFO *pack, DIAG_ECU *ecu_info)
     int pbuf_len = sizeof(pbuf);
     int id = 0;
     int occupy = 0;
-		
+    if(g_hardtype == FUNC_VEHTYPE_P4){  //20250930
+        log_i(LOG_POWERON_DIAG, "parameter exist by p4");
+        return -1;
+    }
     if (pack == NULL || ecu_info == NULL)
     {
         log_e(LOG_POWERON_DIAG, "parameter exist NULL");
