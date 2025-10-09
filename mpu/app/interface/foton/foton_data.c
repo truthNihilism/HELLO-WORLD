@@ -3187,14 +3187,14 @@ static uint32_t ft_data_save_all(ft_info_t *ftinf, uint8_t *buf, uint32_t uptime
         len +=ft_data_fuelcell_data(ftinf, buf + len);//30
     }
 
-    len += ft_gps_st_data_save(buf + len);//0x83
-    len += ft_data_gps_signal_strength( buf + len );//0xED
 
     if(gb_flag && gb_data != NULL && gb_len != NULL)
     {
         memcpy(gb_data,buf,len);
         *gb_len = len;
     }
+    len += ft_gps_st_data_save(buf + len);//0x83
+    len += ft_data_gps_signal_strength( buf + len );//0xED
 
     return len;
 }
