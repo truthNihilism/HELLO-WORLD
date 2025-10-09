@@ -58,7 +58,7 @@ static ECU_DIAG_PARA poweron_diag_ecu_92[ECU_DIAG_MAX] =
 static ECU_DIAG_PARA poweron_diag_ecu[ECU_DIAG_MAX] =
 {
 //	uds_ecuid  attr  doip£¨def£©tx(doip)     rx(docan)    fn(doip)
-    {ECU_VCU, 	0,      0,      0x0027,      0x18DAF927, 0xE400},
+    {ECU_VCU, 	0,      0,      0x1025,      0x18DAF927, 0xE400},   //0x0027
     {ECU_BMS, 	0,      0,      0x00F3,      0x7E9,      0xE400},
     {ECU_MCU, 	0,      0,      0x00F0,      0x7A4,      0xE400}
 };

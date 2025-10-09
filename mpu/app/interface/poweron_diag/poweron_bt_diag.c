@@ -6,10 +6,11 @@
 #include "ModuleUDSClientClientImpl.h"
 #include "diag_comm.h"
 
+
 //L5 doip:
 char doip_bt_ecu_name[]={"VDCU"};
 char doip_bt_net_name[]={"net3"};
-unsigned int doip_bt_logical_addr = 0x0027;
+unsigned int doip_bt_logical_addr = 0x1025; //0x0027
 //P4 docan:
 unsigned docan_bt_net_id = 0;
 char docan_bt_ecu_name[]={"DKM"};   
@@ -55,6 +56,7 @@ static int poweron_bt_diag_open(void)
             bt_diag_open_flag = 1;
         }
     }
+    log_o(LOG_POWERON_DIAG,"doip bt open=%d ret=%d",bt_diag_open_flag,ret);
     return(!bt_diag_open_flag);
 }
 
