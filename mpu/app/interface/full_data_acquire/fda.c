@@ -32,6 +32,7 @@
 extern bool dev_is_time_syn(void);
 extern char * ft_getvin();
 extern char * ft_geticcid();
+extern uint32_t ft_get_cantag_uptime(void);
 
 extern char srv_evt_enable;
 
@@ -42,7 +43,6 @@ unsigned char fda_chunk_dbg = 0;
 unsigned char fda_data_source = 1; /* 0: can (default)   1: udp */
 unsigned char fda_udp_dbg = 0;
 
-#define PARSE_WITHOUT_VLAN     (1)
 #define FULLDATA_ACQUIRE_TMO0  (8 * 1000)
 #define FULLDATA_ACQUIRE_TMO1  (10 * 60 * 1000)
 #define FULLDATA_ACQUIRE_TMO2  (5 * 100)
@@ -71,7 +71,33 @@ static unsigned int g_counter;
 
 static int sockfd;
 
-extern uint32_t ft_get_cantag_uptime(void);
+static int lastInfluxSpd;
+
+#define PRESSURE_TEST_SEQ_INSPECT (0)
+#define UDP_RECV_PERF_INFO_ARRAY  (0)
+
+#if UDP_RECV_PERF_INFO_ARRAY
+#define DEBUG_ARRAY_CNT 128
+uint64_t dbg_startTime[DEBUG_ARRAY_CNT];
+uint64_t dbg_timeConsume[DEBUG_ARRAY_CNT];
+uint32_t dbg_packSEQ[DEBUG_ARRAY_CNT];
+uint32_t dbg_bufSize[DEBUG_ARRAY_CNT];
+uint32_t dbg_lastIdx; /* position where to write the next group of data */
+uint64_t dbg_startTimeSnapShot;
+
+uint32_t dbg_rawSize[DEBUG_ARRAY_CNT][256];
+uint32_t dbg_rawIdx;
+
+static void dbg_dump_udp_perf_info(int num)
+{
+    uint32_t ii;
+    uint32_t startIdx = (dbg_lastIdx + DEBUG_ARRAY_CNT - num) % DEBUG_ARRAY_CNT;
+    for(ii = 0; ii < num; ii++){
+        uint32_t jj = (startIdx + ii) % DEBUG_ARRAY_CNT;
+        printf("(%02u, 0x%08x, %llu, %llu, %u)\n", ii, dbg_packSEQ[jj], dbg_startTime[jj], dbg_timeConsume[jj], dbg_bufSize[jj]);
+    }
+}
+#endif
 
 static void fill_dword(char * pDst, uint32_t data)
 {
@@ -211,6 +237,7 @@ static long long get_tick(void)
     return  ms;
 }
 
+#if UDP_RECV_PERF_INFO_ARRAY
 static long long get_ns_tick(void)
 {
     struct timespec spec;
@@ -221,6 +248,7 @@ static long long get_ns_tick(void)
     
     return  ns;
 }
+#endif
 
 static char * getDir(canpdu_t * msg)
 {
@@ -1035,6 +1063,16 @@ void fda_udpdata_inject(char * msg, uint32_t len)
 {
     RAM_FILE * rf = &ramfiles[curIdx];
     static int printctrl;
+#if PRESSURE_TEST_SEQ_INSPECT
+    static int lastCount;
+    static int errCount, errCount1;
+#endif
+#if UDP_RECV_PERF_INFO_ARRAY
+    int bytes_available = 0;
+#endif
+#if PRESSURE_TEST_SEQ_INSPECT || UDP_RECV_PERF_INFO_ARRAY
+    int thisCount = 0;
+#endif
 
     if((rf->state != RFSTATE_DUMPING) && len)
     {
@@ -1053,7 +1091,54 @@ void fda_udpdata_inject(char * msg, uint32_t len)
 
         gettimeofday(&tv, NULL);
         //log_o(LOG_FDA, "[FDA] fda_udpdata_inject size %u + 16, sec %u us %u, %u, %u", len, tv.tv_sec, tv.tv_usec, rf->ramDataLen + len, RAM_BUF_MAXLEN - SINGLE_UDP_MAX_LEN);
-        
+#if PRESSURE_TEST_SEQ_INSPECT
+        thisCount = (msg[0x46] << 24) + (msg[0x47] << 16) + (msg[0x48] << 8) + msg[0x49];
+#endif
+
+#if UDP_RECV_PERF_INFO_ARRAY
+        dbg_startTime[dbg_lastIdx] = dbg_startTimeSnapShot;
+        dbg_timeConsume[dbg_lastIdx] = get_ns_tick() - dbg_startTimeSnapShot;
+        dbg_packSEQ[dbg_lastIdx] = thisCount;
+        dbg_bufSize[dbg_lastIdx] = 0;
+        if (ioctl(sockfd, FIONREAD, &bytes_available) >= 0) {
+            dbg_bufSize[dbg_lastIdx] = bytes_available;
+        }
+        dbg_lastIdx = ((dbg_lastIdx + 1) % DEBUG_ARRAY_CNT);
+#endif
+
+#if PRESSURE_TEST_SEQ_INSPECT
+        if(thisCount != lastCount + 1){
+            //log_e(LOG_FDA, "[FDA] fda_udpdata_inject_loss 0, lastCount %u, thisCount %u", lastCount, thisCount);
+            printf(" loss, lc 0x%X, tc 0x%X, ec %u \n", lastCount, thisCount, ++errCount);
+            #if 0
+            uint32_t ii;
+            uint32_t startIdx = (dbg_rawIdx + DEBUG_ARRAY_CNT - 2) % DEBUG_ARRAY_CNT;
+            for(ii = 0; ii < 2; ii++){
+               // uint32_t jj = (startIdx + ii) % DEBUG_ARRAY_CNT;
+               // dump_hex_bytes(dbg_rawSize[jj], 177, __FUNCTION__, __LINE__);
+            }
+            #endif
+            dump_hex_bytes((uint8_t *)msg, len, __FUNCTION__, __LINE__);
+#if UDP_RECV_PERF_INFO_ARRAY
+            dbg_dump_udp_perf_info(32);
+#endif
+        }
+
+        thisCount = (msg[0xB1] << 24) + (msg[0xB2] << 16) + (msg[0xB3] << 8) + msg[0xB4];
+        if(thisCount != lastCount + 1){
+            errCount1++;
+        }
+
+        if(thisCount % 1024 == 0){
+            printf(" %X,%X,%u,%u,%u Bps\n", lastCount, thisCount, errCount, errCount1, lastInfluxSpd);
+#if UDP_RECV_PERF_INFO_ARRAY
+            dbg_dump_udp_perf_info(6);
+#endif
+        }
+
+        lastCount = thisCount;
+#endif
+
         msg -= PCAP_HEADER_LEN;
         captured_len = len;
         original_len = len;
@@ -1451,6 +1536,7 @@ void * udp_source(void) {
             continue;
         }
         
+        dbg_startTimeSnapShot = get_ns_tick();
         recv_len = recvfrom(sockfd, udp_buf + left_len, SINGLE_UDP_MAX_LEN * 64 - left_len, 0, (struct sockaddr *)&client_addr, &addr_len);
         if (recv_len <= 0) {
             if (errno == EAGAIN || errno == EWOULDBLOCK) {
@@ -1466,12 +1552,19 @@ void * udp_source(void) {
             continue;
         }
 
+        memcpy(dbg_rawSize[dbg_rawIdx], udp_buf + left_len, recv_len);
+        dbg_rawIdx++;
+        dbg_rawIdx = (dbg_rawIdx) % DEBUG_ARRAY_CNT;
+
+        //dump_hex_bytes(udp_buf, recv_len + left_len < 512 ? recv_len + left_len : 512, __FUNCTION__, __LINE__);
+        
         /* measure byte rate every 60 second */
         recvBytes += recv_len;
         recvSum += recv_len;
         if(get_tick() > lastMs + (60 * 1000))
         {
             influx_spd = recvBytes;
+            lastInfluxSpd = influx_spd / 60;
             recvBytes = 0;
             log_o(LOG_FDA, " recv %d bytes from %s:%d (influx: %d Bps)\n", recv_len, inet_ntoa(client_addr.sin_addr), ntohs(client_addr.sin_port), influx_spd / 60);
             lastMs = get_tick();
@@ -1602,7 +1695,9 @@ void * udp_source(void) {
             continue;
         }
 
+#if UDP_RECV_PERF_INFO_ARRAY
         dbg_startTimeSnapShot = get_ns_tick();
+#endif
 
         while(1){
             pbd = (struct tpacket_block_desc *)(ring + req.tp_block_size * block_num);
