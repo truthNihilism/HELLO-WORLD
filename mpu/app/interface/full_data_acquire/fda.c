@@ -33,6 +33,7 @@ extern bool dev_is_time_syn(void);
 extern char * ft_getvin();
 extern char * ft_geticcid();
 extern uint32_t ft_get_cantag_uptime(void);
+extern int gl20_xpc_send_msg(int, uint8_t *, unsigned);
 
 extern char srv_evt_enable;
 
@@ -70,8 +71,9 @@ static unsigned int bootUpChk = 1;
 static unsigned int g_counter;
 
 static int sockfd;
-
 static int lastInfluxSpd;
+
+static uint8_t  vlan_mirror_ctl;
 
 #define PRESSURE_TEST_SEQ_INSPECT (0)
 #define UDP_RECV_PERF_INFO_ARRAY  (0)
@@ -953,6 +955,7 @@ void fda_module_turnon(void)
 {
     fda_net_wakeup();
     fda_filemgr_wakeup();
+    vlan_mirror_ctl = 0;
 }
 
 void fda_module_turnoff(void)
@@ -1689,6 +1692,31 @@ void * udp_source(void) {
         uint32_t * pLen, packLen;
         struct tpacket_block_desc *pbd;
         uint32_t bytes = 0;
+
+        if(srv_evt_enable & 0x08){
+            /* perform the sequential sync (first MCU then VDCU) */
+            if(!vlan_mirror_ctl){
+                uint8_t ctl = 1;
+                if(gl20_xpc_send_msg(MPU_VDCU_VLAN_MIRROR, (uint8_t*)&ctl, 1)){
+                    ERROR(" sending vlan_mirror_ctl 1, failed\n");
+                    usleep(100 * 1000);
+                }else{
+                    INFOR(" sending vlan_mirror_ctl 1, success\n");
+                    vlan_mirror_ctl = 1;
+                }
+            }
+        }else{
+            if(vlan_mirror_ctl){
+                uint8_t ctl = 0;
+                if(gl20_xpc_send_msg(MPU_VDCU_VLAN_MIRROR, (uint8_t*)&ctl, 1)){
+                    ERROR(" sending vlan_mirror_ctl 0, failed\n");
+                    usleep(100 * 1000);
+                }else{
+                    INFOR(" sending vlan_mirror_ctl 0, success\n");
+                    vlan_mirror_ctl = 0;
+                }
+            }
+        }
         
         if(!(srv_evt_enable & 0x08)){
             sleep(1);
