@@ -17,6 +17,7 @@ typedef enum
 lcc_cfg_param_t param_air[CMD_MAX];
 
 extern int ft_nm_check(double* result , unsigned int timeout);
+extern int ft_check_local_event_status(void);
 
 int Command_Correspondence_Table(int *id,int *cmd)
 {
@@ -175,7 +176,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
         }
         case STATUS_WAIT_STATUS_FINISH:         //17. 远控执行结果反馈
         {
-            ret = ctrl_power_result_check(sm,msg);
+            ret = ctrl_power_result_check(sm->typ,sm,msg);
             if(ret == CHECK_OK)
             {
                 sm->state = STATUS_CMD_FINISH; 
@@ -218,7 +219,8 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                 param_air[num].type = sm->typ;
                 param_air[num].hold_time = sm->hold_time;
                 //int ret = cfg_set_para(CFG_ITEM_REMOTE_COLD, &param_air, len);
-                log_o(LOG_LCCTRL, "set lcc main cold param to cfg, ret = %d, len %d cur_time(%lld)", ret, len,cur_time);
+                log_o(LOG_LCCTRL, "set lcc main cold param to cfg, ret = %d, len %d cur_time(%lld) hold_time(%lld) end_time(%lld)",
+                                                                     ret, len,cur_time,sm->hold_time,param_air[num].end_time);
             }
 
              
@@ -230,7 +232,13 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 			    break;
 			}
 
-			//errorcode = check_remote_cold_event_after_on_before_process();
+			errorcode = ft_check_local_event_status();
+            static int debugcnt = 0;
+            if(debugcnt++ > 10)
+            {
+                debugcnt = 0;
+                log_o(LOG_LCCTRL, " The air conditioning timer is on, errorcode(%d) end_time(%lld)",errorcode,param_air[num].end_time);
+            }
 			if(errorcode != CHECK_OK)
 			{
 				log_e(LOG_LCCTRL, " %s sm->state = %d, keeping open cold Vehicle status error, event happen:0x%02x" , ctrl_cmd_name[sm->typ], sm->state, errorcode);
@@ -247,7 +255,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             int comid = sm->typ;
             int comcode = msg->tsp_cmd.ctrlid;
             Command_Correspondence_Table(&comid,&comcode);
-            log_o(LOG_LCCTRL, "id(%d), code(%X)", comid, comcode);
+            log_o(LOG_LCCTRL, "id(%d), code(0x%X)", comid, comcode);
             if (rmtctl_idkey_auth_send_handle(comid, comcode, msg) == 0)
             {
                 // 发送成功，切换状态，重置计时和重试次数
@@ -310,10 +318,14 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
         }
         case STATUS_WAIT_FINISH_POWEER_OFF_COMMAND: //等待远控执行结果
         {
-            ret = ctrl_power_result_check(sm,msg);
+            int comid = sm->typ;
+            int comcode = msg->tsp_cmd.ctrlid;
+            Command_Correspondence_Table(&comid,&comcode);
+            log_o(LOG_LCCTRL, "id(%d), code(0x%X)", comid, comcode);
+            ret = ctrl_power_result_check(comid,sm,msg);
             if(ret == CHECK_OK)
             {
-                sm->state = STATUS_CMD_FINISH; 
+                sm->state = STATUS_FINISH_POWEER_OFF_COMMAND; 
                 log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
             //    lcctrl_freq_cmd_set(0xff);
             }else if(ret == CHECK_NG_TIMEOUT || ret == CHECK_FAIL )

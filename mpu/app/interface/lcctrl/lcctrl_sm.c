@@ -643,12 +643,12 @@ int ctrl_result_check(ctrl_sm_t *sm)
     return CHECK_NG_NOT_TIMEOUT;
 }
 
-int ctrl_power_result_check(ctrl_sm_t *sm ,lcctrl_msg_t* msg)
+int ctrl_power_result_check(int comid, ctrl_sm_t *sm ,lcctrl_msg_t* msg)
 {
     unsigned int timeout_wait = (unsigned int)ctrl_cmd_type[sm->typ].timeout * 1000;
     unsigned char expected_result = 0;
     expected_result = ctrl_cmd_type[sm->typ].ctrl_rst;
-    switch (sm->typ)
+    switch (comid)
     {
         case CTRL_OPEN_AIR_CONDITIIONER:
         {
@@ -663,8 +663,8 @@ int ctrl_power_result_check(ctrl_sm_t *sm ,lcctrl_msg_t* msg)
         default:
             break;
     }
-    log_o(LOG_LCCTRL, "expected_result(%d)",expected_result);
-    int check_ret = Inst_lcctrl_check_status_after_cmd(&(sm->typ), &expected_result);
+    log_o(LOG_LCCTRL, "comid(%d) expected_result(%d)",comid, expected_result);
+    int check_ret = Inst_lcctrl_check_status_after_cmd(&comid, &expected_result);
     if( check_ret == CHECK_OK)
     {
         return CHECK_OK;
