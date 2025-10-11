@@ -6,6 +6,19 @@
 #include "ModuleUDSClientClientImpl.h"
 #include "diag_comm.h"
 
+
+//L5 doip:
+char doip_bt_ecu_name[]={"VDCU"};
+char doip_bt_net_name[]={"net3"};
+unsigned int doip_bt_logical_addr = 0x1025; //0x0027
+//P4 docan:
+unsigned docan_bt_net_id = 0;
+char docan_bt_ecu_name[]={"DKM"};   
+char docan_bt_net_name[]={"net2"};
+unsigned docan_bt_physaddr = 0x752;
+unsigned docan_bt_respaddr = 0x75A;
+
+extern uint32_t g_hardtype;
 extern int remoteDiag_uds_request(int bc, int sid,int sub, uint8_t *data, int len, int timeout);
 extern int remoteDiag_uds_open(unsigned char port, unsigned int rid, unsigned int pid ,unsigned char FillValue);
 
@@ -24,23 +37,57 @@ unsigned char get_bt_diag_st()
     return bt_diag_st;
 }
 
-int poweron_bt_doip_open(void)
+static int poweron_bt_diag_open(void)
 {
     int ret = 0;
     if(bt_diag_open_flag == 0){ //20250813
-        ret = diag_doip_request_open_client("net3","VDCU");
+        if(g_hardtype == FUNC_VEHTYPE_P4)
+        {
+            ret = diag_can_get_ecu_netn_my(docan_bt_ecu_name,strlen(docan_bt_ecu_name),docan_bt_net_name,&docan_bt_physaddr,&docan_bt_respaddr);
+            if(ret == 0){
+                ret = diag_can_request_set_client(docan_bt_ecu_name);
+            }
+        }
+        else //if(g_hardtype == FUNC_VEHTYPE_L5)
+        {
+            ret = diag_doip_request_open_client(doip_bt_net_name,doip_bt_ecu_name);
+        }
         if(ret == 0){ 
             bt_diag_open_flag = 1;
         }
     }
+    log_o(LOG_POWERON_DIAG,"doip bt open=%d ret=%d",bt_diag_open_flag,ret);
     return(!bt_diag_open_flag);
 }
 
-int poweron_bt_doip_close(void)
+static int poweron_bt_diag_close(void)
 {
-    diag_doip_request_close_client("net3","VDCU");
+    int ret = 0;
+    if(g_hardtype == FUNC_VEHTYPE_P4)
+    {
+        diag_can_request_close(docan_bt_ecu_name);
+    }
+    else //if(g_hardtype == FUNC_VEHTYPE_L5)
+    {
+        ret = diag_doip_request_close_client(doip_bt_net_name,doip_bt_ecu_name);
+    }
     bt_diag_open_flag = 0;
-    return 0;
+    return ret;
+}
+
+static int poweron_bt_diag_send_recv(uint8_t mode, char *net_name, char *ecu_name, uint32_t target_adr, unsigned char *txbuf, uint32_t txlen, unsigned char *rxbuf, uint32_t *rxlen, uint32_t tmod)
+{
+    int ret = 0;
+    if(g_hardtype == FUNC_VEHTYPE_P4)
+    {
+        diag_can_client_req(docan_bt_net_id,docan_bt_ecu_name,docan_bt_net_name,txbuf,sizeof(txbuf),rxbuf,rxlen);
+    }
+    else //if(g_hardtype == FUNC_VEHTYPE_L5)
+    {
+        ret = diag_doip_send_recv(mode,net_name,ecu_name,target_adr,txbuf,txlen,rxbuf,rxlen,tmod);
+    }
+    bt_diag_open_flag = 0;
+    return ret;
 }
 
 
@@ -52,10 +99,10 @@ void set_bt_diag_st(unsigned char set)
         switch(bt_diag_st) {
             case PON_BT_DIAG_ST_START:
                 bt_diag_index = 0;
-                poweron_bt_doip_open();
+                poweron_bt_diag_open();
                 break;
             case PON_BT_DIAG_ST_FINISH:
-                poweron_bt_doip_close();
+                poweron_bt_diag_close();
                 break;
         }
     }
@@ -295,7 +342,7 @@ int tsp_check_bluetooth_data()
             }
             else
             {
-                if(0 == poweron_bt_doip_open())
+                if(0 == poweron_bt_diag_open())
                 {
                     for(cnt = 0; cnt < DIAG_BT_COUNTE_MAX; cnt ++){
                         data[2] = 1 + bt_diag_index;                //BT_KEY_HWDEVICESN
@@ -303,7 +350,7 @@ int tsp_check_bluetooth_data()
                         rxbuf[0] = 0;                       //clear at first
                         rxlen = DIAG_BT_DATA_LEN;
                         bluetooth_table[bt_diag_index].diag_length = 0;
-                        ret = diag_doip_send_recv(UDS_DIAG_MODE_PHY, "net3","VDCU", 0x0027, data, sizeof(data),rxbuf, &rxlen,DIAG_CLIENT_RES_TIMEOUT);//20250804
+                        ret = poweron_bt_diag_send_recv(UDS_DIAG_MODE_PHY, doip_bt_net_name,doip_bt_ecu_name, doip_bt_logical_addr, data, sizeof(data),rxbuf, &rxlen,DIAG_CLIENT_RES_TIMEOUT);//20250804
                         if((ret == 0) && (rxbuf[0] == 0x62) && (((rxbuf[1]<<8)|rxbuf[2])==(BT_KEY_HWDEVICESN + bt_diag_index)))
                         {   //ack ok
                             bluetooth_table[bt_diag_index].diag_result = 1;
@@ -312,7 +359,7 @@ int tsp_check_bluetooth_data()
                             bt_diag_index++;
                             break;
                         }else if(ret == DOIP_ERROR){
-                            poweron_bt_doip_close();
+                            poweron_bt_diag_close();
                         }else{   //ack other error
                             bluetooth_table[bt_diag_index].used++;
                             log_o(LOG_POWERON_DIAG,"doip bt err index:%d ret:%d len=%d Data=%02X %02X %02X",bt_diag_index,ret,rxlen,rxbuf[0],rxbuf[1],rxbuf[2]);
@@ -329,7 +376,6 @@ int tsp_check_bluetooth_data()
                 {
                     log_o(LOG_POWERON_DIAG,"diagnose bt open err=%d",ret);
                 }
-                //poweron_bt_doip_close(); //end
             }  
         }
     }

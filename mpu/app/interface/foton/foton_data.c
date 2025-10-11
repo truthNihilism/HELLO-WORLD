@@ -3102,6 +3102,8 @@ static uint32_t ft_data_save_all(ft_info_t *ftinf, uint8_t *buf, uint32_t uptime
         memcpy(gb_data,buf,len);
         *gb_len = len;
     }
+    len += ft_gps_st_data_save(buf + len);//0x83
+    len += ft_data_gps_signal_strength( buf + len );//0xED
 
     return len;
 }

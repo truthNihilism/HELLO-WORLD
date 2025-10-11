@@ -87,8 +87,9 @@ typedef struct {
 #define  PARA_EOL_CFG_ITEM_FT_DTN               {"customer:/eol/FOTON_DevicesTN="C_STRING,.val_s={""}}
 #define  PARA_EOL_CFG_ITEM_FOTON_REGSTAT        {"customer:/eol/FOTON_registation_status="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_EOL_CFG_ITEM_SN_NUM               {"customer:/eol/Terminal_Addr="C_LONGLONG_UINT, .val_u= 0}
-#define  PARA_CFG_ITEM_WHITE_LIST               {"customer:xcall/Call_white_list="C_STRING,.val_s={"95190737;95190738;01080287000;"}} 
+#define  PARA_CFG_ITEM_WHITE_LIST               {"customer:xcall/Call_white_list="C_STRING,.val_s={"4008199199;01057071491;"}} 
 #define  PARA_CFG_ITEM_INTEST_HW                {"sys:dev/INTEST_HW="C_STRING,.val_s={"0"}}
+#define  PARA_CFG_ITEM_HARD_TYPE                {"sys:dev/hard_type="C_LONGLONG_UINT, .val_u= 0} //50:L5 51:P4
 #define  PARA_CFG_ITEM_FT_HBINTV                {"sys:dev/FOTON_Heart_intv="C_LONGLONG_UINT, .val_u= 15}
 #define  PARA_CFG_ITEM_FTBIGDATA_AVER_AMB_TEMPER        {"customer:bigdata/FTBIGDATA_averamb_temper="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_FTBIGDATA_AVER_AMB_TEMPER_TIME   {"customer:bigdata/FTBIGDATA_averamb_tempertime="C_LONGLONG_UINT, .val_u= 0}

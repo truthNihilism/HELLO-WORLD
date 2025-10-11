@@ -7,7 +7,6 @@
 
 #define DOIP_SYN_REQ
 
-#ifdef DOIP_SYN_REQ
 typedef enum
 {
     DOIP_OK = 0,
@@ -55,10 +54,13 @@ typedef struct
     uint8_t pending;                                   /* 78等待状态 */
 } DOIP_CHLCFG_T;
 
+#ifdef DOIP_SYN_REQ
 DOIP_ERR_EM ota_doip_send(uint8_t mode, char *net_name, char *ecu_name, uint32_t target_adr, unsigned char *txbuf, uint32_t txlen);
 DOIP_ERR_EM ota_doip_recv(uint32_t *target_adr, uint8_t *rxbuf, uint32_t *rxlen, uint32_t tmo);
 DOIP_ERR_EM diag_doip_send_recv(uint8_t mode, char *net_name, char *ecu_name, uint32_t target_adr, unsigned char *txbuf, uint32_t txlen, unsigned char *rxbuf, uint32_t *rxlen, uint32_t tmo);
-#endif
+#else
+#define diag_doip_send_recv(mode,net_name,ecu_name,target_adr,txbuf,txlen,rxbuf,rxlen,tmo)  0
+#endif //end of DOIP_SYN_REQ
 
 
 void moduleUDSClient_Response(const uint8_t *res, uint32_t *res_len);

@@ -12,6 +12,11 @@
 #include <stdbool.h>
 #include "error.h"
 
+typedef enum
+{   
+    FUNC_VEHTYPE_L5 = 0x32,
+    FUNC_VEHTYPE_P4 = 0x33
+}VehType_enum;
 
 #ifdef DOIP_SYN_REQ
 /* 所有doip通道相关参数信息 */
@@ -61,109 +66,111 @@ static pthread_mutex_t  diag_mutex  = PTHREAD_MUTEX_INITIALIZER;
 #define DIAG_MUTEX_LOCK()          pthread_mutex_lock(&diag_mutex)
 #define DIAG_MUTEX_UNLOCK()        pthread_mutex_unlock(&diag_mutex)
 
-#define DIAG_CLIENT_RES_TIMEOUT     150
+#define DIAG_CLIENT_RES_TIMEOUT     150     //150ms
 #define RESPONSE_MAX_LEN            (4096)
 #define REQ_PID_NAME                "tb_tsp"  //PID_NAME_RMTDIA 
 
 UDSClient_request_t Response;
 static sem_t diag_sem;
+
+extern uint32_t g_hardtype;
 void moduleUDSClient_Response(const uint8_t *res, uint32_t *res_len)
 {
-#ifdef DOIP_SYN_REQ
-    if(!res || !(*res_len))
-    {
-        log_e(LOG_FOTON, "ota uds some para is error. res=%p, reslen=%d\n", res, *res_len);
-        goto __Exit;
-    }
-
-    if ((doip_sys.wait_pid == 0) && (doip_sys.sem == NULL))
-    {
-        log_i(LOG_FOTON, "no semaphore to post(%p) or invalid wait wait_pid(%#X), recv exit!!!\n", doip_sys.sem, doip_sys.wait_pid);
-        goto __Exit;
-    }
-
-    UDSClient_request_t *buf = (UDSClient_request_t *)res;
-
-    if(!buf->data || !buf->hdr.data_size)
-    {
-        log_e(LOG_FOTON, "ota uds some para is error. buf.data=%p, data_size=%d\n", buf->data, buf->hdr.data_size);
-        log_e(LOG_FOTON, "buf ecu_name:%s physid:%#x physid:%#x\n", buf->hdr.ecu_name, buf->hdr.physid, buf->hdr.respid);
-        goto __Exit;
-    }
-
-    DDUMP("req_buf",buf->data, buf->hdr.data_size);
-
-    doip_usr_dat_t usrdat;
-    memset((void *)&usrdat, 0, sizeof(doip_usr_dat_t));
-
-    usrdat.pid = buf->hdr.physid;
-    usrdat.rid = buf->hdr.respid;
-    int udslen = buf->hdr.data_size;
-
-    if((doip_sys.wait_pid != usrdat.pid) && (usrdat.pid))   //TODO check usrdat.pid
-    {
-        log_e(LOG_FOTON, "diag doip req'ta[%#x] and rsp'sa[%#x] is not match when phy req\n", doip_sys.wait_pid, usrdat.pid);
-        goto __Exit;
-    }
-    else if ((buf->data[0] == 0x7F) && (buf->data[2] == 0x78))
-    {
-        log_e(LOG_FOTON, "diag doip rsp is pending\n");
-        pthread_mutex_lock(&_cfgmtx);
-        doip_sys.pending = DOIP_REQ_PENDING;
-        pthread_mutex_unlock(&_cfgmtx);
-        goto __Exit;
-    }
-    else
-    {
-        if (udslen > OTA_DOIP_MAX_USRDAT_SZIE)
+    //#ifdef DOIP_SYN_REQ
+    if(g_hardtype != FUNC_VEHTYPE_P4){
+        if(!res || !(*res_len))
         {
-            log_e(LOG_FOTON, "recv uds data length too long. udslen=%d, max=%d\n", udslen, OTA_DOIP_MAX_USRDAT_SZIE);
-            goto __PostExit;
+            log_e(LOG_FOTON, "ota uds some para is error. res=%p, reslen=%d\n", res, *res_len);
+            goto __Exit;
         }
-        memcpy((void *)usrdat.dat, (const void *)buf->data, (usrdat.dlc = udslen));
-        goto __SaveExit;
+
+        if ((doip_sys.wait_pid == 0) && (doip_sys.sem == NULL))
+        {
+            log_i(LOG_FOTON, "no semaphore to post(%p) or invalid wait wait_pid(%#X), recv exit!!!\n", doip_sys.sem, doip_sys.wait_pid);
+            goto __Exit;
+        }
+
+        UDSClient_request_t *buf = (UDSClient_request_t *)res;
+
+        if(!buf->data || !buf->hdr.data_size)
+        {
+            log_e(LOG_FOTON, "ota uds some para is error. buf.data=%p, data_size=%d\n", buf->data, buf->hdr.data_size);
+            log_e(LOG_FOTON, "buf ecu_name:%s physid:%#x physid:%#x\n", buf->hdr.ecu_name, buf->hdr.physid, buf->hdr.respid);
+            goto __Exit;
+        }
+
+        DDUMP("req_buf",buf->data, buf->hdr.data_size);
+
+        doip_usr_dat_t usrdat;
+        memset((void *)&usrdat, 0, sizeof(doip_usr_dat_t));
+
+        usrdat.pid = buf->hdr.physid;
+        usrdat.rid = buf->hdr.respid;
+        int udslen = buf->hdr.data_size;
+
+        if((doip_sys.wait_pid != usrdat.pid) && (usrdat.pid))   //TODO check usrdat.pid
+        {
+            log_e(LOG_FOTON, "diag doip req'ta[%#x] and rsp'sa[%#x] is not match when phy req\n", doip_sys.wait_pid, usrdat.pid);
+            goto __Exit;
+        }
+        else if ((buf->data[0] == 0x7F) && (buf->data[2] == 0x78))
+        {
+            log_e(LOG_FOTON, "diag doip rsp is pending\n");
+            pthread_mutex_lock(&_cfgmtx);
+            doip_sys.pending = DOIP_REQ_PENDING;
+            pthread_mutex_unlock(&_cfgmtx);
+            goto __Exit;
+        }
+        else
+        {
+            if (udslen > OTA_DOIP_MAX_USRDAT_SZIE)
+            {
+                log_e(LOG_FOTON, "recv uds data length too long. udslen=%d, max=%d\n", udslen, OTA_DOIP_MAX_USRDAT_SZIE);
+                goto __PostExit;
+            }
+            memcpy((void *)usrdat.dat, (const void *)buf->data, (usrdat.dlc = udslen));
+            goto __SaveExit;
+        }
+        __SaveExit:
+            ota_doip_put_che_dat(&usrdat);
+        __PostExit:
+            pthread_mutex_lock(&_cfgmtx);
+            if (doip_sys.sem)
+                sem_post(doip_sys.sem);
+            pthread_mutex_unlock(&_cfgmtx);
+        __Exit:
+            return;
     }
-
-__SaveExit:
-    ota_doip_put_che_dat(&usrdat);
-__PostExit:
-    pthread_mutex_lock(&_cfgmtx);
-    if (doip_sys.sem)
-        sem_post(doip_sys.sem);
-    pthread_mutex_unlock(&_cfgmtx);
-__Exit:
-    return;
-#else
-    ERROR_CHECK(res && res_len, return, "Invaild param");
-    memset(&Response, 0, sizeof(UDSClient_request_t));
-    memcpy(&Response.hdr,res,sizeof(UDSClient_request_hdr_t));
-    #if !REQ_DATA_SIZE
-    Response.data = NULL;
-    #endif
-    log_i(LOG_FOTON, "diag_Response");
-    DEBUG("pid_name:%s",Response.hdr.pid_name);
-    DEBUG("ecu_name:%s",Response.hdr.ecu_name);
-
-    if(Response.hdr.res < 0){
-        ERROR("Respone_UDSDiag.res:%d",Response.hdr.res); 
-    }
-
-    if(Response.hdr.data_size){
+    else if(g_hardtype == FUNC_VEHTYPE_P4)
+    {
+        ERROR_CHECK(res && res_len, return, "Invaild param");
+        memset(&Response, 0, sizeof(UDSClient_request_t));
+        memcpy(&Response.hdr,res,sizeof(UDSClient_request_hdr_t));
         #if !REQ_DATA_SIZE
-        Response.data =calloc(1,Response.hdr.data_size);
+        Response.data = NULL;
         #endif
-        memcpy(Response.data,res+sizeof(UDSClient_request_hdr_t),Response.hdr.data_size);
-        WDUMP("Respone_data",Response.data,Response.hdr.data_size);
-        
+        DEBUG("res pid_name:%s",Response.hdr.pid_name);
+        DEBUG("res ecu_name:%s",Response.hdr.ecu_name);
+
+        if(Response.hdr.res < 0){
+            ERROR("Respone_UDSDiag.res:%d",Response.hdr.res); 
+        }
+
+        if(Response.hdr.data_size){
+            #if !REQ_DATA_SIZE
+            Response.data =calloc(1,Response.hdr.data_size);
+            #endif
+            memcpy(Response.data,res+sizeof(UDSClient_request_hdr_t),Response.hdr.data_size);
+            WDUMP("Respone_data",Response.data,Response.hdr.data_size);
+        }
+        //#if !REQ_DATA_SIZE
+        // if(Response.data){
+        //     free(Response.data);
+        // }
+        //if(Response.hdr.res != -5) sem_post(&diag_sem);
+        //#endif
+        sem_post(&diag_sem);
     }
-    //#if !REQ_DATA_SIZE
-    // if(Response.data){
-    //     free(Response.data);
-    // }
-    //if(Response.hdr.res != -5) sem_post(&diag_sem);
-    //#endif
-    sem_post(&diag_sem);
-#endif
 }
 
 int GetUDSClient_Response_data(uint8_t *res)
@@ -248,7 +255,7 @@ int diag_comm(UDSClient_request_hdr_t req_header,
         if((req_header.type == UDSCLIENT_REQ_DATA) && (strncmp(req_header.ecu_name,UDS_NODE_NAME_TBOX,strlen(UDS_NODE_NAME_TBOX)) != 0))
         {
             clock_gettime(CLOCK_REALTIME, &time);
-            if(Response.hdr.res == 1)
+            /*if(Response.hdr.res == 1)
             {
                 time.tv_sec  += DIAG_CLIENT_RES_TIMEOUT/1000;
                 time.tv_nsec += (DIAG_CLIENT_RES_TIMEOUT % 1000) * 1000000;
@@ -258,8 +265,8 @@ int diag_comm(UDSClient_request_hdr_t req_header,
                     ERROR("client time out %u ms",DIAG_CLIENT_RES_TIMEOUT);
                     return -1;
                 }
-            } 
-            while((Response.hdr.res == -5))/*0x78或者初始值*/
+            }*/ 
+            while((Response.hdr.res == -5) || (Response.hdr.res == 1))/*0x78或者初始值*/
             {
                 time.tv_sec += 5;
                 ret = sem_timedwait(&diag_sem, &time);
@@ -269,15 +276,14 @@ int diag_comm(UDSClient_request_hdr_t req_header,
 
             if(memcmp(res_buf_async + 1,req_header.pid_name,sizeof(PID_NAME_SIZE)))
             {
-                ERROR("pid name inconsistent");
-                return -1; 
+                ERROR("pid name inconsistent,%s,%s",&res_buf_async[1],req_header.pid_name);
+                return -1;
             }
             if(memcmp(res_buf_async + 65,req_header.ecu_name,sizeof(ECU_NAME_SIZE)))
             {
-                ERROR("ecu name inconsistent"); 
+                ERROR("ecu name inconsistent,%s,%s",&res_buf_async[65],req_header.ecu_name); 
                 return -1;
             }
-
             memcpy(res, res_buf_async, sizeof(UDSClient_request_hdr_t));
             if (res->hdr.data_size) 
             {  
@@ -292,8 +298,8 @@ int diag_comm(UDSClient_request_hdr_t req_header,
                 }  
             #endif
                 memcpy(res->data, (res_buf_async) + sizeof(UDSClient_request_hdr_t), res->hdr.data_size);
-                //WARNN("res->hdr.data_size:%d",res->hdr.data_size);
-                //IDUMP("res->data",res->data,res->hdr.data_size); 
+                WARNN("res->hdr.data_size:%d",res->hdr.data_size);
+                IDUMP("res->data",res->data,res->hdr.data_size); 
             }
             DIAG_MUTEX_LOCK();
             #if !REQ_DATA_SIZE
@@ -329,6 +335,8 @@ int diag_comm(UDSClient_request_hdr_t req_header,
                 }
             }  
         }
+    }else{
+        log_e(LOG_FOTON, "RequestDiag fail");
     }  
     if(req_buf!=NULL){
         free(req_buf);  
@@ -450,7 +458,6 @@ int diag_can_client_req(int netid,char *name,char *net_name,unsigned char *data,
     memcpy(req_header.ecu_name,name ,strlen(name));
     memcpy(req_header.net_name,net_name,strlen(net_name));
     req_header.data_size = size;
-    DEBUG("diag_can_client_req:%s",req_header.ecu_name);
 
     ret = diag_comm(req_header,data,&res,sizeof(UDSClient_request_hdr_t)+REQUEST_MAX_LEN);
     if(ret == ERROR_OK){
@@ -459,7 +466,7 @@ int diag_can_client_req(int netid,char *name,char *net_name,unsigned char *data,
                 memcpy(res_buf,res.data,res.hdr.data_size); 
                 *rsize = res.hdr.data_size;
                 WARNN("rsize:%u",*rsize);
-                IDUMP("res_buf",res_buf,res.hdr.data_size); 
+                IDUMP("res_buf",res_buf,res.hdr.data_size);
             }
         }
     }
@@ -596,6 +603,7 @@ static int shcmd_rmtdiag(unsigned argc, const char **argv)
     if(argc >= 1)
     {
         sscanf(argv[0],"%d",&type);
+        sh_print("type : %d\n", type);
         if(type == 1){
            int num = diag_can_get_ecu_num();
            sh_print("num : %d\n", num);
@@ -669,6 +677,25 @@ static int shcmd_rmtdiag(unsigned argc, const char **argv)
             char ecu_name[32]="VDCU";
             ret = diag_doip_request_close_client(net_name,ecu_name);
             sh_print("doip close ret:%d\n",ret);
+        }
+        else if(type == 10){
+            int ret = 0;
+            int netid = 0;
+            char net_name[32]="net2";
+            char ecu_name[32]="DKM";
+            unsigned physID = 0x752;
+            unsigned respID = 0x75A;
+            unsigned char data[3]={0x22,0x40,0x01};//4001:40 4002:38 4003:12 4004:8 4006:130
+            unsigned char buf[128]={0x22,0x40,0x01};//response buf[0]=0x62:
+            unsigned len = sizeof(buf);
+            ret = diag_can_get_ecu_netn_my(ecu_name,strlen(ecu_name),net_name,&physID,&respID);
+            sh_print("docan req ret0=%d\n",ret);
+            ret |= diag_can_request_set_client(ecu_name);
+            sh_print("docan req ret1=%d\n",ret);
+            ret |= diag_can_client_req(netid,ecu_name,net_name,data,sizeof(data),buf,&len);
+            sh_print("docan req ret2=%d\n",ret);
+            ret |= diag_can_request_close(ecu_name);
+            sh_print("docan req ret=%d,phy=0x%X,resp=0x%X, len=%d data=%02X %02X\n",ret,physID,respID,len,buf[0],buf[1]);
         }
     }
 	sh_leave(0);
@@ -1148,6 +1175,7 @@ DOIP_ERR_EM diag_doip_send_recv(uint8_t mode, char *net_name, char *ecu_name,
     uds_req.hdr.type = UDSCLIENT_REQ_DATA;
     uds_req.hdr.nodetype = UDS_NODE_TYPE_IP;
     uds_req.hdr.req_mode = mode;
+    uds_req.hdr.physid = target_adr;    //20250929
     uds_req.hdr.data_size = txlen;
     memcpy(uds_req.data, txbuf, txlen);
     

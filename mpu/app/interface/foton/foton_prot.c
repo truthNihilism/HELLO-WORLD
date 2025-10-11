@@ -79,6 +79,7 @@
 int sock_tmp;
 int ft_pki_flag = 0;    //0:none pki 1:use pki
 //uint32_t g_resp_pending;
+uint32_t g_hardtype = 0x32; /* default to L5 */
 
 #define PROT_LOGIN        0x01
 #define PROT_REPORT       0x02
@@ -1008,10 +1009,9 @@ static int inst_synctime_set(struct tm *settime)
     return moduleSyncTime_set_synctime_state_call((uint8_t *)&synctime,sizeof(SYNCTIME)); 
 }
 // ????????,???????,???????(?????????????)
+static uint8_t first_reported_flag = 0;
 void ft_security_certificate_info_reported(ft_stat_t *state)//add pki 230608
 {
-    static uint8_t first_reported_flag = 0;
-    static uint8_t sdkenable = 0xFF;
     uint8_t sdkenable_st = 0;
     uint32_t sdk_ab_length = 1;
     if ( cfg_get_para(CFG_PKI_ENABLE,&sdkenable_st,&sdk_ab_length))
@@ -1020,7 +1020,12 @@ void ft_security_certificate_info_reported(ft_stat_t *state)//add pki 230608
     }
 
     int ret = 0;
-    if(!first_reported_flag || (sdkenable != sdkenable_st && sdkenable_st && sdkenable!=0xFF ))
+    static uint64_t delay_time = 0;
+    if( tm_get_time() >  delay_time + 5000)//5s延时
+    {
+        log_e(LOG_FOTON," 0A80(%d %d)",first_reported_flag,sdkenable_st);
+        delay_time = tm_get_time();
+        if((!first_reported_flag) && (sdkenable_st))
     {
         if(state->online && internal_sig_get_on() )
         {
@@ -1032,11 +1037,12 @@ void ft_security_certificate_info_reported(ft_stat_t *state)//add pki 230608
             else
             {
                 first_reported_flag = 1;
-                log_i(LOG_FOTON, "rebooting reported security certificate info successful! enable last %d now %d",sdkenable,sdkenable_st);
+                    log_i(LOG_FOTON, "rebooting reported security certificate info successful! enable %d now %d",sdkenable_st);
+                }
             }
         }
     }
-    sdkenable = sdkenable_st;
+
 }
 
 #ifdef FOTON_BIGDATA
@@ -6500,6 +6506,7 @@ static int ft_do_config(ft_stat_t *state, ft_cfg_t *cfg)
 			
             strcpy(ft_vin, cfg->vin);
             ft_reset(state);
+            first_reported_flag =  0;
             set_tsp_port_by_pki_enable();
         #ifdef FUNC_CAR_38
             ft_send_lcctrl_vin_change();
@@ -8617,10 +8624,10 @@ int ft_init(INIT_PHASE phase)
     #endif
     ret |= ft_emergency_unlock_init(phase);
 #ifdef FUNC_CAR_38
-    ret |= ft_lcctrl_init(phase);
-    ret |= ft_hfdata_init(phase);
     ret |= ft_specific_event_init(phase);
     ret |= ft_dyn_event_init(phase);    //FOTON_DYNAMIC_EVENT
+    ret |= ft_lcctrl_init(phase);
+    ret |= ft_hfdata_init(phase);
 #endif //end of FUNC_CAR_38
 
     #ifdef FOTON_DRIVE_BEHAVIOR
@@ -8891,12 +8898,14 @@ int ft_init(INIT_PHASE phase)
 int init_ft_init(void)
 {
     int ret = 0;
-
+    uint32_t cfglen = sizeof(g_hardtype);
+    
     printf(" [L5_STARTUP] mpu initing ... \n");
 
     //paramcb_resigster((paramcb_t *)PARAMCB_NODE(L5_ACTIVE),1);
     param_register_client();
-
+    cfg_get_para(CFG_ITEM_HARD_TYPE, &g_hardtype, &cfglen);
+    
 #if 0
     ret |= moduleModemNetDial_register_client("ModuleModemNM_Client_L5");
 #endif

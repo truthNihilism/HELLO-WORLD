@@ -297,6 +297,7 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_G6_SE_ADAPTIVE,
     PARA_G6_SE_ID,
     PARA_SE_SE_TYPE,
+    PARA_CFG_ITEM_HARD_TYPE
 };
 /*********************************************
 function:     param_set_by_id_u64
@@ -657,7 +658,7 @@ int param_get_by_id_double(PARAM_ITEM_ID id, double *data)
 //     return res;
 // }
 
-#define BUF_SIZE    64
+/*#define BUF_SIZE    64
 static int param_check_update(int paramid, paramer_struct *par)
 {
     int ret = 0;
@@ -705,7 +706,7 @@ static int param_check_update(int paramid, paramer_struct *par)
             break;
     }
     return ret;
-}
+}*/
 
 int json_param_init(void)
 {
@@ -723,7 +724,7 @@ int json_param_init(void)
         {
             ERROR("Get paramer(%s) is fail!",paramer_info[i].path);
         }
-        param_check_update(i,&tmp_para);
+        //param_check_update(i,&tmp_para);
     }
     paramer_struct ver_para[1] = {PARA_APP_VERSION};
     strcpy((char *)ver_para[0].val_s,SOFT_VERSION);

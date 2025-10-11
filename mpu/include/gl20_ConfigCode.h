@@ -47,6 +47,7 @@ typedef enum
     MPU_CMD_RENT_BATT,
     MPU_CMD_CARLOCK,                 //锁车
     MPU_INTECHARG_VOL_SET,           //智能补电阈值
+    MPU_VDCU_VLAN_MIRROR,            // VDCU全量数据采集镜像转发的开关
     MPU_CMD_MAX,
 }MPU_CMD_TYPE_ENUM;
 

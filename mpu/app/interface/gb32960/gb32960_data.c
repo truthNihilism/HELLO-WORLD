@@ -2256,11 +2256,13 @@ static void gb_zk_data_periodic(gb_info_t *gbinf, int intv,uint8_t* buf,uint32_t
     int period;
     static int ticks = 0, times = 0, triger = 0,last_status = 0;
 
+#ifdef FUNC_CAR_38
     if(foton_dynainfo_determined() <= 0)
     {
         log_i(LOG_GB32960, " skip (due to foton_dynainfo not determined)");
         return;
     }
+#endif
     
     if (gbinf->warntrig )
     {
