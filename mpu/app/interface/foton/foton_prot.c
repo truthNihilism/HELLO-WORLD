@@ -4977,6 +4977,7 @@ static int ft_do_logout(ft_stat_t *state)
         if (ft_aebs_dwarn_nosending())
     #endif   
         {
+            logout_flag++;//下电后发送的登出包数
             uint8_t buf[256];
             int len, res;
 
@@ -7704,6 +7705,7 @@ static void *ft_main(void)
                 ft_data_emergence(0);
                 ft_init_self_check();
                 g6_se_init();
+                ft_init_logout_flag();
                 break;
 
             case FT_MSG_CANON:
@@ -7917,6 +7919,10 @@ static void *ft_main(void)
         #endif
         
         ft_peripheral_state_chk();
+        if (state.login)
+        {
+            ft_do_logout_check();//下电一小时监控登出条件检测
+        }
 
         res = ft_do_checksock(&state) ||
               ft_do_receive(&state) ||

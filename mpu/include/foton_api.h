@@ -151,5 +151,6 @@ extern double get_OTA_ParkingBrake(void);
 extern double get_RDS_sdk_Gears(void);
 extern double get_RDS_sdk_VBUS_SOC(void);
 extern double get_RDS_sdk_DCVolt(void);
+extern int ft_get_logout_cond(char wakesrc);
 extern int thr_get_pm_st(void);
 #endif

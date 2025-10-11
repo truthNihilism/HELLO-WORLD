@@ -4463,8 +4463,10 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                     }
 
                     if((((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE]))
-                        && (0 < dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE])))
-                        || onvalue ) && L5_cancat)
+                        && (0 < dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE])))  //充电报文信号值大于0
+                        || (0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_SOC]))       //0x230未停发
+                        || (0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CURRENT]))   //0x231未停发
+                        || onvalue ) && L5_cancat)                                              //IGNON
                     {
                         ft_is_allow_login = 1;
                         ft_allow_sleep = 0;
@@ -6545,6 +6547,74 @@ int ft_get_motor_speed(double *data)//0x220 G2002
         return 0;
     }
     return 1;
+}
+
+int ft_get_logout_cond(char wakesrc)
+{
+    uint8_t onvalue = internal_sig_get_by_id(INTERN_SIG_ON);
+
+    if (wakesrc == SELF_CHECK_CHARGE_STATUS) { //充电硬线唤醒
+        int pmst = internal_sig_get_wakesrc();
+        if (onvalue){
+            //无操作
+        }
+        // if (1 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE])) {//无充电报文状态
+        //     INFOR("logout,charge signal");
+        //     return 1;
+        // }
+        if (((pmst & FT_F_CHARGE_WKUP_SELF_CHECK) == 0) && ((pmst & FT_S_CHARGE_WKUP_SELF_CHECK) == 0)) {//无充电硬线信号
+            INFOR("logout,charge cable");
+            return 1;
+        }
+    } else {
+        if ((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE])) && (0x3 == dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE])))//充电完成
+        {
+            INFOR("logout,vehi info charge");
+            return 1;
+        }
+        else if ((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_STATE])) && (0x0 == dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_STATE])))//熄火
+        {
+            INFOR("logout,vehi info state");
+            return 1;
+        }
+        else if (!onvalue)
+        {
+            INFOR("logout,vehi info kl15:%d", onvalue);
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+uint8_t logout_flag = 0;//下电一小时延时监控-记录下电后发送登出包的数值
+
+void ft_init_logout_flag(void)//重置下电后发送的登出包数
+{
+    logout_flag = 0;
+}
+
+void ft_do_logout_check(void) //下电一小时延时监控登出条件检测
+{
+    static long long time = 0;
+    
+    if (tm_get_time() - time > 3000)
+    {
+        time = tm_get_time();
+
+        if (logout_flag && ((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_STATE])) 
+                && (dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_STATE]))))//下电一小时延时监控期间整车上电（车辆状态信号为点火）
+        {
+            logout_flag = 0;
+        }
+
+        if ((logout_flag == 0) && ft_get_logout_cond(get_ft_self_check_status()))//登入时监控下高压或者充电结束
+        {
+            /* 执行一次登出 */
+            ft_is_allow_login = 0;
+            ft_self_check_allow_login = 0;
+        }
+    }
 }
 
 static int shcmd_showbatt(unsigned argc, const char** argv)
