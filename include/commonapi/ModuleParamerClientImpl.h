@@ -243,6 +243,7 @@ typedef struct {
 #define PARA_G6_SE_INIT_FLAG    {"customer:g6/g6_se_init_flag="C_LONGLONG_UINT,                .val_u=0                    }
 #define PARA_G6_SE_ID           {"customer:g6/g6_seid="C_STRING,                               .val_s={"1234567812345678"} }
 #define PARA_G6_SE_STATU        {"customer:g6/g6_se_status="C_LONGLONG_UINT,                   .val_u=0}
+#define PARA_G6_SE_ADAPTIVE     {"customer:g6/g6_se_adaptive="C_LONGLONG_UINT,                 .val_u=0                    }
 
 #define PARA_G6_ACTIVE_FLAG    {"customer:g6/g6_active_flag="C_LONGLONG_UINT,                  .val_u=0            }
 #define PARA_G6_ACTIVE_URL     {"customer:g6/g6_active_url="C_STRING,                          .val_s={""}         }

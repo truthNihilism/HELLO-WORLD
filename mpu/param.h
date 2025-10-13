@@ -240,6 +240,12 @@ typedef enum
     PARA_CFG_ID_LASTCHG_LAT,
     PARA_CFG_ID_LASTCHG_LON,
     PARA_CFG_ID_AEBS_TSP_FLOWID,
+    PARAM_CFG_G6_SEID_SFR,
+    PARA_CFG_G6_SE_STATU,
+    PARA_CFG_SE_PUB_KEY,
+    PARA_CFG_G6_SE_ADAPTIVE,
+    PARAM_CFG_G6_SE_ID,
+    PARAM_CFG_SE_TYPE,
     PARA_CFG_ID_HARD_TYPE,
     PARAM_ITEM_ID_MAX ,
 }PARAM_ITEM_ID;
@@ -280,7 +286,8 @@ int param_get_by_id_u32(PARAM_ITEM_ID id, uint32_t *data);
 int param_get_by_id_u16(PARAM_ITEM_ID id, uint16_t *data);
 int param_get_by_id_u8(PARAM_ITEM_ID id, uint8_t *data);
 int param_get_by_id_double(PARAM_ITEM_ID id, double *data);
-
+int param_set_by_id_hex(PARAM_ITEM_ID id, char *data,unsigned char bc,unsigned int len);
+int param_set_by_id_u8(PARAM_ITEM_ID id, uint8_t data,unsigned char bc);
 
 
 #endif

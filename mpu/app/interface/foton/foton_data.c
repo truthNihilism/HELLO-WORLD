@@ -40,6 +40,7 @@
 #include "foton_disp.h"
 #include "internal_signals.h"
 #include "../zoneddata/zd.h"
+#include "inst_se.h"
 
 /* vehicle type */
 /* vehicle information index */
@@ -57,7 +58,7 @@
 #define FT_RPTTYPE_REALTM   0x02
 #define FT_RPTTYPE_DELAY    0x03
 /* report packets parameter */
-#define FT_MAX_REPORT       500 // 1500
+#define FT_MAX_REPORT       350 // 1500
 
 #define FT_ADAPT_TIMEOUT    10000  // 10S
 
@@ -96,6 +97,7 @@ int 	          ft_is_allow_login = 0;
 extern int 	      ft_allow_sleep;
 
 DECLARE_DBCFLAG(ft_warn);
+DECLARE_DBCFLAG(ft_adapt);
 
 static pthread_mutex_t ft_errmtx;
 static pthread_mutex_t ft_datmtx;
@@ -222,8 +224,8 @@ static int warn_code[3 * 4][FT_CUSTOM_MAX_WARN_INFO] __attribute__((unused)) = {
 #define ERR_UNLOCK()        pthread_mutex_unlock(&ft_errmtx)
 #define DAT_LOCK()          pthread_mutex_lock(&ft_datmtx)
 #define DAT_UNLOCK()        pthread_mutex_unlock(&ft_datmtx)
-#define GROUP_SIZE(inf)     RDUP_DIV((inf)->batt.cell_cnt, 200)
-
+// #define GROUP_SIZE(inf)     RDUP_DIV((inf)->batt.batt_pack[0].cell_cnt, 200)
+#define GROUP_SIZE(inf)     RDUP_DIV(1, 200)
 
 #define FT_CACHE_PATH   COM_SDCARD_DIR"/foton/"
 #define FT_CACHE_SIZE   (1 << 16)
@@ -912,7 +914,7 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     uint32_t len = 0, tmp;
     double val;
     //static char odo_flag = 0;
-    unsigned char cartype = ft_get_cartype();
+    // unsigned char cartype = ft_get_cartype();
     unsigned char car_speed_suffix = 0;
     unsigned char car_odo_suffix = 0;
 
@@ -966,22 +968,22 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     /* vehicle speed, scale 0.1km/h */
     //tmp = ft_vehi_info_get_int(ft_inf, 10, FT_VINF_SPEED, FT_VINF_MSSPEED);
     //car_speed_suffix = (cartype == FT_M4_EV_VEHICLE || cartype == FT_M4_FUEL_VEHICLE)?(FT_VINF_SPEED_REAL_TIME_DATA):(FT_VINF_SPEED);
-    switch( cartype )
-    {
-        case FT_M4_EV_VEHICLE:
-        case FT_M4_FUEL_VEHICLE:
+    // switch( cartype )
+    // {
+    //     case FT_M4_EV_VEHICLE:
+    //     case FT_M4_FUEL_VEHICLE:
             car_speed_suffix = FT_VINF_SPEED_REAL_TIME_DATA;
-        break;
-        case FT_V1_VEHICLE:
-        case FT_P202_VEHICLE:
-        case FT_K1_VEHICLE:
-        case FT_P203_EV_VEHICLE:
-            car_speed_suffix = FT_VINF_SPEED;
-        break;
-        case FT_VB2_EV_VEHICLE:
-            car_speed_suffix = FT_VINF_SPEED_ICM;
-        break;
-    }
+        // break;
+        // case FT_V1_VEHICLE:
+        // case FT_P202_VEHICLE:
+        // case FT_K1_VEHICLE:
+        // case FT_P203_EV_VEHICLE:
+        //     car_speed_suffix = FT_VINF_SPEED;
+        // break;
+        // case FT_VB2_EV_VEHICLE:
+        //     car_speed_suffix = FT_VINF_SPEED_ICM;
+        // break;
+    // }
 
     tmp = (ftinf->vehi.info[car_speed_suffix])?\
             ((dbc_get_signal_curr_value(ftinf->vehi.info[car_speed_suffix]) == 0xfffffffe)? 0xFFFFE: dbc_get_signal_curr_value(ftinf->vehi.info[car_speed_suffix]) * 10):0xfffffffe;
@@ -1147,7 +1149,7 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     /* total CURRENT, scale 0.1A, offset -1000A */
     tmp = ftinf->vehi.info[FT_VINF_CURRENT] ?
     ((dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CURRENT]) == 0xfffffffe) ? \
-        (dev_get_part_no()==L179400000092?0xffff:0xfffe) :  (dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CURRENT]) * 10 + 10000)) : 0xffff;
+        (dev_get_part_no()==L179400000092?0xffff:0xfffe) :  (dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CURRENT]) * 10 + 30000)) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
@@ -1243,6 +1245,8 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
+    #ifdef FOTON_GB32960_2025
+    #else
     /* accelate pad value */
     if(!ftinf->vehi.info[FT_VINF_ACCPAD1])
     {
@@ -1272,6 +1276,7 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     ((dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_BRKPAD]) == 0xfffffffe) ? \
          0xfe : dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_BRKPAD])) : 0xff;
     buf[len++] = tmp;
+    #endif
 
     return len;
 }
@@ -1304,6 +1309,55 @@ uint32_t ft_gps_st_data_save(uint8_t* buf)
     }
 
     buf[len++] = tmp;
+
+    return len;
+}
+
+uint8_t sign_type = 0;//0:无签名  1:SM2签名
+
+uint32_t ft_sign_data_save(uint8_t* buf,uint32_t buf_len,uint8_t* inbuf)
+{
+    uint32_t len = 0;  
+    unsigned int sig_len = 64;
+    unsigned char signature[64] = {0},r_value[32] = {0},s_value[32] = {0};// 提取R值和S值
+
+    buf[len++] = 0xFF;
+
+    //签名类型
+    buf[len++] = 0x01;//SM2
+
+    if((0 == inst_se_get_sm2_sign_with_za(inbuf, buf_len, signature, &sig_len)) && (64 == sig_len))
+    {
+        memcpy(r_value, signature, 32);      // 前32字节是R值
+        memcpy(s_value, signature + 32, 32); // 后32字节是S值
+
+        uint32_t R_len = 32;//签名R值长度
+        buf[len++] = R_len >> 8;
+        buf[len++] = R_len;
+
+        memcpy(buf +len, r_value, R_len);//签名R值
+        len += R_len;
+
+        uint32_t S_len = 32;//签名S值长度
+        buf[len++] = S_len >> 8;
+        buf[len++] = S_len;
+        
+        memcpy(buf +len, s_value, S_len);//签名S值
+        len += S_len;
+    }
+    else
+    {
+        uint32_t R_len = 0;//签名R值长度
+        buf[len++] = R_len >> 8;
+        buf[len++] = R_len;
+        uint32_t S_len = 0;//签名S值长度
+        buf[len++] = S_len >> 8;
+        buf[len++] = S_len;
+        ERROR("get sm2 sign error!");
+    }
+
+    // log_e(LOG_FOTON, "len %d",len);
+    // IDUMP("0xff",buf,len);
 
     return len;
 }
@@ -1362,50 +1416,44 @@ uint32_t ft_odo_data_save(uint8_t* buf)
 
 static uint32_t ft_data_save_cell(ft_info_t *ftinf, uint8_t *buf)
 {
-    uint32_t len = 0, tmp, i, cells;
-    static uint32_t start = 0;
+    uint32_t len = 0, tmp;
+    int i,j;
+    // static uint32_t start = 0;
 
-    buf[len++] = FT_DATA_BATTVOLT;
-    buf[len++] = 1;
-    buf[len++] = 1;
+    buf[len++] = FT_INFO_TYPE_BATTVOLT;
 
-    /* packet voltage, scale 0.1V */
-    tmp = ftinf->batt.voltage ?
-    ((dbc_get_signal_curr_value(ftinf->batt.voltage) == 0xfffffffe) ? \
-         0xfffe : dbc_get_signal_curr_value(ftinf->batt.voltage) * 10) : 0xffff;
-    buf[len++] = tmp >> 8;
-    buf[len++] = tmp;
-
-    /* packet current, scale 0.1A, offset -1000A */
-    tmp = ftinf->batt.current ?
-    ((dbc_get_signal_curr_value(ftinf->batt.current) == 0xfffffffe) ? \
-         0xfffe : (dbc_get_signal_curr_value(ftinf->batt.current) * 10 + 30000)) : 0xffff;
-    buf[len++] = tmp >> 8;
-    buf[len++] = tmp;
-
-    /* total cell count */
-    buf[len++] = ftinf->batt.cell_cnt >> 8;
-    buf[len++] = ftinf->batt.cell_cnt;
-
-    /* start cell of current frame */
-    buf[len++] = (start + 1) >> 8;
-    buf[len++] = (start + 1);
-
-    /* cell count of current frame */
-    cells = MIN(ftinf->batt.cell_cnt - start, 200);
-    buf[len++] = cells;
-
-    for (i = start; i < start + cells; i++)
+    /* 动力蓄电池包个数 */
+    buf[len++] = ftinf->batt.batt_packnum;
+    
+    for (i = 0; i < ftinf->batt.batt_packnum; i++)
     {
-        tmp = ftinf->batt.cell[i]?
-            (dbc_get_signal_curr_value(ftinf->batt.cell[i]) == 65535 ? 0xffff :
-            (dbc_get_signal_curr_value(ftinf->batt.cell[i]) == 0xfffffffe? 0xfffe:
-			dbc_get_signal_curr_value(ftinf->batt.cell[i]) * 1000) ): 0xffff ;
+        /* 包号 */
+        tmp = ftinf->batt.batt_pack[i].batt_packno;
+        buf[len++] = tmp;
+
+        /* packet voltage, scale 0.1V */
+        tmp = ftinf->batt.batt_pack[i].voltage *10;
         buf[len++] = tmp >> 8;
         buf[len++] = tmp;
-    }
 
-    start = (start + cells) % ftinf->batt.cell_cnt;
+        /* packet current, scale 0.1A, offset -1000A */
+        tmp = ftinf->batt.batt_pack[i].current * 10 + 30000;
+        buf[len++] = tmp >> 8;
+        buf[len++] = tmp;
+
+        /* 最小并联单元总数 */
+        tmp = ftinf->batt.batt_pack[i].cell_cnt;
+        buf[len++] = tmp >> 8;
+        buf[len++] = tmp;
+
+        /* 本帧最小并联单元电压 */
+        for ( j = 0; j < ftinf->batt.batt_pack[i].cell_cnt; j++)
+        {
+            tmp = ftinf->batt.batt_pack[i].cell_volt[j];
+            buf[len++] = tmp >> 8;
+            buf[len++] = tmp;
+        }
+    }
 
     return len;
 }
@@ -1416,21 +1464,30 @@ uint32_t ft_data_save_cells(uint8_t *buf)
 
 static uint32_t ft_data_save_temp(ft_info_t *ftinf, uint8_t *buf)
 {
-    uint32_t len = 0, i;
+    uint32_t len = 0, tmp;
+    int i,j;
 
-    buf[len++] = FT_DATA_BATTTEMP;
-    buf[len++] = 1;
-    buf[len++] = 1;
+    buf[len++] = FT_INFO_TYPE_BATTTEMP;
 
-    /* total temp count */
-    buf[len++] = ftinf->batt.temp_cnt >> 8;
-    buf[len++] = ftinf->batt.temp_cnt;
+    /* 动力蓄电池包个数 */
+    buf[len++] = ftinf->batt.batt_packnum;
 
-    for (i = 0; i < ftinf->batt.temp_cnt; i++)
+    for (i = 0; i < ftinf->batt.batt_packnum; i++)
     {
-        buf[len++] = ftinf->batt.temp[i]?
-			((dbc_get_signal_curr_value(ftinf->batt.temp[i]) == 0xfffffffe) ? \
-			0xfe : (uint8_t)(dbc_get_signal_curr_value(ftinf->batt.temp[i]) + 40)):0xff;
+        /* 包号 */
+        tmp = ftinf->batt.batt_pack[i].batt_packno;
+        buf[len++] = tmp;
+
+        /* 动力蓄电池包温度探针个数 */
+        tmp = ftinf->batt.batt_pack[i].temp_cnt;
+        buf[len++] = tmp >> 8;
+        buf[len++] = tmp;
+
+        /* 本帧最小并联单元电压 */
+        for ( j = 0; j < ftinf->batt.batt_pack[i].temp_cnt; j++)
+        {
+            buf[len++] = ftinf->batt.batt_pack[i].point_temp[j];
+        }
     }
 
     return len;
@@ -1460,8 +1517,8 @@ static uint32_t ft_data_save_motor(ft_info_t *ftinf, uint8_t *buf)
             if (backup == 1)//驱动电机2
             {
                 uint32_t value_tmp = 0;
-                tmp = foton_dynainfo_getval(ftinf, 1, FT_MINF_STATE);
-                value_tmp = (ftinf->vehi.info[FT_VINF_STATE]) ? dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_STATE]):0xff;
+                tmp = foton_dynainfo_getval(ftinf, 1, FT_MINF_STATE);//信号1
+                value_tmp = (ftinf->vehi.info[FT_VINF_STATE]) ? dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_STATE]):0xff;//信号2
                 if ((value_tmp == 0)||(value_tmp == 1))
                     buf[len++] = 3;
                 else				
@@ -1471,7 +1528,6 @@ static uint32_t ft_data_save_motor(ft_info_t *ftinf, uint8_t *buf)
             else//驱动电机1或其他
             {
                 uint32_t value_tmp = 0;
-                //tmp = dbc_get_signal_curr_value(ftinf->motor[i].info[FT_MINF_STATE]);
                 tmp = foton_dynainfo_getval(ftinf, 0, FT_MINF_STATE);
                 value_tmp = (ftinf->vehi.info[FT_VINF_STATE]) ? dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_STATE]):0xff;
                 if ((value_tmp == 0)||(value_tmp == 1))
@@ -1487,32 +1543,60 @@ static uint32_t ft_data_save_motor(ft_info_t *ftinf, uint8_t *buf)
         }
         i = backup;
 
-        /* MCU temperature */
-        tmp = ftinf->motor[i].info[FT_MINF_MCUTMP] ?
-        ((foton_dynainfo_getval(ftinf, i, FT_MINF_MCUTMP) == 0xfffffffe) ? \
-             0xfe : (foton_dynainfo_getval(ftinf, i, FT_MINF_MCUTMP) + 40)) : 0xff;
-        buf[len++] = tmp;
+        if (ftinf->motor[i].info[FT_MINF_MCUTMP])
+        {
+            /* MCU temperature */
+            tmp = ftinf->motor[i].info[FT_MINF_MCUTMP] ?
+            ((foton_dynainfo_getval(ftinf, i, FT_MINF_MCUTMP) == 0xfffffffe) ? \
+                0xfe : (foton_dynainfo_getval(ftinf, i, FT_MINF_MCUTMP) + 40)) : 0xff;
+            buf[len++] = tmp;
+        } else {
+            buf[len++] = 0xff;
+        }
+        
+        if (ftinf->motor[i].info[FT_MINF_SPEED])
+        {
+            /* motor speed, offset -20000rpm */
+            tmp = ftinf->motor[i].info[FT_MINF_SPEED] ?
+            ((foton_dynainfo_getval(ftinf, i, FT_MINF_SPEED) == 0xfffffffe) ? \
+                0xfffe : (foton_dynainfo_getval(ftinf, i, FT_MINF_SPEED) + 32000)) : 0xffff;
+            buf[len++] = tmp >> 8;
+            buf[len++] = tmp;
+        } else {
+            buf[len++] = 0xff;
+            buf[len++] = 0xff;
+        }
 
-        /* motor speed, offset -20000rpm */
-        tmp = ftinf->motor[i].info[FT_MINF_SPEED] ?
-        ((foton_dynainfo_getval(ftinf, i, FT_MINF_SPEED) == 0xfffffffe) ? \
-             0xfffe : (foton_dynainfo_getval(ftinf, i, FT_MINF_SPEED) + 20000)) : 0xffff;
-        buf[len++] = tmp >> 8;
-        buf[len++] = tmp;
+        if (ftinf->motor[i].info[FT_MINF_TORQUE])
+        {
+            /* motor torque, scale 0.1Nm, offset -2000Nm */
+            tmp = ftinf->motor[i].info[FT_MINF_TORQUE] ?
+            ((foton_dynainfo_getval(ftinf, i, FT_MINF_TORQUE) == 0xfffffffe) ? \
+                0xfffe : (foton_dynainfo_getval(ftinf, i, FT_MINF_TORQUE) * 10 + 200000)) : 0xffff;
+            buf[len++] = tmp >> 24;
+            buf[len++] = tmp >> 16;
+            buf[len++] = tmp >> 8;
+            buf[len++] = tmp;
+        } else {
+            buf[len++] = 0xff;
+            buf[len++] = 0xff;
+            buf[len++] = 0xff;
+            buf[len++] = 0xff;
+        }
 
-        /* motor torque, scale 0.1Nm, offset -2000Nm */
-        tmp = ftinf->motor[i].info[FT_MINF_TORQUE] ?
-        ((foton_dynainfo_getval(ftinf, i, FT_MINF_TORQUE) == 0xfffffffe) ? \
-            0xfffe : (foton_dynainfo_getval(ftinf, i, FT_MINF_TORQUE) * 10 + 20000)) : 0xffff;
-        buf[len++] = tmp >> 8;
-        buf[len++] = tmp;
+        if (ftinf->motor[i].info[FT_MINF_MOTTMP])
+        {
+            /* motor temperature */
+            tmp = ftinf->motor[i].info[FT_MINF_MOTTMP] ?
+            ((foton_dynainfo_getval(ftinf, i, FT_MINF_MOTTMP) == 0xfffffffe) ? \
+                0xfe : (foton_dynainfo_getval(ftinf, i, FT_MINF_MOTTMP) + 40)) : 0xff;
+            buf[len++] = tmp;
+        } else {
+            buf[len++] = 0xff;
+        }
 
-        /* motor temperature */
-        tmp = ftinf->motor[i].info[FT_MINF_MOTTMP] ?
-        ((foton_dynainfo_getval(ftinf, i, FT_MINF_MOTTMP) == 0xfffffffe) ? \
-             0xfe : (foton_dynainfo_getval(ftinf, i, FT_MINF_MOTTMP) + 40)) : 0xff;
-        buf[len++] = tmp;
-
+        #ifdef FOTON_GB32960_2025
+        #else
         /* motor voltage, scale 0.1V*/
         tmp = ftinf->motor[i].info[FT_MINF_VOLTAGE] ?
         ((foton_dynainfo_getval(ftinf, i, FT_MINF_VOLTAGE) == 0xfffffffe) ? \
@@ -1527,6 +1611,7 @@ static uint32_t ft_data_save_motor(ft_info_t *ftinf, uint8_t *buf)
 
         buf[len++] = tmp >> 8;
         buf[len++] = tmp;
+        #endif
     }
 
     return len;
@@ -1575,7 +1660,7 @@ unsigned int fuelcell_carstype(void)
     if (0 == cfg_get_para(CFG_ITEM_DBC_PATH, (void *)dbcpath, &length))
 #endif
     {
-        if(strstr(dbcpath, "[3]") != 0)
+        if(strstr(dbcpath, "P4") != 0)
         {
             return 1;
         }
@@ -1586,7 +1671,9 @@ unsigned int fuelcell_carstype(void)
     }
     return 0;
 }
-uint32_t ft_cell_temp_number(uint8_t *buf)
+
+#if 0
+uint32_t ft_cell_temp_number(uint8_t *buf) //gb32960-2016
 {
     uint32_t tmp,j,i,len = 0;
     
@@ -1605,271 +1692,78 @@ uint32_t ft_cell_temp_number(uint8_t *buf)
     }
     return len;
 }
+#endif
 
 static uint32_t ft_data_save_fuelcell(ft_info_t *ftinf, uint8_t *buf)
 {
-    uint32_t len = 0, tmp = 0,i,j;
+    uint32_t len = 0, tmp = 0;
     
     /* data type : fuel cell information */
     buf[len++] = 0x03;
 
-    /* fuel cell voltage value */
-    tmp = ftinf->fuelcell.info[FT_FCINF_VOLTAGE] ? 
-    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_VOLTAGE]) == 0xfffffffe) ? \
-         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_VOLTAGE])*10) : 0xffff;
+    /* 氢系统中最高温度 */
+    tmp = ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestTemp] ? 
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestTemp]) == 0xfffffffe) ? \
+         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestTemp])+40) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
-    /* fuel cell current value */
-    tmp = ftinf->fuelcell.info[FT_FCINF_CURRENT] ?
-    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_CURRENT]) == 0xfffffffe) ? \
-         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_CURRENT])*10) : 0xffff;
-    buf[len++] = tmp >> 8;
+    /* 氢系统中最高温度探针代号 */
+    tmp = ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestTempNum] ?
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestTempNum]) == 0xfffffffe) ? \
+         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestTempNum])) : 0xffff;
     buf[len++] = tmp;    
     
-    /* fuel cell consumption rate */
-    tmp = ftinf->fuelcell.info[FT_FCINF_RATE] ? 
-    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_RATE]) == 0xfffffffe) ? \
-         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_RATE])*100) : 0xffff;
+    /* 氢气最高浓度 */
+    tmp = ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestConc] ? 
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestConc]) == 0xfffffffe) ? \
+         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestConc])) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
-    /* fuel cell temperature needle number */
-    tmp = ftinf->fuelcell.info[FT_FCINF_TOTAL] ? \
-    (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_TOTAL])) : 0x00;
-    buf[len++] = tmp >> 8;
+    /* 氢气最高浓度传感器代号 */
+    tmp = ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestConcNum] ? 
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestConcNum]) == 0xfffffffe) ? \
+         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_386_HydrSysHighestConcNum])) : 0xffff;
     buf[len++] = tmp;
-    //buf[len++] = ftinf->fuelcell.temp_cnt >> 8;
-    //buf[len++] = ftinf->fuelcell.temp_cnt;
-
-    j = tmp;
-    //for(i = 0;i < ftinf->fuelcell.temp_cnt; i++)
-    for(i = 0;i < j; i++)
-    {
-        /*highest temperature of hydrogen system  */
-        tmp = ftinf->fuelcell.temp[i] ? 
-        ((dbc_get_signal_curr_value(ftinf->fuelcell.temp[i]) == 0xfffffffe) ? \
-           0xfe : (dbc_get_signal_curr_value(ftinf->fuelcell.temp[i]) + 40)) : 0xff;
-        buf[len++] = tmp;
-    }
     
-    /* highest temperature of hydrogen system  */
-    tmp = ftinf->fuelcell.info[FT_FCINF_MAXTEMP] ? 
-    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXTEMP]) == 0xfffffffe) ? \
-           0xfffe : (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXTEMP]) *10 + 400)) : 0xffff;
+    /* 氢气最高压力  */
+    tmp = ftinf->fuelcell.info[FT_FCINF_HMS_385_HydrMaxPr] ? 
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_385_HydrMaxPr]) == 0xfffffffe) ? \
+           0xfffe : (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_385_HydrMaxPr]) *10)) : 0xffff;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
-    /*the ID of highest temperature of hydrogen system  */
-    tmp = ftinf->fuelcell.info[FT_FCINF_MAXTEMPID] ? 
-    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXTEMPID]) == 0xfffffffe) ? \
-         0xfe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXTEMPID])) : 0xff;
+    /* 氢气最高压力传感器代号  */
+    tmp = ftinf->fuelcell.info[FT_FCINF_HMS_385_HydrMaxPrCode] ? 
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_385_HydrMaxPrCode]) == 0xfffffffe) ? \
+         0xfe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_385_HydrMaxPrCode])) : 0xff;
     buf[len++] = tmp;
 
-    /* highest hydrogen rate  */
-    tmp = ftinf->fuelcell.info[FT_FCINF_MAXCCTT] ?
-    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXCCTT]) == 0xfffffffe) ? \
-         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXCCTT]) ) : 0xffff;
-    buf[len++] = tmp >> 8;
+    /* 高压DC/DC状态  */
+    tmp = ftinf->fuelcell.info[FT_FCINF_FCU_378_DCDCHVSt] ?
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_378_DCDCHVSt]) == 0xfffffffe) ? \
+         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_378_DCDCHVSt]) ) : 0xffff;
+    if (tmp == 0) { //关闭
+        tmp = 0x2;
+    } else if (tmp == 1) { //工作
+        tmp = 0x1;
+    } else {
+        tmp = 0xff;
+    }
     buf[len++] = tmp;
 
-    /* the ID of highest hydrogen rate  */
-    tmp = ftinf->fuelcell.info[FT_FCINF_MAXCCTTID] ? 
-    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXCCTTID]) == 0xfffffffe) ? \
-         0xfe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXCCTTID])) : 0xff;
+    /*剩余氢量百分比  */
+    tmp = ftinf->fuelcell.info[FT_FCINF_HMS_391_pct_SOC] ? 
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_391_pct_SOC]) == 0xfffffffe) ? \
+         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HMS_391_pct_SOC])) : 0xffff;
     buf[len++] = tmp;
 
-    /*highest pressure of hydrogen system  */
-    tmp = ftinf->fuelcell.info[FT_FCINF_MAXPRES] ? 
-    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXPRES]) == 0xfffffffe) ? \
-         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXPRES])*10) : 0xffff;
-    buf[len++] = tmp >> 8;
+    /* 高压DC/DC控制器温度 */
+    tmp = ftinf->fuelcell.info[FT_FCINF_FCU_371_DCDCHVTemp] ? 
+    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_371_DCDCHVTemp]) == 0xfffffffe) ? \
+         0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_371_DCDCHVTemp])+40) : 0xffff;
     buf[len++] = tmp;
-
-    /*the ID of highest pressure of hydrogen system  */
-    tmp = ftinf->fuelcell.info[FT_FCINF_MAXPRESID] ? 
-    ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXPRESID]) == 0xfffffffe) ? \
-         0xfe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_MAXPRESID])) : 0xff;
-    buf[len++] = tmp;
-
-    /* High voltage DCDC state */
-    if (ftinf->fuelcell.info[FT_FCINF_HVDCDC])
-    {
-        tmp = dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HVDCDC]);
-        buf[len++] = ftinf->fuelcell.hvdcdc[tmp] ? ftinf->fuelcell.hvdcdc[tmp] : 0xfe;
-    }
-    else
-    {
-        buf[len++] = 0xff;
-    }
-
-    return len;
-}
-
-static uint32_t ft_data_save_extr(ft_info_t *ftinf, uint8_t *buf)
-{
-    uint32_t len = 0, i=0, tmpv =0, tmpi =0;
-    uint32_t maxvid = 0, maxtid = 0, minvid = 0, mintid = 0;
-    double maxv =0, maxt =0, minv =0, mint =0;
-    static uint32_t packnum = 0;
-
-    maxvid = maxtid = minvid = mintid = 1;
-    maxv = minv = ftinf->batt.cell_cnt > 0 ? dbc_get_signal_curr_value(ftinf->batt.cell[0]) : 0;
-    maxt = mint = ftinf->batt.temp_cnt > 0 ? dbc_get_signal_curr_value(ftinf->batt.temp[0]) : 0;
-
-    for (i = 0; i < ftinf->batt.cell_cnt; i++)
-    {
-        double value = dbc_get_signal_curr_value(ftinf->batt.cell[i]);
-
-        if (value > 5)
-        {
-            continue;
-        }
-
-        if (minv > 5 || value < minv)
-        {
-            minv   = value;
-            minvid = i + 1;
-        }
-
-        if (maxv > 5 || value > maxv)
-        {
-            maxv   = value;
-            maxvid = i + 1;
-        }
-    }
-
-    for (i = 0; i < ftinf->batt.temp_cnt; i++)
-    {
-        double value = dbc_get_signal_curr_value(ftinf->batt.temp[i]);
-
-        if (value > 125)
-        {
-            continue;
-        }
-
-        if (mint > 125 || value < mint)
-        {
-            mint   = value;
-            mintid = i + 1;
-        }
-
-        if (maxt > 125 || value > maxt)
-        {
-            maxt   = value;
-            maxtid = i + 1;
-        }
-    }
-
-    if (ftinf->extr[FT_XINF_MAXVCID])
-    {
-        maxvid = dbc_get_signal_curr_value(ftinf->extr[FT_XINF_MAXVCID]);
-    }
-
-    if (ftinf->extr[FT_XINF_MAXV])
-    {
-        maxv = dbc_get_signal_curr_value(ftinf->extr[FT_XINF_MAXV]);
-    }
-
-    if (ftinf->extr[FT_XINF_MAXTCID])
-    {
-        maxtid = dbc_get_signal_curr_value(ftinf->extr[FT_XINF_MAXTCID]);
-    }
-
-    if (ftinf->extr[FT_XINF_MAXT])
-    {
-        maxt = dbc_get_signal_curr_value(ftinf->extr[FT_XINF_MAXT]);
-    }
-
-    if (ftinf->extr[FT_XINF_MINVCID])
-    {
-        minvid = dbc_get_signal_curr_value(ftinf->extr[FT_XINF_MINVCID]);
-    }
-
-    if (ftinf->extr[FT_XINF_MINV])
-    {
-        minv = dbc_get_signal_curr_value(ftinf->extr[FT_XINF_MINV]);
-    }
-
-    if (ftinf->extr[FT_XINF_MINTCID])
-    {
-        mintid = dbc_get_signal_curr_value(ftinf->extr[FT_XINF_MINTCID]);
-    }
-
-    if (ftinf->extr[FT_XINF_MINT])
-    {
-        mint = dbc_get_signal_curr_value(ftinf->extr[FT_XINF_MINT]);
-    }
-
-    buf[len++] = FT_DATA_EXTREMA;
-
-    buf[len++] = 1;
-
-    if (maxvid > (packnum + 1) * 200)
-    {
-        tmpi = 200;
-        tmpv = 0xffff;
-    }
-    else if (maxvid > packnum * 200)
-    {
-        tmpi = maxvid - packnum * 200;
-        if(maxv >5)
-        {
-            tmpv = maxv;
-        }
-        else
-        {
-            tmpv = maxv * 1000;
-        }
-    }
-    else
-    {
-        tmpi = 1;
-       tmpv = 0xffff;
-    }
-
-    buf[len++] = tmpi;
-    buf[len++] = tmpv >> 8;
-    buf[len++] = tmpv;
-
-    buf[len++] = 1;
-
-    if (minvid > (packnum + 1) * 200)
-    {
-        tmpi = 200;
-        tmpv = 0xffff;
-    }
-    else if (minvid > packnum * 200)
-    {
-        tmpi = minvid - packnum * 200;
-        if(minv > 5)
-        {
-            tmpv = minv;
-        }
-        else
-        {
-            tmpv = minv * 1000;
-        }
-
-    }
-    else
-    {
-         tmpi = 1;
-        tmpv = 0xffff;
-    }
-
-    buf[len++] = tmpi;
-    buf[len++] = tmpv >> 8;
-    buf[len++] = tmpv;
-
-    buf[len++] = 1;
-    buf[len++] = maxtid;
-    buf[len++] = maxt + 40;
-    buf[len++] = 1;
-    buf[len++] = mintid;
-    buf[len++] = mint + 40;
-
-    packnum = (packnum + 1) % GROUP_SIZE(ftinf);
 
     return len;
 }
@@ -1878,6 +1772,10 @@ static uint32_t ft_data_save_warn(ft_info_t *ftinf, uint8_t *buf)
 {
     uint32_t len = 0, i, j, warnbit = 0, warnlvl = 0;
     uint32_t maxWarnlvl = 0;
+    
+    // 用于存储通用报警故障等级列表
+    uint8_t general_warn_list[28 * 2] = {0}; // 截至燃料电池电堆超温报警,最大28个故障，每个2字节
+    uint8_t general_warn_count = 0;
     
     for (i = 0; i < 3; i++)
     {
@@ -1891,15 +1789,23 @@ static uint32_t ft_data_save_warn(ft_info_t *ftinf, uint8_t *buf)
             {
                 warnbit |= 1 << j;
                 warnlvl  = i + 1;
-                if (j == 0x15)//可充电储能装置热事件报警
+                if (j == 0x17)//可充电储能装置热事件报警
                 {
                     // ERROR("lv4 warnning triggered");
                     maxWarnlvl = 4;
+                    warnlvl = 4;
                 }
                 if(warnlvl > maxWarnlvl)
                 {
                     maxWarnlvl = warnlvl;
                 } 
+
+                // 记录通用报警故障到列表
+                if (general_warn_count < 28) {
+                    general_warn_list[general_warn_count * 2] = j;     // 报警标志位序号
+                    general_warn_list[general_warn_count * 2 + 1] = warnlvl; // 报警等级
+                    general_warn_count++;
+                }
             }
         }
     }
@@ -1908,9 +1814,15 @@ static uint32_t ft_data_save_warn(ft_info_t *ftinf, uint8_t *buf)
     {
         warnbit |= 1;
         warnlvl  = 3;
+        // 测试模式下也添加到通用报警列表
+        if (general_warn_count < 28) {
+            general_warn_list[general_warn_count * 2] = 0;     // 报警标志位序号
+            general_warn_list[general_warn_count * 2 + 1] = 3; // 报警等级
+            general_warn_count++;
+        }
     }
 
-    buf[len++] = FT_DATA_WARNNING;
+    buf[len++] = FT_INFO_TYPE_WARNNING;
     buf[len++] = maxWarnlvl;
     buf[len++] = warnbit >> 24;
     buf[len++] = warnbit >> 16;
@@ -1955,6 +1867,15 @@ static uint32_t ft_data_save_warn(ft_info_t *ftinf, uint8_t *buf)
     // update warn level
     buf[warnlvlIdx] = warnlvl;
 #endif
+
+    /* 通用报警故障总数 */
+    buf[len++] = general_warn_count;  // N5个通用报警总个数
+
+    /* 通用报警故障等级列表 */
+    if (general_warn_count > 0) {
+        memcpy(&buf[len], general_warn_list, general_warn_count * 2);
+        len += general_warn_count * 2;
+    }
 
     return len;
 }
@@ -2464,6 +2385,8 @@ static uint32_t ft_data_save_gps(ft_info_t *ftinf, uint8_t *buf)
         buf[len++] = 0x01;
     }
     
+    buf[len++] = 0x1;//坐标系
+
     /* longitude */
     buf[len++] = longitudeBak >> 24;
     buf[len++] = longitudeBak >> 16;
@@ -2962,135 +2885,114 @@ uint32_t ft_hfdata_ctrl_cycle_report(ft_info_t *ftinf)
 }
 static uint32_t ft_data_fuelcell_data(ft_info_t *ftinf, uint8_t *buf)
 {
-    unsigned int full_Cartype = 0,full_SigSta[5];
-    uint32_t len = 0, tmp = 0,j;
-    static uint32_t last_a = 0, last_b = 0, last_c = 10000, last_d = 0, last_e = 10000;
-    static unsigned int cnt[5] = {0};
+    unsigned int full_Cartype = 0;
+    uint32_t len = 0, tmp = 0;
+    static uint32_t fuel_cellcnt = 0,collout_cnt = 0;
+    int i;
 
     full_Cartype = fuelcell_carstype();
     if(full_Cartype)
     {
         buf[len++] = 0x30;
-        buf[len++] = 0x00;
-        buf[len++] = 0x09;
 
-        for(j = FT_FCINF_STACKTEMP; j <= FT_FCINF_HCPCUR; j++)
-        {
-            if(ft_fuelcell_get_dbc_data_tm_diff(ftinf->fuelcell.info[j], FT_FUELCELL_TMOUT) != 0xfffffffe)
-            {
-                full_SigSta[j-FT_FCINF_STACKTEMP] = 1;
-                cnt[j-FT_FCINF_STACKTEMP] = 0;
-            }
-            else
-                full_SigSta[j-FT_FCINF_STACKTEMP] = 0;
-        }
-        
-        /* stack temperature */ //A
-        if(full_SigSta[0] == 1)
-        {
-            tmp = ftinf->fuelcell.info[FT_FCINF_STACKTEMP] ? 
-            ((ft_fuelcell_get_dbc_data_tm_diff(ftinf->fuelcell.info[FT_FCINF_STACKTEMP], FT_FUELCELL_TMOUT) == 0xfffffffe) ? \
-            0 : (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_STACKTEMP])  == 0xfffffffe ? \
-            0xfe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_STACKTEMP]) + 40)) : 0xff;
-            buf[len++] = tmp;
-            last_a = tmp;
-        }
-        else
-        {
-            cnt[0]++;
-            buf[len++] = last_a;
-            if(cnt[0] > 30)
-            {
-                last_a = 0;
-            }
-        }
+        /* 燃料电池电堆个数 */ //
+        fuel_cellcnt = ftinf->fuelcell.info[FT_FCINF_FCU_376_FuelCellStack_SUM] ?
+        (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_376_FuelCellStack_SUM])) : 0xff;
+        buf[len++] = fuel_cellcnt;  
 
-        /* AIR COMPRESSOR VOLTAGE */ //B
-        if(full_SigSta[1] == 1)
+        for (i = 0; i < fuel_cellcnt; i++)//[1,2]
         {
-            tmp = ftinf->fuelcell.info[FT_FCINF_AIRVOL] ? 
-            ((ft_fuelcell_get_dbc_data_tm_diff(ftinf->fuelcell.info[FT_FCINF_AIRVOL], FT_FUELCELL_TMOUT) == 0xfffffffe) ? \
-            0 : (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_AIRVOL])  == 0xfffffffe ? \
-            0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_AIRVOL]) * 10)) : 0xffff;
+            buf[len++] = i+1;//燃料电池电堆序号
+
+            /* 燃料电池电堆电压 */ //B
+            if (i == 0) {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_378_FCVolt] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_378_FCVolt]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_378_FCVolt]) *10) : 0xffff;
+            } else {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_382_FCVolt] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_382_FCVolt]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_382_FCVolt]) *10) : 0xffff;
+            }
             buf[len++] = tmp >> 8;
             buf[len++] = tmp;
-            last_b = tmp;
-        }
-        else
-        {
-            cnt[1]++;
-            buf[len++] = last_b >> 8;
-            buf[len++] = last_b;
-            if(cnt[1] > 30)
-            {
-                last_b = 0;
-            }
-        }
 
-        /* AIR COMPRESSOR CURRENT */ //C
-        if(full_SigSta[2] == 1)
-        {
-            tmp = ftinf->fuelcell.info[FT_FCINF_AIRCUR] ? 
-            ((ft_fuelcell_get_dbc_data_tm_diff(ftinf->fuelcell.info[FT_FCINF_AIRCUR], FT_FUELCELL_TMOUT) == 0xfffffffe) ? \
-            10000 : (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_AIRCUR])  == 0xfffffffe ? \
-            0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_AIRCUR]) * 10 + 10000)) : 0xffff;
+            /* 燃料电池电堆电流 */ 
+            if (i == 0) {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_378_FCCurr] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_378_FCCurr]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_378_FCCurr]) *10) : 0xffff;
+            } else {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_382_FCCurr] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_382_FCCurr]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_382_FCCurr]) *10) : 0xffff;
+            }
             buf[len++] = tmp >> 8;
             buf[len++] = tmp;
-            last_c = tmp;
-        }
-        else
-        {
-            cnt[2]++;
-            buf[len++] = last_c >> 8;
-            buf[len++] = last_c;
-            if(cnt[2] > 30)
-            {
-                last_c = 10000;
-            }
-        }
 
-        /* hydrogen criculating pump voltage */ //D
-        if(full_SigSta[3] == 1)
-        {
-            tmp = ftinf->fuelcell.info[FT_FCINF_HCPVOL] ? 
-            ((ft_fuelcell_get_dbc_data_tm_diff(ftinf->fuelcell.info[FT_FCINF_HCPVOL], FT_FUELCELL_TMOUT) == 0xfffffffe) ? \
-            0 : (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HCPVOL])  == 0xfffffffe ? \
-            0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HCPVOL]) * 10)) : 0xffff;
+            /* 氢气入口压力 */ 
+            if (i == 0) {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_H2InletPre] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_H2InletPre]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_H2InletPre]) *10 +1000) : 0xffff;
+            } else {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_H2InletPre] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_H2InletPre]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_H2InletPre]) *10 +1000) : 0xffff;
+            }
             buf[len++] = tmp >> 8;
             buf[len++] = tmp;
-            last_d = tmp;
-        }
-        else
-        {
-            cnt[3]++;
-            buf[len++] = last_d >> 8;
-            buf[len++] = last_d;
-            if(cnt[3] > 30)
-            {
-                last_d = 0;
-            }
-        }
 
-        /* hydrogen criculating pump current */ //E
-        if(full_SigSta[4] == 1)
-        {
-            tmp = ftinf->fuelcell.info[FT_FCINF_HCPCUR] ? 
-            ((ft_fuelcell_get_dbc_data_tm_diff(ftinf->fuelcell.info[FT_FCINF_HCPCUR], FT_FUELCELL_TMOUT) == 0xfffffffe) ? \
-            10000 : (dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HCPCUR])  == 0xfffffffe ? \
-            0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_HCPCUR]) * 10 + 10000)) : 0xffff;
+            /* 空气入口压力 */ 
+            if (i == 0) {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_AirInletPre] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_AirInletPre]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_AirInletPre]) *10 +1000) : 0xffff;
+            } else {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_AirInletPre] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_AirInletPre]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_AirInletPre]) *10 +1000) : 0xffff;
+            }
             buf[len++] = tmp >> 8;
             buf[len++] = tmp;
-            last_e = tmp;
-        }
-        else
-        {
-            cnt[4]++;
-            buf[len++] = last_e >> 8;
-            buf[len++] = last_e;
-            if(cnt[4] > 30)
-            {
-                last_e = 10000;
+
+            /* 空气入口温度 */ 
+            if (i == 0) {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_AirInletTemp] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_AirInletTemp]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_AirInletTemp]) +40) : 0xffff;
+            } else {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_AirInletTemp] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_AirInletTemp]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_AirInletTemp]) +40) : 0xffff;
             }
+            buf[len++] = tmp;
+
+            /* 冷却水出水口温度探针总数 */ 
+            if (i == 0) {
+                collout_cnt = ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_TempProbeNum] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_TempProbeNum]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55A_FCFCStack1_TempProbeNum])) : 0xffff;
+            } else {
+                collout_cnt = ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_TempProbeNum] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_TempProbeNum]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_55B_FCFCStack2_TempProbeNum])) : 0xffff;
+            }
+            collout_cnt = 1;
+            buf[len++] = collout_cnt >> 8;
+            buf[len++] = collout_cnt;
+
+            /* 冷却水出水口温度 */ 
+            if (i == 0) {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_390_FCOutStack_WaterTemp] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_390_FCOutStack_WaterTemp]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_390_FCOutStack_WaterTemp])) : 0xffff;
+            } else {
+                tmp = ftinf->fuelcell.info[FT_FCINF_FCU_397_FCStack2_OutWaterTemp1] ?
+                ((dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_397_FCStack2_OutWaterTemp1]) == 0xfffffffe) ? \
+                    0xfffe : dbc_get_signal_curr_value(ftinf->fuelcell.info[FT_FCINF_FCU_397_FCStack2_OutWaterTemp1])) : 0xffff;
+            }
+            buf[len++] = tmp;
         }
     }
     return len;
@@ -3141,7 +3043,10 @@ static uint32_t ft_data_save_all(ft_info_t *ftinf, uint8_t *buf, uint32_t uptime
 {
     uint32_t len = 0,fuel_data = 0;
     RTCTIME time;
+    uint8_t *signbuf = NULL;
     can_get_time(uptime, &time);
+
+    signbuf = buf +len;
 
     buf[len++] = time.year - 2000;
     buf[len++] = time.mon;
@@ -3169,16 +3074,16 @@ static uint32_t ft_data_save_all(ft_info_t *ftinf, uint8_t *buf, uint32_t uptime
     }
     len += ft_data_save_gps(ftinf, buf + len);//05
 
-    if (ftinf->vehi.vehi_type == FT_VEHITYPE_ELECT || ftinf->vehi.vehi_type == FT_VEHITYPE_HYBIRD)
-    {
-        len += ft_data_save_extr(ftinf, buf + len);//06
-    }
-    len += ft_data_save_warn(ftinf, buf + len);//07
+    // if (ftinf->vehi.vehi_type == FT_VEHITYPE_ELECT || ftinf->vehi.vehi_type == FT_VEHITYPE_HYBIRD)
+    // {
+    //     len += ft_data_save_extr(ftinf, buf + len);//06
+    // }
+    len += ft_data_save_warn(ftinf, buf + len);//06
 
     if (ftinf->vehi.vehi_type == FT_VEHITYPE_ELECT || ftinf->vehi.vehi_type == FT_VEHITYPE_HYBIRD)
     {
-        len += ft_data_save_cell(ftinf, buf + len);//08
-        len += ft_data_save_temp(ftinf, buf + len);//09
+        len += ft_data_save_cell(ftinf, buf + len);//07
+        len += ft_data_save_temp(ftinf, buf + len);//08
     }
     
     //custom extension
@@ -3187,6 +3092,10 @@ static uint32_t ft_data_save_all(ft_info_t *ftinf, uint8_t *buf, uint32_t uptime
         len +=ft_data_fuelcell_data(ftinf, buf + len);//30
     }
 
+    // len += ft_gps_st_data_save(buf + len);//0x83
+    // len += ft_data_gps_signal_strength( buf + len );//0xED
+
+    len += ft_sign_data_save(buf + len, len, signbuf);//0xFF
 
     if(gb_flag && gb_data != NULL && gb_len != NULL)
     {
@@ -3616,7 +3525,7 @@ static int ft_data_parse_surfix(ft_info_t *ftinf, int sigid, const char *sfx)
             
         case FT_DATA_FUELCELL:
         {
-            if(FT_FCINF_CURRENT == gbindex)
+            if(FT_FCINF_FCU_376_FuelCellStack_SUM == gbindex)
             {
             	unsigned char flag = 0;
             	unsigned int  len = sizeof(flag);
@@ -3635,12 +3544,12 @@ static int ft_data_parse_surfix(ft_info_t *ftinf, int sigid, const char *sfx)
             }
             else
             {
-                if ((gbindex & 0xf) >= FT_FCINF_MAX)
+                if ((gbindex & 0xff) >= FT_FCINF_MAX)
                 {
-                    log_e(LOG_FOTON, "fuel cell info over %d! ", gbindex & 0xf);
+                    log_e(LOG_FOTON, "fuel cell info over %d! ", gbindex);
                     break;
                 }
-                ftinf->fuelcell.info[gbindex & 0xf] = sigid;
+                ftinf->fuelcell.info[gbindex & 0xff] = sigid;
             }
             break;
         }
@@ -3655,15 +3564,15 @@ static int ft_data_parse_surfix(ft_info_t *ftinf, int sigid, const char *sfx)
             ftinf->engin.info[gbindex] = sigid;
             break;
 
-        case FT_DATA_EXTREMA:
-            if (gbindex >= FT_MAX_EXTR_INFO)
-            {
-                log_e(LOG_FOTON, "extrema info over %d! ", gbindex);
-                break;
-            }
+        // case FT_DATA_EXTREMA:
+        //     if (gbindex >= FT_MAX_EXTR_INFO)
+        //     {
+        //         log_e(LOG_FOTON, "extrema info over %d! ", gbindex);
+        //         break;
+        //     }
 
-            ftinf->extr[gbindex] = sigid;
-            break;
+        //     ftinf->extr[gbindex] = sigid;
+        //     break;
 
         case FT_DATA_WARNNING:
             if ((gbindex >> 8) >= 4)
@@ -3685,29 +3594,21 @@ static int ft_data_parse_surfix(ft_info_t *ftinf, int sigid, const char *sfx)
             if ((gbindex >> 10) >= 1)
             {
                 log_e(LOG_FOTON, "battery number over %u! ", gbindex >> 10);
+                break;
             }
-            else if ((gbindex & 0x3ff) == 0x3fd)
+            if (gbindex >= FT_BATT_MAX)
             {
-                ftinf->batt.cellcnt_id = sigid;//最小并联单元总数
+                log_e(LOG_FOTON, "battery cells count over %s! ", sfx);
+                break;
             }
-            else if ((gbindex & 0x3ff) == 0x3fe)
-            {
-                ftinf->batt.voltage = sigid;
-            }
-            else if ((gbindex & 0x3ff) == 0x3ff)
-            {
-                ftinf->batt.current = sigid;
-            }
-            else if ((gbindex & 0x3ff) >= FT_MAX_PACK_CELL)
-            {
-                log_e(LOG_FOTON, "battery cells count over %u! ", gbindex & 0x3ff);
-            }
-            else if (ftinf->batt.cell[gbindex & 0x3ff] == 0)
-            {
-                ftinf->batt.cell[gbindex & 0x3ff] = sigid;
-                ftinf->batt.cell_cnt++;
-                ftinf->adapter[FT_ADAPT_CELLS].def_val++;
-            }
+            // else if (ftinf->batt.cell[gbindex & 0x3ff] == 0)
+            // {
+            //     ftinf->batt.cell[gbindex & 0x3ff] = sigid;
+            //     ftinf->batt.cell_cnt++;
+            //     ftinf->adapter[FT_ADAPT_CELLS].def_val++;
+            // }
+
+            ftinf->batt.info[gbindex] = sigid;
 
             break;
 
@@ -3715,20 +3616,18 @@ static int ft_data_parse_surfix(ft_info_t *ftinf, int sigid, const char *sfx)
             if ((gbindex >> 9) >= 1)
             {
                 log_e(LOG_FOTON, "battery number over %d! ", gbindex >> 8);
+                break;
             }
-            else if ((gbindex & 0x1ff) == 0x100)
+            else if ((gbindex & 0xff) >= FT_MAX_BTTT_TEMP)
             {
-                ftinf->batt.tempcnt_id = sigid;//动力电池包温度探针个数
-            }
-            else if ((gbindex & 0xff) >= FT_MAX_PACK_TEMP)
-            {
-                log_e(LOG_FOTON, "battery temperature count over %d! ", gbindex & 0xff);
+                log_e(LOG_FOTON, "battery temperature count over %s! ", sfx);
+                break;
             }
             else if (ftinf->batt.temp[gbindex & 0xff] == 0)
             {
                 ftinf->batt.temp[gbindex & 0xff] = sigid;
-                ftinf->batt.temp_cnt++;
-                ftinf->adapter[FT_ADAPT_TEMPS].def_val++;
+                // ftinf->batt.batt_pack[0].temp_cnt++;
+                // ftinf->adapter[FT_ADAPT_TEMPS].def_val++;
             }
 
             break;
@@ -3768,6 +3667,14 @@ static int ft_data_parse_surfix(ft_info_t *ftinf, int sigid, const char *sfx)
             else if (gbindex == FT_TOTAL_TEMPS)
             {
                 ftinf->adapter[FT_ADAPT_TEMPS].sig = sigid;
+            }
+            else if (gbindex == FT_TOTAL_BATTSYS)
+            {
+                ftinf->adapter[FT_ADAPT_BATTSYS].sig = sigid;
+            }
+            else if (gbindex == FT_TOTAL_BATTPACK)
+            {
+                ftinf->adapter[FT_ADAPT_BATTPACK].sig = sigid;
             }
             else
             {
@@ -3815,244 +3722,260 @@ static int ft_data_parse_surfix(ft_info_t *ftinf, int sigid, const char *sfx)
     return 5;
 }
 
-uint32_t ft_get_cell_cnt(void)
-{
-	return ft_inf->batt.cell_cnt;
-}
+// uint32_t ft_get_cell_cnt(void)
+// {
+// 	return ft_inf->batt.cell_cnt;
+// }
 
-uint32_t ft_get_temp_cnt(void)
-{
-	return ft_inf->batt.temp_cnt;
-}
+// uint32_t ft_get_temp_cnt(void)
+// {
+// 	return ft_inf->batt.batt_pack[0].temp_cnt;
+// }
 
 
 
-static void ft_adapt_init(void)
-{
-    if (!ft_inf)
-    {
-        return;
-    }
+// static void ft_adapt_init(void)
+// {
+//     if (!ft_inf)
+//     {
+//         return;
+//     }
 
-    char ver[COM_APP_VER_LEN];
-    unsigned int value[FT_ADAPT_MAX];
-    unsigned int len = sizeof(value);
-    int i, ret;
-    RTCTIME *time;
-    ret = rds_get(RDS_ADAPTIVE_CFG, (unsigned char *) value, &len, ver);
+//     char ver[COM_APP_VER_LEN];
+//     unsigned int value[FT_ADAPT_MAX];
+//     unsigned int len = sizeof(value);
+//     int i, ret;
+//     RTCTIME *time;
+//     ret = rds_get(RDS_ADAPTIVE_CFG, (unsigned char *) value, &len, ver);
 
-    if (ret != 0)
-    {
-        log_o(LOG_FOTON, "get adaptive cfg failed, ret:0x%08x", ret);
-        memset(value, 0, sizeof(value));
-        ret = rds_update_once(RDS_ADAPTIVE_CFG, (unsigned char *) value, sizeof(value));
-        log_o(LOG_FOTON, "init adaptive cfg, ret:0x%08x", ret);
-    }
+//     if (ret != 0)
+//     {
+//         log_o(LOG_FOTON, "get adaptive cfg failed, ret:0x%08x", ret);
+//         memset(value, 0, sizeof(value));
+//         ret = rds_update_once(RDS_ADAPTIVE_CFG, (unsigned char *) value, sizeof(value));
+//         log_o(LOG_FOTON, "init adaptive cfg, ret:0x%08x", ret);
+//     }
 
-    for (i = 0; i < FT_ADAPT_MAX; i++)
-    {
-        if (value[i])
-        {
-            ft_inf->adapter[i].flg = FT_VALID;
-            ft_inf->adapter[i].cur_val = ft_inf->adapter[i].cfg_val 
-                = value[i] > ft_inf->adapter[i].def_val ? ft_inf->adapter[i].def_val : value[i];
-            ft_inf->adapter[i].tick = tm_get_time();
-            tm_get_abstime(&ft_inf->adapter[i].time);
-            time = &ft_inf->adapter[i].time;
-            log_e(LOG_FOTON, "adapter[%d] from config value=%u", i, value[i]);
-            log_e(LOG_FOTON, "uptick=%llu, time:%04d/%02d/%02d %02d:%02d:%02d", ft_inf->adapter[i].tick,
-                  time->year, time->mon, time->mday, time->hour, time->min, time->sec);
+//     for (i = 0; i < FT_ADAPT_MAX; i++)
+//     {
+//         if (value[i])
+//         {
+//             ft_inf->adapter[i].flg = FT_VALID;
+//             ft_inf->adapter[i].cur_val = ft_inf->adapter[i].cfg_val = value[i];
+//             ft_inf->adapter[i].tick = tm_get_time();
+//             tm_get_abstime(&ft_inf->adapter[i].time);
+//             time = &ft_inf->adapter[i].time;
+//             log_e(LOG_FOTON, "adapter[%d] from config value=%u", i, value[i]);
+//             log_e(LOG_FOTON, "uptick=%llu, time:%04d/%02d/%02d %02d:%02d:%02d", ft_inf->adapter[i].tick,
+//                   time->year, time->mon, time->mday, time->hour, time->min, time->sec);
 
-            if (FT_ADAPT_CELLS == i)
-            {
-                ft_inf->batt.cell_cnt = 
-                    value[i] > ft_inf->adapter[i].def_val ? ft_inf->adapter[i].def_val : value[i];
-            }
-            else
-            {
-                ft_inf->batt.temp_cnt = 
-                    value[i] > ft_inf->adapter[i].def_val ? ft_inf->adapter[i].def_val : value[i];
-            }
-        }
-        else
-        {
-            ft_inf->adapter[i].flg = FT_INITIAL;
-        }
-    }
-}
+//             if (FT_ADAPT_CELLS == i)
+//             {
+//                 ft_inf->batt.cell_cnt = value[i];
+//             }
+//             else if(FT_ADAPT_TEMPS == i)
+//             {
+//                 ft_inf->batt.batt_pack[0].temp_cnt = value[i];
+//             }
+//             else if(FT_ADAPT_BATTSYS == i)
+//             {
+//                 ft_inf->batt.batt_sys_cnt = value[i];
+//             }
+//             else if(FT_ADAPT_BATTPACK == i)
+//             {
+//                 ft_inf->batt.batt_packnum = value[i];
+//             }
+//         }
+//         else
+//         {
+//             ft_inf->adapter[i].flg = FT_INITIAL;
+//         }
+//     }
+// }
 
-static void ft_adapt_value_check(int sigid)
-{
-	uint32_t temp_val;
-	if (!ft_inf)
-    {
-        return;
-    }
+// static void ft_adapt_value_check(int sigid)
+// {
+// 	uint32_t temp_val = 0;
+// 	if (!ft_inf)
+//     {
+//         return;
+//     }
 
-    RTCTIME *time;
-    int i, ret, is_save = 0;
-	if(sigid > 0)
-    	 temp_val = (uint32_t)dbc_get_signal_value(sigid);
-	else
-		return;
-    unsigned int value[FT_ADAPT_MAX];
+//     RTCTIME *time;
+//     int i, ret, is_save = 0;
+// 	if(sigid > 0){
+//         const dbcsig_t *sig;
+//         sig = dbc_getsig((int)sigid);
+//         if(sig){
+// 			temp_val = sig->curr_val;
+// 		}
+//     }else{
+//         return;
+//     }
+		
+//     unsigned int value[FT_ADAPT_MAX];
 
-    for (i = 0; i < FT_ADAPT_MAX; i++)
-    {
-        if (0 != ft_inf->adapter[i].sig && sigid == ft_inf->adapter[i].sig)
-        {
-             if (i == FT_ADAPT_CELLS && (temp_val > ft_inf->adapter[i].def_val )
-                    && (temp_val & 0x00ff) < ft_inf->adapter[i].def_val )
-             {
-                 log_o(LOG_FOTON, "cells number adapt %d(%d)!", 
-                        temp_val&0x00ff, temp_val);
-                 temp_val = temp_val & 0x00ff;
-             }
-            if (temp_val == 0)
-            {
-                ft_inf->adapter[i].flg = FT_ERR_CONFUSED;
-                log_e(LOG_FOTON, "adapter[%d] ERR_CONFUSED!", i);
-            }
-            else if (temp_val > ft_inf->adapter[i].def_val)
-            {
-                ft_inf->adapter[i].flg = FT_ERR_OVERFLOW;
-                log_e(LOG_FOTON, "adapter[%d] ERR_OVERFLOW, value=%u!", i, temp_val);
-            }
-            else
-            {
-                if (ft_inf->adapter[i].flg == FT_INITIAL)
-                {
-                    ft_inf->adapter[i].tick = tm_get_time();
-                    tm_get_abstime(&ft_inf->adapter[i].time);
-                    ft_inf->adapter[i].flg = FT_VALID;
-                    time = &ft_inf->adapter[i].time;
-                    log_e(LOG_FOTON, "adapter[%d] first adaptation value=%u", i, temp_val);
-                    log_e(LOG_FOTON, "uptick=%llu, time:%04d/%02d/%02d %02d:%02d:%02d", ft_inf->adapter[i].tick,
-                          time->year, time->mon, time->mday, time->hour, time->min, time->sec);
-                    is_save = 1;
+//     for (i = 0; i < FT_ADAPT_MAX; i++)
+//     {
+//         if (0 != ft_inf->adapter[i].sig && sigid == ft_inf->adapter[i].sig)
+//         {
+//             if (temp_val == 0)
+//             {
+//                 ft_inf->adapter[i].flg = FT_ERR_CONFUSED;
+//                 log_e(LOG_FOTON, "adapter[%d] ERR_CONFUSED!", i);
+//             }
+//             else
+//             {
+//                 if (ft_inf->adapter[i].flg == FT_INITIAL)
+//                 {
+//                     ft_inf->adapter[i].tick = tm_get_time();
+//                     tm_get_abstime(&ft_inf->adapter[i].time);
+//                     ft_inf->adapter[i].flg = FT_VALID;
+//                     time = &ft_inf->adapter[i].time;
+//                     log_e(LOG_FOTON, "adapter[%d] first adaptation value=%u", i, temp_val);
+//                     log_e(LOG_FOTON, "uptick=%llu, time:%04d/%02d/%02d %02d:%02d:%02d", ft_inf->adapter[i].tick,
+//                           time->year, time->mon, time->mday, time->hour, time->min, time->sec);
+//                     is_save = 1;
 
-                    if (FT_ADAPT_CELLS == i)
-                    {
-                        ft_inf->batt.cell_cnt = ft_inf->adapter[i].cfg_val = temp_val;
-                    }
-                    else        // FT_ADAPT_TEMPS
-                    {
-                        ft_inf->batt.temp_cnt = ft_inf->adapter[i].cfg_val = temp_val;
-                    }
-                }
-                else
-                {
-                    if (temp_val != ft_inf->adapter[i].cur_val)
-                    {
-                        ft_inf->adapter[i].flg = FT_CHANGED;
-                        ft_inf->adapter[i].tick = tm_get_time();
-                        tm_get_abstime(&ft_inf->adapter[i].time);
-                        ft_inf->adapter[i].chg_cnt++;
-                        time = &ft_inf->adapter[i].time;
-                        log_e(LOG_FOTON, "adapter[%d] changed value=%u", i, temp_val);
-                        log_e(LOG_FOTON, "uptick=%llu, time:%04d/%02d/%02d %02d:%02d:%02d", ft_inf->adapter[i].tick,
-                              time->year, time->mon, time->mday, time->hour, time->min, time->sec);
-                    }
-                }
-            }
+//                     if (FT_ADAPT_CELLS == i)
+//                     {
+//                         ft_inf->batt.cell_cnt = ft_inf->adapter[i].cfg_val = temp_val;
+//                     }
+//                     else if(FT_ADAPT_TEMPS == i)
+//                     {
+//                         ft_inf->batt.batt_pack[0].temp_cnt = ft_inf->adapter[i].cfg_val = temp_val;
+//                     }
+//                     else if(FT_ADAPT_BATTSYS == i)
+//                     {
+//                         ft_inf->batt.batt_sys_cnt = ft_inf->adapter[i].cfg_val = temp_val;
+//                     }
+//                     else if(FT_ADAPT_BATTPACK == i)
+//                     {
+//                         ft_inf->batt.batt_packnum = ft_inf->adapter[i].cfg_val = temp_val;
+//                     }
+//                 }
+//                 else
+//                 {
+//                     if (temp_val != ft_inf->adapter[i].cur_val)
+//                     {
+//                         ft_inf->adapter[i].flg = FT_CHANGED;
+//                         ft_inf->adapter[i].tick = tm_get_time();
+//                         tm_get_abstime(&ft_inf->adapter[i].time);
+//                         ft_inf->adapter[i].chg_cnt++;
+//                         time = &ft_inf->adapter[i].time;
+//                         log_e(LOG_FOTON, "adapter[%d] changed value=%u", i, temp_val);
+//                         log_e(LOG_FOTON, "uptick=%llu, time:%04d/%02d/%02d %02d:%02d:%02d", ft_inf->adapter[i].tick,
+//                               time->year, time->mon, time->mday, time->hour, time->min, time->sec);
+//                     }
+//                 }
+//             }
 
-            ft_inf->adapter[i].cur_val = temp_val;
-        }
-    }
+//             ft_inf->adapter[i].cur_val = temp_val;
+//         }
+//     }
 
-    if (is_save)
-    {
-        for (i = 0; i < FT_ADAPT_MAX; i++)
-        {
-            value[i] = ft_inf->adapter[i].cfg_val;
-        }
+//     if (is_save)
+//     {
+//         for (i = 0; i < FT_ADAPT_MAX; i++)
+//         {
+//             value[i] = ft_inf->adapter[i].cfg_val;
+//         }
 
-        ret = rds_update_once(RDS_ADAPTIVE_CFG, (unsigned char *) value, sizeof(value));
-        log_e(LOG_FOTON, "save adaptive cfg, ret:0x%08x", ret);
-    }
-}
+//         ret = rds_update_once(RDS_ADAPTIVE_CFG, (unsigned char *) value, sizeof(value));
+//         log_e(LOG_FOTON, "save adaptive cfg, ret:0x%08x", ret);
+//     }
+// }
 
-static void ft_adapt_timeout_check(void)
-{
-    int i, ret, is_save = 0;
-    uint32_t temp_value;
-    RTCTIME *time;
-    unsigned int value[FT_ADAPT_MAX];
+// static void ft_adapt_timeout_check(void)
+// {
+//     int i, ret, is_save = 0;
+//     uint32_t temp_value;
+//     RTCTIME *time;
+//     unsigned int value[FT_ADAPT_MAX];
 
-    for (i = 0; i < FT_ADAPT_MAX; i++)
-    {
-        if (ft_inf->adapter[i].flg == FT_CHANGED)
-        {
-            if (tm_get_time() - ft_inf->adapter[i].tick > FT_ADAPT_TIMEOUT)
-            {
-                temp_value = ft_inf->adapter[i].cur_val;
-                ft_inf->adapter[i].tick = tm_get_time();
-                tm_get_abstime(&ft_inf->adapter[i].time);
-                ft_inf->adapter[i].flg = FT_VALID;
-                time = &ft_inf->adapter[i].time;
-                log_e(LOG_FOTON, "adapter[%d] take effect value=%u", i, temp_value);
-                log_e(LOG_FOTON, "uptick=%llu, time:%04d/%02d/%02d %02d:%02d:%02d", ft_inf->adapter[i].tick,
-                      time->year, time->mon, time->mday, time->hour, time->min, time->sec);
-                is_save = 1;
+//     for (i = 0; i < FT_ADAPT_MAX; i++)
+//     {
+//         if (ft_inf->adapter[i].flg == FT_CHANGED)
+//         {
+//             if (tm_get_time() - ft_inf->adapter[i].tick > FT_ADAPT_TIMEOUT)
+//             {
+//                 temp_value = ft_inf->adapter[i].cur_val;
+//                 ft_inf->adapter[i].tick = tm_get_time();
+//                 tm_get_abstime(&ft_inf->adapter[i].time);
+//                 ft_inf->adapter[i].flg = FT_VALID;
+//                 time = &ft_inf->adapter[i].time;
+//                 log_e(LOG_FOTON, "adapter[%d] take effect value=%u", i, temp_value);
+//                 log_e(LOG_FOTON, "uptick=%llu, time:%04d/%02d/%02d %02d:%02d:%02d", ft_inf->adapter[i].tick,
+//                       time->year, time->mon, time->mday, time->hour, time->min, time->sec);
+//                 is_save = 1;
 
-                if (FT_ADAPT_CELLS == i)
-                {
-                    ft_inf->batt.cell_cnt = ft_inf->adapter[i].cfg_val = temp_value;
-                }
-                else     // FT_ADAPT_TEMPS
-                {
-                    ft_inf->batt.temp_cnt = ft_inf->adapter[i].cfg_val = temp_value;
-                }
-            }
-        }
 
-    }
+//                 if (FT_ADAPT_CELLS == i)
+//                 {
+//                     ft_inf->batt.cell_cnt = ft_inf->adapter[i].cfg_val = temp_value;
+//                 }
+//                 else if(FT_ADAPT_TEMPS == i)
+//                 {
+//                     ft_inf->batt.batt_pack[0].temp_cnt = ft_inf->adapter[i].cfg_val = temp_value;
+//                 }
+//                 else if(FT_ADAPT_BATTSYS == i)
+//                 {
+//                     ft_inf->batt.batt_sys_cnt = ft_inf->adapter[i].cfg_val = temp_value;
+//                 }
+//                 else if(FT_ADAPT_BATTPACK == i)
+//                 {
+//                     ft_inf->batt.batt_packnum = ft_inf->adapter[i].cfg_val = temp_value;
+//                 }
+//             }
+//         }
 
-    if (is_save)
-    {
-        for (i = 0; i < FT_ADAPT_MAX; i++)
-        {
-            value[i] = ft_inf->adapter[i].cfg_val;
-        }
+//     }
 
-        ret = rds_update_once(RDS_ADAPTIVE_CFG, (unsigned char *) value, sizeof(value));
-        log_e(LOG_FOTON, "save adaptive cfg, ret:0x%08x", ret);
-    }
-}
+//     if (is_save)
+//     {
+//         for (i = 0; i < FT_ADAPT_MAX; i++)
+//         {
+//             value[i] = ft_inf->adapter[i].cfg_val;
+//         }
 
-static void ft_shell_adapt_show(int argc, const char **argv)
-{
-#ifdef FUNC_CAR_38
-    int i;
-    RTCTIME *time;
-    dbc_lock();
+//         ret = rds_update_once(RDS_ADAPTIVE_CFG, (unsigned char *) value, sizeof(value));
+//         log_e(LOG_FOTON, "save adaptive cfg, ret:0x%08x", ret);
+//     }
+// }
 
-    if (ft_inf == NULL)
-    {
-        shellprintf(" dbc file is not loaded\r\n");
-    }
-    else
-    {
-        for (i = 0; i < FT_ADAPT_MAX; i++)
-        {
-            time = &ft_inf->adapter[i].time;
-            shellprintf(" adapter[%d]:stat=%02d,rpt_val=%03u,cur_val=%03u,def_val=%03u,cfg_val=%03u,chg=%u\r\n",
-                        i, ft_inf->adapter[i].flg, i ? ft_inf->batt.temp_cnt : ft_inf->batt.cell_cnt,
-                        ft_inf->adapter[i].cur_val, ft_inf->adapter[i].def_val, ft_inf->adapter[i].cfg_val,
-                        ft_inf->adapter[i].chg_cnt);
-            shellprintf(" \tuptick=%llu,time:%04d/%02d/%02d %02d:%02d:%02d\r\n",
-                        ft_inf->adapter[i].tick,
-                        time->year, time->mon, time->mday, time->hour, time->min, time->sec);
-        }
-    }
+// static int shcmd_adaptshow(unsigned argc, const char** argv)
+// {
+//     int i;
+//     RTCTIME *time;
+//     // dbc_lock();
 
-    if(ft_inf)
-    {
-        foton_dynainfo_dumpall(ft_inf);
-    }
-    dbc_unlock();
-#endif
-}
+//     if (ft_inf == NULL)
+//     {
+//         shellprintf(" dbc file is not loaded\r\n");
+//     }
+//     else
+//     {
+//         for (i = 0; i < FT_ADAPT_MAX; i++)
+//         {
+//             time = &ft_inf->adapter[i].time;
+//             shellprintf(" adapter[%d]:stat=%02d,rpt_val=%03u,cur_val=%03u,cfg_val=%03u,chg=%u\r\n",
+//                         i, ft_inf->adapter[i].flg, i ? ft_inf->batt.batt_pack[0].temp_cnt : ft_inf->batt.cell_cnt,
+//                         ft_inf->adapter[i].cur_val, ft_inf->adapter[i].cfg_val,
+//                         ft_inf->adapter[i].chg_cnt);
+//             shellprintf(" \tuptick=%llu,time:%04d/%02d/%02d %02d:%02d:%02d\r\n",
+//                         ft_inf->adapter[i].tick,
+//                         time->year, time->mon, time->mday, time->hour, time->min, time->sec);
+//         }
+//     }
+
+//     if(ft_inf)
+//     {
+//         foton_dynainfo_dumpall(ft_inf);
+//     }
+
+//     return 0;
+// }
+// DECLARE_SHCMD(adaptshow, "adaptshow", "Usage:adaptshow\n");
 
 static int ft_data_dbc_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 {
@@ -4082,24 +4005,24 @@ static int ft_data_dbc_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
             {
                 int subsys;
                 
-				for (i = 0; i < ft_rld->batt.cell_cnt && ft_rld->batt.cell[i]; i++);
+				for (i = 0; i < ft_rld->batt.batt_pack[0].cell_cnt && ft_rld->batt.info[i]; i++);
 
-				if (i < ft_rld->batt.cell_cnt)
+				if (i < ft_rld->batt.batt_pack[0].cell_cnt)
 				{
 					log_e(LOG_FOTON, "battery cell defined in dbc is not incorrect");
 					break;
 				}
 
-				for (i = 0; i < ft_rld->batt.temp_cnt && ft_rld->batt.temp[i]; i++);
+				for (i = 0; i < ft_rld->batt.batt_pack[0].temp_cnt && ft_rld->batt.temp[i]; i++);
 
-				if (i < ft_rld->batt.temp_cnt)
+				if (i < ft_rld->batt.batt_pack[0].temp_cnt)
 				{
 					log_e(LOG_FOTON, "temperature defined in dbc is not incorrect");
 					break;
 				}
 				
                 ft_inf = ft_rld;
-                ft_adapt_init();
+                // ft_adapt_init();
 
                 for (i = 0; i < FT_MAX_WARN_INFO; i++)
                 {
@@ -4135,6 +4058,7 @@ static int ft_data_dbc_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
                     }
                 }
 
+                #ifdef FUNC_CAR_38_DBC
                 ERR_LOCK();
 
                 if (GROUP_SIZE(ft_inf) > 0)
@@ -4156,7 +4080,7 @@ static int ft_data_dbc_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
                 }
 
                 ERR_UNLOCK();
-                #ifdef FUNC_CAR_38_DBC
+                
                 /* tag charge signal */
                 dbc_set_signal_flag(ft_inf->vehi.info[FT_VINF_CHARGE], FIXED_CHG_BIT_MASK);
                 log_o(LOG_FOTON, "[chgsig] set bit for chg signal");
@@ -4193,7 +4117,6 @@ static int ft_data_dbc_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
             {
                 ft_isallow_triggerflag= 1;
             }
-            ft_adapt_value_check((int)arg1);
             break;
 
         #ifdef FUNC_CAR_38
@@ -4317,24 +4240,24 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
             {
                 int subsys;
                 
-				for (i = 0; i < ft_rld->batt.cell_cnt && ft_rld->batt.cell[i]; i++);
+				for (i = 0; i < ft_rld->batt.batt_pack[0].cell_cnt && ft_rld->batt.info[i]; i++);
 
-				if (i < ft_rld->batt.cell_cnt)
+				if (i < ft_rld->batt.batt_pack[0].cell_cnt)
 				{
 					log_e(LOG_FOTON, "battery cell defined in dbc is not incorrect");
 					break;
 				}
 
-				for (i = 0; i < ft_rld->batt.temp_cnt && ft_rld->batt.temp[i]; i++);
+				for (i = 0; i < ft_rld->batt.batt_pack[0].temp_cnt && ft_rld->batt.temp[i]; i++);
 
-				if (i < ft_rld->batt.temp_cnt)
+				if (i < ft_rld->batt.batt_pack[0].temp_cnt)
 				{
 					log_e(LOG_FOTON, "temperature defined in dbc is not incorrect");
 					break;
 				}
 				
                 ft_inf = ft_rld;
-                ft_adapt_init();
+                // ft_adapt_init();
 
                 for (i = 0; i < FT_MAX_WARN_INFO; i++)
                 {
@@ -4342,6 +4265,14 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                     {
                         // log_e(LOG_FOTON, "warn %d",ft_inf->warn[2][i]);
                         dbc_setflag(ft_inf->warn[2][i], DBC_FLAG(ft_warn));
+                    }
+                }
+
+                for (i = 0; i < FT_ADAPT_MAX; i++)
+                {
+                    if (ft_inf->adapter[i].sig != 0)
+                    {
+                        dbc_setflag(ft_inf->adapter[i].sig, DBC_FLAG(ft_adapt));
                     }
                 }
 
@@ -4378,6 +4309,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
 
                 ERR_UNLOCK();
                 //ft_data_clear_report();
+                ft_init_batt_info(ft_inf);
             }
 
             ft_rld = NULL;
@@ -4411,9 +4343,13 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         ft_inf->warntrig = 1;
                     }
                 }
+
+                if (ft_inf && dbc_tstflag((int)arg1, DBC_FLAG(ft_adapt), 0))
+                {
+                    // ft_adapt_value_check((int)arg1);
+                }
             }
 
-            ft_adapt_value_check((int)arg1);
             break;
 
         case DBC_EVENT_CANTAG:
@@ -4422,7 +4358,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                 static uint32_t tagCnt;
 #endif
                 static uint64_t s_time = 0;
-                //static uint8_t on_last = 0;
+                // //static uint8_t on_last = 0;
                 uint64_t cur_time;
                 uint8_t  oneSec = 0;
                 uint8_t onvalue = internal_sig_get_by_id(INTERN_SIG_ON);
@@ -4529,8 +4465,10 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                     }
 
                     if((((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE]))
-                        && (0 < dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE])))
-                        || onvalue ) && L5_cancat)
+                        && (0 < dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE])))  //充电报文信号值大于0
+                        || (0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_SOC]))       //0x230未停发
+                        || (0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CURRENT]))   //0x231未停发
+                        || onvalue ) && L5_cancat)                                              //IGNON
                     {
                         ft_is_allow_login = 1;
                         ft_allow_sleep = 0;
@@ -4567,10 +4505,10 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         infoCount = 0;
                     }
                 }
-                //on_last = onvalue;
+                // on_last = onvalue;
             }
             break;
-            
+
         default:
             break;
     }
@@ -4585,7 +4523,7 @@ static void ft_data_periodic(ft_info_t *ftinf, int intv, uint32_t uptime)
     int period;
     static int ticks = 0, times = 0, triger = 0;
 
-    ft_adapt_timeout_check();
+    // ft_adapt_timeout_check();
     
 #ifdef FUNC_CAR_38
     if(foton_dynainfo_determined() <= 0)
@@ -4936,7 +4874,7 @@ static int ft_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
                                 }
                             }
                             //add for ft_battcode
-                            ft_set_battcode(msg);
+                            // ft_set_battcode(msg);
 
                             if( msg->port == 2 )
                             {
@@ -5101,150 +5039,27 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
 
                 faultState = 0;
                 for(int i = 0; i < arg2; i++, pdu = CAN_NEXT_PDU(pdu)){
+                    if (pdu->port == 1 && ft_batt_can_fitter(pdu->msid)) {
+                        ft_check_batt_signal(ft_inf,pdu->msid);
+                    }
                     ft_ext_tire_canmsg_analysis( (pdu->msid)&CAN_DEFINE_FLAG ,pdu->da08 );
 #ifdef FOTON_DM1                
                     J1939_can_callback(pdu);
 #endif
 
 #ifdef FOTON_FULLDATA_ACQ
-                    #if 0
-                    if(pdu->msid == 0x213 && pdu->port == 0){
-                        static int lastData0;
-                        canpdu_64_t * pdu64 = (canpdu_64_t *)pdu;
-                        
-                        if((lastData0 + 1) != pdu64->da32[0]){
-                            printf(" .FLT 0 %x,%x. ", lastData0, pdu64->da32[0]);
-                            faultState = 1;
-                        }
-                        lastData0 = pdu64->da32[0];
-                    }
-
-                    if(pdu->msid == 0x213 && pdu->port == 1){
-                        static int lastData1;
-                        canpdu_64_t * pdu64 = (canpdu_64_t *)pdu;
-                        
-                        if((lastData1 + 1) != pdu64->da32[0]){
-                            printf(" .FLT 1 %x,%x. ", lastData1, pdu64->da32[0]);
-                            faultState = 1;
-                        }
-                        lastData1 = pdu64->da32[0];
-                    }
-                    #endif
-                    
+                    //if (msg->type == 'T' || msg->type == 'C' || msg->type == 'O'){
                     if(!fda_data_source){
                         if(fda_candata_stoplogic('C') == RET_ACCEPT){
-                            fda_candata_inject(pdu, pdu->size);
+                            if(pdu->size <= 8){
+                                fda_candata_inject(pdu, pdu->size);
+                            }
                         }
                     }
+                    //}
 #endif
                 }
 
-                if(faultState)
-                    dumpAllData(arg1, arg2);
-                
-                while ( ft_inf && arg2--)
-                {
-                    #if 0
-#ifdef FOTON_ZONED_DATA
-                    if (msg->type == 'T'){
-                        zd_state_shift();
-                    }
-#endif
-                    #endif
-
-                    #if 0
-                    if (msg->type == 'T' && ++counter == 100)
-                    {
-                    	uint8_t onvalue; 
-						unsigned int len = 1;
-                        counter = 0;
-
-					    st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
-
-						if(onvalue)
-						{
-                            foton_dynainfo_switchON();
-                            foton_dynainfo_chk(ft_inf);
-						}
-						else
-						{
-						    foton_dynainfo_switchOFF();
-                            if(foton_dynainfo_determined() <= 0)
-                            {
-                                if(foton_dynainfo_getSwitch())
-                                    log_o(LOG_FOTON, " foton_dynainfo_reset (due to not finish)");
-                                
-                                foton_dynainfo_reset();
-                            }
-						}
-
-						if((((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE]))
-                            && (0 < dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE])))
-                            || onvalue )&& L5_cancat )
-						{
-							ft_is_allow_login = 1;
-							ft_allow_sleep = 0;
-							ft_data_periodic(ft_inf, ft_datintv, msg->uptime);
-						}
-						else
-						{
-							ft_is_allow_login = 0;
-							//continue;
-//							log_e(LOG_FOTON, "aaa");
-							if((i = can_sample_send_st()) != 0)
-                            {
-                                cb_foton_lock(i-1);
-                                if(can_sample_try_lock(i-1) == 0)
-                                {
-                                    can_sample_task[i-1].send_flag = 1;
-                                    can_sample_unlock(i-1);
-                                }
-                                cb_foton_unlock(i-1);
-                            }
-                            ft_set_odo_flag(0);
-//                          log_e(LOG_FOTON, "aaa try lock %d",i-1);
-						}
-						
-                        
-                    }
-                    else
-                    {
-                        if((msg->type == 'C') && (msg->port == 1))
-                        {
-                        	for(i = 0;i < FT_CAN_WHITELIST_NUM; i++ )
-                        	{
-                        		if(msg->MsgID == canid_whitelist[i])
-                        		{
-                        			can_sample_run(msg);
-									break;
-                        		}
-                        	}   
-                        }
-                        if (msg->type == 'C')
-                        {                            
-                            //add for ft_battcode
-                            ft_set_battcode(msg);
-                        }
-                        if((msg->type == 'C') && (msg->port == 2))
-                        {
-                            if(msg->msgid == 0x18FEC1EE || msg->MsgID == 0x431\
-                                  || msg->MsgID == 0x470 || msg->MsgID == 0x331)
-                            {
-                                uint8_t onvalue;
-                                unsigned int len = 1;
-                                st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
-                                if(onvalue)
-                                {
-                                    ft_set_odo_flag(1);
-                                }
-                            }
-                        }
-
-                    }
-                    
-                    msg++;
-                    #endif
-                }
                 break;
             }
 
@@ -5313,7 +5128,7 @@ static int ft_shell_dumpgb(int argc, const char **argv)
 
 static int ft_shell_dumpgbcustom(int argc, const char **argv)
 {
-#ifdef FUNC_CAR_38
+#ifdef FUNC_CAR_38can_cb
     dbc_lock();
 
     if (ft_inf == NULL)
@@ -5461,7 +5276,7 @@ int ft_data_init(INIT_PHASE phase)
                 ret |= shell_cmd_register("ftdumpcustom", ft_shell_dumpgbcustom, "show FOTON custom fault");
                 ret |= shell_cmd_register("ftsetintv", ft_shell_setintv, "set FOTON report period");
                 ret |= shell_cmd_register("fttestwarn", ft_shell_testwarning, "test FOTON warnning");
-                ret |= shell_cmd_register_ex("ftadp", NULL, ft_shell_adapt_show, "show FOTON adaptive variable");
+                // ret |= shell_cmd_register_ex("ftadp", NULL, ft_shell_adapt_show, "show FOTON adaptive variable");
                 ret |= shell_cmd_register_ex("smssend",NULL,ft_shell_sms_send,"short message send test");
                 ret |= pthread_mutex_init(&ft_errmtx, NULL);
                 ret |= pthread_mutex_init(&ft_datmtx, NULL);
@@ -6735,3 +6550,97 @@ int ft_get_motor_speed(double *data)//0x220 G2002
     }
     return 1;
 }
+
+int ft_get_logout_cond(char wakesrc)
+{
+    uint8_t onvalue = internal_sig_get_by_id(INTERN_SIG_ON);
+
+    if (wakesrc == SELF_CHECK_CHARGE_STATUS) { //充电硬线唤醒
+        int pmst = internal_sig_get_wakesrc();
+        if (onvalue){
+            //无操作
+        }
+        // if (1 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE])) {//无充电报文状态
+        //     INFOR("logout,charge signal");
+        //     return 1;
+        // }
+        if (((pmst & FT_F_CHARGE_WKUP_SELF_CHECK) == 0) && ((pmst & FT_S_CHARGE_WKUP_SELF_CHECK) == 0)) {//无充电硬线信号
+            INFOR("logout,charge cable");
+            return 1;
+        }
+    } else {
+        if ((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE])) && (0x3 == dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE])))//充电完成
+        {
+            INFOR("logout,vehi info charge");
+            return 1;
+        }
+        else if ((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_STATE])) && (0x0 == dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_STATE])))//熄火
+        {
+            INFOR("logout,vehi info state");
+            return 1;
+        }
+        else if (!onvalue)
+        {
+            INFOR("logout,vehi info kl15:%d", onvalue);
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+uint8_t logout_flag = 0;//下电一小时延时监控-记录下电后发送登出包的数值
+
+void ft_init_logout_flag(void)//重置下电后发送的登出包数
+{
+    logout_flag = 0;
+}
+
+void ft_do_logout_check(void) //下电一小时延时监控登出条件检测
+{
+    static long long time = 0;
+    
+    if (tm_get_time() - time > 3000)
+    {
+        time = tm_get_time();
+
+        if (logout_flag && ((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_STATE])) 
+                && (dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_STATE]))))//下电一小时延时监控期间整车上电（车辆状态信号为点火）
+        {
+            logout_flag = 0;
+        }
+
+        if ((logout_flag == 0) && ft_get_logout_cond(get_ft_self_check_status()))//登入时监控下高压或者充电结束
+        {
+            /* 执行一次登出 */
+            ft_is_allow_login = 0;
+            ft_self_check_allow_login = 0;
+        }
+    }
+}
+
+static int shcmd_showbatt(unsigned argc, const char** argv)
+{
+    if(1 == argc){
+        if (argv[0][0] == '0'){
+            ft_print_batt_debug_info(ft_inf,0);
+        }else if (argv[0][0] == '1'){
+            ft_print_batt_debug_info(ft_inf,1);
+        }else if (argv[0][0] == '2'){
+            ft_print_batt_debug_info(ft_inf,2);
+        }else if (argv[0][0] == '3'){
+            ft_print_batt_debug_info(ft_inf,3);
+        }else if (argv[0][0] == '4'){
+            ft_print_batt_basic_info(ft_inf);
+        }else{
+            shellprintf("unknown parameter:%s\r\n",argv[0]);
+        }
+    } else {
+        shellprintf(" error:showbatt error!(%d)\r\n",argc);
+        shellprintf(" usage: showbatt [num]\r\n");
+        return SHELL_INVALID_PARAMETER;
+    }
+    shellprintf("cmd execute completed\r\n");
+    return 0;
+}
+DECLARE_SHCMD(showbatt, "showbatt", "Usage:showbatt <num>\n");

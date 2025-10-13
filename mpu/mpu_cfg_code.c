@@ -426,7 +426,7 @@ static int Synchronize_rechargevol_mcu(void )
          return 0;
      }
      
-     rechrge_vol =  gl20_get_Lowvol_threshold();
+    //  rechrge_vol =  gl20_get_Lowvol_threshold();
 
      if(!rechrge_vol)
      {
@@ -456,7 +456,7 @@ static int Synchronize_intechargvol_mcu(void )
          return 0;
      }
      
-     intechargvol_vol =  gl20_get_intechargvol_threshold();
+    //  intechargvol_vol =  gl20_get_intechargvol_threshold();
 
      if(!intechargvol_vol)
      {
