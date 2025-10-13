@@ -7,7 +7,7 @@
 #include "foton.h"
 
 #define DTC_BUFSIZE(x) (sizeof(x) / sizeof(DTC_T))
-#define MAX_ECU_CNT    (3)
+#define MAX_ECU_CNT    (4)
 
 typedef struct _DTC_MATURITY_T
 {
@@ -58,6 +58,10 @@ static unsigned int get_index_from_sa(unsigned int ecu)
     {
         return 2;
     }
+    else if( ecu == 0x33)
+    {
+        return 3;
+    }
     else
     {
         return 0;
@@ -77,6 +81,10 @@ static unsigned int get_sa_from_index(unsigned int index)
     else if(index == 2)
     {
         return 0xA0;
+    }
+    else if( index == 3 )
+    {
+        return 0x33;
     }
     else
     {
@@ -857,7 +865,7 @@ static void J1939_add_dm_data(unsigned int port, unsigned int sa,
     /*
       *  L5 DM1 source ECU includes: 0x0B(ABS,EBS,ESC), 0x13(EPS), 0x9E(ETC), 0xA0 (FCS 64 BYTE), 0xDE(EHB)
       */
-    if( sa != 0x0B && sa != 0x13 && sa != 0x9E && sa != 0xA0 && sa != 0xDE && sa != 0xE8 && sa != 0xA0 )
+    if( sa != 0x0B && sa != 0x13 && sa != 0x9E && sa != 0xA0 && sa != 0xDE && sa != 0xE8 && sa != 0xA0 && sa != 0x33)
     {
         //log_e(LOG_UDS, " DM1 sa(0x%x) not in valid range", sa);
         return;
@@ -1094,3 +1102,7 @@ unsigned char J1939_get_mil_byte1(unsigned int idx)
     return mil_info[idx].mil_byte1;
 }
 
+unsigned int J1939_get_index( unsigned int ecu)
+{
+    return get_sa_from_index(ecu);
+}

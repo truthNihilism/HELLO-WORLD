@@ -169,6 +169,44 @@ static int ft_dm1_get_event_id(void);
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Waddress-of-packed-member"
 
+extern uint32_t Reverse32(uint32_t value);
+int foton_dm1_sa_pack( unsigned int ecu , unsigned char* buff , unsigned int buff_len)
+{
+    unsigned int index = J1939_get_index( ecu );
+    if( !J1939_get_frame_valid(ecu) )
+    {
+        return -1;//DM1 invalid
+    }
+
+    DTC_T temp_dtcs[5];
+    unsigned char temp_buf[100]={0};
+    unsigned int temp_len = 0 , i = 0 ,tempdt = 0;
+    unsigned char mil_byte0 = J1939_get_mil_byte0(index);
+    unsigned char mil_byte1 = J1939_get_mil_byte1(index);
+
+    for( i = 0 ; i < 4 ; i++ )
+    {
+        temp_buf[temp_len++] = ((mil_byte0>>i*2) & 0x03);
+    }
+    for( i = 0 ; i < 4 ; i++ )
+    {
+        temp_buf[temp_len++] = ((mil_byte1>>i*2) & 0x03);
+    }
+    J1939_get_dtcs(index , temp_dtcs , 5);
+    for( i=0; i < 5 ; i++ )
+    {
+        tempdt = Reverse32(temp_dtcs[i].spn);
+        memcpy( temp_buf+temp_len , &tempdt , 4 );
+        temp_len += 4;
+    }
+    if( temp_len <= buff_len)
+    {
+        memcpy( buff , temp_buf , buff_len );
+        return 0;
+    }
+    return -2;
+}
+
 static void foton_dm1_init_list()
 {
     unsigned int ii;

@@ -66,6 +66,8 @@ extern ft_info_t *ft_inf;
             ( (sign)?(uint8_t)((dbc_get_signal_curr_value(sign)+offset)*Res):0)
 #define FT_GEN_INFOR_U16_SIGNVALUE_GET(sign,Res,offset)         \
             ( (sign)?Reverse16((uint16_t)((dbc_get_signal_curr_value(sign)+offset)*Res)):0)
+#define FT_GEN_INFOR_U32_SIGNVALUE_GET(sign,Res,offset)         \
+            ( (sign)?Reverse32((uint32_t)((dbc_get_signal_curr_value(sign)+offset)*Res)):0)
 #define FT_GEN_INFOR_CPYINBUFF(buf,para,len)    do {\
             memcpy(buf + len , &para , sizeof(para));\
             len+=sizeof(para);\
@@ -119,6 +121,7 @@ typedef struct
 
 extern ft_info_t *ft_inf;
 extern uint16_t Reverse16(uint16_t value);
+extern uint32_t Reverse32(uint32_t value);
 extern int ft_pack_head(int type, int dir, uint8_t *buf);
 extern int ft_checksum(uint8_t *data, int len);
 extern unsigned int bigdata_adapted_cartype(void);
@@ -4354,6 +4357,15 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_AlarmLowSOC],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
     }
+
+    extern int foton_dm1_sa_pack( unsigned int ecu , unsigned char* buff , unsigned int buff_len);
+    if( !foton_dm1_sa_pack( 0x33 ,sdata+slen , 28) )//0x18FECA33   sa = 0x33
+    {
+        FT_GEN_INFOR_SETBIT( bitmap , 172 );
+        slen += 28;
+    }
+
+
 
     sdata[ex_pos] = (slen - ex_pos - 2 ) >> 8;
     sdata[ex_pos+1] = (slen - ex_pos - 2 );
