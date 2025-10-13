@@ -154,12 +154,18 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
         break;
 
         case STATUS_WAIT_STATUS_FINISH: //等待应答结果
+            rmtctl_control_cmd_send_handle(sm->typ, msg->tsp_cmd.ctrlid);
+            sm->start_time = tm_get_time();
+            sm->state = STATUS_CMD_FINISH;
+            INFOR( "sm->state = %d", sm->state);
+            break;
+        case STATUS_CMD_FINISH: //等待应答结果
             ret = ctrl_result_check(sm);
             if(ret == CHECK_OK)
             {
-                sm->state = STATUS_CMD_FINISH;
-                INFOR( "sm->state = %d", sm->state);
-            //    lcctrl_freq_cmd_set(0xff);
+                sm->state = STATUS_CMD_CONTINUE;
+                lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS_TIMING, FT_CTRL_ERROR_NONE, ask_tsp_msg); //上报 执行成功(计时中)
+                ERROR("ctrl cmd finished~ ^_^");
             }else if(ret == CHECK_NG_TIMEOUT || ret == CHECK_FAIL )
             {
                 sm->state = STATUS_EXE_CMD_FAIL;
@@ -168,14 +174,6 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
             //    lcctrl_freq_cmd_set(0xff);
             }
         break;
-		case STATUS_CMD_FINISH:
-        {
-			sm->state = STATUS_CMD_CONTINUE;
-            lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS_TIMING, FT_CTRL_ERROR_NONE, ask_tsp_msg); //上报 执行成功(计时中)
-			ERROR("ctrl cmd finished~ ^_^");
-			INFOR("sm->state = %d", sm->state);
-			break;
-        }
 		case STATUS_CMD_CONTINUE:
             if( (sm->typ == CTRL_OPEN_COLD_MACHINE) || (sm->typ == CTRL_TEMPERATURE_SET) )
             {
@@ -287,7 +285,13 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
             }
         break;
 
-        case STATUS_WAIT_FINISH_POWEER_OFF_COMMAND: //等待应答结果
+        case STATUS_WAIT_FINISH_POWEER_OFF_COMMAND: //发送命令
+            rmtctl_control_cmd_send_handle(sm->typ, msg->tsp_cmd.ctrlid);
+            sm->start_time = tm_get_time();
+            sm->state = STATUS_CMD_FINISH_POWEER_OFF_COMMAND;
+            INFOR( "sm->state = %d", sm->state);
+            break;
+        case STATUS_CMD_FINISH_POWEER_OFF_COMMAND: //等待应答结果
             ret = ctrl_result_check(sm);
             if(ret == CHECK_OK)
             {
@@ -301,6 +305,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
                 INFOR( "sm->state = %d", sm->state);
             //    lcctrl_freq_cmd_set(0xff);
             }
+            break;
 
         case STATUS_FINISH_POWEER_OFF_COMMAND://上报平台执行结果
         {
@@ -361,7 +366,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 
             if (rmtctl_NM_status_send_handle(sm->typ, msg->tsp_cmd.ctrlid, CTRL_NM_CLEAN))
             {
-                INFOR( "rmtctl_idkey_auth_send_handle failed, retry 1");
+                INFOR( "rmtctl_NM_status_send_handle failed, retry 1");
                 rmtctl_NM_status_send_handle(sm->typ, msg->tsp_cmd.ctrlid, CTRL_NM_CLEAN);
             }
             lcctrl_remote_wake_release_by_type(sm->typ);

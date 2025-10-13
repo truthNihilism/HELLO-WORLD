@@ -292,6 +292,10 @@ char ft_platform_get_steering()
     return (char)(val >> 3);  // 右移3位，低2位有效
 }
 
+char ft_platform_get_V2G()
+{
+    return (ft_platform[V2G_BYTE_INDEX] & V2G_MASK) ? 1 : 0;
+}
 int ft_platform_init()
 {
 #ifdef FUNC_CAR_38
@@ -2218,6 +2222,18 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
         STBIT(bitmap_info[bit / 8], bit % 8);
         pInfo->candata_info_len++;
     }
+    if(ft_inf->trigger_info[FT_CTRL_VBUS_VCU21_StopACDcDischargingSwtFb] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VBUS_VCU21_StopACDcDischargingSwtFb],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        bit = 72;
+        STBIT(bitmap_info[bit / 8], bit % 8);
+        pInfo->candata_info_len++;
+    }
+    if(ft_inf->trigger_info[FT_CTRL_VBUS_VCU20_StopACDCChargingSwtFb] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VBUS_VCU20_StopACDCChargingSwtFb],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        bit = 73;
+        STBIT(bitmap_info[bit / 8], bit % 8);
+        pInfo->candata_info_len++;
+    }
     //位图0x38 协议要求位图采用小端
     for (int i = 0; i < CTRL_CHANGE_BITMAP_INFO_COUNT; i++) {
         buf[len++] = bitmap_info[i];
@@ -2343,6 +2359,17 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     {   
         buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq]);
     }
+    bit = 72;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_VCU21_StopACDcDischargingSwtFb]);
+    }
+    bit = 73;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_VCU20_StopACDCChargingSwtFb]);
+    }  
+    log_e( LOG_FOTON ," change data report \n");
 
     ft_lcctrl_do_send( FT_EXTEND_UP ,(unsigned char*)buf , len, FT_CANDATA_REPORT_MSGID , FT_EXTEND_UP_COMMAND );
     return len;
@@ -2412,6 +2439,16 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
         STBIT(bitmap_info[0], 6);
         pInfo->candata_info_len += 2;
     }
+    if(ft_inf->cycle_info[FT_CTRL_VBUS_VCU20_V2GSwtFb] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->cycle_info[FT_CTRL_VBUS_VCU20_V2GSwtFb],FT_INFOCOLLECT_TMOUT*10)))
+    {
+        STBIT(bitmap_info[0], 7);
+        pInfo->candata_info_len += 5;
+    }
+    if(ft_inf->cycle_info[FT_CTRL_VBUS_VCU22_N_DischgPower] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->cycle_info[FT_CTRL_VBUS_VCU22_N_DischgPower],FT_INFOCOLLECT_TMOUT*10)))
+    {
+        STBIT(bitmap_info[1], 0);
+        pInfo->candata_info_len += 1;
+    }
     STBIT(bitmap_info[1], 1);
     pInfo->candata_info_len += 1;
     
@@ -2455,6 +2492,21 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
     {
         buf[len++] = ftinf->cycle_info[FT_CTRL_VCU_TEMP_VAL] ? (dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VCU_TEMP_VAL]) +40) : 0xff;
         buf[len++] = ftinf->cycle_info[FT_CTRL_VCU_TEMP_INVAL] ? (dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VCU_TEMP_INVAL]) +40) : 0xff;
+    }
+    if (ISBITSET(bitmap_info[0], 7))
+    {
+        buf[len++] = dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VBUS_VCU20_V2GSwtFb]);
+        buf[len++] = dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VBUS_VCU20_V2GByApntmntMinuteStart]);
+        buf[len++] = dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VBUS_VCU20_V2GDischargeCut_offSOC]);
+        buf[len++] = dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VBUS_VCU20_V2GExpectedSOCForVehicleUse]);
+        buf[len++] = dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VBUS_VCU20_V2GByApntmntHourStart]);
+    }
+    if (ISBITSET(bitmap_info[1], 0))
+    {
+        uint32_t tmp;
+        tmp = dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VBUS_VCU22_N_DischgPower]) * 10;
+        buf[len++] = tmp >> 8;
+        buf[len++] = tmp;
     }
     //动力电池预约加热功能设置状态反馈 --待定
     buf[len++] = 0;

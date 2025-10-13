@@ -183,6 +183,7 @@ typedef enum
    STATUS_ID_CODE_POWEER_OFF_COMMAND,
    STATUS_HANDSHAKE_POWEER_OFF_COMMAND,
    STATUS_WAIT_FINISH_POWEER_OFF_COMMAND,
+   STATUS_CMD_FINISH_POWEER_OFF_COMMAND,
    STATUS_FINISH_POWEER_OFF_COMMAND,
 
    STATUS_ON_OFF,
@@ -249,6 +250,7 @@ extern int lcctrl_remote_op_before_event_action(ctrl_sm_t *sm, lcctrl_msg_t *msg
 int lcctrl_cfg_param_cold_init(void);
 int rmtctl_NM_status_send_handle(uint8_t id, uint8_t cmdid, uint8_t ctrl_type);
 int rmtctl_idkey_auth_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg);
+int rmtctl_control_cmd_send_handle(uint8_t id, uint8_t cmdid);
 int ctrl_power_result_check(int comid, ctrl_sm_t *sm ,lcctrl_msg_t* msg);
 #endif //__LCCTRL_SM_H__
 

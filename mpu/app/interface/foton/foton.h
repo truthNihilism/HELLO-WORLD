@@ -511,6 +511,10 @@ typedef struct
 // 方向盘（Byte35，Bit4-3）2位
 #define STEERING_BYTE_INDEX 35
 #define STEERING_MASK 0x18  // 0b0001 1000 (bit4=16, bit3=8)
+
+//V2G（Byte26，Bit4）的定义
+#define V2G_BYTE_INDEX 26
+#define V2G_MASK 0x10  // 0b00010000
 #endif
 
 extern int ft_platform_init();

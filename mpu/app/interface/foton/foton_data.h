@@ -697,7 +697,9 @@
 #define FT_CTRL_VDCU_SWH_St_Heat             0x2b   //方向盘加热PWM输出状态_W  0x18FF6564
 #define FT_CTRL_VDCU_SPosnLigjtReq           0x2c   //位置灯控制请求_W  0x8250027
 #define FT_CTRL_VDCU_SearchingCarElectricHorReq 0x2d   //寻车电喇叭请求_W  0x18FF6664
-#define FT_CTRL_MAX         (FT_CTRL_VDCU_SearchingCarElectricHorReq + 1)
+#define FT_CTRL_VBUS_VCU21_StopACDcDischargingSwtFb 0x2e //交直流放电停止开关反馈 0x14250027
+#define FT_CTRL_VBUS_VCU20_StopACDCChargingSwtFb    0x2f //交直流充电停止开关反馈 0x14250027
+#define FT_CTRL_MAX         (FT_CTRL_VBUS_VCU20_StopACDCChargingSwtFb + 1)
 
 //远控周期+远控结果+远控事件
 #define FT_CTRL_PEPS_HAND_RESP_RESULT         0x01   //握手状态反馈 VDCU_0x18254A27	Intel Standard	10	82-2
@@ -717,7 +719,13 @@
 #define FT_CTRL_VCU_LDCChgByApHourEndFb        0x0d//  预约直流充电设置结束时间-时
 #define FT_CTRL_VCU_DCChgByApMinuteEndFb       0x0e//  预约直流充电设置结束时间-分 0x14250027
 #define FT_CTRL_VDCU_Local_event               0x0f   //VDCU本地事件 VDCU_0x102500EF
-#define FT_CTRL_CYCLE_MAX         (FT_CTRL_VDCU_Local_event + 1)
+#define FT_CTRL_VBUS_VCU20_V2GSwtFb            0x10 // 直流V2G开关状态反馈 0x14250027  0x0：直流对外放电功能关闭 0x1：开启
+#define FT_CTRL_VBUS_VCU20_V2GByApntmntMinuteStart   0x11 //预计用车时间（分）-设置反馈 0x14250027
+#define FT_CTRL_VBUS_VCU20_V2GByApntmntHourStart     0x12 //预计用车时间（时）-设置反馈 0x14250027
+#define FT_CTRL_VBUS_VCU20_V2GDischargeCut_offSOC    0x13//对外放电截止SOC设置反馈 0x14250027
+#define FT_CTRL_VBUS_VCU20_V2GExpectedSOCForVehicleUse 0x14 //用车时期望SOC设置反馈 0x14250027
+#define FT_CTRL_VBUS_VCU22_N_DischgPower 0x15//对外放电功率 0x102500EF
+#define FT_CTRL_CYCLE_MAX         (FT_CTRL_VBUS_VCU22_N_DischgPower + 1)
 
 /* battery information index */
 #define FT_BINF_BATTSIGUNBALANCE     0x3fe
@@ -752,7 +760,7 @@
 
 
 #define FT_CANDATA_REPORT_MSGID  0x8103  //CAN数据采集上报 --上行
-#define  CTRL_CHANGE_BITMAP_INFO_COUNT 8
+#define  CTRL_CHANGE_BITMAP_INFO_COUNT 10
 #define  CTRL_CYCLE_BITMAP_INFO_COUNT  2
 
 typedef enum
@@ -921,5 +929,6 @@ char ft_platform_get_window();
 char ft_platform_get_remote_cool();
 char ft_platform_get_seat_heat();
 char ft_platform_get_steering();
+char ft_platform_get_V2G();
 #endif
 

@@ -175,11 +175,19 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             break;
         }
         case STATUS_WAIT_STATUS_FINISH:         //17. 远控执行结果反馈
+            rmtctl_control_cmd_send_handle(sm->typ, msg->tsp_cmd.ctrlid);
+            sm->start_time = tm_get_time();
+            sm->state = STATUS_CMD_FINISH;
+            INFOR( "sm->state = %d", sm->state);
+            break;
+        case STATUS_CMD_FINISH:         //17. 远控执行结果反馈
         {
             ret = ctrl_power_result_check(sm->typ,sm,msg);
             if(ret == CHECK_OK)
             {
-                sm->state = STATUS_CMD_FINISH; 
+                sm->state = STATUS_CMD_CONTINUE; 
+                lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS_TIMING, FT_CTRL_ERROR_NONE, &ask_tsp_msg); //上报 执行成功(计时中)
+                log_e(LOG_LCCTRL, "ctrl cmd finished~ ^_^");
                 log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
             //    lcctrl_freq_cmd_set(0xff);
             }else if(ret == CHECK_NG_TIMEOUT || ret == CHECK_FAIL )
@@ -193,14 +201,6 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             {
                 log_o(LOG_LCCTRL, "waiting execution result");
             }
-            break;
-        }
-		case STATUS_CMD_FINISH:                 //19. 上报平台执行成功
-        {
-			sm->state = STATUS_CMD_CONTINUE;
-            lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS_TIMING, FT_CTRL_ERROR_NONE, &ask_tsp_msg); //上报 执行成功(计时中)
-			log_e(LOG_LCCTRL, "ctrl cmd finished~ ^_^");
-			log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
 			break;
         }
 
@@ -317,6 +317,12 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             break;
         }
         case STATUS_WAIT_FINISH_POWEER_OFF_COMMAND: //等待远控执行结果
+            rmtctl_control_cmd_send_handle(sm->typ, msg->tsp_cmd.ctrlid);
+            sm->start_time = tm_get_time();
+            sm->state = STATUS_CMD_FINISH_POWEER_OFF_COMMAND;
+            INFOR( "sm->state = %d", sm->state);
+            break;
+        case STATUS_CMD_FINISH_POWEER_OFF_COMMAND: //等待远控执行结果
         {
             int comid = sm->typ;
             int comcode = msg->tsp_cmd.ctrlid;
@@ -381,7 +387,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
         {
             if (rmtctl_NM_status_send_handle(sm->typ, msg->tsp_cmd.ctrlid, CTRL_NM_CLEAN))
             {
-                log_o(LOG_LCCTRL, "rmtctl_idkey_auth_send_handle failed, retry 1");
+                log_o(LOG_LCCTRL, "rmtctl_NM_status_send_handle failed, retry 1");
             	rmtctl_NM_status_send_handle(sm->typ, msg->tsp_cmd.ctrlid, CTRL_NM_CLEAN);
             }
             lcctrl_remote_wake_release_by_type(sm->typ);

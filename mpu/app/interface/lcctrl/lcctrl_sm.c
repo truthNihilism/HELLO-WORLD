@@ -835,6 +835,25 @@ int rmtctl_idkey_auth_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg)
    return 0;
 
 }
+int rmtctl_control_cmd_send_handle(uint8_t id, uint8_t cmdid)
+{
+   int retv = 0;
+   unsigned code = 0;
+   ctrl_rmt_cmd_type command_dat = {0};
+   code = MPU_CMD_RMT;
+   command_dat.ctrl_type = CTRL_CONTROL_CMD;
+   command_dat.id = id;
+   command_dat.cmd = cmdid;
+   IDUMP("CMD SEND:",&command_dat,sizeof(command_dat));
+   errno = xpc_call("MPU_CMD_MSG", &retv, "%u%*p%u", code, (unsigned)sizeof(command_dat), (void*)&command_dat, sizeof(command_dat));
+   if(errno || retv)
+   {
+      ERROR("xpc_call remote_cmd = 0x%02x : error :%d,retv = %d \n",cmdid, errno, retv);
+      return -1;
+   }
+   INFOR("xpc_call remote_cmd ok \n");
+   return 0;
+}
 static int shcmd_rmtctl_xpc_test(unsigned argc, const char **argv)
 {
     sh_print("rmtctl_xpc_test\n");
@@ -870,7 +889,10 @@ static int shcmd_rmtctl_xpc_test(unsigned argc, const char **argv)
             rmtctl_NM_status_send_handle(typ, ctrlid, CTRL_NM_CLEAN);
             break;
         case 3:
-//           rmtctl_idkey_auth_send_handle(typ, ctrlid);
+           rmtctl_idkey_auth_send_handle(typ, ctrlid, NULL);
+            break;
+        case 4:
+           rmtctl_control_cmd_send_handle(typ, ctrlid);
             break;
         default:
             sh_print("Unknown type %u\n", type);

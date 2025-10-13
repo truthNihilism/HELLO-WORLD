@@ -168,6 +168,7 @@ typedef struct {
 #define  PARA_CFG_ITEM_DYN_UPDATE_VERSION       		{"cycle:version/FOTON_Dynamicserver="C_STRING,.val_s={""}}
 #define  PARA_CFG_ITEM_DYN_UPDATE_TIME          		{"customer:canbus/FOTON_Dynamic_time="C_STRING,.val_s={""}}
 #define  PARA_CFG_ITEM_REMOTE_COLD              		{"customer:canbus/FOTON_open_cold="C_STRING,.val_s={""}}
+#define  PARA_CFG_ITEM_V2G_SWITCH                       {"customer:canbus/FT_V2G_switch="C_LONGLONG_UINT, .val_u= 0}
 
 #define  PARA_CFG_ITEM_fuel_cell                {"customer:gb32960/fuel_cell="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_GB32960_REGINTV          {"customer:gb32960/NEVLINK_login_interval="C_LONGLONG_UINT, .val_u= 0}

@@ -131,6 +131,7 @@ typedef enum
     CTRL_NM_SET = 0,     //????????
     CTRL_NM_CLEAN,
     CTRL_AUTH_IDKEY,
+    CTRL_CONTROL_CMD,
     CTRL_REQ_IDKEY,
     CTRL_SET_IDKEY,
     CTRL_MAX_IDKEY,
