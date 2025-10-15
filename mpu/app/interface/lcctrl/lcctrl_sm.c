@@ -56,12 +56,12 @@ ctrl_state_t ctrl_state =
         {(int)CTRL_WINDOWN_100, 0xff, lcctrl_lock_seek, 0, 0, 0, 0, NULL}, 
         {(int)CTRL_OPEN_AIR_CONDITIIONER, 0xff, lcctrl_air_on, 0, 0, 0, 0, NULL},  //开启空调
         {(int)CTRL_CLOSE_AIR_CONDITIONER, 0xff, lcctrl_air_off, 0, 0, 0, 0, NULL},  //关闭空调
-        {(int)CTRL_OPEN_SEAT_HEATING, 	0xff, lcctrl_cold_on, 0, 0, 0, 0, NULL},    //座椅加热
-        {(int)CTRL_CLOSE_SEAT_HEATING, 	0xff, lcctrl_cold_off, 0, 0, 0, 0, NULL}, 
-        {(int)CTRL_OPEN_STEERING_WHEEL_HEATING, 0xff, lcctrl_cold_set, 0, 0, 0, 0, NULL},//方向盘加热
-        {(int)CTRL_CLOSE_STEERING_WHEEL_HEATING, 0xff, lcctrl_cold_on, 0, 0, 0, 0, NULL}, 
-        {(int)CTRL_OPEN_MIRROR_HEATING, 	0xff, lcctrl_cold_off, 0, 0, 0, 0, NULL},  //后视镜加热
-        {(int)CTRL_CLOSE_MIRROR_HEATING, 	0xff, lcctrl_cold_set, 0, 0, 0, 0, NULL},
+        {(int)CTRL_OPEN_SEAT_HEATING, 	0xff, lcctrl_air_on, 0, 0, 0, 0, NULL},    //座椅加热
+        {(int)CTRL_CLOSE_SEAT_HEATING, 	0xff, lcctrl_air_off, 0, 0, 0, 0, NULL}, 
+        {(int)CTRL_OPEN_STEERING_WHEEL_HEATING, 0xff, lcctrl_air_on, 0, 0, 0, 0, NULL},//方向盘加热
+        {(int)CTRL_CLOSE_STEERING_WHEEL_HEATING, 0xff, lcctrl_air_off, 0, 0, 0, 0, NULL}, 
+        {(int)CTRL_OPEN_MIRROR_HEATING, 	0xff, lcctrl_air_on, 0, 0, 0, 0, NULL},  //后视镜加热
+        {(int)CTRL_CLOSE_MIRROR_HEATING, 	0xff, lcctrl_air_off, 0, 0, 0, 0, NULL},
         {(int)CTRL_OPEN_SCHEDULED_CHARGING, 0xff, lcctrl_charging, 0, 0, 0, 0, NULL}, //预约充电
         {(int)CTRL_CLOSE_SCHEDULED_CHARGING, 0xff, lcctrl_charging, 0, 0, 0, 0, NULL},
         {(int)CTRL_OPEN_INSTANT_CHARGING, 0xff, lcctrl_charging, 0, 0, 0, 0, NULL}, //立即充电
@@ -96,9 +96,9 @@ FT_CTRL_ACCOUNT_ST ctrl_cmd_type[ CTRL_MAX ] = {
     {CTRL_OPEN_SEAT_HEATING, 1, 0xF6, {0xF6, 0x00, 0x00, 0x00, 0x00}, 10}, //座椅加热 
     {CTRL_CLOSE_SEAT_HEATING,1, 0xF7, {0xF7, 0x00, 0x00, 0x00, 0x00}, 10},
     {CTRL_OPEN_STEERING_WHEEL_HEATING,1, 0xF8, {0xF8, 0x00, 0x00, 0x00, 0x00}, 10}, //方向盘加热
-    {CTRL_CLOSE_STEERING_WHEEL_HEATING, 1, 0xF9, {0xF9, 0x00, 0x00, 0x00, 0x00}, 10},
+    {CTRL_CLOSE_STEERING_WHEEL_HEATING, 0, 0xF9, {0xF9, 0x00, 0x00, 0x00, 0x00}, 10},
     {CTRL_OPEN_MIRROR_HEATING,1, 0xA3, {0xA3, 0x00, 0x00, 0x00, 0x00}, 10}, //后视镜加热
-    {CTRL_CLOSE_MIRROR_HEATING, 1, 0xA4, {0xA4, 0x00, 0x00, 0x00, 0x00}, 10},
+    {CTRL_CLOSE_MIRROR_HEATING, 0, 0xA4, {0xA4, 0x00, 0x00, 0x00, 0x00}, 10},
     {CTRL_OPEN_SCHEDULED_CHARGING,1, 0xFA, {0xFA, 0x00, 0x00, 0x00, 0x00}, 10}, //预约充电
     {CTRL_CLOSE_SCHEDULED_CHARGING,0, 0xFB, {0xFB, 0x00, 0x00, 0x00, 0x00}, 10},
     {CTRL_OPEN_INSTANT_CHARGING, 1, 0xFC, {0xFC, 0x00, 0x00, 0x00, 0x00}, 60}, //立即充电 开启和关闭判断不通的信号，但是值都是0x1
@@ -170,9 +170,10 @@ return:       FT_CTRL_CMD_LIST(specific instruction)
 ****************************************************************/
 int lcctrl_decode_tsp_cmd(lcctrl_msg_t* ctrl_msg)
 {
-    INFOR( "ctrl id : 0x%02x  ,  flowid : 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x  ,  ctrl para : 0x%02x  ctrl opt : 0x%02x"\
+    INFOR( "ctrl id : 0x%02x  ,  flowid : 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x  ,  ctrl para : 0x%02x  ctrl opt : 0x%02x airmod(%d), temp(%d) gear(%d)"\
         ,ctrl_msg->tsp_cmd.ctrlid,ctrl_msg->tsp_cmd.flowid[0],ctrl_msg->tsp_cmd.flowid[1],ctrl_msg->tsp_cmd.flowid[2],ctrl_msg->tsp_cmd.flowid[3]\
-        ,ctrl_msg->tsp_cmd.flowid[4],ctrl_msg->tsp_cmd.flowid[5],ctrl_msg->tsp_cmd.other_para.ctrlpara,ctrl_msg->tsp_cmd.other_para.ctrlopt);
+        ,ctrl_msg->tsp_cmd.flowid[4],ctrl_msg->tsp_cmd.flowid[5],ctrl_msg->tsp_cmd.other_para.ctrlpara,ctrl_msg->tsp_cmd.other_para.ctrlopt,
+        ctrl_msg->tsp_cmd.other_para.airmode,ctrl_msg->tsp_cmd.other_para.temp,ctrl_msg->tsp_cmd.other_para.gear);
     
 	switch(ctrl_msg->tsp_cmd.ctrlid)
 	{
@@ -660,11 +661,43 @@ int ctrl_power_result_check(int comid, ctrl_sm_t *sm ,lcctrl_msg_t* msg)
             expected_result = ctrl_cmd_type[sm->typ].ctrl_rst;
         }  
             break;
+        case CTRL_OPEN_SEAT_HEATING:
+        {
+            expected_result =  msg->tsp_cmd.other_para.gear +1;
+        }  
+            break;
+        case CTRL_CLOSE_SEAT_HEATING:
+        {
+            expected_result = ctrl_cmd_type[sm->typ].ctrl_rst;
+        }  
+            break;
+        case CTRL_OPEN_STEERING_WHEEL_HEATING:
+        {
+            expected_result =  msg->tsp_cmd.other_para.gear;
+        }  
+            break;
+        case CTRL_CLOSE_STEERING_WHEEL_HEATING:
+        {
+            expected_result = ctrl_cmd_type[sm->typ].ctrl_rst;
+        }  
+            break;
         default:
             break;
     }
     log_o(LOG_LCCTRL, "comid(%d) expected_result(%d)",comid, expected_result);
-    int check_ret = Inst_lcctrl_check_status_after_cmd(&comid, &expected_result);
+    int check_ret = 0;
+    if( (comid == CTRL_OPEN_AIR_CONDITIIONER) &&
+        ( msg->tsp_cmd.other_para.airmode == 0x01 ||
+        msg->tsp_cmd.other_para.airmode == 0x06 ||
+        msg->tsp_cmd.other_para.airmode == 0x07 ||
+        msg->tsp_cmd.other_para.airmode == 0x08 ))
+    {
+        check_ret = Inst_lcctrl_check_air_mode_sult(msg->tsp_cmd.other_para.airmode); 
+    }
+    else
+    {
+        check_ret  = Inst_lcctrl_check_status_after_cmd(&comid, &expected_result);
+    }
     if( check_ret == CHECK_OK)
     {
         return CHECK_OK;
@@ -809,18 +842,45 @@ int rmtctl_idkey_auth_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg)
    command_dat.id = id;
    command_dat.cmd = cmdid;
 
-    switch (command_dat.cmd)
+    switch (command_dat.id)
     {
         case CTRL_OPEN_AIR_CONDITIIONER:
         {
             command_dat.air_mode  = msg->tsp_cmd.other_para.airmode;
             command_dat.SetTemp   = msg->tsp_cmd.other_para.temp;
+            if(command_dat.air_mode == 1)
+            {
+                command_dat.DefrostReq = 0x02;
+            }
+            else if(command_dat.air_mode == 6) 
+            {
+                command_dat.HeatingMaxSwt = 0x02;
+            } 
+            else if(command_dat.air_mode == 7) 
+            {
+                command_dat.AcMaxSwt = 0x02;
+            } 
+            else if(command_dat.air_mode == 8) 
+            {
+                command_dat.Cockpit_Cleaning = 0x02;
+            }      
         }  
+            break;
+        case CTRL_OPEN_SEAT_HEATING:
+        {
+            command_dat.DrSeatHeatSw  = msg->tsp_cmd.other_para.gear + 1;
+        } 
+            break;
+        case CTRL_OPEN_STEERING_WHEEL_HEATING:
+        {
+            command_dat.DrSeatHeatSw  = msg->tsp_cmd.other_para.gear;
+        } 
             break;
         default:
             break;
     }
 
+   INFOR( "mode(%d) SetTemp(%d) DrSeatHeatSw(%d)", command_dat.air_mode,command_dat.SetTemp,command_dat.DrSeatHeatSw);
 
    IDUMP("CMD SEND:",&command_dat,sizeof(command_dat));
     // 通过xpc_call接口发送命令，参数格式为：code + 数据指针 + 数据长度
@@ -835,7 +895,7 @@ int rmtctl_idkey_auth_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg)
    return 0;
 
 }
-int rmtctl_control_cmd_send_handle(uint8_t id, uint8_t cmdid)
+int rmtctl_control_cmd_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg)
 {
    int retv = 0;
    unsigned code = 0;
@@ -844,6 +904,44 @@ int rmtctl_control_cmd_send_handle(uint8_t id, uint8_t cmdid)
    command_dat.ctrl_type = CTRL_CONTROL_CMD;
    command_dat.id = id;
    command_dat.cmd = cmdid;
+    switch (command_dat.id)
+    {
+        case CTRL_OPEN_AIR_CONDITIIONER:
+        {
+            command_dat.air_mode  = msg->tsp_cmd.other_para.airmode;
+            command_dat.SetTemp   = msg->tsp_cmd.other_para.temp;
+            if(command_dat.air_mode == 1)
+            {
+                command_dat.DefrostReq = 0x02;
+            }
+            else if(command_dat.air_mode == 6) 
+            {
+                command_dat.HeatingMaxSwt = 0x02;
+            } 
+            else if(command_dat.air_mode == 7) 
+            {
+                command_dat.AcMaxSwt = 0x02;
+            } 
+            else if(command_dat.air_mode == 8) 
+            {
+                command_dat.Cockpit_Cleaning = 0x02;
+            }      
+        } 
+            break;
+        case CTRL_OPEN_SEAT_HEATING:
+        {
+            command_dat.DrSeatHeatSw  = msg->tsp_cmd.other_para.gear + 1;
+        } 
+            break;
+        case CTRL_OPEN_STEERING_WHEEL_HEATING:
+        {
+            command_dat.DrSeatHeatSw  = msg->tsp_cmd.other_para.gear;
+        } 
+            break;
+        default:
+            break;
+    }
+   INFOR( "mode(%d) SetTemp(%d) DrSeatHeatSw(%d)", command_dat.air_mode,command_dat.SetTemp,command_dat.DrSeatHeatSw);
    IDUMP("CMD SEND:",&command_dat,sizeof(command_dat));
    errno = xpc_call("MPU_CMD_MSG", &retv, "%u%*p%u", code, (unsigned)sizeof(command_dat), (void*)&command_dat, sizeof(command_dat));
    if(errno || retv)
@@ -892,7 +990,7 @@ static int shcmd_rmtctl_xpc_test(unsigned argc, const char **argv)
            rmtctl_idkey_auth_send_handle(typ, ctrlid, NULL);
             break;
         case 4:
-           rmtctl_control_cmd_send_handle(typ, ctrlid);
+           rmtctl_control_cmd_send_handle(typ, ctrlid, NULL);
             break;
         default:
             sh_print("Unknown type %u\n", type);

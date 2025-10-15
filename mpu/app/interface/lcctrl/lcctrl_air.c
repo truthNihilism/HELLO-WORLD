@@ -11,6 +11,8 @@ typedef enum
 {
     CMD_AIR = 0,
     CMD_SEAT,
+    CMD_STEERING,
+    CMD_MIRROR,
     CMD_MAX,
 }lcctrl_num;
 
@@ -23,27 +25,31 @@ int Command_Correspondence_Table(int *id,int *cmd)
 {
     switch (*id)
     {
-    case CTRL_OPEN_AIR_CONDITIIONER:
-         *id  = CTRL_CLOSE_AIR_CONDITIONER;
-         *cmd = FT_CTRL_CLOSE_AIR_CONDITIONER;
-        break;
-    case CTRL_OPEN_SEAT_HEATING:
-         *id = CTRL_CLOSE_SEAT_HEATING;
-         *cmd = FT_CTRL_CLOSE_SEAT_HEATING;
-        break;
-    case CTRL_OPEN_STEERING_WHEEL_HEATING:
-         *id = CTRL_CLOSE_STEERING_WHEEL_HEATING;
-         *cmd = FT_CTRL_CLOSE_STEERING_WHEEL_HEATING;
-        break;
-    case CTRL_OPEN_COLD_MACHINE:
-    case CTRL_MANUAL_DEFROST:
-    case CTRL_TEMPERATURE_SET:
-         *id = CTRL_CLOSE_COLD_MACHINE;
-         *cmd = FT_CTRL_CLOSE_COLD_MACHINE;
-        break;
-    default:
-        log_o(LOG_LCCTRL, "ERROR not fund");
-        break;
+        case CTRL_OPEN_AIR_CONDITIIONER:
+            *id  = CTRL_CLOSE_AIR_CONDITIONER;
+            *cmd = FT_CTRL_CLOSE_AIR_CONDITIONER;
+            break;
+        case CTRL_OPEN_SEAT_HEATING:
+            *id = CTRL_CLOSE_SEAT_HEATING;
+            *cmd = FT_CTRL_CLOSE_SEAT_HEATING;
+            break;
+        case CTRL_OPEN_STEERING_WHEEL_HEATING:
+            *id = CTRL_CLOSE_STEERING_WHEEL_HEATING;
+            *cmd = FT_CTRL_CLOSE_STEERING_WHEEL_HEATING;
+            break;
+        case CTRL_OPEN_MIRROR_HEATING:
+            *id = CTRL_CLOSE_MIRROR_HEATING;
+            *cmd = FT_CTRL_CLOSE_MIRROR_HEATING;
+            break;
+        case CTRL_OPEN_COLD_MACHINE:
+        case CTRL_MANUAL_DEFROST:
+        case CTRL_TEMPERATURE_SET:
+            *id = CTRL_CLOSE_COLD_MACHINE;
+            *cmd = FT_CTRL_CLOSE_COLD_MACHINE;
+            break;
+        default:
+            log_o(LOG_LCCTRL, "other conversion required");
+            break;
     }
 
     return 0;
@@ -55,17 +61,43 @@ int get_lcctrl_num(int type)
 
     switch (type)
     {
-    case CTRL_OPEN_AIR_CONDITIIONER:
-        num = CMD_AIR;
-        break;
-    case CTRL_OPEN_SEAT_HEATING:
-        num = CMD_SEAT;
-        break;    
-    default:
-        break;
+        case CTRL_OPEN_AIR_CONDITIIONER:
+            num = CMD_AIR;
+            break;
+        case CTRL_OPEN_SEAT_HEATING:
+            num = CMD_SEAT;
+            break;  
+        case CTRL_OPEN_STEERING_WHEEL_HEATING:
+            num = CMD_STEERING;
+            break;
+        case CTRL_OPEN_MIRROR_HEATING:
+            num = CMD_MIRROR;
+            break;   
+        default:
+            break;
     }
 
     return num;
+}
+int open_cmd_check(int type)
+{
+    int ret = 0;
+    switch (type)
+    {
+        case CTRL_OPEN_AIR_CONDITIIONER:
+        case CTRL_OPEN_SEAT_HEATING:
+        case CTRL_OPEN_STEERING_WHEEL_HEATING:
+        case CTRL_OPEN_MIRROR_HEATING:
+        case CTRL_OPEN_COLD_MACHINE:
+        case CTRL_MANUAL_DEFROST:
+        case CTRL_TEMPERATURE_SET:
+            ret = 1;
+            log_o(LOG_LCCTRL, "IS OPEN CMD %d",type);
+        default:
+            log_o(LOG_LCCTRL, "IS CLOSE CMD %d",type);
+            break;
+    }
+    return ret;
 }
 
 int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
@@ -175,7 +207,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             break;
         }
         case STATUS_WAIT_STATUS_FINISH:         //17. 远控执行结果反馈
-            rmtctl_control_cmd_send_handle(sm->typ, msg->tsp_cmd.ctrlid);
+            rmtctl_control_cmd_send_handle(sm->typ, msg->tsp_cmd.ctrlid, msg);
             sm->start_time = tm_get_time();
             sm->state = STATUS_CMD_FINISH;
             INFOR( "sm->state = %d", sm->state);
@@ -242,7 +274,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 			if(errorcode != CHECK_OK)
 			{
 				log_e(LOG_LCCTRL, " %s sm->state = %d, keeping open cold Vehicle status error, event happen:0x%02x" , ctrl_cmd_name[sm->typ], sm->state, errorcode);
-				sm->state = STATUS_ID_CODE_POWEER_OFF_COMMAND;
+				sm->state = STATUS_NM_OFF;
 				lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_INTERRUPTED, errorcode, &ask_tsp_msg); //计时时间到，主动关闭
 			    break;
 			}
@@ -317,11 +349,17 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             break;
         }
         case STATUS_WAIT_FINISH_POWEER_OFF_COMMAND: //等待远控执行结果
-            rmtctl_control_cmd_send_handle(sm->typ, msg->tsp_cmd.ctrlid);
+        {
+            int id = sm->typ;
+            int cmdid = msg->tsp_cmd.ctrlid;
+            Command_Correspondence_Table(&id,&cmdid);
+            log_o(LOG_LCCTRL, "off id(%d), code(0x%X)", id, cmdid);
+            rmtctl_control_cmd_send_handle(id, cmdid, msg);
             sm->start_time = tm_get_time();
             sm->state = STATUS_CMD_FINISH_POWEER_OFF_COMMAND;
             INFOR( "sm->state = %d", sm->state);
             break;
+        }     
         case STATUS_CMD_FINISH_POWEER_OFF_COMMAND: //等待远控执行结果
         {
             int comid = sm->typ;
@@ -346,7 +384,14 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
         case STATUS_FINISH_POWEER_OFF_COMMAND://上报平台执行结果
         {
 			sm->state = STATUS_NM_OFF;
+            if(open_cmd_check(sm->typ))
+            {
             lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS_TIMING_PHASE, FT_CTRL_ERROR_NONE, &ask_tsp_msg); //上报 执行成功(计时阶段)
+            }
+            else
+            {
+                lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS, FT_CTRL_ERROR_NONE, &ask_tsp_msg); //上报 执行成功
+            }
 			log_e(LOG_LCCTRL, "power off cmd finished~ ^_^");
 			log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
             break;
@@ -415,6 +460,17 @@ int lcctrl_air_on(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
         log_e(LOG_LCCTRL, "typ = %d ,sm->typ = %d", *typ , sm->typ);
         if(sm->typ != *typ) //远控类型非当前模式处理 退出
         {
+            if( ((*typ == CTRL_CLOSE_AIR_CONDITIONER) || 
+              (*typ == CTRL_CLOSE_SEAT_HEATING)    ||
+              (*typ == CTRL_CLOSE_STEERING_WHEEL_HEATING) ||
+              (*typ == CTRL_CLOSE_MIRROR_HEATING) ) && ( sm->state == STATUS_CMD_CONTINUE))//平台关闭 退出当前指令
+            {
+                sm->state = STATUS_NM_OFF;
+                sm->receive_time = 0;
+                sm->hold_time = 0;
+                sm->start_time = 0; 
+                INFOR( "%s, quit prosess of receiving  off cmd", ctrl_cmd_name[sm->typ]);	
+            }
             return 1;
         }
         else
@@ -432,6 +488,10 @@ int lcctrl_air_on(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
         memcpy(&ask_tsp_msg, &msg->tsp_cmd, sizeof(ask_tsp_msg));
 		sm->start_time = tm_get_time();
 		sm->receive_time = tm_get_time();
+        if(ask_tsp_msg.other_para.holdtime == 0)
+        {
+            ask_tsp_msg.other_para.holdtime = 1200; //20min
+        }
 		sm->hold_time = ask_tsp_msg.other_para.holdtime * 1000; //持续时间S
 
 		log_o(LOG_LCCTRL, "start_time(%llu) keep time = %d s, %llu ms",sm->start_time, ask_tsp_msg.other_para.holdtime, sm->hold_time);	
@@ -448,38 +508,27 @@ int lcctrl_air_on(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 
 int lcctrl_air_off(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 {
-    static uint32_t result = FT_CTRL_ERROR_NONE;/*According to this result, ASK to TSP module*/
 	static tsp_ctrl_msg ask_tsp_msg;
 	
-	if (LCCTRL_SIG_HOLD_MACHINE_TIMOUT_OR_CHECKFAIL == *sig) /*timeout to turn off the cold.*/
+    if (LCCTRL_SIG_CTRCMD == *sig) //远控指令开始 
 	{
-		*sig = LCCTRL_SIG_TIMEOUT; 
-		if(sm->state == STATUS_NULL)
+        log_e(LOG_LCCTRL, "typ = %d ,sm->typ = %d", *typ , sm->typ);
+        if(sm->typ != *typ) //远控类型非当前模式处理 退出
 		{
-			memcpy(&ask_tsp_msg, &msg->tsp_cmd, sizeof(ask_tsp_msg));
-			sm->state = STATUS_COLD_HOLD_TIMOUT;
-
-			lcctrl_set_sleep_allow_inter(sm->typ, 0);		
-			lcctrl_remote_wake_set_by_type(sm->typ);
-			lcctrl_on_set_by_type(sm->typ);
-			log_e(LOG_LCCTRL, "hold lcctrl cold timeout, begin to auto send lcctrl close cold! ctrlid %02x",ask_tsp_msg.ctrlid);
+            return 1;
 		}
-	}
+        else
 
-
-	if (LCCTRL_SIG_CTRCMD == *sig && sm->typ == *typ)
 	{	
-		log_o(LOG_LCCTRL, "typ = %d ,sm->typ = %d", *typ , sm->typ);
 		*sig = LCCTRL_SIG_TIMEOUT;	
-        result = check_before_remote_operate_event(); //7.前置条件检查
-
-        if(lcctrl_remote_op_before_event_action(sm, msg, &result,&sm->typ) != 0) //设置不允许终端休眠
-        {
-            return -1;
+            sm->state = STATUS_ID_CODE_POWEER_OFF_COMMAND;
         }
 
 		memcpy(&ask_tsp_msg, &msg->tsp_cmd, sizeof(ask_tsp_msg));
-		sm->state = STATUS_ON_CMD;
+		sm->start_time = tm_get_time();
+		sm->receive_time = tm_get_time();
+
+		log_o(LOG_LCCTRL, "*** OFF CMD start*** _time(%llu)",sm->start_time);	
 	}
     //在特定状态下执行远程本地事件操作，并根据结果更新状态机的状态
 

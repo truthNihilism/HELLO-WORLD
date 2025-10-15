@@ -168,16 +168,25 @@ static int ft_tcom_send_lcctrl( FT_LCCTRLNEW_ST* re_cmd )
             send.other_para.airmode = re_cmd->ctrl_parameter.airmode;  //除霜开关 1：开，2：关
             break;
         }
-        case FT_CTRL_CLOSE_AIR_CONDITIONER:
         case FT_CTRL_OPEN_SEAT_HEATING:
-        case FT_CTRL_CLOSE_SEAT_HEATING:
         case FT_CTRL_OPEN_STEERING_WHEEL_HEATING:
+        {
+            send.other_para.holdtime = re_cmd->ctrl_parameter.holdtime;//持续时间 单位:s
+            send.other_para.gear = re_cmd->ctrl_parameter.gear;//持续时间 单位:s
+            break;
+        }
+        case FT_CTRL_OPEN_MIRROR_HEATING:
+        {
+            send.other_para.holdtime = re_cmd->ctrl_parameter.holdtime;//持续时间 单位:s
+            break;
+        }
+        case FT_CTRL_CLOSE_AIR_CONDITIONER:
+        case FT_CTRL_CLOSE_SEAT_HEATING:
         case FT_CTRL_CLOSE_STEERING_WHEEL_HEATING:
         case FT_CTRL_OPEN_SCHEDULED_CHARGING:
         case FT_CTRL_CLOSE_SCHEDULED_CHARGING:
         case FT_CTRL_OPEN_INSTANT_CHARGING:
         case FT_CTRL_CLOSE_INSTANT_CHARGING:
-        case FT_CTRL_OPEN_MIRROR_HEATING:
         case FT_CTRL_CLOSE_MIRROR_HEATING:
         case FT_CTRL_OPEN_BATTERY_HEAT:
         case FT_CTRL_CLOSE_BATTERY_HEAT:
@@ -616,9 +625,11 @@ int Inst_ft_seatheating_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
         ft_newctrl[CTRL_SEAT_HEATING].ctrl_cmd = new_cmd->ctrl_cmd;
         ft_newctrl[CTRL_SEAT_HEATING].timestamp = tm_get_time();
         memcpy(ft_newctrl[CTRL_SEAT_HEATING].flowid , new_cmd->flowid , 6);
+        ft_newctrl[CTRL_SEAT_HEATING].ctrl_parameter.gear = new_cmd->ctrl_parameter.gear; 
+        ft_newctrl[CTRL_SEAT_HEATING].ctrl_parameter.holdtime = new_cmd->ctrl_parameter.holdtime; 
         ft_newctrl[CTRL_SEAT_HEATING].tasknolen = new_cmd->tasknolen;
         memcpy(ft_newctrl[CTRL_SEAT_HEATING].taskno , new_cmd->taskno , new_cmd->tasknolen);
-        log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[CTRL_SEAT_HEATING].ctrl_cmd,ft_newctrl[CTRL_SEAT_HEATING].timestamp);
+        log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld gear:%d", ft_newctrl[CTRL_SEAT_HEATING].ctrl_cmd,ft_newctrl[CTRL_SEAT_HEATING].timestamp, ft_newctrl[CTRL_SEAT_HEATING].ctrl_parameter.gear);
     }
     return FT_CTRL_ERROR_NONE;
 }
@@ -640,8 +651,10 @@ int Inst_ft_steering_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
         ft_newctrl[CTRL_STEERING_WHEEL_HEATING].timestamp = tm_get_time();
         memcpy(ft_newctrl[CTRL_STEERING_WHEEL_HEATING].flowid , new_cmd->flowid , 6);
         ft_newctrl[CTRL_STEERING_WHEEL_HEATING].tasknolen = new_cmd->tasknolen;
+        ft_newctrl[CTRL_STEERING_WHEEL_HEATING].ctrl_parameter.holdtime = new_cmd->ctrl_parameter.holdtime;
+        ft_newctrl[CTRL_STEERING_WHEEL_HEATING].ctrl_parameter.gear = new_cmd->ctrl_parameter.gear; 
         memcpy(ft_newctrl[CTRL_STEERING_WHEEL_HEATING].taskno , new_cmd->taskno , new_cmd->tasknolen);
-        log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[CTRL_STEERING_WHEEL_HEATING].ctrl_cmd,ft_newctrl[CTRL_STEERING_WHEEL_HEATING].timestamp);
+        log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld gear:%d", ft_newctrl[CTRL_STEERING_WHEEL_HEATING].ctrl_cmd,ft_newctrl[CTRL_STEERING_WHEEL_HEATING].timestamp ,ft_newctrl[CTRL_STEERING_WHEEL_HEATING].ctrl_parameter.gear);
     }
     return FT_CTRL_ERROR_NONE;
 }
@@ -658,6 +671,7 @@ int Inst_ft_mirrorheating_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
         ft_newctrl[CTRL_OPENMIRROR_HEATING].timestamp = tm_get_time();
         memcpy(ft_newctrl[CTRL_OPENMIRROR_HEATING].flowid , new_cmd->flowid , 6);
         ft_newctrl[CTRL_OPENMIRROR_HEATING].tasknolen = new_cmd->tasknolen;
+        ft_newctrl[CTRL_OPENMIRROR_HEATING].ctrl_parameter.holdtime = new_cmd->ctrl_parameter.holdtime;
         memcpy(ft_newctrl[CTRL_OPENMIRROR_HEATING].taskno , new_cmd->taskno , new_cmd->tasknolen);
         log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[CTRL_OPENMIRROR_HEATING].ctrl_cmd,ft_newctrl[CTRL_OPENMIRROR_HEATING].timestamp);
     }
@@ -914,12 +928,12 @@ int Inst_ft_air_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
     switch( new_cmd->ctrl_cmd )
     {
         case FT_CTRL_OPEN_AIR_CONDITIIONER:
-            if ( (new_cmd->ctrl_parameter.holdparid01 != 0x01) ||
-                 (new_cmd->ctrl_parameter.holdparid02 != 0x02) ||
-                 (new_cmd->ctrl_parameter.holdparid06 != 0x06))
-            {
-                return FT_CTRL_ERROR_INVALID_PARAMETER;
-            }
+            // if ( (new_cmd->ctrl_parameter.holdparid01 != 0x01) ||
+            //      (new_cmd->ctrl_parameter.holdparid02 != 0x02) ||
+            //      (new_cmd->ctrl_parameter.holdparid06 != 0x06))
+            // {
+            //     return FT_CTRL_ERROR_INVALID_PARAMETER;
+            // }
         case FT_CTRL_CLOSE_AIR_CONDITIONER:
             break;
             
@@ -1176,16 +1190,73 @@ static void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
             }            
         }
             break;
-        case FT_CTRL_CLOSE_AIR_CONDITIONER:
-        case FT_CTRL_OPEN_SEAT_HEATING:
-        case FT_CTRL_CLOSE_SEAT_HEATING:
+        
         case FT_CTRL_OPEN_STEERING_WHEEL_HEATING:
+        case FT_CTRL_OPEN_SEAT_HEATING:
+        {
+            for(i=0; i < st->ctrl_parno; i++)
+            {
+                parameter_id = 0;
+                memcpy(&(parameter_id), data, sizeof(parameter_id));
+                data += sizeof(parameter_id);
+                if (parameter_id == 0x01) //持续时间
+                {
+                    st->ctrl_parameter.holdparid01 = parameter_id;
+                    memcpy(&(st->ctrl_parameter.holdparid01len), data, sizeof(st->ctrl_parameter.holdparid01len));
+                    data += sizeof(st->ctrl_parameter.holdparid01len);
+                    memcpy(&(st->ctrl_parameter.holdtime), data, sizeof(st->ctrl_parameter.holdtime));
+                    st->ctrl_parameter.holdtime = Reverse16(st->ctrl_parameter.holdtime); 
+                    data += sizeof(st->ctrl_parameter.holdtime);
+                    log_o( LOG_FOTON ,"parameter_id[%x] holdtime[%d] holdparid01len[%d]" , parameter_id, st->ctrl_parameter.holdtime,st->ctrl_parameter.holdparid01len );
+                }
+                else if(parameter_id == 0x09) //档位
+                {
+                    st->ctrl_parameter.holdparid09 = parameter_id;
+                    memcpy(&(st->ctrl_parameter.holdparid09len), data, sizeof(st->ctrl_parameter.holdparid09len));
+                    data += sizeof(st->ctrl_parameter.holdparid09len);
+                    memcpy(&(st->ctrl_parameter.gear), data, sizeof(st->ctrl_parameter.gear));
+                    data += sizeof(st->ctrl_parameter.gear);
+                    log_o( LOG_FOTON ," Recv control command : parameter_id[%x] gear[%d]" , parameter_id, st->ctrl_parameter.gear );
+                }
+                else
+                {
+                    log_e( LOG_FOTON , "open seat/steeging ctrl parameter error %d",parameter_id);
+                }
+                
+            }            
+        }
+            break;
+        case FT_CTRL_OPEN_MIRROR_HEATING:
+        {
+            for(i=0; i < st->ctrl_parno; i++)
+            {
+                parameter_id = 0;
+                memcpy(&(parameter_id), data, sizeof(parameter_id));
+                data += sizeof(parameter_id);
+                if (parameter_id == 0x01) //持续时间
+                {
+                    st->ctrl_parameter.holdparid01 = parameter_id;
+                    memcpy(&(st->ctrl_parameter.holdparid01len), data, sizeof(st->ctrl_parameter.holdparid01len));
+                    data += sizeof(st->ctrl_parameter.holdparid01len);
+                    memcpy(&(st->ctrl_parameter.holdtime), data, sizeof(st->ctrl_parameter.holdtime));
+                    st->ctrl_parameter.holdtime = Reverse16(st->ctrl_parameter.holdtime); 
+                    data += sizeof(st->ctrl_parameter.holdtime);
+                    log_o( LOG_FOTON ,"parameter_id[%x] holdtime[%d] holdparid01len[%d]" , parameter_id, st->ctrl_parameter.holdtime,st->ctrl_parameter.holdparid01len );
+                }
+                else
+                {
+                    log_e( LOG_FOTON , "open seat/steeging ctrl parameter error %d",parameter_id);
+                }
+            }            
+        }
+            break;
+        case FT_CTRL_CLOSE_AIR_CONDITIONER:
+        case FT_CTRL_CLOSE_SEAT_HEATING:
         case FT_CTRL_CLOSE_STEERING_WHEEL_HEATING:
         case FT_CTRL_OPEN_SCHEDULED_CHARGING:
         case FT_CTRL_CLOSE_SCHEDULED_CHARGING:
         case FT_CTRL_OPEN_INSTANT_CHARGING:
         case FT_CTRL_CLOSE_INSTANT_CHARGING:
-        case FT_CTRL_OPEN_MIRROR_HEATING:
         case FT_CTRL_CLOSE_MIRROR_HEATING:
             break;
         case FT_CTRL_OPEN_BATTERY_HEAT:

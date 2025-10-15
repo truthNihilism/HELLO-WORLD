@@ -97,6 +97,7 @@ extern int ft_check_vinf_charge_status();
 
 
 extern int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result);
+extern int Inst_lcctrl_check_air_mode_sult(int airmode);
 extern int Inst_ft_check_lcctrl_resp_hande_result(double* result , unsigned int timeout);
 extern int Inst_ft_ctrl_nm_check(void);
 extern int ft_config_ioTSecuSrv(void);

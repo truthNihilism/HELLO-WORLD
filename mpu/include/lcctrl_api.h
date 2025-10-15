@@ -144,6 +144,7 @@ typedef struct
     int8_t temp;                //打冷设定温度 
     uint8_t airmode;             //空调模式
     uint8_t defrost;             //除霜开关 1：开，2：关
+    uint8_t gear;                //加热档位 1：1挡，2：2挡，3：3挡
 }ctrl_asy_para_t;//Accessory parameter
 
 //used to TSP communication with LCCTRL

@@ -134,7 +134,7 @@ int lcctrl_charging(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
         break;
 
         case STATUS_WAIT_STATUS_FINISH: //发送命令
-            rmtctl_control_cmd_send_handle(sm->typ, msg->tsp_cmd.ctrlid);
+            rmtctl_control_cmd_send_handle(sm->typ, msg->tsp_cmd.ctrlid, msg);
             sm->start_time = tm_get_time();
             sm->state = STATUS_CMD_FINISH;
             INFOR( "sm->state = %d", sm->state);

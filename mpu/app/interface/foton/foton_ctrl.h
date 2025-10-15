@@ -52,7 +52,9 @@ typedef struct
     uint8_t holdparid02len; //参数长度    
     uint8_t holdparid06;    //参数ID 0x06
     uint8_t holdparid06len; //参数长度
- 
+    uint8_t holdparid09;    //参数ID 0x09
+    uint8_t holdparid09len; //参数长度
+
     uint8_t defrostparid05;    //打冷参数ID 0x05
     uint8_t defrostparid05len; //打冷参数长度
     uint8_t defrost;            //除霜开关 1：开，2：关
@@ -60,6 +62,7 @@ typedef struct
     uint16_t holdtime;      //持续时间 单位:s
     uint8_t airmode;        //空调模式 1：开启前除霜，2：开启AUTO，3：开启Hi，4：开启Low，5:一键除霜，6:极速制热，7:极速制冷，8：座舱清洁  
     int8_t temp;            //设定温度
+    uint8_t gear;           //档位
 }ctrl_parameter_t; //控制参数
 
 typedef struct

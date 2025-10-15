@@ -5730,6 +5730,74 @@ static int check_window_status(int ctrl_type)
         return CHECK_NG_CAN_TIMEOUT;
     }
 }
+int Inst_lcctrl_check_air_mode_sult(int airmode)
+{
+    if ( !(ft_inf->trigger_info[FT_CTRL_VDCU_ACFrontDefrostDisp])      ||
+         !(ft_inf->trigger_info[FT_CTRL_VDCU_AC_HeatingMaxSts]) ||
+         !(ft_inf->trigger_info[FT_CTRL_VDCU_ACMaxDisp]) ||
+         !(ft_inf->trigger_info[FT_CTRL_VDCU_ACBlowerLevelDisp]) ||
+         !(ft_inf->trigger_info[FT_CTRL_VDCU_ACCycleMotorDisp]) ) 
+    {
+        log_e(LOG_FOTON,"index not included in the dbc");
+        return CHECK_ERROR;
+    }
+    switch (airmode)
+    {
+        case 0x01: //开启前除霜
+                if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_ACFrontDefrostDisp]) <= 500) \
+                    && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_ACFrontDefrostDisp]) == 0x02)))
+                {
+                    log_o(LOG_LCCTRL, "ACFront OK");
+                    return CHECK_OK;
+                }
+                else
+                {
+                    return CHECK_NG_CAN_TIMEOUT;
+                }
+                break;
+        case 0x06://极速制热
+                if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_AC_HeatingMaxSts]) <= 500) \
+                    && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_AC_HeatingMaxSts]) == 0x02)))
+                {
+                    log_o(LOG_LCCTRL, "HeatingMax OK");
+                    return CHECK_OK;
+                }
+                else
+                {
+                    return CHECK_NG_CAN_TIMEOUT;
+                }
+                break;
+        case 0x07://极速制冷
+                if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_ACMaxDisp]) <= 500) \
+                    && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_ACMaxDisp]) == 0x02)))
+                {
+                    log_o(LOG_LCCTRL, "ACMaxDisp OK");
+                    return CHECK_OK;
+                }
+                else
+                {
+                    return CHECK_NG_CAN_TIMEOUT;
+                }
+                break;  
+        case 0x08://座舱清洁
+                if(((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_ACBlowerLevelDisp]) <= 500) \
+                    && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_ACBlowerLevelDisp]) == 0x08))) && 
+                    ((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_ACCycleMotorDisp]) <= 500) \
+                    && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_ACCycleMotorDisp]) == 0x02))))
+                 {
+                    log_o(LOG_LCCTRL, "clear OK");
+                    return CHECK_OK;
+                }
+                else
+                {
+                    return CHECK_NG_CAN_TIMEOUT;
+                }
+                break;  
+        default:
+            break;
+    }
+    return CHECK_ERROR;
+}
 int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
 {
     if( ft_inf == NULL )
@@ -5845,6 +5913,64 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
             }
             break;
         }
+        case CTRL_CLOSE_AIR_CONDITIONER:
+        {
+            if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_ACOnOffDisp]) <= 500) \
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_ACOnOffDisp]) == lock_vehi_result)))
+            {
+                return CHECK_OK;
+            }
+            else
+            {
+                return CHECK_NG_CAN_TIMEOUT;
+            }
+            break;
+        }
+        case CTRL_OPEN_SEAT_HEATING:
+        case CTRL_CLOSE_SEAT_HEATING:
+        {
+            if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_DrSeatHeatSts]) <= 500) \
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_DrSeatHeatSts]) == lock_vehi_result)))
+            {
+                return CHECK_OK;
+            }
+            else
+            {
+                return CHECK_NG_CAN_TIMEOUT;
+            }
+            break;
+        }
+
+        case CTRL_OPEN_STEERING_WHEEL_HEATING:
+        case CTRL_CLOSE_STEERING_WHEEL_HEATING:
+        {
+            if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_SWH_St_Heat]) <= 500) \
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_SWH_St_Heat]) == lock_vehi_result)))
+            {
+                return CHECK_OK;
+            }
+            else
+            {
+                return CHECK_NG_CAN_TIMEOUT;
+            }
+            break;
+        }
+
+        case CTRL_OPEN_MIRROR_HEATING:
+        case CTRL_CLOSE_MIRROR_HEATING:
+        {
+            if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_RearviewHeatSts]) <= 500) \
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_RearviewHeatSts]) == lock_vehi_result)))
+            {
+                return CHECK_OK;
+            }
+            else
+            {
+                return CHECK_NG_CAN_TIMEOUT;
+            }
+            break;
+        }
+        
         default:
             break;
     }
