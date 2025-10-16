@@ -6,15 +6,9 @@
 #include "lcctrl_sm.h"
 #include "timer.h"
 #include "foton_api.h"
+#include "cfg_api.h"
+#include "lcctrl_air.h"
 
-typedef enum
-{
-    CMD_AIR = 0,
-    CMD_SEAT,
-    CMD_STEERING,
-    CMD_MIRROR,
-    CMD_MAX,
-}lcctrl_num;
 
 lcc_cfg_param_t param_air[CMD_MAX];
 
@@ -77,6 +71,50 @@ int get_lcctrl_num(int type)
             break;
     }
 
+    return num;
+}
+int get_cfgnum_by_num(int num)
+{
+    int cfgnum = 0;
+    switch (num)
+    {
+        case CMD_AIR:
+            cfgnum = PARA_CFG_ID_REMOTE_AIR;
+            break;
+        case CMD_SEAT:
+            cfgnum = PARA_CFG_ID_REMOTE_SEAT;
+            break;  
+        case CMD_STEERING:
+            cfgnum = PARA_CFG_ID_REMOTE_STEERING;
+            break;
+        case CMD_MIRROR:
+            cfgnum = PARA_CFG_ID_REMOTE_MIRROR;
+            break;   
+        default:
+            break;
+    }
+    return cfgnum;
+}
+int get_lcctrl_cfg_num(int type)
+{
+    int num = 0;
+    switch (type)
+    {
+        case CTRL_OPEN_AIR_CONDITIIONER:
+            num = PARA_CFG_ID_REMOTE_AIR;
+            break;
+        case CTRL_OPEN_SEAT_HEATING:
+            num = PARA_CFG_ID_REMOTE_SEAT;
+            break;  
+        case CTRL_OPEN_STEERING_WHEEL_HEATING:
+            num = PARA_CFG_ID_REMOTE_STEERING;
+            break;
+        case CTRL_OPEN_MIRROR_HEATING:
+            num = PARA_CFG_ID_REMOTE_MIRROR;
+            break;   
+        default:
+            break;
+    }
     return num;
 }
 int open_cmd_check(int type)
@@ -221,6 +259,35 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                 lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS_TIMING, FT_CTRL_ERROR_NONE, &ask_tsp_msg); //上报 执行成功(计时中)
                 log_e(LOG_LCCTRL, "ctrl cmd finished~ ^_^");
                 log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
+                int num = get_lcctrl_num(sm->typ);
+                if(!(param_air[num].is_valid))//参数保存 防止重启
+                {
+                    param_air[num].is_valid = 1;
+                    uint64_t cur_time = 0;
+                    tm_get_second(&cur_time);
+                    memset(&param_air[num], 0, len);
+                    len = sizeof(lcc_cfg_param_t);
+                    lcc_cfg_param_t tmp_buf = {0};
+                    unsigned int len = sizeof(lcc_cfg_param_t);
+                    tmp_buf.is_valid = 1;
+                    tmp_buf.end_time = cur_time + sm->hold_time/1000;//UFC
+                    tmp_buf.sm_state = sm->state;
+                    tmp_buf.type = sm->typ;
+                    tmp_buf.hold_time = sm->hold_time;
+                    IDUMP("tmp_buf:",&tmp_buf,len);
+                    char buf[sizeof(lcc_cfg_param_t)] = {0};
+                    snprintf(buf, sizeof(buf),
+                        "%d,%llu,%llu,%d,%d",
+                        tmp_buf.is_valid,
+                        (unsigned long long)tmp_buf.end_time,
+                        (unsigned long long)tmp_buf.hold_time,
+                        tmp_buf.sm_state,
+                        tmp_buf.type);  
+                    IDUMP("buf:",&buf,sizeof(buf));
+                    int ret = cfg_set_para(get_lcctrl_cfg_num(sm->typ), buf, sizeof(buf));
+                    log_o(LOG_LCCTRL, "set lcc main cold param to cfg, ret(%d), len(%d) end_time(%lld) hold_time(%lld) state(%d) type(%d)",
+                                                                        ret,   len,  tmp_buf.end_time, tmp_buf.hold_time, tmp_buf.sm_state, tmp_buf.type);
+                }
             //    lcctrl_freq_cmd_set(0xff);
             }else if(ret == CHECK_NG_TIMEOUT || ret == CHECK_FAIL )
             {
@@ -238,22 +305,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 
 		case STATUS_CMD_CONTINUE:               //空调开启 计时中
         {
-            int num = get_lcctrl_num(sm->typ);
-		    if(!(param_air[num].is_valid))//参数保存 防止重启
-            {
-                uint64_t cur_time = 0;
-                tm_get_second(&cur_time);
-                memset(&param_air[num], 0, len);
-                len = sizeof(lcc_cfg_param_t);
-                param_air[num].is_valid = 1;
-                param_air[num].end_time = cur_time + sm->hold_time/1000;//UFC
-                param_air[num].sm_state = sm->state;
-                param_air[num].type = sm->typ;
-                param_air[num].hold_time = sm->hold_time;
                 //int ret = cfg_set_para(CFG_ITEM_REMOTE_COLD, &param_air, len);
-                log_o(LOG_LCCTRL, "set lcc main cold param to cfg, ret = %d, len %d cur_time(%lld) hold_time(%lld) end_time(%lld)",
-                                                                     ret, len,cur_time,sm->hold_time,param_air[num].end_time);
-            }
 
              
 			if(tm_get_time() - sm->start_time >= sm->hold_time)  //计时时间到 关闭空调
@@ -269,7 +321,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             if(debugcnt++ > 10)
             {
                 debugcnt = 0;
-                log_o(LOG_LCCTRL, " The air conditioning timer is on, errorcode(%d) end_time(%lld)",errorcode,param_air[num].end_time);
+                log_o(LOG_LCCTRL, " %s is keeping, (%d) continue_time(%lld) hold_time(%lld)",ctrl_cmd_name[sm->typ], errorcode, (tm_get_time() - sm->start_time), sm->hold_time );
             }
 			if(errorcode != CHECK_OK)
 			{
@@ -437,6 +489,13 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             }
             lcctrl_remote_wake_release_by_type(sm->typ);
             //lcctrl_remote_nm_wake_off();
+            if(open_cmd_check(sm->typ))
+            {
+                len = sizeof(lcc_cfg_param_t);
+                char buf[sizeof(lcc_cfg_param_t)] = {0};
+                int ret = cfg_set_para(get_lcctrl_cfg_num(sm->typ), buf, sizeof(buf));
+                INFOR( "set lcc  param to cfg, ret = %d, len %d", ret, len);
+            }
             sm->state = 0;
             sm->start_time = 0;
             log_o(LOG_LCCTRL, "sm->state = %d", sm->state);

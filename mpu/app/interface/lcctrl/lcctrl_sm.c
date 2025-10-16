@@ -743,10 +743,74 @@ int lcctrl_sm_ex(int* sig, lcctrl_msg_t *msg, int* type)
 }
 int lcctrl_cfg_param_cold_init(void)
 {
-    int i = 0;
+    int i = 0,j=0;
     lcc_cfg_param_t param;
     memset(&param, 0, sizeof(lcc_cfg_param_t));
     unsigned int len = sizeof(lcc_cfg_param_t);
+    char data[sizeof(lcc_cfg_param_t)] = {0};
+    len = sizeof(data);
+    for(j = 0 ; j < CMD_MAX ; j++)
+    {
+        memset(&data, 0, sizeof(data));
+        memset(&param, 0, sizeof(lcc_cfg_param_t));
+         INFOR("num(%d)\r\n", get_cfgnum_by_num(j));     
+        if(0 == cfg_get_para(get_cfgnum_by_num(j), &data, &len))
+        {
+            sscanf(data,
+                            "%d,%llu,%llu,%d,%d",
+                            &param.is_valid,
+                            (unsigned long long *)&param.end_time,
+                            (unsigned long long *)&param.hold_time,
+                            &param.sm_state,
+                            &param.type);
+            memset(&data, 0, sizeof(data));
+            INFOR("is_valid(%d) end_time(%lld) hold_time(%lld) state(%d) type(%d)\r\n", param.is_valid,
+                                        param.end_time,param.hold_time,param.sm_state,param.type);            
+        }
+        if (param.is_valid)
+        {
+            for (i = 0; i < CTRL_VIN_CHANGE_VERTIFY_ID; i++)
+            {
+                if(i == param.type)
+                {
+                    uint64_t cur_time = 0;
+                    uint64_t hold_time = 0;
+                    uint64_t tmp = 0;
+                    tm_get_second(&cur_time);
+                    tmp = param.end_time - cur_time;
+                    INFOR( "d_time(%lld)",tmp);
+                    if(STATUS_CMD_CONTINUE != param.sm_state)
+                    {
+                        INFOR( "set lcctrl param on off");
+                        ctrl_state.ctrl_sm[i].state = STATUS_ON_OFF;
+                    }
+                    else
+                    {
+                        INFOR( "set lcctrl param continue");
+                        ctrl_state.ctrl_sm[i].state = param.sm_state;
+                    }
+                    if(tmp > 0 && tmp <= 3*60*60)
+                    {
+                        hold_time = tmp;
+                    }
+                    else{
+                        hold_time = 0;
+                    }
+                    ctrl_state.ctrl_sm[i].start_time = tm_get_time();
+                    ctrl_state.ctrl_sm[i].hold_time = hold_time*1000;
+                    INFOR( "set lcctrl param");
+                    INFOR( "hold time(%lld)", ctrl_state.ctrl_sm[i].hold_time);
+                    lcctrl_remote_wake_set_by_type(i);
+                    lcctrl_on_set_by_type(i);
+                    break;
+                }
+            }
+        }
+        else
+        {
+            INFOR( "%d param is No need to read",j);
+        }
+    }
     if(0 == cfg_get_para(CFG_ITEM_REMOTE_COLD, &param, &len))
     {
         if (param.is_valid)
