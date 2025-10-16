@@ -86,7 +86,7 @@ static uint32_t consumeErrCnt;
 static uint32_t busyErrCnt;
 
 /* pressure test and auto analyse on SEQ of each UDP packet */
-#define SEQ_INSPECT (1)
+#define SEQ_INSPECT (0)
 
 #if SEQ_INSPECT
 static int lastCount;
