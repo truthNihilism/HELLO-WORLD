@@ -168,6 +168,7 @@ typedef struct {
 #define  PARA_CFG_ITEM_DYN_UPDATE_VERSION       		{"cycle:version/FOTON_Dynamicserver="C_STRING,.val_s={""}}
 #define  PARA_CFG_ITEM_DYN_UPDATE_TIME          		{"customer:canbus/FOTON_Dynamic_time="C_STRING,.val_s={""}}
 #define  PARA_CFG_ITEM_REMOTE_COLD              		{"customer:canbus/FOTON_open_cold="C_STRING,.val_s={""}}
+#define  PARA_CFG_ITEM_REMOTE_DEF              		       {"customer:canbus/FOTON_open_def="C_STRING,.val_s={""}}
 #define  PARA_CFG_ITEM_REMOTE_AIR              		    {"customer:canbus/FOTON_open_air="C_STRING,.val_s={""}}
 #define  PARA_CFG_ITEM_REMOTE_SEAT              		{"customer:canbus/FOTON_open_seat="C_STRING,.val_s={""}}
 #define  PARA_CFG_ITEM_REMOTE_STEERING              	{"customer:canbus/FOTON_open_steering="C_STRING,.val_s={""}}

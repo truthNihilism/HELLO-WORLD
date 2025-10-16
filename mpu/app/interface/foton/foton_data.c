@@ -2172,12 +2172,6 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
         pInfo->candata_info_len += 2;
     } 
     //直流充电停止开关反馈
-    if(ft_inf->trigger_info[FT_CTRL_VBUS_StopDCChargingSwtFb] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VBUS_StopDCChargingSwtFb],FT_INFOCOLLECT_TMOUT*10))) 
-    {
-        bit = 51;
-        STBIT(bitmap_info[bit / 8], bit % 8);
-        pInfo->candata_info_len++;
-    } 
     //方向盘加热PWM输出状态
     if(ft_inf->trigger_info[FT_CTRL_VDCU_SWH_St_Heat] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VDCU_SWH_St_Heat],FT_INFOCOLLECT_TMOUT*10))) 
     {
@@ -2228,7 +2222,7 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
         STBIT(bitmap_info[bit / 8], bit % 8);
         pInfo->candata_info_len++;
     }
-    if(ft_inf->trigger_info[FT_CTRL_VBUS_VCU20_StopACDCChargingSwtFb] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VBUS_VCU20_StopACDCChargingSwtFb],FT_INFOCOLLECT_TMOUT*10))) 
+    if(ft_inf->trigger_info[FT_CTRL_VBUS_StopDCChargingSwtFb] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VBUS_StopDCChargingSwtFb],FT_INFOCOLLECT_TMOUT*10))) 
     {
         bit = 73;
         STBIT(bitmap_info[bit / 8], bit % 8);
@@ -2323,11 +2317,6 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
         buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_St_ChargerLine]);
         buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_St_ChargerIndicator]);
     }
-    bit = 51;
-    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
-    {   
-        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_StopDCChargingSwtFb]);
-    }
     bit = 52;
     if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {   
@@ -2367,7 +2356,7 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     bit = 73;
     if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {   
-        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_VCU20_StopACDCChargingSwtFb]);
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_StopDCChargingSwtFb]);
     }  
     log_e( LOG_FOTON ," change data report \n");
 
@@ -6195,7 +6184,7 @@ int ft_check_operate_status(void)
 //命令执行阶段打冷关闭     0x18FFE1C2 冷机启动状态(0x1)
 
 /*0xff: invalid; other: singal value;*/
-uint8_t lcctrl_check_coldstatus_after_cmd(int* typ, unsigned int* target_result, tsp_ctrl_msg* ctrl_ptr)
+uint8_t lcctrl_check_coldstatus_after_cmd(int* typ,  tsp_ctrl_msg* ctrl_ptr)
 {
     int8_t temp = ctrl_ptr->other_para.temp;
     int8_t defrost = ctrl_ptr->other_para.defrost; // 1：开，2：关
@@ -6259,33 +6248,18 @@ uint8_t lcctrl_check_coldstatus_after_cmd(int* typ, unsigned int* target_result,
             break;
 
 		case CTRL_MANUAL_DEFROST:
-            if (defrost == 1) //除霜开启
+            if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA]) <= 1000) \
+            && ((uint8_t)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA]) == 0x2)))        
+            //if((uint8_t)dbc_get_signal_value(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA]) != 0x2)
             {
-	            if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA]) <= 1000) \
-	            && ((uint8_t)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA]) == 0x2)))        
-	            //if((uint8_t)dbc_get_signal_value(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA]) != 0x2)
-	            {
-	                return FT_CTRL_ERROR_NONE;
-	            }
-	            else
-	            {
-	                return FT_CTRL_ERROR_MANUAL_DEFROST_START_FAILED;
-	            }
+                return FT_CTRL_ERROR_NONE;
             }
-            else//除霜关闭
+            else
             {
-                if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA]) <= 1000) \
-                && ((uint8_t)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA]) == 0x1)))        
-                {
-                    return FT_CTRL_ERROR_NONE;
-                }
-                else
-                {
-                    return FT_CTRL_ERROR_MANUAL_DEFROST_STOP_FAILED;
-                }
+                return FT_CTRL_ERROR_MANUAL_DEFROST_START_FAILED;
+            }
 
-            //if((int)dbc_get_signal_value(ft_inf->cold_info[FT_CTRL_VCU_TEMP_VAL]) != (int)temp)
-            }
+
 			break;
 			
 		default:

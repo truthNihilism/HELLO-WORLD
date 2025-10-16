@@ -187,7 +187,7 @@ uint16_t  HexToString(uint8_t *hex, uint16_t len, uint8_t *str);
 #define WAIT_PEPS_RANDOM_TIMOUT      (2000 + 100) //PEPS获取随机码超时，2100毫秒
 #define WAIT_PEPS_HANDSHAKE_TIMOUT   (1000 + 300) //PEPS握手超时，1300毫秒
 #define WAIT_BCM_READY_H             (7000 + 100) //上高压超时  7100毫秒
-#define WAIT_BCM_OPEN_ORCLOSE_COLD   (7000 + 100) //开启或关闭打冷超时  7100毫秒
+#define WAIT_BCM_OPEN_ORCLOSE_COLD   (30000 + 100) //开启或关闭打冷超时  30秒
 #define WAIT_BCM_COLD_CTRL           (2000 + 100) //打冷控制超时 2100毫秒
 #define WAIT_BCM_ANUAL_DEFROST       (30000 + 100) //除霜 30秒
 #define WAIT_BCM_ANUAL_TEMP          (4000 + 200)  //调温 4200毫秒

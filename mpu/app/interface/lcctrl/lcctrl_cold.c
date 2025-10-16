@@ -20,7 +20,7 @@ extern int ft_nm_check(double* result , unsigned int timeout);
 extern int ft_check_local_event_status(void);
 extern int ft_check_operate_status(void);
 extern int Command_Correspondence_Table(int *id,int *cmd);
-extern uint8_t lcctrl_check_coldstatus_after_cmd(int* typ, unsigned int* target_result, tsp_ctrl_msg* ctrl_ptr);
+extern uint8_t lcctrl_check_coldstatus_after_cmd(int* typ, tsp_ctrl_msg* ctrl_ptr);
 
 // int get_cold_allow_logout(void)
 // {
@@ -54,10 +54,9 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 {
 	double temp = 0;
 	int ret = -1, len = 0, inx_num = 0;
-	static uint8_t errorcode = 0;
-	//unsigned int target_result = 0;
-	static int lcctrl_cmd_type = 0;
-	
+    static int8_t errorcode = 0;
+    int close_comid = CTRL_CLOSE_COLD_MACHINE;
+    int comcode = FT_CTRL_CLOSE_COLD_MACHINE;
 	switch (sm->state)
 	{	
 		 case STATUS_SEND_REMOTE_NM:             //sync wake need to mcu , send can NM message
@@ -160,57 +159,75 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
             INFOR( "sm->state = %d", sm->state);
             break;
         case STATUS_CMD_FINISH: //等待应答结果
-            ret = ctrl_result_check(sm);
-            if(ret == CHECK_OK)
+            errorcode = ft_check_local_event_status();
+			if(errorcode != CHECK_OK)
+			{
+				ERROR( "%s, sm->state = %d,  error event happen:0x%02x", ctrl_cmd_name[sm->typ], sm->state, errorcode);
+				sm->state = STATUS_NM_OFF;
+				lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_INTERRUPTED, errorcode, ask_tsp_msg);
+				break;
+			}
+			errorcode = lcctrl_check_coldstatus_after_cmd(&sm->typ, ask_tsp_msg);
+			if(errorcode == FT_CTRL_ERROR_NONE)
             {
                 sm->state = STATUS_CMD_CONTINUE;
+                sm->start_time = tm_get_time();
                 lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS_TIMING, FT_CTRL_ERROR_NONE, ask_tsp_msg); //上报 执行成功(计时中)
-                ERROR("ctrl cmd finished~ ^_^");
-            }else if(ret == CHECK_NG_TIMEOUT || ret == CHECK_FAIL )
+                INFOR("ctrl cmd finished~ ^_^, continue .... timeout[%lu s]", sm->hold_time/1000);
+                if( (sm->typ == CTRL_OPEN_COLD_MACHINE) || (sm->typ == CTRL_TEMPERATURE_SET) )
+                {
+                    inx_num = 0;
+                }
+                else if(sm->typ == CTRL_MANUAL_DEFROST)
+                {
+                    inx_num = 1;
+                }
+                if(0 == param_cold[inx_num].is_valid)
+                {
+                    uint64_t cur_time = 0;
+                    tm_get_second(&cur_time);
+                    len = sizeof(lcc_cfg_param_t);
+                    memset(&param_cold[inx_num], 0, len);
+                    param_cold[inx_num].is_valid = 2;
+                    param_cold[inx_num].end_time = cur_time + sm->hold_time/1000;
+                    param_cold[inx_num].sm_state = sm->state;
+                    param_cold[inx_num].type = sm->typ;
+                    param_cold[inx_num].hold_time = sm->hold_time;
+                    char buf[sizeof(lcc_cfg_param_t)] = {0};
+                    snprintf(buf, sizeof(buf), "%d,%llu,%llu,%d,%d",
+                            param_cold[inx_num].is_valid,
+                            (unsigned long long)param_cold[inx_num].end_time,
+                            (unsigned long long)param_cold[inx_num].hold_time,
+                            param_cold[inx_num].sm_state,
+                            param_cold[inx_num].type);  
+                    int ret = cfg_set_para(inx_num ? CFG_ITEM_REMOTE_DEF:CFG_ITEM_REMOTE_COLD, buf, len);
+                    INFOR( "set lcc main cold param to cfg, ret = %d, len %d", ret, len);
+                }
+			}
+			//冷机
+			else if(tm_get_time() - sm->start_time >= WAIT_BCM_OPEN_ORCLOSE_COLD)
             {
                 sm->state = STATUS_EXE_CMD_FAIL;
-                ERROR( "waiting ctrl result fail! ret : %d",ret);
+                ERROR( "waiting ctrl result fail! errorcode : 0x%02x",errorcode);
                 INFOR( "sm->state = %d", sm->state);
-            //    lcctrl_freq_cmd_set(0xff);
+			}
+			else
+			{
+				INFOR("%s, sm->state = %d, waiting result....", ctrl_cmd_name[sm->typ], sm->state);	
             }
         break;
 		case STATUS_CMD_CONTINUE:
-            if( (sm->typ == CTRL_OPEN_COLD_MACHINE) || (sm->typ == CTRL_TEMPERATURE_SET) )
-            {
-                inx_num = 0;
-            }
-            else if(sm->typ == CTRL_MANUAL_DEFROST)
-            {
-                inx_num = 1;
-            }
-		    if(0 == param_cold[inx_num].is_valid)
-            {
-                uint64_t cur_time = 0;
-                tm_get_second(&cur_time);
-                len = sizeof(lcc_cfg_param_t) * 2;
-                memset(&param_cold[inx_num], 0, len);
-                param_cold[inx_num].is_valid = 2;
-                param_cold[inx_num].end_time = cur_time + sm->hold_time/1000;
-                param_cold[inx_num].sm_state = sm->state;
-                param_cold[inx_num].type = sm->typ;
-                param_cold[inx_num].hold_time = sm->hold_time;
-                //int ret = cfg_set_para(CFG_ITEM_REMOTE_COLD, &param_cold[inx_num], len);
-                int ret = cfg_set_para(CFG_ITEM_REMOTE_COLD, param_cold, len);
-                INFOR( "set lcc main cold param to cfg, ret = %d, len %d", ret, len);
-            }
-
 			if(tm_get_time() - sm->start_time >= sm->hold_time)
 			{
-				ERROR( "%s, keep cold open timeout!", ctrl_cmd_name[lcctrl_cmd_type]);
-				sm->state = STATUS_LOCAL_EVENT;
-				lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_TIMED_OUT, FT_CTRL_ERROR_NONE, ask_tsp_msg); //计时时间到，主动关闭
+				ERROR( "%s, keep cold open timeout!", ctrl_cmd_name[sm->typ]);
+				sm->state = STATUS_ID_CODE_POWEER_OFF_COMMAND;
 				break;
 			}
 
 			errorcode = ft_check_local_event_status();
 			if(errorcode != CHECK_OK)
 			{
-				ERROR( "%s, sm->state = %d, keeping open cold Vehicle status error, event happen:0x%02x", ctrl_cmd_name[lcctrl_cmd_type], sm->state, errorcode);
+				ERROR( "%s, sm->state = %d, keeping open cold Vehicle status error, event happen:0x%02x", ctrl_cmd_name[sm->typ], sm->state, errorcode);
 				sm->state = STATUS_LOCAL_EVENT;
 				lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_INTERRUPTED, errorcode, ask_tsp_msg); //计时时间到，主动关闭
 				break;
@@ -221,10 +238,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
 		case STATUS_ID_CODE_POWEER_OFF_COMMAND: //mpu端发送请求id和key，然后等待认证响应结果
             if (tm_get_time() - sm->start_time > 500) // 等待500ms后发送认证请求
             {
-                int comid = sm->typ;
-                int comcode = msg->tsp_cmd.ctrlid;
-                Command_Correspondence_Table(&comid,&comcode);
-                if (rmtctl_idkey_auth_send_handle(sm->typ, msg->tsp_cmd.ctrlid,msg) == 0)
+                if (rmtctl_idkey_auth_send_handle(close_comid, comcode, msg) == 0)
                 {
                     // 发送成功，切换状态，重置计时和重试次数
                     sm->state = STATUS_HANDSHAKE_POWEER_OFF_COMMAND;
@@ -286,31 +300,42 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
         break;
 
         case STATUS_WAIT_FINISH_POWEER_OFF_COMMAND: //发送命令
-            rmtctl_control_cmd_send_handle(sm->typ, msg->tsp_cmd.ctrlid, msg);
+            rmtctl_control_cmd_send_handle(close_comid, comcode, msg);
             sm->start_time = tm_get_time();
             sm->state = STATUS_CMD_FINISH_POWEER_OFF_COMMAND;
             INFOR( "sm->state = %d", sm->state);
             break;
         case STATUS_CMD_FINISH_POWEER_OFF_COMMAND: //等待应答结果
-            ret = ctrl_result_check(sm);
-            if(ret == CHECK_OK)
+
+
+            errorcode = lcctrl_check_coldstatus_after_cmd(&close_comid, ask_tsp_msg);
+			if(errorcode == FT_CTRL_ERROR_NONE)
             {
                 sm->state = STATUS_FINISH_POWEER_OFF_COMMAND;
                 INFOR( "sm->state = %d", sm->state);
-            //    lcctrl_freq_cmd_set(0xff);
-            }else if(ret == CHECK_NG_TIMEOUT || ret == CHECK_FAIL )
+			}
+			else if(tm_get_time() - sm->start_time >= WAIT_BCM_OPEN_ORCLOSE_COLD)
             {
                 sm->state = STATUS_EXE_CMD_FAIL;
-                ERROR( "waiting ctrl result fail! ret : %d",ret);
+                ERROR( "waiting ctrl result fail! errorcode : 0x%02x",errorcode);
                 INFOR( "sm->state = %d", sm->state);
-            //    lcctrl_freq_cmd_set(0xff);
+			}
+			else
+			{
+				INFOR("sm->state = %d, close waiting result....",  sm->state);	
             }
             break;
 
         case STATUS_FINISH_POWEER_OFF_COMMAND://上报平台执行结果
         {
 			sm->state = STATUS_NM_OFF;
-            lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS_TIMING_PHASE, FT_CTRL_ERROR_NONE, ask_tsp_msg); //上报 执行成功(计时阶段)
+            if (ask_tsp_msg->ctrlid ==  FT_CTRL_CLOSE_COLD_MACHINE)
+            {
+                lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS, FT_CTRL_ERROR_NONE, ask_tsp_msg); //上报 执行成功(计时阶段)
+            }else
+            {
+            	lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS_TIMING_PHASE, FT_CTRL_ERROR_NONE, ask_tsp_msg); //上报 执行成功(计时阶段)
+            }
 			ERROR("power off cmd finished~ ^_^");
 			INFOR("sm->state = %d", sm->state);
             break;
@@ -344,7 +369,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
             break;
 		case STATUS_LOCAL_EVENT:
 			sm->start_time = tm_get_time();
-			sm->state = STATUS_ID_CODE_POWEER_OFF_COMMAND;
+			sm->state = STATUS_NM_OFF;
             //result = FT_CTRL_RESULT_VEH_TIMEOUT;
             //lcctrl_ask_tsp_result(&sm->typ, &result, &sm->typ);
             INFOR( "sm->state = %d", sm->state);
@@ -359,9 +384,10 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
                 inx_num = 1;
             }
 			len = sizeof(lcc_cfg_param_t);
+            char buf[sizeof(lcc_cfg_param_t)] = {0};
 		    memset(&param_cold[inx_num], 0, sizeof(lcc_cfg_param_t));
             //param_cold.is_valid = 0;
-            int ret = cfg_set_para(CFG_ITEM_REMOTE_COLD, param_cold, len);
+            int ret = cfg_set_para(inx_num ? CFG_ITEM_REMOTE_DEF:CFG_ITEM_REMOTE_COLD, buf, len);
 			INFOR( "set lcc main cold param to cfg, ret = %d, len %d", ret, len);
 
             if (rmtctl_NM_status_send_handle(sm->typ, msg->tsp_cmd.ctrlid, CTRL_NM_CLEAN))
@@ -394,6 +420,14 @@ int lcctrl_cold_on(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
         INFOR( "typ = %d ,sm->typ = %d", *typ , sm->typ);
         if(sm->typ != *typ)
         {
+            if(*typ == CTRL_CLOSE_COLD_MACHINE && sm->state == STATUS_CMD_CONTINUE)
+            {
+                sm->state = STATUS_NM_OFF;
+                sm->receive_time = 0;
+                sm->hold_time = 0;
+                sm->start_time = 0; 
+                INFOR( "%s, quit prosess of receiving cold off cmd", ctrl_cmd_name[sm->typ]);	
+            }
             return 1;
         }
     
@@ -415,25 +449,19 @@ int lcctrl_cold_on(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 
 		INFOR( "keep time = %d s, %llu ms", ask_tsp_msg.other_para.holdtime, sm->hold_time);	
 	}
-	else if(*typ == CTRL_CLOSE_COLD_MACHINE && sm->state == STATUS_CMD_CONTINUE)
-	{
-		sm->state = STATUS_NM_OFF;
-		sm->receive_time = 0;
-		sm->hold_time = 0;
-		sm->start_time = 0; 
-		INFOR( "%s, quit prosess of receiving cold off cmd", ctrl_cmd_name[sm->typ]);	
-		return -1;
-	}
 	
 	//在特定状态下执行远程本地事件操作，并根据结果更新状态机的状态 此处直接IG_ON
+    if (msg->tsp_cmd.ctrlid == FT_CTRL_TEMPERATURE_SET) //开冷机和调温走同一流程
+    {
+        msg->tsp_cmd.ctrlid = FT_CTRL_OPEN_COLD_MACHINE;
+    }
 	lcctrl_cold_state(sm, sig, msg, &ask_tsp_msg);
 	
 	return 0;
 }
 
 int lcctrl_cold_off(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
-{
-	static uint32_t errorcode = 0xf;	
+{	
 	static tsp_ctrl_msg ask_tsp_msg;
 	
 	if (LCCTRL_SIG_HOLD_MACHINE_TIMOUT_OR_CHECKFAIL == *sig) /*timeout to turn off the cold.*/
@@ -456,15 +484,11 @@ int lcctrl_cold_off(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 	{	
 		INFOR( "typ = %d ,sm->typ = %d", *typ , sm->typ);
 		*sig = LCCTRL_SIG_TIMEOUT;	
-		//errorcode = check_before_remote_cold_event();
-		if(lcctrl_remote_op_before_event_action(sm, msg, &errorcode,&sm->typ) != 0)
-		//if(lcctrl_remote_cold_before_event_action(sm, msg, errorcode, &sm->typ) != 0)
-		{
-			return -1;
-		}	
+        sm->state = STATUS_ID_CODE_POWEER_OFF_COMMAND;
+        sm->start_time = tm_get_time();
+		sm->receive_time = tm_get_time();
 
 		memcpy(&ask_tsp_msg, &msg->tsp_cmd, sizeof(ask_tsp_msg));
-		sm->state = STATUS_ON_CMD;
 	}
     //在特定状态下执行远程本地事件操作，并根据结果更新状态机的状态
 

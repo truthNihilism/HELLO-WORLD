@@ -108,7 +108,7 @@ FT_CTRL_ACCOUNT_ST ctrl_cmd_type[ CTRL_MAX ] = {
     {CTRL_OPEN_COLD_MACHINE, 2, 0x92, {0x00, 0x00, 0x01, 0x00, 0x00}, 30}, //冷机 0x18FFCF63  0x2开 0x1关
     {CTRL_CLOSE_COLD_MACHINE,1, 0x93, {0x00, 0x00, 0x02, 0x00, 0x00}, 10},
     {CTRL_MANUAL_DEFROST, 2, 0x94, {0x00, 0x00, 0x00, 0x00, 0x00}, 10},  //除霜 0x2开 0x1关
-    {CTRL_TEMPERATURE_SET,1, 0x95, {0x00, 0x00, 0x00, 0x00, 0x00}, 10},  //流程图没有判断条件
+    {CTRL_TEMPERATURE_SET,1, 0x95, {0x00, 0x00, 0x00, 0x00, 0x00}, 30},  //流程图没有判断条件
 };
 
 //control command name
@@ -522,7 +522,7 @@ int ctrl_bcm_cold_machine(tsp_ctrl_msg* ctrl_ptr)
             msg[0] = LCCTRL_MCU_COLD_CMD_INDEX;
             msg[1] = 1;
             memcpy(msg+2, &(ctrl_ptr->other_para.holdtime), 2);//持续时间 2位
-            msg[4] = ctrl_ptr->other_para.temp + 40;//温度
+            msg[4] = ctrl_ptr->other_para.temp;// + 40;//温度
             break;
 
         case FT_CTRL_CLOSE_COLD_MACHINE: //关闭冷机
@@ -538,7 +538,7 @@ int ctrl_bcm_cold_machine(tsp_ctrl_msg* ctrl_ptr)
             break;
         case FT_CTRL_TEMPERATURE_SET: //调温
             msg[0] = LCCTRL_MCU_TEMPERATURE_SET_CMD_INDEX;
-            msg[1] = ctrl_ptr->other_para.temp + 40;
+            msg[1] = ctrl_ptr->other_para.temp;// + 40;
             msg[2] = 0;
             break;
         default:
@@ -789,7 +789,7 @@ int lcctrl_cfg_param_cold_init(void)
                         INFOR( "set lcctrl param continue");
                         ctrl_state.ctrl_sm[i].state = param.sm_state;
                     }
-                    if(tmp > 0 && tmp <= 3*60*60)
+                    if(tmp > 0 && tmp <= 30*60)
                     {
                         hold_time = tmp;
                     }
@@ -811,54 +811,62 @@ int lcctrl_cfg_param_cold_init(void)
             INFOR( "%d param is No need to read",j);
         }
     }
-    if(0 == cfg_get_para(CFG_ITEM_REMOTE_COLD, &param, &len))
+    for(j = 0 ; j < 2 ; j++)
     {
-        if (param.is_valid)
+        memset(&data, 0, sizeof(data));
+        if(0 == cfg_get_para(j ? CFG_ITEM_REMOTE_DEF : CFG_ITEM_REMOTE_COLD, &data, &len))
         {
-            for (i = 0; i < CTRL_VIN_CHANGE_VERTIFY_ID; i++)
+            sscanf(data, "%d,%llu,%llu,%d,%d",
+                    &param.is_valid,
+                    (unsigned long long *)&param.end_time,
+                    (unsigned long long *)&param.hold_time,
+                    &param.sm_state,
+                    &param.type);
+            INFOR("is_valid(%d) end_time(%lld) hold_time(%lld) state(%d) type(%d)\r\n", param.is_valid,
+                                        param.end_time,param.hold_time,param.sm_state,param.type);   
+            if (param.is_valid)
             {
-                if(i == param.type)
+                for (i = 0; i < CTRL_VIN_CHANGE_VERTIFY_ID; i++)
                 {
-                    uint64_t cur_time = 0;
-                    uint64_t hold_time = 0;
-                    uint64_t tmp = 0;
-                    tm_get_second(&cur_time);
-                    tmp = param.end_time - cur_time;
-                    if(STATUS_CMD_CONTINUE != param.sm_state)
+                    if(i == param.type)
                     {
-                        INFOR( "set lcctrl param on off");
-                        ctrl_state.ctrl_sm[i].state = STATUS_ON_OFF;
+                        uint64_t cur_time = 0;
+                        uint64_t hold_time = 0;
+                        uint64_t tmp = 0;
+                        tm_get_second(&cur_time);
+                        tmp = param.end_time - cur_time;
+                        if(STATUS_CMD_CONTINUE != param.sm_state)
+                        {
+                            INFOR( "set lcctrl param on off");
+                            ctrl_state.ctrl_sm[i].state = STATUS_ON_OFF;
+                        }
+                        else
+                        {
+                            INFOR( "set lcctrl param continue");
+                            ctrl_state.ctrl_sm[i].state = param.sm_state;
+                        }
+                        if(tmp > 0 && tmp <= 30*60)
+                        {
+                            hold_time = tmp;
+                        }
+                        else{
+                            hold_time = 0;
+                        }
+                        ctrl_state.ctrl_sm[i].start_time = 0;
+                        ctrl_state.ctrl_sm[i].hold_time = hold_time*1000;
+                        INFOR( "set lcctrl param");
+                        INFOR( "hold time(%lld)", ctrl_state.ctrl_sm[i].hold_time);
+                        lcctrl_remote_wake_set_by_type(i);
+                        lcctrl_on_set_by_type(i);
+                        break;
                     }
-                    else
-                    {
-                        INFOR( "set lcctrl param continue");
-                        ctrl_state.ctrl_sm[i].state = param.sm_state;
-                    }
-                    if(tmp > 0 && tmp <= 3*60*60)
-                    {
-                        hold_time = tmp;
-                    }
-                    else{
-                        hold_time = 0;
-                    }
-                    ctrl_state.ctrl_sm[i].start_time = 0;
-                    ctrl_state.ctrl_sm[i].hold_time = hold_time*1000;
-                    INFOR( "set lcctrl param");
-                    INFOR( "hold time(%lld)", ctrl_state.ctrl_sm[i].hold_time);
-                    lcctrl_remote_wake_set_by_type(i);
-                    lcctrl_on_set_by_type(i);
-                    break;
                 }
             }
+            else
+            {
+                ERROR( "set lcctrl param is invalid");
+            }
         }
-        else
-        {
-            ERROR( "set lcctrl param is invalid");
-        }
-    }
-    else
-    {
-        INFOR( "get lcctrl param fail");
     }
     return 0;
 }

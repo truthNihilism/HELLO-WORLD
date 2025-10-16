@@ -698,8 +698,8 @@
 #define FT_CTRL_VDCU_SPosnLigjtReq           0x2c   //位置灯控制请求_W  0x8250027
 #define FT_CTRL_VDCU_SearchingCarElectricHorReq 0x2d   //寻车电喇叭请求_W  0x18FF6664
 #define FT_CTRL_VBUS_VCU21_StopACDcDischargingSwtFb 0x2e //交直流放电停止开关反馈 0x14250027
-#define FT_CTRL_VBUS_VCU20_StopACDCChargingSwtFb    0x2f //交直流充电停止开关反馈 0x14250027
-#define FT_CTRL_MAX         (FT_CTRL_VBUS_VCU20_StopACDCChargingSwtFb + 1)
+//#define FT_CTRL_VBUS_VCU20_StopACDCChargingSwtFb    0x2f //交直流充电停止开关反馈 0x14250027 同0x14
+#define FT_CTRL_MAX         (FT_CTRL_VBUS_VCU21_StopACDcDischargingSwtFb + 1)
 
 //远控周期+远控结果+远控事件
 #define FT_CTRL_PEPS_HAND_RESP_RESULT         0x01   //握手状态反馈 VDCU_0x18254A27	Intel Standard	10	82-2

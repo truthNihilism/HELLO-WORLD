@@ -190,10 +190,14 @@ static int ft_tcom_send_lcctrl( FT_LCCTRLNEW_ST* re_cmd )
         case FT_CTRL_CLOSE_MIRROR_HEATING:
         case FT_CTRL_OPEN_BATTERY_HEAT:
         case FT_CTRL_CLOSE_BATTERY_HEAT:
+            break;
         case FT_CTRL_OPEN_COLD_MACHINE:
-        case FT_CTRL_CLOSE_COLD_MACHINE:
         case FT_CTRL_MANUAL_DEFROST:
         case FT_CTRL_TEMPERATURE_SET:
+            send.other_para.holdtime = re_cmd->ctrl_parameter.holdtime;//打冷持续时间 单位:s
+            send.other_para.temp = re_cmd->ctrl_parameter.temp;        //打冷设定温度 
+            break;
+        case FT_CTRL_CLOSE_COLD_MACHINE:
         case FT_CTRL_OPEN_CHARGE_KEEPWARM:
         case FT_CTRL_CLOSE_CHARGE_KEEPWARM:
             break;
@@ -825,15 +829,7 @@ int Inst_ft_cold_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
             break;
         case FT_CTRL_CLOSE_COLD_MACHINE:
             break;
-        case FT_CTRL_MANUAL_DEFROST:
-            if (new_cmd->ctrl_parameter.defrostparid05 != 0x05)
-            {
-                return FT_CTRL_ERROR_INVALID_PARAMETER;
-            }
-            if ((new_cmd->ctrl_parameter.defrost != 1) && (new_cmd->ctrl_parameter.defrost != 2))
-            {
-                return FT_CTRL_ERROR_INVALID_PARAMETER;
-            }        
+        case FT_CTRL_MANUAL_DEFROST: 
             break;
         case FT_CTRL_TEMPERATURE_SET:
             if (new_cmd->ctrl_parameter.holdparid06 != 0x06)
@@ -865,7 +861,7 @@ int Inst_ft_cold_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
     }
     else
     {
-        if (new_cmd->ctrl_cmd == FT_CTRL_OPEN_COLD_MACHINE)
+        if ((new_cmd->ctrl_cmd == FT_CTRL_OPEN_COLD_MACHINE) || (new_cmd->ctrl_cmd == FT_CTRL_TEMPERATURE_SET))
         {
             ft_newctrl[CTRL_COLD_MACHINE].ctrl_cmd = new_cmd->ctrl_cmd;
             ft_newctrl[CTRL_COLD_MACHINE].timestamp = tm_get_time();
@@ -1291,6 +1287,7 @@ static void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
         case FT_CTRL_CLOSE_BATTERY_HEAT:
             break;
         case FT_CTRL_OPEN_COLD_MACHINE:
+            st->ctrl_parameter.holdtime = 20 * 60; //默认20min
             for(i=0; i < st->ctrl_parno; i++)
             {
                 parameter_id = 0;
@@ -1312,7 +1309,6 @@ static void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
                     memcpy(&(st->ctrl_parameter.holdparid06len), data, sizeof(st->ctrl_parameter.holdparid06len));
                     data += sizeof(st->ctrl_parameter.holdparid06len);
                     memcpy(&(st->ctrl_parameter.temp), data, sizeof(st->ctrl_parameter.temp));
-                    st->ctrl_parameter.temp -= 40; //偏移量
                     data += sizeof(st->ctrl_parameter.temp);
                     log_o( LOG_FOTON ," Recv control command : parameter_id[%x] temp[%d]" , parameter_id, st->ctrl_parameter.temp );
                 }
@@ -1327,6 +1323,7 @@ static void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
 
             break;
         case FT_CTRL_MANUAL_DEFROST:
+            st->ctrl_parameter.holdtime = 20 * 60; //默认20min
             for(i=0; i < st->ctrl_parno; i++)
             {
                 parameter_id = 0;
@@ -1348,6 +1345,7 @@ static void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
             }
             break;
         case FT_CTRL_TEMPERATURE_SET:
+            st->ctrl_parameter.holdtime = 20 * 60; //默认20min
             for(i=0; i < st->ctrl_parno; i++)
             {
                 parameter_id = 0;
@@ -1359,7 +1357,6 @@ static void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
                     memcpy(&(st->ctrl_parameter.holdparid06len), data, sizeof(st->ctrl_parameter.holdparid06len));
                     data += sizeof(st->ctrl_parameter.holdparid06len);
                     memcpy(&(st->ctrl_parameter.temp), data, sizeof(st->ctrl_parameter.temp));
-                    st->ctrl_parameter.temp -= 40; //偏移量
                 }
                 else
                 {
@@ -1543,9 +1540,9 @@ int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
             case FT_CTRL_OPEN_INSTANT_CHARGING:
             case FT_CTRL_OPEN_CHARGE_KEEPWARM:
             case FT_CTRL_CLOSE_CHARGE_KEEPWARM:
-                ft_lcctrl_do_send( FT_EXTEND_DOWN_ACK_UP , new_cmd.flowid , 0 , TSPTOTBOX_CONTROL_CMD_NEW , FT_CTRL_UP_ANSWER );
-                ft_tcom_send_lcctrl( &new_cmd );//发送到LCCTRL去处理
-                return 0;
+                // 仅返回通用应答
+
+            //计时类开启先返回收到指令0x03
             case FT_CTRL_OPEN_AIR_CONDITIIONER:
             case FT_CTRL_OPEN_SEAT_HEATING:
             case FT_CTRL_OPEN_STEERING_WHEEL_HEATING:
@@ -1553,8 +1550,10 @@ int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
             case FT_CTRL_OPEN_COLD_MACHINE:
             case FT_CTRL_MANUAL_DEFROST:
             case FT_CTRL_TEMPERATURE_SET:
+                ft_lcctrl_do_send( FT_EXTEND_DOWN_ACK_UP , new_cmd.flowid , 0 , TSPTOTBOX_CONTROL_CMD_NEW , FT_CTRL_UP_ANSWER );
                 ft_tcom_send_lcctrl( &new_cmd );//发送到LCCTRL去处理
-                break;
+                return 0;
+
             case FT_CTRL_OPEN_BATTERY_HEAT:
             case FT_CTRL_CLOSE_BATTERY_HEAT:
                 //re_dat.cmd_st = FT_CTRL_EXECUTION_IN_PROGRESS;
