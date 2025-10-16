@@ -142,7 +142,8 @@ unsigned int Uds_Get_Dtc_data(unsigned char* data)
     for (j = 0; j < 24; j++)
     {
         log_i(LOG_POWERON_DIAG, "get tbox dtc  data=%X-%X-%X-%X-%X-%X-%X-%X",buff[j*8],buff[j*8+1],buff[j*8]+2,buff[j*8+3],buff[j*8+4],buff[j*8+5],buff[j*8+6],buff[j*8+7]); 
-        if(((j*8) < len) && (buff[j*8] == 0x39) && (buff[j*8+1] >= 0x30) && (buff[j*8+2] >= 0x30) && (buff[j*8+3] >= 0x30) && (buff[j*8+4] >= 0x30) && (buff[j*8+5] >= 0x30) && (buff[j*8+7] >= 0x30))
+        if(((j*8) < len) && (buff[j*8] == 0x39) && (buff[j*8+1] >= 0x30) && (buff[j*8+2] >= 0x30) && (buff[j*8+3] >= 0x30) && (buff[j*8+4] >= 0x30) && (buff[j*8+5] >= 0x30) 
+            && (buff[j*8+6] >= 0x30) && (buff[j*8+7] > 0x30))   //20251016
         {
             data[length++] = 0x9C;
             tmp = ((buff[j*8+2]-0x30)<<4)|(buff[j*8+3]-0x30);
