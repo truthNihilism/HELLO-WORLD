@@ -114,14 +114,17 @@ typedef enum
 typedef enum
 {
     CAR_SIGNAL_GET_VOID = 0,            // void
-    CAR_SIGNAL_GET_POWER_STATE = 1,     // IG电状态
+    CAR_SIGNAL_GET_POWER_STATE = 1,     // 车辆电源状态
     CAR_SIGNAL_GET_SPEED = 2,           // 车速
-    CAR_SIGNAL_GET_GEAR = 3,            // 车辆档位
+    CAR_SIGNAL_GET_GEAR = 3,            // 档位
     CAR_SIGNAL_GET_HANDBRAKE = 4,       // 手刹状态
-    CAR_SIGNAL_GET_ENGINE_SPEED = 5,    // 发动机转速
-    CAR_SIGNAL_GET_HIGH_VOL_STATE = 6,  // 上高压状态
-    CAR_SIGNAL_GET_CHARGE_STATE = 7,    // 充电状态
+    CAR_SIGNAL_GET_ENGINE_SPEED = 5,    // 发动机状态
+    CAR_SIGNAL_GET_HIGH_VOL_STATE = 6,  // 高压状态
+    CAR_SIGNAL_GET_CHARGE_STATE = 7,    // 车辆充电状态
     CAR_SIGNAL_GET_BATTERY_VOLTAGE = 8, // 蓄电池电压
+    CAR_SIGNAL_GET_BATTERY_SOC = 9,     // 动力电池SOC
+    CAR_SIGNAL_GET_AMB_TEMP = 10,       // 环境温度
+    CAR_SIGNAL_GET_VEHI_LOCK = 11,      // 锁车状态
     CAR_SIGNAL_GET_MAX_NUM,
 } FOTA_CAR_SIG_TYPE_GET_E;
 
@@ -198,6 +201,12 @@ typedef struct
     uint8_t key[16];     // 密钥
 } FOTA_AES_128_CMAC_T;
 
+typedef enum
+{
+    FOTA_HMI_TYPE_MP5_10 = 0x01, // MP5 10寸屏
+    FOTA_HMI_TYPE_MP5_12 = 0x02, // MP5 12寸屏
+} FOTA_HMI_TYPE_E;
+
 typedef struct
 {
     FOTA_ECODE_E (*fota_tbox_get_car_vin)(FOTA_CAR_VIN_T *vin_info);                             // 获取车辆VIN
@@ -223,6 +232,7 @@ typedef struct
     FOTA_ECODE_E (*fota_tbox_inv_cipher_file)(FOTA_INV_CIPHER_FILE_T *inv_cipher);               // 升级包解密
     FOTA_ECODE_E (*fota_tbox_pkg_pki_verify)(FOTA_PKG_PKI_VERIFY_T *pki_verify);                 // 升级包验签
     FOTA_ECODE_E (*fota_tbox_aes_128_cmac)(FOTA_AES_128_CMAC_T *cmac);                           // AES128算法
+    FOTA_ECODE_E (*fota_tbox_get_hmi_type)(FOTA_HMI_TYPE_E *hmi_type);                           // 获取HMI标定类型
 } FOTA_FUNC_T;
 
 /*************************************************************************

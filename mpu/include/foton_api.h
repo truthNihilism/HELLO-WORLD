@@ -146,6 +146,9 @@ extern double get_vehi_charge(void);//充电状态
 extern double get_OTA_VehicleSpeed(void);
 extern double get_OTA_HVConnect_st(void);
 extern double get_OTA_ParkingBrake(void);
+extern double get_OTA_CabAntitheftSts(void);//车身防盗状态
+extern double get_OTA_AmbAirT(void);//环境温度
+extern double get_OTA_SOC(void);//动力电池soc
 extern double get_RDS_sdk_Gears(void);
 extern double get_RDS_sdk_VBUS_SOC(void);
 extern double get_RDS_sdk_DCVolt(void);

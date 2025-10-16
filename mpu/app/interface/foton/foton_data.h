@@ -166,8 +166,12 @@
 #define FT_VINF_VBUS_VCU5_N_SOC                    0x8F //动力电池剩余电量
 #define FT_VINF_VBUS_VCU5_N_DCVoltage              0x90 //动力电池总电压
 /* 远程诊断sdk end */
+/* OTA-25.10.16 start */
+#define FT_VINF_CabAntitheftSts                     0x91 //车身防盗状态（周期发送）
+#define FT_VINF_AmbAirT                             0x92 //Temperature of air surrounding vehicle.
+/* OTA-25.10.16 end */
 
-#define FT_VINF_MAX      FT_VINF_VBUS_VCU5_N_DCVoltage + 1
+#define FT_VINF_MAX      FT_VINF_AmbAirT + 1
 
 /* motor information index */
 #define FT_MINF_STATE       0x00
