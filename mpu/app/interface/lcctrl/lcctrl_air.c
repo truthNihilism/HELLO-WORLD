@@ -260,6 +260,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                 log_e(LOG_LCCTRL, "ctrl cmd finished~ ^_^");
                 log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
                 int num = get_lcctrl_num(sm->typ);
+                log_o(LOG_LCCTRL, " %d is_valid = %d", num,param_air[num].is_valid);
                 if(!(param_air[num].is_valid))//参数保存 防止重启
                 {
                     param_air[num].is_valid = 1;
@@ -491,6 +492,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             //lcctrl_remote_nm_wake_off();
             if(open_cmd_check(sm->typ))
             {
+                param_air[get_lcctrl_num(sm->typ)].is_valid = 0;
                 len = sizeof(lcc_cfg_param_t);
                 char buf[sizeof(lcc_cfg_param_t)] = {0};
                 int ret = cfg_set_para(get_lcctrl_cfg_num(sm->typ), buf, sizeof(buf));
