@@ -17,6 +17,7 @@
 #include "param.h"
 #include "gl_fun_config.h"
 #include "fota.h"
+ 
 
 extern uint32_t j1939tp_get_pgn(uint32_t msgid);
 
@@ -41,6 +42,9 @@ EX_DECLARE_DBCCB(ft_big_data_dbc_cb);
 #ifdef FOTON_G5_CHECK
 EX_DECLARE_DBCCB(g5_data_dbc_cb);
 #endif
+#ifdef FOTON_GB32960_INSPECTION
+EX_DECLARE_DBCCB(gb_data);
+#endif
 
 #if 0
 EX_DECLARE_DBCFLAG(gl20_notifi);
@@ -56,6 +60,9 @@ EX_DECLARE_DBCFLAG(ft_adapt);
 EX_DECLARE_DBCFLAG(gb_warnflag);
 EX_DECLARE_DBCFLAG(link0_warnflag);
 EX_DECLARE_DBCFLAG(link1_warnflag);
+#ifdef FOTON_GB32960_INSPECTION
+EX_DECLARE_DBCFLAG(gb_warn);
+#endif
     
 static int  init_candbccb(void)
 {
@@ -76,12 +83,16 @@ static int  init_candbccb(void)
     ret |= dbcflg_resigster((dbcflg_t *)DBCFLAG_NODE(link0_warnflag),1);
     ret |= dbcflg_resigster((dbcflg_t *)DBCFLAG_NODE(link1_warnflag),1);
     ret |= dbccb_resigster((dbccb_t *)DBCCB_NODE(gb_data_dbc_cb),1);
+#ifdef FOTON_GB32960_INSPECTION
+    ret |= dbcflg_resigster((dbcflg_t *)DBCFLAG_NODE(gb_warn),1);
+    ret |= dbccb_resigster((dbccb_t *)DBCCB_NODE(gb_data),1);
+#endif 
     ret |= dbccb_resigster((dbccb_t *)DBCCB_NODE(gb_0_data_dbc_cb),1);
     ret |= dbccb_resigster((dbccb_t *)DBCCB_NODE(gb_1_data_dbc_cb),1);
     ret |= dbccb_resigster((dbccb_t *)DBCCB_NODE(ft_big_data_dbc_cb),1);
 #ifdef FOTON_G5_CHECK
     ret |= dbccb_resigster((dbccb_t *)DBCCB_NODE(g5_data_dbc_cb),1);
-#endif
+#endif   
 
 #if 0
     ret |= dbcflg_resigster((dbcflg_t *)DBCFLAG_NODE(gl20_notifi),1);
@@ -109,7 +120,10 @@ EX_DECLARE_CANCB(ft_spe_event_can_callback);
 #ifdef FOTON_G5_CHECK
 EX_DECLARE_CANCB(g5_data_can_cb);
 #endif
-
+#ifdef FOTON_GB32960_INSPECTION
+EX_DECLARE_CANCB(gb_data);
+EX_DECLARE_CANCB(gb32960_parse);
+#endif
 #if 0
 EX_DECLARE_CANCB(gl20_data);
 EX_DECLARE_CANCB(notifi_data);
@@ -146,6 +160,10 @@ static int init_cancb(void)
     ret |= cancb_resigster((cancb_t *)CANCB_NODE(gl20_rmtctl_can),1);
 #endif
     ret |= cancb_resigster((cancb_t *)CANCB_NODE(fota_getcan),1);
+#ifdef FOTON_GB32960_INSPECTION
+    ret |= cancb_resigster((cancb_t *)CANCB_NODE(gb_data),1);
+    ret |= cancb_resigster((cancb_t *)CANCB_NODE(gb32960_parse),1);
+#endif
 
     printf(" [L5_STARTUP] init_cancb out\n");
     return ret;

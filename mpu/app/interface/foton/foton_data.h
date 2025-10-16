@@ -184,22 +184,22 @@
 #define FT_MINF_MAX         FT_MINF_MCUNUM + 1
 
 /* fuel cell information index */
-// #define FT_FCINF_VOLTAGE    0x00
-// #define FT_FCINF_CURRENT    0x01
-// #define FT_FCINF_RATE       0x02
-// #define FT_FCINF_MAXTEMP    0x03
-// #define FT_FCINF_MAXTEMPID  0x04
-// #define FT_FCINF_MAXCCTT    0x05
-// #define FT_FCINF_MAXCCTTID  0x06
-// #define FT_FCINF_MAXPRES    0x07
-// #define FT_FCINF_MAXPRESID  0x08
-// #define FT_FCINF_HVDCDC     0x09
-// #define FT_FCINF_STACKTEMP  0x0a
-// #define FT_FCINF_AIRVOL     0x0b
-// #define FT_FCINF_AIRCUR     0x0c
-// #define FT_FCINF_HCPVOL     0x0d
-// #define FT_FCINF_HCPCUR     0x0e
-// #define FT_FCINF_TOTAL      0x0f
+#define FT_FCINF_VOLTAGE    0x00
+#define FT_FCINF_CURRENT    0x01
+#define FT_FCINF_RATE       0x02
+#define FT_FCINF_MAXTEMP    0x03
+#define FT_FCINF_MAXTEMPID  0x04
+#define FT_FCINF_MAXCCTT    0x05
+#define FT_FCINF_MAXCCTTID  0x06
+#define FT_FCINF_MAXPRES    0x07
+#define FT_FCINF_MAXPRESID  0x08
+#define FT_FCINF_HVDCDC     0x09
+#define FT_FCINF_STACKTEMP  0x0a
+#define FT_FCINF_AIRVOL     0x0b
+#define FT_FCINF_AIRCUR     0x0c
+#define FT_FCINF_HCPVOL     0x0d
+#define FT_FCINF_HCPCUR     0x0e
+#define FT_FCINF_TOTAL      0x0f
 
 #define FT_FCINF_FCU_376_FuelCellStack_SUM              0x00
 #define FT_FCINF_FCU_378_FCVolt                         0x01   
@@ -1010,8 +1010,6 @@ uint8_t ft_get_batt_code(uint8_t sysno, uint8_t pack_no, uint8_t* batt_code);
 void ft_print_batt_debug_info(ft_info_t *ftinf,uint8_t mode);
 void ft_print_batt_basic_info(ft_info_t *ftinf);
 void ft_init_batt_info(ft_info_t *ftinf);
-
-#define FOTON_GB32960_2025
 
 uint64_t ft_get_tm_time();
 

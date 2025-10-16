@@ -30,7 +30,7 @@ static unsigned int switchON = 0;
 static unsigned long long elasped = 0;
 static unsigned long long lastUpTime = 0;
 
-static int motorCnt;
+static int motorCnt = 1;//新规最小1
 static int runMode;
 static int cellVoltAccuracy;
 
@@ -65,7 +65,7 @@ void foton_dynainfo_reset(void)
     if(switchON){
         log_o(LOG_FOTON, " [dyna] reset done");
     }
-    motorCnt = 0;
+    motorCnt = 1;
     cellVoltAccuracy = 0;
     runMode = 0;
     
@@ -146,37 +146,6 @@ void foton_dynainfo_chk(ft_info_t *ftinf)
             // }
 
             // get motor count (default to 1)
-
-            // if(ftinf->batt.cellcnt_id && (dbc_get_signal_last_uptime(ftinf->batt.cellcnt_id) > lastUpTime))
-            // {
-            //     if (dbc_get_signal_curr_value(ftinf->batt.cellcnt_id) != 0)
-            //     {
-            //         ftinf->batt.cell_cnt = (dbc_get_signal_curr_value(ftinf->batt.cellcnt_id));
-            //     }
-            // }
-            // if(ftinf->batt.tempcnt_id && (dbc_get_signal_last_uptime(ftinf->batt.tempcnt_id) > lastUpTime))
-            // {
-            //     if (dbc_get_signal_curr_value(ftinf->batt.tempcnt_id) != 0)
-            //     {
-            //         ftinf->batt.temp_cnt = (dbc_get_signal_curr_value(ftinf->batt.tempcnt_id));
-            //     }
-            // }
-
-            
-            // if (ftinf->adapter[FT_ADAPT_CELLS].sig && (dbc_get_signal_last_uptime(ftinf->adapter[FT_ADAPT_CELLS].sig)))
-            // {
-            //     if (dbc_get_signal_curr_value(ftinf->adapter[FT_ADAPT_CELLS].sig) != 0.0)
-            //     {
-            //         ftinf->batt.cell_cnt = (dbc_get_signal_curr_value(ftinf->adapter[FT_ADAPT_CELLS].sig));
-            //     }
-            // }
-            // if (ftinf->adapter[FT_ADAPT_TEMPS].sig && (dbc_get_signal_last_uptime(ftinf->adapter[FT_ADAPT_TEMPS].sig)))
-            // {
-            //     if (dbc_get_signal_curr_value(ftinf->adapter[FT_ADAPT_TEMPS].sig) != 0.0)
-            //     {
-            //         ftinf->batt.temp_cnt = (dbc_get_signal_curr_value(ftinf->adapter[FT_ADAPT_TEMPS].sig));
-            //     }
-            // }
 
             motorCnt = 1;
             if(sig_received(ftinf, 0, FT_MINF_MCUNUM))
@@ -590,10 +559,10 @@ void ft_init_batt_info(ft_info_t *ftinf)
     
     for (uint8_t i = 0; i < (sizeof(ftinf->batt.batt_pack)/sizeof(batt_pack_t)); i++) {
         for (uint32_t j = 0; j < (sizeof(ftinf->batt.batt_pack[0].cell_volt)/sizeof(uint16_t)); j++) {
-            ftinf->batt.batt_pack[i].cell_volt[j] = 0xFFFF;
+            ftinf->batt.batt_pack[i].cell_volt[j] = 0xEA61;
         }
         
-        memset(ftinf->batt.batt_pack[i].point_temp, 0xFF, sizeof(ftinf->batt.batt_pack[i].point_temp));
+        memset(ftinf->batt.batt_pack[i].point_temp, 0xFB, sizeof(ftinf->batt.batt_pack[i].point_temp));
         
         // 初始化其他字段
         ftinf->batt.batt_pack[i].batt_packno = i+1;

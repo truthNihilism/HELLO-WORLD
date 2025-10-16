@@ -341,8 +341,8 @@ static QState uploader_idle(QHsmHttpUploader * const me, QEvt const * const e) {
         }
 
         case USR_EVT_1S_TMO: {
-            log_o(LOG_HTTPUP, "[idle] igchkcnt  %d", me->igchkcnt);
-            log_o(LOG_HTTPUP, "[idle] chgchkcnt %d", me->chgchkcnt);
+            // log_o(LOG_HTTPUP, "[idle] igchkcnt  %d", me->igchkcnt);
+            // log_o(LOG_HTTPUP, "[idle] chgchkcnt %d", me->chgchkcnt);
             
             if(getIGON())
             {
@@ -1200,7 +1200,7 @@ static void *httpuploader_main(void)
                     int aaaa;
                     unsigned int lenn = 4;
                     cfg_get_para(CFG_ITEM_ZD_REPORT_MODE, &aaaa, &lenn);
-                    log_o(LOG_HTTPUP, "reg:(%d) timesyn(%d) zd_sleep(%d) aaaa(%d)",ft_getRegState(),dev_is_time_syn(),g_zd_sleep,aaaa);
+                    // log_o(LOG_HTTPUP, "reg:(%d) timesyn(%d) zd_sleep(%d) aaaa(%d)",ft_getRegState(),dev_is_time_syn(),g_zd_sleep,aaaa);
                     if(!ft_getRegState())
                     {
                         log_o(LOG_HTTPUP, "reg:%d",ft_getRegState());

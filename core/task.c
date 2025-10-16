@@ -11,6 +11,9 @@ EX_DECLARE_TASK(idps_server);
 EX_DECLARE_TASK(ft_main);
 EX_DECLARE_TASK(WDGFEED);
 EX_DECLARE_TASK(FOTA);
+#ifdef FOTON_GB32960_INSPECTION
+EX_DECLARE_TASK(GB);
+#endif
 
 static int init_tasktable(void)
 {
@@ -25,6 +28,9 @@ static int init_tasktable(void)
     task_push((task_t *)TASK_NODE(WDGFEED),1);
     //task_push((task_t *)TASK_NODE(idps_server),1);
     task_push((task_t *)TASK_NODE(FOTA),1);
+#ifdef FOTON_GB32960_INSPECTION
+    task_push((task_t *)TASK_NODE(GB),1);
+#endif
     return 0;
 }
 

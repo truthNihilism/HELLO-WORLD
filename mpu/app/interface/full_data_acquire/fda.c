@@ -1442,7 +1442,7 @@ static uint8_t get_someip_packet(char ** pSrc, uint32_t ** pSrcLen, char ** pPac
 }
 
 void * udp_source(void) {
-    struct sockaddr_in client_addr;
+    struct sockaddr_in client_addr = {0};
     int port = 50002;
     long long lastMs = get_tick();
     int recvBytes = 0;

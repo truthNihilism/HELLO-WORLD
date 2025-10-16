@@ -227,6 +227,14 @@ typedef struct {
 #define PARA_GB32960_CACHSIZE   {"customer:gb32960/gb32960_cachsize="C_LONGLONG_UINT,         .val_u=362880                               }
 #define PARA_GB32960_DATSAVE    {"customer:gb32960/gb32960_datsize="C_LONGLONG_UINT,          .val_u=5                                }
 #define PARA_GB32960_BATCODE    {"customer:gb32960/gb32960_batcode="C_STRING,                 .val_s={"000000000000"}                                }
+#define PARA_GB32960_ACTIVE     {"customer:gb32960_inspe/gb32960_activest="C_LONGLONG_UINT,          .val_u=0                                }
+#define PARA_GB32960_VERSION    {"customer:gb32960_inspe/gb32960_version="C_LONGLONG_UINT,          .val_u=2025                                }
+#define PARA_GB32960_INSPECTION_URL        {"customer:gb32960_inspe/gb32960_url="C_STRING,                     .val_s=""                  }
+#define PARA_GB32960_INSPECTION_PORT       {"customer:gb32960_inspe/gb32960_port="C_LONGLONG_UINT,             .val_u=0xFFFF                         }
+#define PARA_GB32960_INSPECTION_PKI_ENABLE {"customer:gb32960_inspe/gb32960_pki_enable="C_LONGLONG_UINT, .val_u= 0}
+#define PARA_GB32960_INSPECTION_DATAINTV     {"customer:gb32960_inspe/regintv="C_LONGLONG_UINT, .val_u= 10}
+#define PARA_GB32960_INSPECTION_REGSEQ       {"customer:gb32960_inspe/regseq="C_LONGLONG_UINT, .val_u= 0}
+#define PARA_GB32960_INSPECTION_CACHSIZE     {"customer:gb32960_inspe/gb32960_cachsize="C_LONGLONG_UINT,         .val_u=262144                               }
 
 #define PARA_G6_URL             {"customer:g6/g6_url="C_STRING,                               .val_s={""}            }
 #define PARA_G6_PORT            {"customer:g6/g6_port="C_LONGLONG_UINT,                       .val_u=0             }

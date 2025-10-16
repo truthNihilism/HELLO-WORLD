@@ -1216,7 +1216,7 @@ void ft_do_self_check(ft_stat_t *state)
             }
             else if ((pmst & 0x300) == 0 && ( time >= 6 ) )
             {
-                log_o(LOG_FOTON,"SF charge down,set allow-login 0");
+                log_o(LOG_FOTON,"SF charge down,set allow-login 0(0x%x)",pmst);
                 ft_self_check_allow_login = 0;
             }
             else if ((pmst & 0x300) && ( time >= 3 ) )

@@ -2185,9 +2185,9 @@ static int dbccb_gb_data_dbc_cb(int event, long arg1, long arg2)
             {
                 sig = dbc_getsig((int)arg1);
                 if ((sig->last_val == 0) && (sig->curr_val != 0))
-            {
+                {
                     ERROR(" GB warnning triggered (%lf)(%lf)",sig->last_val,sig->curr_val);
-                gb_inf->warntrig = 1;
+                    gb_inf->warntrig = 1;
                 }
             }
 
