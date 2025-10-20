@@ -2408,7 +2408,7 @@ static int ft_bigdata_charge()
     static uint64_t chargetime = 0;
     static uint32_t uptimep2 = 0;
 
-    static uint16_t termenergy_berfore_chargeoff = 0;						//��on��֮ǰ�Ľ������
+    static uint16_t termenergy_berfore_chargeoff = 0xFFFE;						
 
 	static float sum_fast_charge_power = 0;
 
@@ -2472,7 +2472,7 @@ static int ft_bigdata_charge()
 				if ((realcurr < -3)&& (heat != 0x01))  //��翪ʼ
                 {            
                     bigdata_get_time(&ft_bigdata_info.charge_info.charge_start_time,timep); 				
-    				log_i(LOG_FOTON, "Charge start at %d-%d-%d,%d:%d:%d",ft_bigdata_info.charge_info.charge_start_time.year,ft_bigdata_info.charge_info.charge_start_time.mon,ft_bigdata_info.charge_info.charge_start_time.mday,\
+    				log_o(LOG_FOTON, "Charge start at %d-%d-%d,%d:%d:%d",ft_bigdata_info.charge_info.charge_start_time.year,ft_bigdata_info.charge_info.charge_start_time.mon,ft_bigdata_info.charge_info.charge_start_time.mday,\
     							ft_bigdata_info.charge_info.charge_start_time.hour,ft_bigdata_info.charge_info.charge_start_time.min,ft_bigdata_info.charge_info.charge_start_time.sec);    						
 
                     chargeflag = 1;
@@ -2483,7 +2483,7 @@ static int ft_bigdata_charge()
                     heatflag = 1;
                     ft_bigdata_charge_evt_flag =1;
                     bigdata_get_time(&ft_bigdata_info.charge_info.heat_start_time,timep);                   
-                    log_i(LOG_FOTON, "Heat start at %d-%d-%d,%d:%d:%d",ft_bigdata_info.charge_info.heat_start_time.year,ft_bigdata_info.charge_info.heat_start_time.mon,ft_bigdata_info.charge_info.heat_start_time.mday,\
+                    log_o(LOG_FOTON, "Heat start at %d-%d-%d,%d:%d:%d",ft_bigdata_info.charge_info.heat_start_time.year,ft_bigdata_info.charge_info.heat_start_time.mon,ft_bigdata_info.charge_info.heat_start_time.mday,\
                                 ft_bigdata_info.charge_info.heat_start_time.hour,ft_bigdata_info.charge_info.heat_start_time.min,ft_bigdata_info.charge_info.heat_start_time.sec);       
                 }
                 
@@ -2520,9 +2520,9 @@ static int ft_bigdata_charge()
                     BIGDATA_AMB_UNLOCK1();
 
                     
-                    ft_bigdata_info.charge_info.init_remain_energy = ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 : 0xfffe;
-                        
-                    log_i(LOG_FOTON, "charge evt = %d,init_remain_energy = %d,charge_vol = %f",ft_bigdata_info.charge_info.evt,ft_bigdata_info.charge_info.init_remain_energy,charge_vol);
+                    //ft_bigdata_info.charge_info.init_remain_energy = ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 : 0xfffe;
+                    ft_bigdata_info.charge_info.init_remain_energy = ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY]) :0xfffe)  : 0xfffe;
+                    log_o(LOG_FOTON, "charge evt = %d,init_remain_energy = %d,charge_vol = %f",ft_bigdata_info.charge_info.evt,ft_bigdata_info.charge_info.init_remain_energy,charge_vol);
 
                     calc_once_flag = 1;
                 }				
@@ -2568,14 +2568,14 @@ static int ft_bigdata_charge()
 
             if (ft_bigdata_info.charge_info.init_remain_energy == 0)
             {
-                ft_bigdata_info.charge_info.init_remain_energy = ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 : 0xfffe;                            
+				ft_bigdata_info.charge_info.init_remain_energy = ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 :0xfffe)  : 0xfffe;
 
             }
             
             
             if (ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 : 0)
             {
-                termenergy_berfore_chargeoff  = ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 : 0xfffe;
+                termenergy_berfore_chargeoff  = ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 :0xfffe)  : 0xfffe;
             }
             
 		
@@ -2701,15 +2701,15 @@ static int ft_bigdata_charge()
         //�С���������ҳ���������ֵ����3A�����ޡ������ȡ�����  ,˵�����Ƚ�������������              
         if ((charge == 1)&&(realcurr < -3)&&(heat != 0x01)&&(heatflag == 1))
         {
-    		log_i(LOG_FOTON, "Heat end !!!,then start charge");
+    		log_o(LOG_FOTON, "Heat end !!!,then start charge");
    		
     		bigdata_get_time(&ft_bigdata_info.charge_info.heat_end_time,timep);
             bigdata_get_time(&ft_bigdata_info.charge_info.charge_start_time,timep); 
             
-    	    log_i(LOG_FOTON, "Charge start at %d-%d-%d,%d:%d:%d",ft_bigdata_info.charge_info.charge_start_time.year,ft_bigdata_info.charge_info.charge_start_time.mon,ft_bigdata_info.charge_info.charge_start_time.mday,\
+    	    log_o(LOG_FOTON, "Charge start at %d-%d-%d,%d:%d:%d",ft_bigdata_info.charge_info.charge_start_time.year,ft_bigdata_info.charge_info.charge_start_time.mon,ft_bigdata_info.charge_info.charge_start_time.mday,\
     							ft_bigdata_info.charge_info.charge_start_time.hour,ft_bigdata_info.charge_info.charge_start_time.min,ft_bigdata_info.charge_info.charge_start_time.sec);    						              
     		
-    		log_i(LOG_FOTON, "Heat end at %d-%d-%d,%d:%d:%d",ft_bigdata_info.charge_info.heat_end_time.year,ft_bigdata_info.charge_info.heat_end_time.mon,ft_bigdata_info.charge_info.heat_end_time.mday,\
+    		log_o(LOG_FOTON, "Heat end at %d-%d-%d,%d:%d:%d",ft_bigdata_info.charge_info.heat_end_time.year,ft_bigdata_info.charge_info.heat_end_time.mon,ft_bigdata_info.charge_info.heat_end_time.mday,\
     							ft_bigdata_info.charge_info.heat_end_time.hour,ft_bigdata_info.charge_info.heat_end_time.min,ft_bigdata_info.charge_info.heat_end_time.sec);
     		heatflag = 0;
             chargeflag = 1;
@@ -2719,7 +2719,7 @@ static int ft_bigdata_charge()
 
             if ((charge == 0)&&(heatflag == 1))  //����ֱ�ӽ���,û�г��
             {
-                log_i(LOG_FOTON, "Heat end !!!,No charge");
+                log_o(LOG_FOTON, "Heat end !!!,No charge");
                         
                 bigdata_get_time(&ft_bigdata_info.charge_info.heat_end_time,timep);
             }
@@ -2730,7 +2730,7 @@ static int ft_bigdata_charge()
             
                 cfg_set_para(CFG_ITEM_FTBIGDATA_CHARGE_ENDTIME, &nowtime.tv_sec, sizeof(uint32_t));
             
-                log_i(LOG_FOTON, "Charge end at %d-%d-%d,%d:%d:%d",ft_bigdata_info.charge_info.charge_end_time.year,ft_bigdata_info.charge_info.charge_end_time.mon,ft_bigdata_info.charge_info.charge_end_time.mday,\
+                log_o(LOG_FOTON, "Charge end at %d-%d-%d,%d:%d:%d",ft_bigdata_info.charge_info.charge_end_time.year,ft_bigdata_info.charge_info.charge_end_time.mon,ft_bigdata_info.charge_info.charge_end_time.mday,\
                                     ft_bigdata_info.charge_info.charge_end_time.hour,ft_bigdata_info.charge_info.charge_end_time.min,ft_bigdata_info.charge_info.charge_end_time.sec);                  
                         
             }
@@ -2746,7 +2746,7 @@ static int ft_bigdata_charge()
             {
                 ft_bigdata_info.charge_info.input_power = ft_bigdata_info.charge_info.actual_charge;
                 
-                ft_bigdata_info.charge_info.charge_effic = 100;
+                ft_bigdata_info.charge_info.charge_effic = 0xFE;
             }
             else
 			{
@@ -2784,10 +2784,10 @@ static int ft_bigdata_charge()
     			ft_bigdata_info.charge_info.max_aver_charge_curr = ft_bigdata_info.charge_info.evt ? 0xfffe : 0xffff;
     		}
 
-    		log_i(LOG_FOTON, "charge evt = %d,init_remain_energy = %d,charge_vol = %f,charge_curr = %f",ft_bigdata_info.charge_info.evt,ft_bigdata_info.charge_info.init_remain_energy,charge_vol,charge_curr);
+    		log_o(LOG_FOTON, "charge evt = %d,init_remain_energy = %d,charge_vol = %f,charge_curr = %f",ft_bigdata_info.charge_info.evt,ft_bigdata_info.charge_info.init_remain_energy,charge_vol,charge_curr);
     	
 
-    		log_i(LOG_FOTON, "Charge or heat_no_charge end !!! term_remain_energy = %d,actual_charge = %d,input_power = %d,charge_effic = %d,aver_amb_temp = %d,max_aver_charge_curr = %d,max_aver_charge_socket_temper = %d",ft_bigdata_info.charge_info.term_remain_energy,ft_bigdata_info.charge_info.actual_charge,ft_bigdata_info.charge_info.input_power,\
+    		log_o(LOG_FOTON, "Charge or heat_no_charge end !!! term_remain_energy = %d,actual_charge = %d,input_power = %d,charge_effic = %d,aver_amb_temp = %d,max_aver_charge_curr = %d,max_aver_charge_socket_temper = %d",ft_bigdata_info.charge_info.term_remain_energy,ft_bigdata_info.charge_info.actual_charge,ft_bigdata_info.charge_info.input_power,\
     			ft_bigdata_info.charge_info.charge_effic,ft_bigdata_info.charge_info.aver_amb_temp,ft_bigdata_info.charge_info.max_aver_charge_curr,ft_bigdata_info.charge_info.max_aver_charge_socket_temper);
 
 
@@ -2800,7 +2800,7 @@ static int ft_bigdata_charge()
 		   			ft_bigdata_info.charge_info.aver_fast_charge_temper = ((cell_temper_end - cell_temper_start +40) >0) ? (cell_temper_end - cell_temper_start +40) : 0x0;
 			   else
 		   			ft_bigdata_info.charge_info.aver_fast_charge_temper = 0xfe;
-			   log_i(LOG_FOTON, "ft_bigdata_info.charge_info.aver_fast_charge_power = %d,ft_bigdata_info.charge_info.aver_fast_charge_temper = %d,sum_fast_charge_power = %f,uptimep =%d, uptimep2 = %d,cell_temper_end = %d,cell_temper_start = %d",ft_bigdata_info.charge_info.aver_fast_charge_power,ft_bigdata_info.charge_info.aver_fast_charge_temper,sum_fast_charge_power,uptimep,uptimep2,cell_temper_end,cell_temper_start);
+			   log_o(LOG_FOTON, "ft_bigdata_info.charge_info.aver_fast_charge_power = %d,ft_bigdata_info.charge_info.aver_fast_charge_temper = %d,sum_fast_charge_power = %f,uptimep =%d, uptimep2 = %d,cell_temper_end = %d,cell_temper_start = %d",ft_bigdata_info.charge_info.aver_fast_charge_power,ft_bigdata_info.charge_info.aver_fast_charge_temper,sum_fast_charge_power,uptimep,uptimep2,cell_temper_end,cell_temper_start);
     	
 			
 			}
@@ -2840,7 +2840,7 @@ static int ft_bigdata_charge()
     		input_power = 0;
             chargetime = 0;
 
-            termenergy_berfore_chargeoff = 0;
+            termenergy_berfore_chargeoff = 0xfffe;
 			
             sum_fast_charge_power = 0;
 			cell_temper_end = 0xfffffffe;
@@ -3254,8 +3254,8 @@ static int ft_bigdata_trip()
 			log_i(LOG_FOTON, "Trip start at %d-%d-%d,%d:%d:%d",ft_bigdata_info.hundred_km_energy_info.start_time.year,ft_bigdata_info.hundred_km_energy_info.start_time.mon,ft_bigdata_info.hundred_km_energy_info.start_time.mday,\
 						ft_bigdata_info.hundred_km_energy_info.start_time.hour,ft_bigdata_info.hundred_km_energy_info.start_time.min,ft_bigdata_info.hundred_km_energy_info.start_time.sec);
 			
-			ft_bigdata_info.hundred_km_energy_info.init_remain_energy = ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 : 0xfffe;
-
+			//ft_bigdata_info.hundred_km_energy_info.init_remain_energy = ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 : 0xfffe;
+			ft_bigdata_info.hundred_km_energy_info.init_remain_energy =	ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 :0xfffe)  : 0xfffe;														    	
             if(odo_cartype == 1)
                 ft_bigdata_info.hundred_km_energy_info.init_mile = ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0xfffffffe;
             else if(odo_cartype == 2)
@@ -3299,7 +3299,8 @@ static int ft_bigdata_trip()
           if (ft_bigdata_info.hundred_km_energy_info.init_remain_energy == 0)
           {
               ft_bigdata_info.hundred_km_energy_info.init_remain_energy = ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? \
-                  dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 : 0xfffe;                          
+			                                                       (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY],FT_BIGDATA_TMOUT) ? \
+			                                                       dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 :0xfffe)  : 0xfffe;
           }
 
 
@@ -3327,7 +3328,8 @@ static int ft_bigdata_trip()
                   dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 : 0)
           {
               accoff_berfore_term_remain_energy= ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? \
-                  dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 : 0xfffe;                          
+			                                                       (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY],FT_BIGDATA_TMOUT) ? \
+			                                                       dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 :0xfffe)  : 0xfffe;                         
           }
 
 				  
@@ -5098,7 +5100,10 @@ static int ft_bigdata_frequency()
 	st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
 #else
 #endif
-    frequency_car_type = bigdata_carspeed_type();
+    //frequency_car_type = bigdata_carspeed_type();
+	frequency_car_type = FT_M4_EV_VEHICLE;
+    unsigned int len = 1;
+	st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
     //log_o(LOG_FOTON,"frequency_car_type(%u)", frequency_car_type);
 
 	if (onvalue == 1)
@@ -6547,13 +6552,13 @@ static void bark_end()
 	//���ٶ�
 	//aver_barkdec = (brak_startspeed - brak_end_speed) / (((float)canmsgtime - (float)brak_start_time)/100*3.6) ;//?
 	//log_i(LOG_FOTON, "1 brak_startspeed = %f,brak_end_speed = %f,aver_barkdec = %f time %d ",brak_startspeed,brak_end_speed,aver_barkdec,(canmsgtime -brak_start_time)/100);
-	aver_barkdec = (brak_startspeed - brak_end_speed) / ((canmsgtime -brak_start_time)/100);//km/h/s
-	log_o(LOG_FOTON, "2 brak_startspeed = %f,brak_end_speed = %f,aver_barkdec = %f time %d ",brak_startspeed,brak_end_speed,aver_barkdec,(canmsgtime -brak_start_time)/100);
+	aver_barkdec = (brak_startspeed - brak_end_speed) / ((canmsgtime -brak_start_time -2000)/1000);//km/h/s
+	log_o(LOG_FOTON, "2 brak_startspeed = %f,brak_end_speed = %f,aver_barkdec = %f time %d ",brak_startspeed,brak_end_speed,aver_barkdec,(canmsgtime -brak_start_time-2000)/1000);
 
 	//���
 	//ft_bigdata_info.brak_info.odo = ((float)canmsgtime - (float)brak_start_time)/100.0*((float)brak_startspeed/3.6 - 0.5*aver_barkdec*((float)canmsgtime - (float)brak_start_time)/100.0);
 	//log_i(LOG_FOTON,"odo calc 1 : %d",ft_bigdata_info.brak_info.odo);
-	ft_bigdata_info.brak_info.odo = (unsigned short)((((brak_startspeed + brak_end_speed) * (float)((canmsgtime -brak_start_time)/100))/(3600*2))*1000);//unit : 0.001km
+	ft_bigdata_info.brak_info.odo = (unsigned short)((((brak_startspeed + brak_end_speed) * (float)((canmsgtime -brak_start_time -2000)/1000))/(3600*2))*1000);//unit : 0.001km
 	log_o(LOG_FOTON,"odo calc 2 : %d",ft_bigdata_info.brak_info.odo);
 	
 	//ft_bigdata_info.brak_info.aver_deceleration = abs((int)(aver_barkdec * 3.6 * 10.0));
@@ -6597,7 +6602,7 @@ static void bark_event(float last_speed_bk)
 			{
 				if(braktime == 0)
 				{       
-					log_o(LOG_FOTON, "OK!!!");                
+					log_o(LOG_FOTON, "OK!!! %d",canmsgtime);                
 					braktime = canmsgtime;          //��¼ʱ��
 					brak_startspeed = last_speed_bk;//speed; 
 
@@ -6678,10 +6683,10 @@ static void Rapid_acceleration_end()
 	ft_bigdata_info.acc_decele_info.min_speed *=10;
 
 	if (((float)canmsgtime - (float)acc_start_time) >0)
-		ft_bigdata_info.acc_decele_info.odo = (float)((canmsgtime - acc_start_time)/100)*((float)acc_start_speed/3.6 + 0.5* acc_aver_acceleration *(float)((canmsgtime - acc_start_time)/100));
+		ft_bigdata_info.acc_decele_info.odo = (float)((canmsgtime - acc_start_time-2000)/1000)*((float)acc_start_speed/3.6 + 0.5* acc_aver_acceleration *(float)((canmsgtime - acc_start_time-2000)/1000));
 	else
 		ft_bigdata_info.acc_decele_info.odo = 0xfe;
-
+	log_o(LOG_FOTON, "canmsgtime = %lld,acc_start_time = %d, canmsgtime - acc_start_time = %lld ",canmsgtime,acc_start_time,canmsgtime - acc_start_time-2000);
 	log_o(LOG_FOTON, "canmsgtime = %d,acc_start_time = %d, acc_start_speed = %f,acc_aver_acceleration = %f",canmsgtime,acc_start_time,acc_start_speed,acc_aver_acceleration);
 
 	//log_i(LOG_FOTON,"odo1 %f",(((float)canmsgtime - (float)acc_start_time)/100*((float)acc_start_speed/3.6 + 0.5*acc_aver_acceleration*((float)canmsgtime - (float)acc_start_time)/100)));
@@ -6836,7 +6841,7 @@ static void  Rapid_deceleration_end()
 	RTCTIME timep;				
 	can_get_time(canmsgtime, &timep);
 	bigdata_get_time(&ft_bigdata_info.acc_decele_info.end_time,timep);
-	log_o(LOG_FOTON, "decele end!!!");
+	log_o(LOG_FOTON, "decele end!!! %lld",canmsgtime - dec_start_time);
 
 	log_o(LOG_FOTON, "decele end at %d-%d-%d,%d:%d:%d",ft_bigdata_info.acc_decele_info.end_time.year,ft_bigdata_info.acc_decele_info.end_time.mon,ft_bigdata_info.acc_decele_info.end_time.mday,\
 		ft_bigdata_info.acc_decele_info.end_time.hour,ft_bigdata_info.acc_decele_info.end_time.min,ft_bigdata_info.acc_decele_info.end_time.sec);
@@ -6847,7 +6852,7 @@ static void  Rapid_deceleration_end()
 	ft_bigdata_info.acc_decele_info.min_speed*=10;
 
 	if (((float)canmsgtime - (float)dec_start_time) >0)
-		ft_bigdata_info.acc_decele_info.odo = ((float)canmsgtime - (float)dec_start_time)/100*(dec_start_speed/3.6 + 0.5*dec_aver_deceleration*((float)canmsgtime - (float)dec_start_time)/100);
+		ft_bigdata_info.acc_decele_info.odo = ((float)canmsgtime - (float)dec_start_time -2000)/1000*(dec_start_speed/3.6 + 0.5*dec_aver_deceleration*((float)canmsgtime - (float)dec_start_time -2000)/1000);
 	else
 		
 	log_o(LOG_FOTON, "canmsgtime = %d,dec_start_time = %d, dec_start_speed = %f,dec_aver_deceleration = %f",canmsgtime,dec_start_time,dec_start_speed,dec_aver_deceleration);
@@ -7108,6 +7113,7 @@ static int dbccb_ft_big_data_dbc_cb(int event, long arg1, long arg2)
         case DBC_EVENT_CANTAG:
             {
                 static uint64_t s_time = 0;
+				static uint64_t time_10ms = 0;
                 uint64_t cur_time;
 				int speed_timeout_flag = 0;
 
@@ -7143,6 +7149,11 @@ static int dbccb_ft_big_data_dbc_cb(int event, long arg1, long arg2)
 					}
                 }
 
+				if (((cur_time - time_10ms) >= 10)) //10ms
+                {
+                    time_10ms = cur_time;
+					canmsgtime = time_10ms;
+                }
  
             }
             break;
@@ -7155,7 +7166,7 @@ static int dbccb_ft_big_data_dbc_cb(int event, long arg1, long arg2)
             canmsg = dbc_getsig((int)arg1);
 
 			carType = bigdata_carspeed_type();
-			log_i(LOG_FOTON, "dbc_car_type:carType(%u)", carType);
+			//log_o(LOG_FOTON, "dbc_car_type:carType(%u) %x %d", carType, canmsg->message->can_id,(canmsg->message->can_id == 0x98FF12EF ||(canmsg->message->can_id == 0x214)) && (carType == 1));
 
 			//log_o(LOG_FOTON, "id(%X) carType(%d) arg2(%lld)", canmsg->message->can_id, carType, arg2);
 			//arg2����can��������
@@ -7170,12 +7181,12 @@ static int dbccb_ft_big_data_dbc_cb(int event, long arg1, long arg2)
 					if(carType)
 					{
 						speed = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_SPEED]) :0;
-						canmsgtime = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_SPEED])  : 0;
+						//canmsgtime = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_SPEED])  : 0;
 					}
 					else
 					{
 						speed = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_MSSPEED]) :0;
-						canmsgtime = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_MSSPEED])  : 0;
+						//canmsgtime = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_MSSPEED])  : 0;
 					}
 
 					if ((last_speed_time !=0)&&(last_speed !=0))
@@ -7186,7 +7197,7 @@ static int dbccb_ft_big_data_dbc_cb(int event, long arg1, long arg2)
 					//log_o(LOG_FOTON, " D(%f) time_D(%d)", ((speed - last_speed)/3.6),(canmsgtime-last_speed_time)  );
 					printcnt ++;
 
-					if(printcnt == 5)	
+					if(printcnt > 5)	
 					{
 						printcnt = 0;
 						log_o(LOG_FOTON, "accpad(%f) speed(%f) acceleration(%f) canmsgtime(%d) uptime(%d)", 

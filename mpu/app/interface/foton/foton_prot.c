@@ -997,7 +997,7 @@ void ft_security_certificate_info_reported(ft_stat_t *state)//add pki 230608
     static uint64_t delay_time = 0;
     if( tm_get_time() >  delay_time + 5000)//5s延时
     {
-        log_e(LOG_FOTON," 0A80(%d %d)",first_reported_flag,sdkenable_st);
+        //log_e(LOG_FOTON," 0A80(%d %d)",first_reported_flag,sdkenable_st);
         delay_time = tm_get_time();
         if((!first_reported_flag) && (sdkenable_st))
     {
