@@ -1097,7 +1097,7 @@ FOTA_ECODE_E fota_tbox_get_hmi_type(FOTA_HMI_TYPE_E *hmi_type) // 获取HMI标�
 
     unsigned char byte43 = (unsigned char)plat[43];
     unsigned char screen_type = (byte43 >> 5) & 0x07; // 取第7~5bit
-    INFOR("configuration byte7: 0x%02X, screen_type: 0x%X", byte43, screen_type);
+    INFOR("configuration byte43: 0x%02X, screen_type: 0x%X", byte43, screen_type);
 
     if(screen_type == 0x1) {
         *hmi_type = FOTA_HMI_TYPE_MP5_10;
@@ -1920,7 +1920,7 @@ static int shcmd_fotagetinfo(unsigned argc, const char** argv)
             }else{
                 FOTA_HMI_TYPE_E hmi_type;
                 fota_func.fota_tbox_get_hmi_type(&hmi_type);
-                shellprintf("\r\n get power st: %d\r\n", hmi_type);
+                shellprintf("\r\n get hmi type st: %d\r\n", hmi_type);
             }
         }
     }
