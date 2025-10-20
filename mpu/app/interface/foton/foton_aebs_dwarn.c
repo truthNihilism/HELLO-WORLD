@@ -4149,7 +4149,7 @@ int get_car_type(void)
     
     return -1;
 }
-
+extern int foton_dm1_sa_pack( unsigned int ecu , unsigned char* buff , unsigned int buff_len);
 static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int charge)
 {
     if( !ft_inf ) return -1;
@@ -4198,9 +4198,9 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
     }
 
-    FT_GEN_INFOR_SETBIT( bitmap , 162 );
-    Byte_t = (internal_sig_get_by_id(INTERN_SIG_WAKESRC) & INTERN_WAKESRC_PW_BIT)? 1:0;
-    FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+    //FT_GEN_INFOR_SETBIT( bitmap , 162 );
+    //Byte_t = (internal_sig_get_by_id(INTERN_SIG_WAKESRC) & INTERN_WAKESRC_PW_BIT)? 1:0;
+    //FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_SLIPPERY_ROAD_WARN_STM], FT_INFOCOLLECT_TMOUT))
     {
@@ -4358,14 +4358,11 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
     }
 
-    extern int foton_dm1_sa_pack( unsigned int ecu , unsigned char* buff , unsigned int buff_len);
     if( !foton_dm1_sa_pack( 0x33 ,sdata+slen , 28) )//0x18FECA33   sa = 0x33
     {
         FT_GEN_INFOR_SETBIT( bitmap , 172 );
         slen += 28;
     }
-
-
 
     sdata[ex_pos] = (slen - ex_pos - 2 ) >> 8;
     sdata[ex_pos+1] = (slen - ex_pos - 2 );

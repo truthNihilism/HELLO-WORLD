@@ -182,4 +182,5 @@ unsigned char J1939_get_mil_byte0(unsigned int idx);
 
 unsigned char J1939_get_mil_byte1(unsigned int idx);
 
+unsigned int J1939_get_index( unsigned int ecu);
 #endif

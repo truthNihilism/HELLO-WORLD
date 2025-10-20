@@ -7,7 +7,7 @@
 #include "foton.h"
 
 #define DTC_BUFSIZE(x) (sizeof(x) / sizeof(DTC_T))
-#define MAX_ECU_CNT    (4)
+#define MAX_ECU_CNT    (3)
 
 typedef struct _DTC_MATURITY_T
 {
@@ -46,7 +46,7 @@ static void  J1939_set_timer(J1939_TIMER_E  id, uint8_t switch_value);
 
 static unsigned int get_index_from_sa(unsigned int ecu)
 {
-    if(ecu == 0x0B)
+    if(ecu == 0x33)//0x0B
     {
         return 0;
     }
@@ -58,10 +58,6 @@ static unsigned int get_index_from_sa(unsigned int ecu)
     {
         return 2;
     }
-    else if( ecu == 0x33)
-    {
-        return 3;
-    }
     else
     {
         return 0;
@@ -72,7 +68,7 @@ static unsigned int get_sa_from_index(unsigned int index)
 {
     if(index == 0)
     {
-        return 0x0B;
+        return 0x33;//0x0B
     }
     else if(index == 1)
     {
@@ -81,10 +77,6 @@ static unsigned int get_sa_from_index(unsigned int index)
     else if(index == 2)
     {
         return 0xA0;
-    }
-    else if( index == 3 )
-    {
-        return 0x33;
     }
     else
     {
@@ -1000,7 +992,7 @@ void J1939_msg_decode(uint32_t canid, uint8_t port, uint8_t *data, uint8_t dlc)
                 }
 
                 cur_no = data[0];
-                log_e(LOG_UDS, "[J1939] sa %u, total no %u, last no %u, cur no %u", sa, dtc_buff[sa].total_no, dtc_buff[sa].no, cur_no);
+                log_i(LOG_UDS, "[J1939] sa %u, total no %u, last no %u, cur no %u", sa, dtc_buff[sa].total_no, dtc_buff[sa].no, cur_no);
 
                 if ((cur_no > dtc_buff[sa].total_no) || (cur_no != (dtc_buff[sa].no + 1)))
                 {
