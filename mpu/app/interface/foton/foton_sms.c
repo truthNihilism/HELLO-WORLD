@@ -344,19 +344,41 @@ static void ft_weak_clys_parse_values(const uint8_t *buf, int *value1, int *valu
     size_t values_length = hash_pos ? (hash_pos - values_part) : strlen(values_part);
     char values[values_length + 1];
     strncpy(values, values_part, values_length);
-    values[values_length] = '\0'; // 睰才﹃?才
-    char *token = strtok(values, "*");
-    if (token != NULL) {
-        *value1 = atoi(token); // ?材???? value1
-        token = strtok(NULL, "*");
+    values[values_length] = '\0';
+ 
+     // 分割数值
+    // 选择分隔符，支持'*'或','
+    if (strchr(values, '*'))
+    {
+        char *token = strtok(values, "*");
+        if (token != NULL) {
+            *value1 = atoi(token); // 将第一个数值赋给 value1
+            token = strtok(NULL, "*");
+        }
+        if (token != NULL) {
+            *value2 = atoi(token); // 将第二个数值赋给 value2
+            token = strtok(NULL, "#");
+        }
+        if (token != NULL) {
+            *value3 = atoi(token); // 将第三个数值赋给 value3
+        }
     }
-    if (token != NULL) {
-        *value2 = atoi(token); // ?材???? value2
-        token = strtok(NULL, "#");
+    else if (strchr(values, ','))
+    {
+        char *token = strtok(values, ",");
+        if (token != NULL) {
+            *value1 = atoi(token); // 将第一个数值赋给 value1
+            token = strtok(NULL, ",");
+        }
+        if (token != NULL) {
+            *value2 = atoi(token); // 将第二个数值赋给 value2
+            token = strtok(NULL, "#");
+        }
+        if (token != NULL) {
+            *value3 = atoi(token); // 将第三个数值赋给 value3
+        }
     }
-    if (token != NULL) {
-        *value3 = atoi(token); // ?材???? value3
-    }
+    return;
 }
 static int ft_weak_clys_parse_check(int value1, int value2, int value3) 
 {

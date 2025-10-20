@@ -195,9 +195,9 @@ typedef enum
 
 typedef struct _rmtctl_commmand_param_t
 {
-    VehicleParam_ServiceId serviceid;;
-    VehicleParam_CommandType commandtype;
-    char pubtopic[RMTCTL_TOPIC_LEN];
+    VehicleParam_ServiceId serviceid;   //表示车辆参数服务id
+    VehicleParam_CommandType commandtype; //表示车辆参数相关的命令类型
+    char pubtopic[RMTCTL_TOPIC_LEN]; //topic
 }
 rmtctl_command_param;
 

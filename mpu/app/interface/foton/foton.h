@@ -32,17 +32,15 @@ typedef enum
     FT_POWERON_DIAG_SEND,
     FT_MSG_CTRL_RANDOM_TIMEOUT,
     FT_MSG_LCCTRL_SEND_ID_TSP,
-    FT_MSG_LCCTRL_SEND_RESULT,
     FT_MSG_LCCTRL_SEND_TSP_ID,
     FT_MSG_DOORLOCK_REP_TICK,
     FT_MSG_XML,
 	FT_REMOTE_DIAG_MSG_RECV,
     FT_REMOTE_DIAG_MSG_SEND,
+    FT_MSG_LCCTRL_NEW_RESULT, 
     FT_MSG_LCCTRL_BATTHEAT_RESULT,
     FT_MSG_LCCTRL_COLD_RESULT, 
-    FT_MSG_LCCTRL_TIMING_PREHEAT_RESULT,      //定时加热结果
     FT_MSG_LCCTRL_CHARGE_KEEPWARM_RESULT,     //充电保温结果
-    FT_MSG_LCCTRL_BLUETOOTH_KEY_RESULT,       //蓝牙钥匙唤醒整车结果
     AT_MSG_WAKETIMER_RESET,                   //收到mcu端信息重置唤醒实车
     FT_MSG_TIRE_PRESS_IMMLY_REPORT,
     FT_MSG_J1939_FLT,
@@ -494,6 +492,29 @@ typedef struct
 #else //L5
 #define FT_PTF_CONFIG_WORD_BT_BYTE_OFFSET   9
 #define FT_PTF_CONFIG_WORD_BT_BITMASK       0X40    //bit6  蓝牙钥匙 [ 0x0：not configured 0x1：configured]
+// 车窗（Byte9，Bit3-2）2位
+#define WINDOW_BYTE_INDEX 9
+#define WINDOW_MASK 0x0C  // 0b0000 1100 (bit3=8, bit2=4)
+
+// 空调（Byte43，Bit4-2）3位
+#define AC_BYTE_INDEX 43
+#define AC_MASK 0x1C  // 0b0001 1100 (bit4=16, bit3=8, bit2=4)
+
+// 远程打冷（Byte53，Bit7）
+#define REMOTE_COOL_BYTE_INDEX 53
+#define REMOTE_COOL_MASK 0x80  // 0b1000 0000
+
+// 主驾座椅加热（Byte11，Bit0）
+#define SEAT_HEAT_BYTE_INDEX 11
+#define SEAT_HEAT_MASK 0x01  // 0b0000 0001
+
+// 方向盘（Byte35，Bit4-3）2位
+#define STEERING_BYTE_INDEX 35
+#define STEERING_MASK 0x18  // 0b0001 1000 (bit4=16, bit3=8)
+
+//V2G（Byte26，Bit4）的定义
+#define V2G_BYTE_INDEX 26
+#define V2G_MASK 0x10  // 0b00010000
 #endif
 
 extern int ft_platform_init();

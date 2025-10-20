@@ -4827,7 +4827,7 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     unsigned int  i_bcd_len;
 
     uint32_t cfglen = 1;
-    uint8_t  ccs_switch = 0;
+    uint8_t  ccs_switch = 0, v2g_switch = 0;
     char plat[FT_PTF_CONFIG_WORD_LENGTH];
     memset(plat , 0 ,FT_PTF_CONFIG_WORD_LENGTH );
     unsigned int plat_len = FT_PTF_CONFIG_WORD_LENGTH;
@@ -5013,6 +5013,13 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     rpt->data[len++] = 0x17;
     rpt->data[len++] = 1;   //1 byte
     rpt->data[len++] = 0x32; //ft_get_cartype();
+	data_len+=(3+1);
+    param_count++;
+    rpt->data[len++] = 0xF0;
+    rpt->data[len++] = 0x1E;
+    rpt->data[len++] = 1;   //1 byte
+    cfg_get_para(CFG_ITEM_V2G_SWITCH, &v2g_switch, &cfglen);
+    rpt->data[len++] = v2g_switch & 0x01;
 	data_len+=(3+1);
 
     rpt->data[param_cnt_offset] = param_count;  //renew
@@ -5320,7 +5327,7 @@ int ft_terminal_para_report_judge(ft_stat_t *state)
 {
     static int login_flag = 1;
 
-	if(state->online == 1 && login_flag == 1 && ( dev_get_KL15_signal() || ft_get_chg_state()) && (get_bt_diag_st() == PON_BT_DIAG_ST_FINISH))
+	if(state->online == 1 && login_flag == 1 && (( dev_get_KL15_signal() && (get_bt_diag_st() == PON_BT_DIAG_ST_FINISH)) || ft_get_chg_state()))
 	{
 		ft_aebs_dwarn_8401(ft_get_event_flowid());
 		login_flag = 0;
@@ -5500,6 +5507,14 @@ static int ft_handle_set_termpara(ft_stat_t *state, uint8_t *data,uint8_t *time,
                 ft_specific_event_set_switch(cfgdata,sizeof(cfgdata));
                 data += sizeof(cfgdata);
                 log_o(LOG_FOTON,"ft spe down switch %llX to %llX: 0x%02x",cur_switch,ft_specific_event_get_switch());
+            }
+            break;
+            case 0xF01E:
+            {
+                uint8_t ft_v2g_switch = 0;
+                ft_v2g_switch = *data++;
+                cfg_set_para(CFG_ITEM_V2G_SWITCH,&ft_v2g_switch,1);
+                log_o(LOG_FOTON,"ft_v2g_switch : 0x%02x",ft_v2g_switch);
             }
             break;
 

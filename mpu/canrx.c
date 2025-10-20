@@ -205,6 +205,8 @@ int gl20_can_fitter(uint32_t id)
         if(pgn == 0xFECA) return 0; /* such as ABS_0x18FECA0B EPS_0x18FECA13 ETC_0x18FECA9E FCS_0x18FECAA0 EHB_0x18FECADE LDWS_0x18FECAE8 */
     }
 #endif
+    if(id == (0x18FFE927|CAN_EXTEND_FLAG))return 0; //vdcu
+    if(id == (0x18FFEA27|CAN_EXTEND_FLAG))return 0; //vdcu
 
     return -1;
 }

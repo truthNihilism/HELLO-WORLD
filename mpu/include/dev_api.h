@@ -263,7 +263,6 @@ void dev_print_softver_delay(void);
 void dev_log_save_suspend(void);
 void dev_log_save_resume(void);
 char *dev_get_version(void);
-void dev_sync_timeout(void);
 void dev_para_timeout(void);
 
 void dev_emmc_init(INIT_PHASE phase);
