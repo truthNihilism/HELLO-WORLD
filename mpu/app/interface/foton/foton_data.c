@@ -2045,7 +2045,7 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
 	pInfo->block_id = 0x5;//数据块id=变化上报
     buf[len++] = pInfo->block_id;
 
-    pInfo->bitmap_sig_bit =0x3d;// --位图十进制61
+    pInfo->bitmap_sig_bit =0x4a;// --位图十进制74
     pInfo->bitmap_sig_bit = Reverse16(pInfo->bitmap_sig_bit);
     memcpy(buf+len, &pInfo->bitmap_sig_bit, 2);
     len += 2;
