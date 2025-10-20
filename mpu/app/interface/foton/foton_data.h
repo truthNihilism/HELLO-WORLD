@@ -935,5 +935,7 @@ char ft_platform_get_remote_cool();
 char ft_platform_get_seat_heat();
 char ft_platform_get_steering();
 char ft_platform_get_V2G();
+
+extern void ft_data_removal_powerrBattery_check();
 #endif
 

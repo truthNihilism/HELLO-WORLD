@@ -2216,6 +2216,11 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
         STBIT(bitmap_info[bit / 8], bit % 8);
         pInfo->candata_info_len++;
     }
+
+    bit = 61;
+    STBIT(bitmap_info[bit / 8], bit % 8);
+    pInfo->candata_info_len++;
+
     if(ft_inf->trigger_info[FT_CTRL_VBUS_VCU21_StopACDcDischargingSwtFb] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VBUS_VCU21_StopACDcDischargingSwtFb],FT_INFOCOLLECT_TMOUT*10))) 
     {
         bit = 72;
@@ -2348,6 +2353,11 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     {   
         buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq]);
     }
+    bit = 61;
+    if( ISBITSET(bitmap_info[bit / 8], bit % 8) )
+    {
+        buf[len++] = (internal_sig_get_by_id(INTERN_SIG_WAKESRC) & INTERN_WAKESRC_PW_BIT)? 1:0;
+    }
     bit = 72;
     if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {   
@@ -2362,6 +2372,19 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
 
     ft_lcctrl_do_send( FT_EXTEND_UP ,(unsigned char*)buf , len, FT_CANDATA_REPORT_MSGID , FT_EXTEND_UP_COMMAND );
     return len;
+}
+
+void ft_data_removal_powerrBattery_check()
+{
+    static unsigned char last_status = 0xff;
+    unsigned char current_status = (internal_sig_get_by_id(INTERN_SIG_WAKESRC) & INTERN_WAKESRC_PW_BIT)? 1:0;
+
+    if( last_status != current_status && last_status != 0xff)
+    {
+        log_e( LOG_FOTON , "PowerBattery remooval change check %d last %d" , current_status ,last_status);
+        ft_data_ctrl_change_report(ft_inf, 0, 0);
+    }
+    last_status = current_status;
 }
 
 //单次远控变化上报

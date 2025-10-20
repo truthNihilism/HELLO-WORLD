@@ -7452,6 +7452,8 @@ void ft_diag_on()
         log_o(LOG_FOTON,"KL15 ON->OFF");
     }
     ig_last_st = ig_st;
+
+    ft_data_removal_powerrBattery_check();
 }
 
 static void tsp_status_task(void)

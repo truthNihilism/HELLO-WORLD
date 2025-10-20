@@ -46,7 +46,7 @@ static void  J1939_set_timer(J1939_TIMER_E  id, uint8_t switch_value);
 
 static unsigned int get_index_from_sa(unsigned int ecu)
 {
-    if(ecu == 0x0B)
+    if(ecu == 0x33)//0x0B
     {
         return 0;
     }
@@ -68,7 +68,7 @@ static unsigned int get_sa_from_index(unsigned int index)
 {
     if(index == 0)
     {
-        return 0x0B;
+        return 0x33;//0x0B
     }
     else if(index == 1)
     {
@@ -857,7 +857,7 @@ static void J1939_add_dm_data(unsigned int port, unsigned int sa,
     /*
       *  L5 DM1 source ECU includes: 0x0B(ABS,EBS,ESC), 0x13(EPS), 0x9E(ETC), 0xA0 (FCS 64 BYTE), 0xDE(EHB)
       */
-    if( sa != 0x0B && sa != 0x13 && sa != 0x9E && sa != 0xA0 && sa != 0xDE && sa != 0xE8 && sa != 0xA0 )
+    if( sa != 0x0B && sa != 0x13 && sa != 0x9E && sa != 0xA0 && sa != 0xDE && sa != 0xE8 && sa != 0xA0 && sa != 0x33)
     {
         //log_e(LOG_UDS, " DM1 sa(0x%x) not in valid range", sa);
         return;
@@ -992,7 +992,7 @@ void J1939_msg_decode(uint32_t canid, uint8_t port, uint8_t *data, uint8_t dlc)
                 }
 
                 cur_no = data[0];
-                log_e(LOG_UDS, "[J1939] sa %u, total no %u, last no %u, cur no %u", sa, dtc_buff[sa].total_no, dtc_buff[sa].no, cur_no);
+                log_i(LOG_UDS, "[J1939] sa %u, total no %u, last no %u, cur no %u", sa, dtc_buff[sa].total_no, dtc_buff[sa].no, cur_no);
 
                 if ((cur_no > dtc_buff[sa].total_no) || (cur_no != (dtc_buff[sa].no + 1)))
                 {
@@ -1094,3 +1094,7 @@ unsigned char J1939_get_mil_byte1(unsigned int idx)
     return mil_info[idx].mil_byte1;
 }
 
+unsigned int J1939_get_index( unsigned int ecu)
+{
+    return get_sa_from_index(ecu);
+}
