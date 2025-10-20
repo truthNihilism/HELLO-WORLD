@@ -1527,6 +1527,8 @@ static int zd_options(int argc, const const char **argv)
 extern unsigned char fda_chunk_dbg;
 extern unsigned char fda_data_source;
 extern unsigned char fda_udp_dbg;
+extern unsigned char fda_perf_dbg;
+
 static int shcmd_fda(unsigned argc, const char **argv)
 {
     unsigned int type = 0;
@@ -1598,9 +1600,17 @@ static int shcmd_fda(unsigned argc, const char **argv)
                 sh_print(" usage: fda <type> <para>\r\n");
                 return -1;
             }
+
+            if(dbg == 2){
+                fda_perf_dbg = dbg;
+            }else{
+                fda_chunk_dbg = dbg;
+                if(dbg == 0){
+                    fda_perf_dbg = 0;
+                }
+            }
             
-            fda_chunk_dbg = dbg;
-            sh_print(" fda_chunk_dbg %u\r\n", fda_chunk_dbg);
+            sh_print(" fda_chunk_dbg %u fda_perf_dbg %u\r\n", fda_chunk_dbg, fda_perf_dbg);
         }
         break;
 

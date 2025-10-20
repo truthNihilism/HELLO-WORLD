@@ -247,30 +247,55 @@ static char * getIdStr(char * id, int len)
 static char * getFileName(char * str)
 {
     static char name[32];
-
+    extern unsigned char fda_data_source;
+    
     memset(name, 0, sizeof(name));
     if(strlen(str) > 12)
     {
-        if(strstr(str, "_"))
+        if(fda_data_source)
         {
-            memcpy(name, str, 6);
-            memcpy(name + 6, str + 7, 6);
+            if(strstr(str, "_"))
+            {
+                memcpy(name, str, 6);
+                memcpy(name + 6, str + 7, 6);
 #if ENABLE_COMPRESS
-            memcpy(name + 12, ".pcap.zip", 9);
+                memcpy(name + 12, ".pcap.zip", 9);
 #else
-            memcpy(name + 12, ".asc", 4);
+                memcpy(name + 12, ".asc", 4);
 #endif
+            }
+            else
+            {
+                char * pZip;
+
+                strncpy(name, str, sizeof(name) - 1);
+
+                pZip = strstr(name, ".zip");
+                if(pZip)
+                {
+                    memcpy(pZip, ".pcap.zip", 9);
+                }
+            }
         }
         else
         {
-            char * pZip;
-
-            strncpy(name, str, sizeof(name) - 1);
-
-            pZip = strstr(name, ".zip");
-            if(pZip)
+            if(strstr(str, "_"))
             {
-                memcpy(pZip, ".pcap.zip", 9);
+                memcpy(name, str, 6);
+                memcpy(name + 6, str + 7, 6);
+                memcpy(name + 12, ".asc.zip", 8);
+            }
+            else
+            {
+                char * pZip;
+
+                strncpy(name, str, sizeof(name) - 1);
+
+                pZip = strstr(name, ".zip");
+                if(pZip)
+                {
+                    memcpy(pZip, ".asc.zip", 8);
+                }
             }
         }
     }
@@ -826,6 +851,12 @@ void fda_net_handleCmd(unsigned char * data, int len)
         }
     }
 
+    if(fda_filemgr_getPendingCnt() || fda_filemgr_getUnSyncNum())
+    {
+        log_o(LOG_FDA," new task skipped, last task in progress, %u pending, %u rpt pending", fda_filemgr_getPendingCnt(), fda_filemgr_getUnSyncNum());
+        goto failed;
+    }
+    
     /* body of custom msg */
     cusMsgLen = (*data++) <<8;
     cusMsgLen += (*data++);
