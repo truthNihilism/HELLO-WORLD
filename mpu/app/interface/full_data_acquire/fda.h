@@ -42,8 +42,8 @@
 #define EXTENDED_HDR_SIZE (6 + 3 + 1 + 1 + 2 + 2)
 
 #define SINGLE_UDP_MAX_LEN (4096)
-#define PCAN_HEADER_LEN    (16)
-#define PCAN_HDR_OFFSET    (16)
+#define PCAP_HEADER_LEN    (16)
+#define PCAP_HDR_OFFSET    (16)
 
 typedef enum _FDA_RET
 {

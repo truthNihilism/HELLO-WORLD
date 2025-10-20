@@ -132,7 +132,12 @@ static pthread_mutex_t ft_aebs_dwarnmtx;
 	
 int evt_report_enable = 0;      //�¼��ϱ�����
 
-char srv_evt_enable = 0;   
+char srv_evt_enable = 0;
+
+static uint64_t ft_aebs_flowid; /* the highest byte is used for DAY, the lowest three bytes are used for flow id */
+static uint8_t  aebs_lastday;
+static uint8_t  flowid_changed;
+
 typedef enum
 {
 	node_insert_before,
@@ -2080,17 +2085,16 @@ int ft_aebs_dwarn_cache_save_all(void)
 
 int ft_aebs_dwarn_get_event_id(void)
 {
-    static int cont = 0;
     RTCTIME time;
-    static int day = 0;
 	tm_get_abstime(&time);
-    
-    if ((cont++ > 0xffffff)||(day != time.mday))
+
+    if((ft_aebs_flowid > 0xffffff - 1) || (aebs_lastday != time.mday))
     {
-        cont = 0;
+        ft_aebs_flowid = 0;
     }
-    day = time.mday;
-    return cont;
+    aebs_lastday = time.mday;
+    
+    return ft_aebs_flowid++;
 }
 
 void ft_aebs_dwarn_put_free(ft_aebs_dwarn_pack_t *rpt)
@@ -2412,6 +2416,7 @@ int ft_aebs_dwarn_can_cb(void)
                     evt_end_flag = 0;
                     triger_time = 0;  
                     counter = 0;
+                    flowid_changed = 1;
                     log_o(LOG_FOTON,"[aebs] triggering end.");
                 }                                                     
             }       
@@ -3869,7 +3874,9 @@ increment:
 int ft_aebs_dwarn_init(INIT_PHASE phase)
 {
     int ret = 0,i;
-
+    int result = 0;
+    pthread_mutexattr_t mutex_attr;
+    
     switch (phase)
     {
         case INIT_PHASE_INSIDE:
@@ -3886,6 +3893,12 @@ int ft_aebs_dwarn_init(INIT_PHASE phase)
             foton_aebs_dwarn_init_queue();
             
             memset(&ft_aebs_content_cache,0,sizeof(ft_aebs_content_cache));
+
+            result |= pthread_mutexattr_init(&mutex_attr);
+            result |= pthread_mutexattr_settype(&mutex_attr, PTHREAD_MUTEX_RECURSIVE);
+            result |= pthread_mutex_init(&ft_aebs_dwarnmtx, &mutex_attr);
+            log_o(LOG_FOTON, " ft_aebs_dwarnmtx creation %s", result?"fail":"success");
+            
             break;
 
         case INIT_PHASE_RESTORE:
@@ -3904,6 +3917,13 @@ int ft_aebs_dwarn_init(INIT_PHASE phase)
                     }
                 }
 
+                cfglen = sizeof(ft_aebs_flowid);
+                ret |= cfg_get_para(CFG_ITEM_AEBS_TSP_FLOWID, &ft_aebs_flowid, &cfglen);
+                aebs_lastday = ft_aebs_flowid >> 56;
+                ft_aebs_flowid = ft_aebs_flowid & 0x00ffffff;
+
+                printf(" loaded: aebs flow id (0x%hhx) (0x%llx)\n", aebs_lastday, ft_aebs_flowid );
+                
 				//ret |= can_register_callback(ft_aebs_dwarn_can_cb);
                 ret |= shell_cmd_register("ftsetevtable", ft_shell_setevtable, "set FOTON evt able");
                 ret |= shell_cmd_register("ftaebslistcnt", ft_aebs_dwarn_shell_list_node_cnt, "ftaebs show list node counter");
@@ -3994,6 +4014,20 @@ ft_aebs_dwarn_pack_t *ft_aebs_dwarn_get_pack(void)
     }
 
     AEBS_DWARN_UNLOCK();
+
+    if(flowid_changed && (node == NULL))
+    {
+        uint64_t flowid = (uint64_t)aebs_lastday << 56;
+
+        flowid += ft_aebs_flowid;
+        if(cfg_set_para(CFG_ITEM_AEBS_TSP_FLOWID, (void *)&flowid, sizeof(flowid))){
+            log_e(LOG_FOTON, " aebs flow id (0x%llx) written back failed", flowid);
+        }else{
+            log_o(LOG_FOTON, " aebs flow id (0x%llx) written back success", flowid);
+        }
+
+        flowid_changed = 0;
+    }
 
     return node == NULL ? NULL : list_entry(node, ft_aebs_dwarn_pack_t, link);;
 }

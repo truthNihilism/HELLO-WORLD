@@ -409,6 +409,8 @@ typedef enum CFG_PARA_ITEM_ID
 #define    CFG_ITEM_DYN_UPDATE_TIME                        PARA_CFG_ID_DYN_UPDATE_TIME
 #define    CFG_ITEM_REMOTE_COLD                            PARA_CFG_ID_REMOTE_COLD
 #define    CFG_ITEM_REMOTE_DEF                             PARA_CFG_ID_REMOTE_DEF
+#define    CFG_ITEM_AEBS_TSP_FLOWID                        PARA_CFG_ID_AEBS_TSP_FLOWID
+#define    CFG_ITEM_HARD_TYPE                              PARA_CFG_ID_HARD_TYPE
 //#define    CFG_ITEM_GPS_HARDWARE_STATUS                    
 //#define    CFG_ITEM_ID_MAX                               
 

@@ -112,5 +112,8 @@ extern double get_vehi_charge(void);//充电状态
 extern double get_OTA_VehicleSpeed(void);
 extern double get_OTA_HVConnect_st(void);
 extern double get_OTA_ParkingBrake(void);
+extern double get_RDS_sdk_Gears(void);
+extern double get_RDS_sdk_VBUS_SOC(void);
+extern double get_RDS_sdk_DCVolt(void);
 extern int thr_get_pm_st(void);
 #endif

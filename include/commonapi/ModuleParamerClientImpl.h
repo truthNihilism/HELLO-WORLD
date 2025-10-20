@@ -87,8 +87,9 @@ typedef struct {
 #define  PARA_EOL_CFG_ITEM_FT_DTN               {"customer:/eol/FOTON_DevicesTN="C_STRING,.val_s={""}}
 #define  PARA_EOL_CFG_ITEM_FOTON_REGSTAT        {"customer:/eol/FOTON_registation_status="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_EOL_CFG_ITEM_SN_NUM               {"customer:/eol/Terminal_Addr="C_LONGLONG_UINT, .val_u= 0}
-#define  PARA_CFG_ITEM_WHITE_LIST               {"customer:xcall/Call_white_list="C_STRING,.val_s={"95190737;95190738;01080287000;"}} 
+#define  PARA_CFG_ITEM_WHITE_LIST               {"customer:xcall/Call_white_list="C_STRING,.val_s={"4008199199;01057071491;"}} 
 #define  PARA_CFG_ITEM_INTEST_HW                {"sys:dev/INTEST_HW="C_STRING,.val_s={"0"}}
+#define  PARA_CFG_ITEM_HARD_TYPE                {"sys:dev/hard_type="C_LONGLONG_UINT, .val_u= 0} //50:L5 51:P4
 #define  PARA_CFG_ITEM_FT_HBINTV                {"sys:dev/FOTON_Heart_intv="C_LONGLONG_UINT, .val_u= 15}
 #define  PARA_CFG_ITEM_FTBIGDATA_AVER_AMB_TEMPER        {"customer:bigdata/FTBIGDATA_averamb_temper="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_FTBIGDATA_AVER_AMB_TEMPER_TIME   {"customer:bigdata/FTBIGDATA_averamb_tempertime="C_LONGLONG_UINT, .val_u= 0}
@@ -254,9 +255,9 @@ typedef struct {
 #define PARA_G6_ACTIVE_PORT    {"customer:g6/g6_active_port="C_LONGLONG_UINT,                  .val_u=0            }
 #define PARA_G6_ACTIVE_INTV    {"customer:g6/g6_active_intv="C_LONGLONG_UINT,                  .val_u=0            }
 
-#define PARA_ECALL_NUMBER       {"customer:xcall/ecall_number="C_STRING,                      .val_s={"01080287000"}}   //P01:01057071491   38:01080287000
-#define PARA_BCALL_NUMBER       {"customer:xcall/bcall_number="C_STRING,                      .val_s={"95190737"}}      //P01:4008199199    38:95190737
-#define PARA_ICALL_NUMBER       {"customer:xcall/icall_number="C_STRING,                      .val_s={"95190738"}}      //P01:4008199199    38:95190738
+#define PARA_ECALL_NUMBER       {"customer:xcall/ecall_number="C_STRING,                      .val_s={"01057071491"}}
+#define PARA_BCALL_NUMBER       {"customer:xcall/bcall_number="C_STRING,                      .val_s={"4008199199"}} 
+#define PARA_ICALL_NUMBER       {"customer:xcall/icall_number="C_STRING,                      .val_s={"4008199199"}} 
 
 //#define PARA_ECU_SUPPLY_ID      {"sys:dev/ecu_supply_id="C_STRING,                            .val_s={"270062"} } 
 // #define PARA_GL10_URL           {"customer:gl10/url="C_STRING,                          .val_s="gcv.geelycv.com"                      }
@@ -347,6 +348,7 @@ typedef struct {
 #define PARA_G6_TSP_REGSEQ      {"cycle:g6_tsp/tbox_tsp_regseq="C_LONGLONG_UINT,              .val_u=0                                  }
 #define PARA_G6_ONLINE          {"customer:g6_tsp/online="C_LONGLONG_UINT,                    .val_u=0                                  }
 #define PARA_FOTON_ONLINE       {"customer:ft_tsp/online="C_LONGLONG_UINT,                    .val_u=0                                  }
+#define PARA_AEBS_TSP_FLOWID    {"customer:ft_tsp/aebs_flowid="C_LONGLONG_UINT,               .val_u= 0                                 }
 
 
 // #define PARA_GL10_TSP_REGSEQ    {"cycle:gl10_tsp/gl10_tsp_regseq="C_LONGLONG_UINT,           .val_u=0                                }

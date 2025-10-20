@@ -80,6 +80,7 @@
 int sock_tmp;
 int ft_pki_flag = 0;    //0:none pki 1:use pki
 //uint32_t g_resp_pending;
+uint32_t g_hardtype = 0x32; /* default to L5 */
 
 #define PROT_LOGIN        0x01
 #define PROT_REPORT       0x02
@@ -984,10 +985,9 @@ static int inst_synctime_set(struct tm *settime)
     return moduleSyncTime_set_synctime_state_call((uint8_t *)&synctime,sizeof(SYNCTIME)); 
 }
 // ????????,???????,???????(?????????????)
+static uint8_t first_reported_flag = 0;
 void ft_security_certificate_info_reported(ft_stat_t *state)//add pki 230608
 {
-    static uint8_t first_reported_flag = 0;
-    static uint8_t sdkenable = 0xFF;
     uint8_t sdkenable_st = 0;
     uint32_t sdk_ab_length = 1;
     if ( cfg_get_para(CFG_PKI_ENABLE,&sdkenable_st,&sdk_ab_length))
@@ -996,7 +996,12 @@ void ft_security_certificate_info_reported(ft_stat_t *state)//add pki 230608
     }
 
     int ret = 0;
-    if(!first_reported_flag || (sdkenable != sdkenable_st && sdkenable_st && sdkenable!=0xFF ))
+    static uint64_t delay_time = 0;
+    if( tm_get_time() >  delay_time + 5000)//5s延时
+    {
+        log_e(LOG_FOTON," 0A80(%d %d)",first_reported_flag,sdkenable_st);
+        delay_time = tm_get_time();
+        if((!first_reported_flag) && (sdkenable_st))
     {
         if(state->online && internal_sig_get_on() )
         {
@@ -1008,11 +1013,12 @@ void ft_security_certificate_info_reported(ft_stat_t *state)//add pki 230608
             else
             {
                 first_reported_flag = 1;
-                log_i(LOG_FOTON, "rebooting reported security certificate info successful! enable last %d now %d",sdkenable,sdkenable_st);
+                    log_i(LOG_FOTON, "rebooting reported security certificate info successful! enable %d now %d",sdkenable_st);
+                }
             }
         }
     }
-    sdkenable = sdkenable_st;
+
 }
 
 #ifdef FOTON_BIGDATA
@@ -3901,8 +3907,8 @@ static int ft_drb_get_event_id(void)
     return cont;
 }
 
-#define FT_DRB_MAJOR_VERSION (6)
-#define FT_DRB_VERSION (3)
+#define FT_DRB_MAJOR_VERSION CUSTOM_EXTENSION_MAJOR_VER
+#define FT_DRB_VERSION       CUSTOM_EXTENSION_MINOR_VER
 uint8_t g_data[1024 + 128];
 extern uint32_t drb_tsp_get_item(uint8_t * buf, uint32_t * len, uint32_t * dataTime);
 extern void drb_tsp_confirm(void);
@@ -5484,9 +5490,7 @@ static int ft_do_receive_shell (ft_stat_t *state,unsigned char * buf,int len)
                     log_i(LOG_FOTON, "receive custom command,data[11]=0x%x,data[12]=0x%x",data[11],data[12]);
                     if((0x01 == data[11])&&(0x01 == data[12]))
                     {
-                        #ifdef FUNC_CAR_38
                         ret = ft_handle_remotediag(state, data, dlen);
-                        #endif
                     }
 #if TERMINAL_MANAGE
                     else if(data[11] == 0x4)
@@ -5793,9 +5797,7 @@ static int ft_do_receive(ft_stat_t *state)
                     }
                     else if((0x01 == data[11])&&(0x01 == data[12]))
                     {
-                        #ifdef FUNC_CAR_38
                         ret = ft_handle_remotediag(state, data, dlen);
-                        #endif
                     }
 #if TERMINAL_MANAGE
                     else if(data[11] == 0x4)
@@ -6421,6 +6423,7 @@ static int ft_do_config(ft_stat_t *state, ft_cfg_t *cfg)
 			
             strcpy(ft_vin, cfg->vin);
             ft_reset(state);
+            first_reported_flag =  0;
             set_tsp_port_by_pki_enable();
 
             ft_send_lcctrl_vin_change();
@@ -7451,6 +7454,28 @@ void ft_diag_on()
     ig_last_st = ig_st;
 }
 
+static void tsp_status_task(void)
+{
+    static uint8_t syn_flag = 0;
+    static uint64_t time_5s = 0;
+	uint64_t cur_time = tm_get_time();
+	if(((cur_time - time_5s) >= 5000)||(!syn_flag))
+    {  
+        syn_flag = 1;
+        time_5s = cur_time;  
+            /* Synchronize info to mcu*/
+		Synchronize_messages_proc();
+            /* update network status */
+        //gl20_get_nm_st(&gl20.state); 
+            /*emmc_st*/
+		//gl20_emmc_check(&gl20.state);
+            /* update gnss info */
+        //gl20_get_gnss_info();
+            /* p10 info */
+        //inst_get_p10_data();
+    }
+}
+
 
 static void *ft_main(void)
 {
@@ -7502,7 +7527,7 @@ static void *ft_main(void)
         int res;
 
         pm_keep_alive();
-        
+        tsp_status_task();
         memset(&msgdata , 0 ,sizeof(msgdata));
         res = protocol_wait_msg(MPU_MID_FOTON, tcomfd, &msg, &msgdata, 200);
         if (res < 0)
@@ -7694,9 +7719,7 @@ static void *ft_main(void)
 				ft_power_diag_data_do_pkg((void *)&msgdata, msg.msglen);
 				break;
              case FT_REMOTE_DIAG_MSG_SEND:
-                #ifdef FUNC_CAR_38
 			 	ft_remotediag_report(&state);
-                #endif
 				break;
              case FT_MSG_LCCTRL_SEND_ID_TSP:
                 //ft_lcctrl_local_id_send((void *)&msgdata, msg.msglen);
@@ -7861,7 +7884,6 @@ static void *ft_main(void)
 		#if TERMINAL_MANAGE
 		ft_terminal_para_report_judge(&state);
 		#endif
-
         foton_lcctrl_msg_report(&state);
         foton_hfdata_msg_report(&state); //获取ft_hfdata_used链表数据上报
 
@@ -8133,305 +8155,6 @@ int  ft_shell_message(int argc, const char **argv)
 	return 0;
 }
 
-#ifdef FUNC_CAR_38 
-
-extern void test_remotediag_14(void);
-
-int  ft_shell_14h(int argc, const char **argv)
-{ 
-   #if 0
-	unsigned char subfun[5] = {0xff,0xff,0xff};
-	char respone_data[512];
-    int rep_len = 0;
-    int port = 0,ecu_pid = 0x7E2,ecu_rid = 0x7EA;
-	#endif
-	printf("14 sev test start\r\n");
-	test_remotediag_14();
-	
-	return 0;
-}
-extern void test_remotediag_19(void);
-
-int  ft_shell_19h(int argc, const char **argv)
-{ 
-   #if 0
-	unsigned char subfun[5] = {0xff,0xff,0xff};
-	char respone_data[512];
-    int rep_len = 0;
-    int port = 0,ecu_pid = 0x7E2,ecu_rid = 0x7EA;
-	#endif
-	printf("19 sev test start\r\n");
-	test_remotediag_19();
-	
-	return 0;
-}
-extern void test_remotediag_14_2ecu(void);
-
-int  ft_shell_14_2ecu(int argc, const char **argv)
-{ 
-   #if 0
-	unsigned char subfun[5] = {0xff,0xff,0xff};
-	char respone_data[512];
-    int rep_len = 0;
-    int port = 0,ecu_pid = 0x7E2,ecu_rid = 0x7EA;
-	#endif
-	printf("14 sev with 2 ecu test start\r\n");
-	test_remotediag_14_2ecu();
-	
-	return 0;
-}
-
-
-extern void test_remotediag_14_3ecu(void);
-
-int  ft_shell_14_3ecu(int argc, const char **argv)
-{ 
-   #if 0
-	unsigned char subfun[5] = {0xff,0xff,0xff};
-	char respone_data[512];
-    int rep_len = 0;
-    int port = 0,ecu_pid = 0x7E2,ecu_rid = 0x7EA;
-	#endif
-	printf("14 sev with 3 ecu test start\r\n");
-	test_remotediag_14_3ecu();
-	
-	return 0;
-}
-
-extern void test_remotediag_192_2ecu(void);
-
-int  ft_shell_192_2ecu(int argc, const char **argv)
-{ 
-   #if 0
-	unsigned char subfun[5] = {0xff,0xff,0xff};
-	char respone_data[512];
-    int rep_len = 0;
-    int port = 0,ecu_pid = 0x7E2,ecu_rid = 0x7EA;
-	#endif
-	printf("192 sev with 2 ecu test start\r\n");
-	test_remotediag_192_2ecu();
-	
-	return 0;
-}
-
-extern void test_remotediag_192_3ecu(void);
-
-int  ft_shell_192_3ecu(int argc, const char **argv)
-{ 
-   #if 0
-	unsigned char subfun[5] = {0xff,0xff,0xff};
-	char respone_data[512];
-    int rep_len = 0;
-    int port = 0,ecu_pid = 0x7E2,ecu_rid = 0x7EA;
-	#endif
-	printf("192 sev with 3 ecu test start\r\n");
-	test_remotediag_192_3ecu();
-	
-	return 0;
-}
-extern void test_remotediag_194_ecu(int a);
-
-int  ft_shell_194_ecu(int argc, const char **argv)
-{ 
-   #if 0
-	unsigned char subfun[5] = {0xff,0xff,0xff};
-	char respone_data[512];
-    int rep_len = 0;
-    int port = 0,ecu_pid = 0x7E2,ecu_rid = 0x7EA;
-	#endif
-	printf("194 sev with 1 ecu test start\r\n");
-	int test1;
-	test1=atoi(argv[0]);
-	test_remotediag_194_ecu(test1);
-	
-	return 0;
-}
-
-
-extern void test_remotediag_194_2ecu(void);
-
-int  ft_shell_194_2ecu(int argc, const char **argv)
-{ 
-   #if 0
-	unsigned char subfun[5] = {0xff,0xff,0xff};
-	char respone_data[512];
-    int rep_len = 0;
-    int port = 0,ecu_pid = 0x7E2,ecu_rid = 0x7EA;
-	#endif
-	printf("194 sev with 2 ecu test start\r\n");
-	test_remotediag_194_2ecu();
-	
-	return 0;
-}
-
-extern void test_remotediag_194_3ecu(void);
-
-int  ft_shell_194_3ecu(int argc, const char **argv)
-{ 
-   #if 0
-	unsigned char subfun[5] = {0xff,0xff,0xff};
-	char respone_data[512];
-    int rep_len = 0;
-    int port = 0,ecu_pid = 0x7E2,ecu_rid = 0x7EA;
-	#endif
-	printf("194 sev with 3 ecu test start\r\n");
-	test_remotediag_194_3ecu();
-	
-	return 0;
-}
-
-extern int DID_num;
-extern int ECU_num;
-extern int SEV_typ;
-extern unsigned short DID_22[20];
-
-extern void test_remotediag_22_test(void);
-int  set_sevtype(int argc, const char **argv)
-{
-	SEV_typ = 1;
-	printf("sev_type:%d \r\n",SEV_typ);
-	return 0;
-}
-
-int  set_sevtype1(int argc, const char **argv)
-{
-	sscanf((char const*)argv[0], "%d", &DID_num );
-	printf("DID_NUM:%d \r\n",DID_num);
-	return 0;
-}
-
-
-int  ft_shell_22_2ecu(int argc, const char **argv)
-{ 
-   #if 0
-	unsigned char subfun[5] = {0xff,0xff,0xff};
-	char respone_data[512];
-    int rep_len = 0;
-    int port = 0,ecu_pid = 0x7E2,ecu_rid = 0x7EA;
-	#endif
-	int i = 0;
-	sscanf((char const*)argv[0], "%d", &ECU_num );
-	printf("22 sev with %d ecu test start\r\n",ECU_num);	
-	for(;i < DID_num;i++)
-	{
-    	sscanf((char const*)argv[i+1], "%hu", &DID_22[i] );
-		printf("ecu_num:%d DID_NUM:%d did: 0x%x \r\n",ECU_num,DID_num,DID_22[i]);
-	}
-	test_remotediag_22_test();
-	
-	return 0;
-}
-
-extern void test_remotediag_22_test_0109(unsigned char type,unsigned char ecu_id,unsigned char did_number,unsigned char diag_time);
-extern void test_remotediag_22_test_0109_2(unsigned char ecu_number,unsigned char did_number);
-extern void test_remotediag_22_test_0109__3(unsigned char ecu_number,unsigned char did_number);
-
-
-int  ft_22_start_test_0109(int argc, const char **argv)
-{ 
-	  unsigned char type;
-	  unsigned char ecu_id;
-	  unsigned char did_number;
-	  unsigned char time; 
-	   if (argc != 4)
-	   {
-		   shellprintf(" usage: ftsetreg <data type> <ecu id><did_number>\r\n");
-		   return -1;
-	   }
-	 
-	  type  = atoi(argv[0]);
-	  ecu_id  = atoi(argv[1]);
-	  did_number =  atoi(argv[2]);
-	  time = atoi(argv[3]);
-	  printf("data type = %d  ecu id = %d did_number = %d time = %d\r\n",type,ecu_id,did_number,time);
-	  test_remotediag_22_test_0109(type,ecu_id,did_number,time);
-	  
-   return 0;
-}
-int  ft_22_start_test_0109_2(int argc, const char **argv)//fei data stream
-{ 
-	  unsigned char ecu_number;
-	 // unsigned char ecu_id;
-	  unsigned char did_number;
-	 // unsigned char time; 
-	   if (argc != 2)
-	   {
-		   shellprintf(" usage: ftsetreg <ecu_number><did_number>\r\n");
-		   return -1;
-	   }
-	 
-	  ecu_number  = atoi(argv[0]);
-	  did_number  = atoi(argv[1]);
-
-	  printf("ecu_number = %d  did_number = %d \r\n",ecu_number,did_number);
-	  test_remotediag_22_test_0109_2(ecu_number,did_number);
-	  
-   return 0;
-}
-void test_remotediag_22_test_0109_3(unsigned char ecu_number,unsigned char did_number,unsigned char time);
-
-int  ft_22_start_test_0109_3(int argc, const char **argv)//fei data stream
-{ 
-	  unsigned char ecu_number;
-	 // unsigned char ecu_id;
-	  unsigned char did_number;
-	  unsigned char time; 
-	   if (argc != 3)
-	   {
-		   shellprintf(" usage: ftsetreg <ecu_number><did_number><time>\r\n");
-		   return -1;
-	   }
-	 
-	  ecu_number  = atoi(argv[0]);
-	  did_number  = atoi(argv[1]);
-	  time = atoi(argv[2]);
-
-	  printf("ecu_number = %d  did_number = %d time = %d\r\n",ecu_number,did_number,time);
-	  test_remotediag_22_test_0109_3(ecu_number,did_number,time);
-	  
-   return 0;
-}
-
-extern void test_remotediag_19h4_0127(unsigned char ecu_number,unsigned char ecu_id,unsigned char dtc_number,int dtc1,int dtc2,int dtc3);
-
-int  ft_19h4_test_0127(int argc, const char **argv)//fei data stream
-{ 
-	  unsigned char ecu_number;
-	  unsigned char ecu_id;
-	  unsigned char dtc_number;
-	  int dtc1; int dtc2;int dtc3;
-
-	   if (argc != 6)
-	   {
-		   shellprintf(" usage: ftsetreg <ecu_number><ecuid><dtc_number><dtc1><dtc2>\r\n");
-		   return -1;
-	   }
-	 
-	  ecu_number  = atoi(argv[0]);
-	  ecu_id  = atoi(argv[1]);
-	  dtc_number =  atoi(argv[2]);
-	  dtc1 =  atoi(argv[3]);
-	  dtc2 =  atoi(argv[4]);
-      dtc3 =  atoi(argv[5]);
-
-	  printf("ecu_number(%d)  ecu_id(%d) dtc_number(%d) dtc1(0x%x) dtc2(0x%x) dtc3(0x%x)\r\n",ecu_number,ecu_id,dtc_number,dtc1,dtc2,dtc3);
-	  
-	  test_remotediag_19h4_0127(ecu_number,ecu_id,dtc_number,dtc1,dtc2,dtc3);
-	  
-   return 0;
-}
-
-
-void  test_charge_remote_diag(void);
-int  ft_test_charge_test(int argc, const char **argv)//fei data stream
-{ 
-	printf("test charge start \r\n");
-    test_charge_remote_diag();
-return 0;
-}
-extern char srv_evt_enable;
-
-#endif //end of FUNC_CAR_38
 
 int ft_shell_settermpara(int argc, const char **argv)
 {
@@ -8752,6 +8475,7 @@ void modulePM_Pm_state_subscribe_cb_func(const uint8_t *data,uint32_t *data_len)
     {
         ft_allow_sleep = 0;         //sms wake up
         ft_set_sms_allow_login(1);
+        get_ft_state_st()->network = 1;
         sms_wake = 2 ;
         param_set_by_id_u64( PARA_CFG_ID_NET_SMS_WAKEUP , sms_wake , 1 );
     }
@@ -8791,8 +8515,8 @@ int ft_init(INIT_PHASE phase)
     #endif
     ret |= ft_emergency_unlock_init(phase);
     ret |= ft_lcctrl_init(phase);
-    ret |= ft_hfdata_init(phase);
-#ifdef FUNC_CAR_38    
+    ret |= ft_hfdata_init(phase); 
+#ifdef FUNC_CAR_38
     ret |= ft_specific_event_init(phase);
     ret |= ft_dyn_event_init(phase);    //FOTON_DYNAMIC_EVENT
 #endif //end of FUNC_CAR_38
@@ -9009,25 +8733,6 @@ int ft_init(INIT_PHASE phase)
             ret |= shell_cmd_register("ftsetreg", ft_shell_set_register, "set foton register status");
             ret |= shell_cmd_register("ftrcv", ft_shell_rcv_register, "set foton receive");
 			ret |= shell_cmd_register("ft_msssage", ft_shell_message, "set foton receive");
-			ret |= shell_cmd_register("ft_14_test", ft_shell_14h, "set foton receive");
-			ret |= shell_cmd_register("ft_19_test", ft_shell_19h, "set foton receive");
-			ret |= shell_cmd_register("ft_14_test_2ecu", ft_shell_14_2ecu, "set foton receive");
-			ret |= shell_cmd_register("ft_14_test_3ecu", ft_shell_14_3ecu, "set foton receive");
-			ret |= shell_cmd_register("ft_192_test_2ecu", ft_shell_192_2ecu, "set foton receive");
-			ret |= shell_cmd_register("ft_192_test_3ecu", ft_shell_192_3ecu, "set foton receive");
-			ret |= shell_cmd_register("ft_194_test_3ecu", ft_shell_194_3ecu, "set foton receive");
-			ret |= shell_cmd_register("ft_194_test_2ecu", ft_shell_194_2ecu, "set foton receive");
-			ret |= shell_cmd_register("ft_194_test_ecu", ft_shell_194_ecu, "set foton receive");
-			ret |= shell_cmd_register("ft_22_test_DID", ft_shell_22_2ecu, "set foton receive");		
-			ret |= shell_cmd_register("ft_22_set_sevtype", set_sevtype, "set foton receive");
-			ret |= shell_cmd_register("ft_22_set_didnum", set_sevtype1, "set foton receive");
-			ret |= shell_cmd_register("ft_22_set_time", ft_22_set_time, "set foton receive");
-
-			ret |= shell_cmd_register("ft_22_start_test", ft_22_start_test_0109, "set foton receive");
-			ret |= shell_cmd_register("ft_22_start_test_2", ft_22_start_test_0109_2, "set foton receive");
-			ret |= shell_cmd_register("ft_22_start_test_3", ft_22_start_test_0109_3, "set foton receive");
-			ret |= shell_cmd_register("ft_19h4_test", ft_19h4_test_0127, "set foton receive");
-			ret |= shell_cmd_register("ft_test_charge", ft_test_charge_test, "set foton receive");
             ret |= shell_cmd_register("ftsettermpara", ft_shell_settermpara, "set terminal para");
 			ret |= shell_cmd_register("ftsetversion", ft_shell_setversion, "set version number");
             ret |= shell_cmd_register("tsptestdata", ft_shell_check_pack, "checkout package date");
@@ -9084,12 +8789,14 @@ int ft_init(INIT_PHASE phase)
 int init_ft_init(void)
 {
     int ret = 0;
-
+    uint32_t cfglen = sizeof(g_hardtype);
+    
     printf(" [L5_STARTUP] mpu initing ... \n");
 
     //paramcb_resigster((paramcb_t *)PARAMCB_NODE(L5_ACTIVE),1);
     param_register_client();
-
+    cfg_get_para(CFG_ITEM_HARD_TYPE, &g_hardtype, &cfglen);
+    
 #if 0
     ret |= moduleModemNetDial_register_client("ModuleModemNM_Client_L5");
 #endif

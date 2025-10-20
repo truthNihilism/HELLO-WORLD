@@ -64,6 +64,7 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wstack-protector")
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -std=gnu99 -ldl")
 set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -s")
 set(CMAKE_BUILD_TYPE "RELEASE")
+#set(CMAKE_BUILD_TYPE "Debug")
 set(CMAKE_SHARED_LIBRARY_LINK_C_FLAGS "")
 set(CMAKE_SHARED_LIBRARY_LINK_CXX_FLAGS "")
 
@@ -186,14 +187,6 @@ target_compile_options(${PROJECT_NAME} PUBLIC
 #   -DFOTON_EMC_CHECK //commit [-DFOTON_AUTO_REG]
 #   -DFOTON_G5_CHECK  //commit [-DFOTON_AUTO_REG]
 
-if("${TARGET}" STREQUAL "AG571")
-target_link_libraries(${PROJECT_NAME} ql_sdk ql_sdk_cmpt)
-target_link_libraries(${PROJECT_NAME} task cancb dbc file dir emmc rtc sock mcu in_nslookup funconfig appmem)
-target_link_libraries(${PROJECT_NAME} ftp) 
-elseif("${TARGET}" STREQUAL "T106")
-target_link_libraries(${PROJECT_NAME} core)
-else()
-endif()
 target_link_libraries(${PROJECT_NAME} CommonAPI)
 target_link_libraries(${PROJECT_NAME} inlog inshell)
 target_link_libraries(${PROJECT_NAME} curl inst_mqtt resolv)
@@ -208,10 +201,20 @@ target_link_libraries(${PROJECT_NAME} fota_sdk)
 target_link_libraries(${PROJECT_NAME} ModulePMClientIf) 
 target_link_libraries(${PROJECT_NAME} ModuleIDPSServiceIf)
 target_link_libraries(${PROJECT_NAME} ModuleSyncTimeClientIf)
+target_link_libraries(${PROJECT_NAME} rds)
 
 #target_link_libraries(${PROJECT_NAME} gmssl gmcrypto ioTSecuSrv nts_se_sdk espi)
 target_link_libraries(${PROJECT_NAME} gmssl gmcrypto ioTSecuSrv)
 target_link_libraries(${PROJECT_NAME} pthread rt z dl m)
+
+if("${TARGET}" STREQUAL "AG571")
+target_link_libraries(${PROJECT_NAME} ql_sdk ql_sdk_cmpt)
+target_link_libraries(${PROJECT_NAME} task cancb dbc file dir emmc rtc sock mcu in_nslookup funconfig appmem)
+target_link_libraries(${PROJECT_NAME} ftp) 
+elseif("${TARGET}" STREQUAL "T106")
+target_link_libraries(${PROJECT_NAME} core)
+else()
+endif()
 
 # dump include dirs
 # get_property(dirs DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY INCLUDE_DIRECTORIES)

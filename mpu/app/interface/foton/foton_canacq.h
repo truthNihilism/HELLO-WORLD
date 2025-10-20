@@ -25,7 +25,7 @@ typedef struct
 }FOTON_CANACQ_TYPE;
 
 extern int ft_canacq_add_init();
-extern int  ft_22_set_time(int argc, const char **argv);
+
 extern int ft_canacq_data_record( unsigned int canid , unsigned char* data , int data_len );
 extern int ft_canacq_postCanData();
 extern int ft_canacq_data_pack_json();

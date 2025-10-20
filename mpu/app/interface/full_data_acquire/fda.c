@@ -13,6 +13,12 @@
 #include <fcntl.h>
 #include <errno.h>
 #include <time.h>
+#include <linux/if_packet.h>
+#include <net/ethernet.h>
+#include <net/if.h>
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <poll.h>
 #include "dir.h"
 #include "file.h"
 #include "dev_api.h"
@@ -26,8 +32,12 @@
 extern bool dev_is_time_syn(void);
 extern char * ft_getvin();
 extern char * ft_geticcid();
+extern uint32_t ft_get_cantag_uptime(void);
+extern int gl20_xpc_send_msg(int, uint8_t *, unsigned);
 
 extern char srv_evt_enable;
+
+extern uint32_t g_hardtype;
 
 //extern unsigned char fda_chunk_dbg;
 unsigned char fda_chunk_dbg = 0;
@@ -38,24 +48,12 @@ unsigned char fda_udp_dbg = 0;
 #define FULLDATA_ACQUIRE_TMO1  (10 * 60 * 1000)
 #define FULLDATA_ACQUIRE_TMO2  (5 * 100)
 
+#define BUF_BLOCK_NUM (150)
+
 #define STBIT(a,b)				(a |= (1<<b))
 #define CLBIT(a,b)				(a &= ~(1<<b))
 
 #define BIN2CHAR(ch) (((ch) > ' ' && (ch) <= '~') ? (ch) : '.')
-
-static void fill_dword(char * pDst, uint32_t data)
-{
-    pDst[0] = ((data >> 24) & 0x000000ff);
-    pDst[1] = ((data >> 16) & 0x000000ff);
-    pDst[2] = ((data >> 8) & 0x000000ff);
-    pDst[3] = ((data ) & 0x000000ff);
-}
-
-static void fill_word(char * pDst, uint32_t data)
-{
-    pDst[0] = ((data >> 8) & 0x000000ff);
-    pDst[1] = ((data ) & 0x000000ff);
-}
 
 static FDA_STATE fdaState = FDA_STATE_IDLE;
 
@@ -70,10 +68,52 @@ static unsigned int gCanLostCnt;
 static unsigned int mainReady;
 static unsigned int writeFail;
 static unsigned int bootUpChk = 1;
+static unsigned int g_counter;
 
-static unsigned int gNoDataCnt;
+static int sockfd;
+static int lastInfluxSpd;
 
-extern uint32_t ft_get_cantag_uptime(void);
+static uint8_t  vlan_mirror_ctl;
+
+#define PRESSURE_TEST_SEQ_INSPECT (0)
+#define UDP_RECV_PERF_INFO_ARRAY  (0)
+
+#if UDP_RECV_PERF_INFO_ARRAY
+#define DEBUG_ARRAY_CNT 128
+uint64_t dbg_startTime[DEBUG_ARRAY_CNT];
+uint64_t dbg_timeConsume[DEBUG_ARRAY_CNT];
+uint32_t dbg_packSEQ[DEBUG_ARRAY_CNT];
+uint32_t dbg_bufSize[DEBUG_ARRAY_CNT];
+uint32_t dbg_lastIdx; /* position where to write the next group of data */
+uint64_t dbg_startTimeSnapShot;
+
+uint32_t dbg_rawSize[DEBUG_ARRAY_CNT][256];
+uint32_t dbg_rawIdx;
+
+static void dbg_dump_udp_perf_info(int num)
+{
+    uint32_t ii;
+    uint32_t startIdx = (dbg_lastIdx + DEBUG_ARRAY_CNT - num) % DEBUG_ARRAY_CNT;
+    for(ii = 0; ii < num; ii++){
+        uint32_t jj = (startIdx + ii) % DEBUG_ARRAY_CNT;
+        printf("(%02u, 0x%08x, %llu, %llu, %u)\n", ii, dbg_packSEQ[jj], dbg_startTime[jj], dbg_timeConsume[jj], dbg_bufSize[jj]);
+    }
+}
+#endif
+
+static void fill_dword(char * pDst, uint32_t data)
+{
+    pDst[3] = ((data >> 24) & 0x000000ff);
+    pDst[2] = ((data >> 16) & 0x000000ff);
+    pDst[1] = ((data >> 8) & 0x000000ff);
+    pDst[0] = ((data ) & 0x000000ff);
+}
+
+static void fill_word(char * pDst, uint32_t data)
+{
+    pDst[1] = ((data >> 8) & 0x000000ff);
+    pDst[0] = ((data ) & 0x000000ff);
+}
 
 static void dump_hex_bytes(unsigned char *buf, int len, const char *funcname, int line)
 {
@@ -188,14 +228,59 @@ static char * getAscTimeStr(unsigned int sec)
     return ascStrbuf;
 }
 
-static char * getDir(CAN_MSG * msg)
+static long long get_tick(void)
 {
-    if(msg->type == 'O')
+    struct timespec spec;
+    long long ms;
+    
+    clock_gettime(CLOCK_REALTIME, &spec);
+    ms = spec.tv_sec * 1000 + spec.tv_nsec / 1000000;
+    
+    return  ms;
+}
+
+#if UDP_RECV_PERF_INFO_ARRAY
+static long long get_ns_tick(void)
+{
+    struct timespec spec;
+    long long ns;
+    
+    clock_gettime(CLOCK_REALTIME, &spec);
+    ns = spec.tv_sec * 1000 * 1000 * 1000 + spec.tv_nsec;
+    
+    return  ns;
+}
+#endif
+
+static char * getDir(canpdu_t * msg)
+{
+    if(msg->dir == 1)
     {
         return "Tx";
     }
 
     return "Rx";
+}
+
+static uint8_t getDLC(uint8_t size)
+{
+    if(size == 64){
+        return 0xF;
+    }else if(size == 48){
+        return 0xE;
+    }else if(size == 32){
+        return 0xD;
+    }else if(size == 24){
+        return 0xC;
+    }else if(size == 20){
+        return 0xB;
+    }else if(size == 16){
+        return 0xA;
+    }else if(size == 12){
+        return 0x9;
+    }else{
+        return size;
+    }
 }
 
 static int write_tmpfile(RAM_FILE * rf, char * msg, unsigned int len)
@@ -518,72 +603,88 @@ static void pcap_formatter(unsigned char * pData, unsigned int len, struct gzFil
 
 static unsigned int uptime = 0;
 static int base = 0;
-static unsigned int lastupper = 0;
-static unsigned int upper = 0;
+static int lastUS = 0;
 static void asc_formatter(unsigned char * pData, unsigned int len, struct gzFile_s * pZip, unsigned int * pErrCnt)
 {
-    CAN_MSG msg;
-    char line[256];
-    char data[16];
-    unsigned int ii, jj;  
+    unsigned int ii, jj, usedLen = 0, us;  
     unsigned int rstCnt = 0;
     unsigned int errCnt = 0;
-    float lower = 0;
-    float second;
+    char line[512];
+    char data[16];
+    canpdu_t *  pdu;
+    canpdu_64_t frame;
 
-    for(ii = 0; ii < len / sizeof(CAN_MSG); ii++)
-    {
-        memcpy(&msg, pData + ii * sizeof(CAN_MSG), sizeof(CAN_MSG));
+    for(ii = 0; usedLen < len; ii++)
+    {        
+        if(((uint32_t)pData & 7) == 0){
+            pdu = (canpdu_t *)pData;
+        }else{
+            memcpy((char *)&frame, pData, sizeof(canpdu_t) + 64);
+            pdu = (canpdu_t *)&frame;
+        }
+
+        pData += (sizeof(canpdu_t) + pdu->size);
+        usedLen += (sizeof(canpdu_t) + pdu->size);
         
         // miscUptime: 49999 480000
         //snprintf(line, sizeof(line) - 1, "%0*u %0*u %01u %01u %08x", 10, msg.uptime, 10, msg.miscUptime, msg.port, msg.exten, msg.msgid);
         if(!uptime)
         {
-            uptime = msg.uptime;
+            uptime = pdu->rts;
         }
 
-        if(msg.uptime + base >= uptime)
+        if(pdu->rts >= uptime)
         {
-            upper = (msg.uptime + base - uptime) * 10 + lastupper;
+            us = pdu->rts + base - uptime;
+            lastUS = us;
         }
         else
         {
-            log_e(LOG_FDA, "[FDA] ms time wrapped (timeline reset, %u)", rstCnt++);
-            base = uptime - msg.uptime;
-            lastupper = upper;
-        }
+            log_e(LOG_FDA, "[FDA] us time wrapped (timeline reset, %u) lastUS 0x%x, curUS 0x%x", rstCnt++, lastUS, pdu->rts);
 
-        if(msg.miscUptime <= 50000)
-        {
-            lower = ( /*50000 - */ msg.miscUptime) * 10.0f / 50000;
+            us = lastUS + pdu->rts;
+            base = us;
+            uptime = pdu->rts;
         }
-        else
-        {
-            log_e(LOG_FDA, "[FDA] subms time wrapped");
-            errCnt++;
-            goto err;
-        }
-
-        second = (((float)upper + lower) / 1000);
 
         // 0180898988 0000040204  0.038041 1 1 00000210 11 22 33 44 55 66 77 88
         // snprintf(line, sizeof(line) - 1, "%0*u %0*u %9.6f %01u %01u %08x", 10, msg.uptime, 10, msg.miscUptime, second, msg.port, msg.exten, msg.msgid);
+        if(pdu->fdf){
+            if(pdu->ide){
+                snprintf(line, sizeof(line) - 1, "%u.%06u CANFD   %01u %s        %08Xx                                   %d  0  %01X %u", \
+                us / (1000 * 1000), us % (1000 * 1000), pdu->port, getDir(pdu),  pdu->msid, (pdu->size > 8)?0:1, getDLC(pdu->size), pdu->size);
+            }else{
+                snprintf(line, sizeof(line) - 1, "%u.%06u CANFD   %01u %s        %03Xh                                   %d  0  %01X %u", \
+                us / (1000 * 1000), us % (1000 * 1000), pdu->port, getDir(pdu),  pdu->msid, (pdu->size > 8)?0:1, getDLC(pdu->size), pdu->size);
+            }
+        }else{
+            if(pdu->ide){
+                snprintf(line, sizeof(line) - 1, "%u.%06u %01u %xx %s d %u", us / (1000 * 1000), us % (1000 * 1000), pdu->port, pdu->msid & 0x1fffffff, getDir(pdu), pdu->size);
+            }else{
+                snprintf(line, sizeof(line) - 1, "%u.%06u %01u %x %s d %u", us / (1000 * 1000), us % (1000 * 1000), pdu->port, pdu->msid, getDir(pdu), pdu->size);
+            }
+        }
 
-        if(msg.exten)
+        for(jj = 0; jj < pdu->size; jj++)
         {
-            snprintf(line, sizeof(line) - 1, "%0.6f %01u %xx %s d %u", second, msg.port, msg.msgid, getDir(&msg), msg.len);
-        }
-        else
-        {
-            snprintf(line, sizeof(line) - 1, "%0.6f %01u %x %s d %u", second, msg.port, msg.msgid, getDir(&msg), msg.len);
-        }
-        
-        for(jj = 0; jj < msg.len; jj++)
-        {
-            memset(data, 0, sizeof(data));
-            snprintf(data, sizeof(data) - 1, " %02x", msg.Data[jj]);
+            int size;
+            
+            //memset(data, 0, sizeof(data));
+            size = snprintf(data, sizeof(data) - 1, " %02x", pdu->da08[jj]);
+            data[size] = 0;
             strcat(line, data);
         }
+
+        if(pdu->fdf)
+        {
+            int size;
+            char numStr[128];
+            
+            size = snprintf(numStr, sizeof(numStr) - 1, "    0  0   %u 0 0 0 0 0", ++g_counter);
+            numStr[size] = 0;
+            strcat(line, numStr);
+        }
+        
         strcat(line, "\n");
 
         if(ii % ((RAM_BUF_MAXLEN * RAM_BUF_CNT / sizeof(CAN_MSG)) / 10) == 0)
@@ -596,7 +697,7 @@ static void asc_formatter(unsigned char * pData, unsigned int len, struct gzFile
             errCnt++;
         }
     }
-err:
+
     if(pErrCnt)
     {
         (*pErrCnt) = (*pErrCnt) + errCnt;
@@ -645,14 +746,14 @@ static void chunk_compress(void)
                 pthread_mutex_unlock(&fda_mutex);
                 if(fda_data_source){
                     // create header part for pcap
-                    fill_dword(line,      0xA1B23C4D); /* magic number with nanosecond selected */
+                    fill_dword(line,      0xA1B2C3D4); /* magic number with microsecond selected */
                     fill_word (line + 4,  0x2); /* major version 2 */
                     fill_word (line + 6,  0x4); /* minor version 4 */
                     fill_dword(line + 8 , 0x0); /* reserved */
                     fill_dword(line + 12, 0x0); /* reserved */
-                    fill_dword(line + 16, SINGLE_UDP_MAX_LEN); /* snaplen */
-                    fill_word (line + 20, 0x0000); /* FCS and F */
-                    fill_word (line + 22, 0x0001); /* LinkType */
+                    fill_dword(line + 16, 65535); /* snaplen */
+                    fill_word (line + 20, 0x0001); /* FCS and F */
+                    fill_word (line + 22, 0x0000); /* LinkType */
                     if(rf->zipfile && (gzwrite(rf->zipfile, (char *)line, 24) != 24))
                     {
                         rf->errCnt++;
@@ -666,6 +767,7 @@ static void chunk_compress(void)
                     {
                         rf->errCnt++;
                     }
+                    g_counter = 0;
                 }
                 pthread_mutex_lock(&fda_mutex);
             }
@@ -780,9 +882,7 @@ static void local_cb(COMPRESSOR_EVT evt, void * p)
 
             uptime = 0;
             base = 0;
-            lastupper = 0;
-            upper = 0;
-            
+            lastUS = 0;
             pthread_mutex_unlock(&fda_mutex);
         }
         break;
@@ -855,6 +955,7 @@ void fda_module_turnon(void)
 {
     fda_net_wakeup();
     fda_filemgr_wakeup();
+    vlan_mirror_ctl = 0;
 }
 
 void fda_module_turnoff(void)
@@ -869,6 +970,10 @@ void fda_module_turnoff(void)
 void fda_init(void)
 {
     int ii = 0;
+
+    if(g_hardtype == 0x33){
+        fda_data_source = 0;
+    }
 
     fda_filemgr_init();
     fda_compressor_init();
@@ -885,7 +990,7 @@ void fda_init(void)
     strcpy(ramfiles[0].filePath, FDA_TMP_PATH"fda0emmc.tmp");
     strcpy(ramfiles[1].filePath, FDA_TMP_PATH"fda1emmc.tmp");
     
-    printf(" [L5_STARTUP] fda_init done \n");
+    printf(" [L5_STARTUP] fda_init done (data src: %s)\n", fda_data_source ? "udp" : "can");
     return;
 }
 
@@ -893,69 +998,67 @@ void fda_candata_inject(canpdu_t * pdu, unsigned int len)
 {
     RAM_FILE * rf = &ramfiles[curIdx];
     static int printctrl;
-    CAN_MSG canMsg;
-    CAN_MSG * msg = &canMsg;
+    static char maxPrintCnt;
 
-    memset(msg->Data, 0, 8);
-    memcpy(msg->Data, pdu->da08, pdu->size);
-    msg->type = 'C';
-    msg->uptime = pdu->time;
-    msg->miscUptime = 0;
-    msg->len = pdu->size;
-    msg->port = pdu->port;
-    msg->MsgID = pdu->msid;
-    len = sizeof(CAN_MSG);
+    if(pdu->size == 0 || pdu->size > 64){
+        if(maxPrintCnt <= 2){
+            log_e(LOG_FDA, "[FDA] injecting invalid can frame, id 0x%x, size %u", pdu->msid, pdu->size);
+            maxPrintCnt++;
+        }
+        
+        return;
+    }
+    maxPrintCnt = 0;
+    
+    len = sizeof(canpdu_t) + pdu->size;
 
-    if(msg->type == 'C' || msg->type == 'O')
+    if((rf->state != RFSTATE_DUMPING) && len)
     {
-        if((rf->state != RFSTATE_DUMPING) && len)
+        if(g_buf_full)
         {
-            if(g_buf_full)
-            {
-                if(printctrl){
-                    log_e(LOG_FDA, "[FDA] buf starting to overflow");
-                    printctrl = 0;
-                }
-                return;
+            if(printctrl){
+                log_e(LOG_FDA, "[FDA] buf starting to overflow");
+                printctrl = 0;
             }
-            
-            if(rf->ramDataLen + len > RAM_BUF_MAXLEN - sizeof(CAN_MSG))
+            return;
+        }
+        
+        if(rf->ramDataLen + len > RAM_BUF_MAXLEN - (sizeof(canpdu_t) + 64))
+        {
+            write_tmpfile(rf, (char *)pdu, len);
+            rf->ramDataLen += len;
+
+            if(!move_to_emmcfile(rf, 0))
             {
-                write_tmpfile(rf, (char *)msg, len);
-                rf->ramDataLen += len;
-
-                if(!move_to_emmcfile(rf, 0))
-                {
-                    rf->fileDataLen += rf->ramDataLen;
-                }
-                else
-                {
-                    writeFail = 1;
-                }
-                
-                //truncate_tmpfile(rf);
-                rf->ramDataLen = 0;
-
-                if(rf->fileDataLen > 40 * 1024 * 1024)
-                {
-                    log_o(LOG_FDA, "[FDA] emmc buf file size beyond 40M");
-                    g_buf_full = 1;
-                    printctrl = 1;
-                }
+                rf->fileDataLen += rf->ramDataLen;
             }
             else
             {
-                write_tmpfile(rf, (char *)msg, len);
-                rf->ramDataLen += len;
+                writeFail = 1;
             }
             
-            // commit to temp file
-            rf->state = RFSTATE_SAVING;
+            //truncate_tmpfile(rf);
+            rf->ramDataLen = 0;
+
+            if(rf->fileDataLen > 40 * 1024 * 1024)
+            {
+                log_o(LOG_FDA, "[FDA] emmc buf file size beyond 40M");
+                g_buf_full = 1;
+                printctrl = 1;
+            }
         }
         else
-        {
-            log_o(LOG_FDA, "[FDA] drop msg due to no buf available");
+        {    
+            write_tmpfile(rf, (char *)pdu, len);
+            rf->ramDataLen += len;
         }
+        
+        // commit to temp file
+        rf->state = RFSTATE_SAVING;
+    }
+    else
+    {
+        log_o(LOG_FDA, "[FDA] drop msg due to no buf available");
     }
 }
 
@@ -963,6 +1066,16 @@ void fda_udpdata_inject(char * msg, uint32_t len)
 {
     RAM_FILE * rf = &ramfiles[curIdx];
     static int printctrl;
+#if PRESSURE_TEST_SEQ_INSPECT
+    static int lastCount;
+    static int errCount, errCount1;
+#endif
+#if UDP_RECV_PERF_INFO_ARRAY
+    int bytes_available = 0;
+#endif
+#if PRESSURE_TEST_SEQ_INSPECT || UDP_RECV_PERF_INFO_ARRAY
+    int thisCount = 0;
+#endif
 
     if((rf->state != RFSTATE_DUMPING) && len)
     {
@@ -981,17 +1094,64 @@ void fda_udpdata_inject(char * msg, uint32_t len)
 
         gettimeofday(&tv, NULL);
         //log_o(LOG_FDA, "[FDA] fda_udpdata_inject size %u + 16, sec %u us %u, %u, %u", len, tv.tv_sec, tv.tv_usec, rf->ramDataLen + len, RAM_BUF_MAXLEN - SINGLE_UDP_MAX_LEN);
-        
-        len += PCAN_HEADER_LEN;
-        msg -= PCAN_HEADER_LEN;
+#if PRESSURE_TEST_SEQ_INSPECT
+        thisCount = (msg[0x46] << 24) + (msg[0x47] << 16) + (msg[0x48] << 8) + msg[0x49];
+#endif
+
+#if UDP_RECV_PERF_INFO_ARRAY
+        dbg_startTime[dbg_lastIdx] = dbg_startTimeSnapShot;
+        dbg_timeConsume[dbg_lastIdx] = get_ns_tick() - dbg_startTimeSnapShot;
+        dbg_packSEQ[dbg_lastIdx] = thisCount;
+        dbg_bufSize[dbg_lastIdx] = 0;
+        if (ioctl(sockfd, FIONREAD, &bytes_available) >= 0) {
+            dbg_bufSize[dbg_lastIdx] = bytes_available;
+        }
+        dbg_lastIdx = ((dbg_lastIdx + 1) % DEBUG_ARRAY_CNT);
+#endif
+
+#if PRESSURE_TEST_SEQ_INSPECT
+        if(thisCount != lastCount + 1){
+            //log_e(LOG_FDA, "[FDA] fda_udpdata_inject_loss 0, lastCount %u, thisCount %u", lastCount, thisCount);
+            printf(" loss, lc 0x%X, tc 0x%X, ec %u \n", lastCount, thisCount, ++errCount);
+            #if 0
+            uint32_t ii;
+            uint32_t startIdx = (dbg_rawIdx + DEBUG_ARRAY_CNT - 2) % DEBUG_ARRAY_CNT;
+            for(ii = 0; ii < 2; ii++){
+               // uint32_t jj = (startIdx + ii) % DEBUG_ARRAY_CNT;
+               // dump_hex_bytes(dbg_rawSize[jj], 177, __FUNCTION__, __LINE__);
+            }
+            #endif
+            dump_hex_bytes((uint8_t *)msg, len, __FUNCTION__, __LINE__);
+#if UDP_RECV_PERF_INFO_ARRAY
+            dbg_dump_udp_perf_info(32);
+#endif
+        }
+
+        thisCount = (msg[0xB1] << 24) + (msg[0xB2] << 16) + (msg[0xB3] << 8) + msg[0xB4];
+        if(thisCount != lastCount + 1){
+            errCount1++;
+        }
+
+        if(thisCount % 1024 == 0){
+            printf(" %X,%X,%u,%u,%u Bps\n", lastCount, thisCount, errCount, errCount1, lastInfluxSpd);
+#if UDP_RECV_PERF_INFO_ARRAY
+            dbg_dump_udp_perf_info(6);
+#endif
+        }
+
+        lastCount = thisCount;
+#endif
+
+        msg -= PCAP_HEADER_LEN;
         captured_len = len;
         original_len = len;
         fill_dword(msg,      tv.tv_sec);
-        fill_dword(msg + 4,  tv.tv_usec * 1000);
+        fill_dword(msg + 4,  tv.tv_usec);
         fill_dword(msg + 8,  captured_len);
         fill_dword(msg + 12, original_len);
 
         //dump_hex_bytes(msg, len, __FUNCTION__, __LINE__);
+        len += PCAP_HEADER_LEN;
         
         if(rf->ramDataLen + len > RAM_BUF_MAXLEN - SINGLE_UDP_MAX_LEN)
         {
@@ -1227,83 +1387,39 @@ int fda_main_ready(void)
     return mainReady;
 }
 
-#define MSGID 0xFFFF8100
-#define GET_PACK_LEN(x) ((src[4] << 24) + (src[5] << 16) + (src[6] << 8) + src[7] + 8)
-static char udp_buf_array[SINGLE_UDP_MAX_LEN * 2 + PCAN_HEADER_LEN];
-static char udp_frac_buf_array[SINGLE_UDP_MAX_LEN * 3 + PCAN_HEADER_LEN];
-static char * udp_buf = udp_buf_array + PCAN_HDR_OFFSET;
-static char * udp_frac_buf = udp_frac_buf_array + PCAN_HDR_OFFSET;
-static uint32_t frac_len;
-static pthread_t fda_udp_tid;
-static long long get_tick(void)
-{
-    struct timespec spec;
-    long long ms;
-    
-    clock_gettime(CLOCK_REALTIME, &spec);
-    ms = spec.tv_sec * 1000 + spec.tv_nsec / 1000000;
-    
-    return  ms;
-}
+#define BUF_BLK_SIZE  (256)
+#define GET_PACK_LEN(x) ((src[42 - 4] << 8) + src[43 - 4] + 38 - 4)
+static char udp_pack[SINGLE_UDP_MAX_LEN + PCAP_HEADER_LEN];
+static char udp_buf_array[SINGLE_UDP_MAX_LEN * BUF_BLK_SIZE + PCAP_HEADER_LEN];
 
-static void deposit_someip_fraction(char * pFrac, uint32_t fracLen)
-{
-    if(!fracLen){
-        if(fda_udp_dbg) printf("[sbuf] deposit return\n");
-        return;
-    }
-    
-    if((pFrac >= udp_frac_buf) && (pFrac < (udp_frac_buf + SINGLE_UDP_MAX_LEN * 3)))
-    {
-        if(fda_udp_dbg) printf("[sbuf] reposition %d bytes onto frac buf start with frac_len %u\n", fracLen, frac_len);
-        /* reposition at the beginning of the buf */
-        memcpy(udp_frac_buf, pFrac, fracLen);
-        frac_len = fracLen;
-    }
-    else
-    {
-        if((frac_len + fracLen) <= SINGLE_UDP_MAX_LEN * 3){
-            if(fda_udp_dbg) printf("[sbuf] deposit %d bytes into frac buf with frac_len %d\n", fracLen, frac_len);
-            memcpy(udp_frac_buf + frac_len, pFrac, fracLen);
-            frac_len += fracLen;
-        }else{
-            log_e(LOG_FDA, "[FDA][sbuf] frac buf overflow, frac_len %u, thisLen %u", frac_len, fracLen);
-        }
-    }
-    
-    return;
-}
+static char * udp_buf = udp_buf_array + PCAP_HDR_OFFSET;
+static pthread_t fda_udp_tid;
 
 static uint8_t get_someip_packet(char ** pSrc, uint32_t ** pSrcLen, char ** pPack, uint32_t * pPackLen)
 {
-    if(fda_udp_dbg) printf("[sbuf] get_someip_packet in,  *pSrc 0x%x, srcLen %u \n", *pSrc, *(*pSrcLen));
+    if(fda_udp_dbg) printf(" s 0x%x ", *pSrc);
     
-    if(frac_len && (*pSrc == udp_buf))
-    {
-        deposit_someip_fraction(*pSrc, *(*pSrcLen));
-        *pSrc = udp_frac_buf;
-        *pSrcLen = &frac_len;
-    }
-
-    if(fda_udp_dbg) printf("[sbuf] get_someip_packet 0x%x (udp_buf 0x%x, udp_frac_buf 0x%x)\n", *pSrc, udp_buf, udp_frac_buf);
-    
-    while(*(*pSrcLen) > 16){
+    while(*(*pSrcLen) > 46){
         uint32_t skipLen = 1;
         char * src = *pSrc;
-        
-        if((src[0] == 0xff) && (src[1] == 0xff) && (src[2] == 0x81) && (src[3] == 0x00)){
+
+        /* match dest port 50002 and src port 500001, dest IP 172.16.5.74 and UDP and EthType 0x8100 or 0x0800 */
+        if( src[12] == 0x08 && src[13] == 0x00 && \
+            src[23] == 0x11 && src[30] == 0xac && src[31] == 0x10 && src[32] == 0x05 && src[33] == 0x4a && \
+            src[34] == 0xc3 && src[35] == 0x51 && src[36] == 0xc3 && src[37] == 0x52)
+        {
             if(GET_PACK_LEN(src) <= (*(*pSrcLen))){
                 *pPack = src;
                 *pPackLen = GET_PACK_LEN(src);
                 skipLen = GET_PACK_LEN(src);
             }else{
                 if(GET_PACK_LEN(src) > SINGLE_UDP_MAX_LEN){
-                    /* if Length in the SOMEIP header is too larget, then skip the header */
-                    (*pSrc) += 16;
-                    (*(*pSrcLen)) -= 16;
+                    /* if Length in the SOMEIP header is too large, then skip the header */
+                    (*pSrc) += 46;
+                    (*(*pSrcLen)) -= 46;
                     *pPack = 0;
                     *pPackLen = 0;
-                    if(fda_udp_dbg) printf("[sbuf] skip header 16 bytes, due to len(%u) in hdr too large\n", GET_PACK_LEN(src));
+                    if(fda_udp_dbg) printf("[sbuf] skip header 46 bytes, due to len(%u) in hdr too large\n", GET_PACK_LEN(src));
                     return 1;
                 }
                 return 0;
@@ -1314,8 +1430,10 @@ static uint8_t get_someip_packet(char ** pSrc, uint32_t ** pSrcLen, char ** pPac
         (*(*pSrcLen)) -= skipLen;
 
         if(skipLen > 1){
+        #if 0
             if(fda_udp_dbg) printf("[sbuf] pack 0x%x, pLen %u(0x%x), 0x%02x 0x%02x 0x%02x 0x%02x, leftLen %u\n", \
             *pPack, *pPackLen, *pPackLen, (*pPack)[0], (*pPack)[1], (*pPack)[2], (*pPack)[3], *(*pSrcLen));
+        #endif
             return 1;
         }
     }
@@ -1324,37 +1442,53 @@ static uint8_t get_someip_packet(char ** pSrc, uint32_t ** pSrcLen, char ** pPac
 }
 
 void * udp_source(void) {
-    int sockfd;
-    struct sockaddr_in servaddr, client_addr;
-    socklen_t addr_len = sizeof(client_addr);
-    ssize_t recv_len;
-    int port = 50002, allport = 0;
+    struct sockaddr_in client_addr;
+    int port = 50002;
     long long lastMs = get_tick();
     int recvBytes = 0;
     int influx_spd;
     int flags;
     uint64_t recvSum = 0;
+
+#if 0
+    ssize_t recv_len;
+    static ssize_t left_len;
+    struct sockaddr_ll sll;
+    char * if_name = "eth0.5";
+    int buffer_size;
+    socklen_t optlen = sizeof(buffer_size);
+    socklen_t addr_len = sizeof(client_addr);
+
+    int udpfd;
+    struct sockaddr_in local_addr;
     
-    if ((sockfd = socket(AF_INET, SOCK_DGRAM, 0)) < 0) {
+    sockfd = socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL));
+    if (sockfd < 0) {
         log_e(LOG_FDA, "[FDA] udp socket create fail");
         return 0;
     }
 
-    memset(&servaddr, 0, sizeof(servaddr));
-    servaddr.sin_family = AF_INET; // IPv4
-    if(allport){
-        log_o(LOG_FDA," Listen on all local interfaces");
-        servaddr.sin_addr.s_addr = htonl(INADDR_ANY); // Listen on all interfaces
-    }else{
-        log_o(LOG_FDA," Listen on interface with ip %s, ", "172.16.5.74");
-        servaddr.sin_addr.s_addr = inet_addr("172.16.5.74");  // Listen on one interface
+    if (getsockopt(sockfd, SOL_SOCKET, SO_RCVBUF, &buffer_size, &optlen)) {
+        log_e(LOG_FDA, "[FDA] get buf size fail");
+        return 0;
     }
-    servaddr.sin_port = htons(port);
-    
-    /* bind socket to desired dst IP and port of received UDP packet */
-    if (bind(sockfd, (const struct sockaddr *)&servaddr, sizeof(servaddr)) < 0) {
+    printf("SO_RCVBUF size: %d bytes\n", buffer_size);
+
+    // Prepare the sockaddr_ll structure for binding
+    memset(&sll, 0, sizeof(sll));
+    sll.sll_family = AF_PACKET;
+    sll.sll_protocol = htons(ETH_P_ALL);
+    sll.sll_ifindex = if_nametoindex(if_name);
+    if(sll.sll_ifindex == 0){
+        log_e(LOG_FDA, "[FDA] if_nametoindex fail");
         close(sockfd);
-        log_e(LOG_FDA, "[FDA] udp socket bind failed");
+        return 0;
+    }
+
+    // Bind the socket to the specified interface
+    if (bind(sockfd, (struct sockaddr *)&sll, sizeof(sll)) < 0) {
+        log_e(LOG_FDA, "[FDA] bind fail");
+        close(sockfd);
         return 0;
     }
 
@@ -1370,8 +1504,31 @@ void * udp_source(void) {
         log_e(LOG_FDA, "[FDA] udp socket set nonblock failed");
         return 0;
     }
-    
+
     log_o(LOG_FDA, "[FDA] udp receiver started, bind on dst port %d success", port);
+
+
+    udpfd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (udpfd < 0) {
+        perror("Error creating socket");
+        return 0;
+    }
+
+    memset(&local_addr, 0, sizeof(local_addr));
+    local_addr.sin_family = AF_INET;
+    local_addr.sin_port = htons(50002);
+    
+    if (inet_pton(AF_INET, "172.16.5.74", &local_addr.sin_addr) <= 0) {
+        perror("Invalid local IP address");
+        close(udpfd);
+        return 0;
+    }
+
+    if (bind(udpfd, (struct sockaddr *)&local_addr, sizeof(local_addr)) < 0) {
+        perror("Error binding socket");
+        close(udpfd);
+        return 0;
+    }
     
     while (1) {
         char * cur, * packet;
@@ -1382,7 +1539,8 @@ void * udp_source(void) {
             continue;
         }
         
-        recv_len = recvfrom(sockfd, udp_buf, SINGLE_UDP_MAX_LEN * 2, 0, (struct sockaddr *)&client_addr, &addr_len);
+        dbg_startTimeSnapShot = get_ns_tick();
+        recv_len = recvfrom(sockfd, udp_buf + left_len, SINGLE_UDP_MAX_LEN * 64 - left_len, 0, (struct sockaddr *)&client_addr, &addr_len);
         if (recv_len <= 0) {
             if (errno == EAGAIN || errno == EWOULDBLOCK) {
                 if((gNoDataCnt++ % (60 * 100)) == 0){
@@ -1397,12 +1555,19 @@ void * udp_source(void) {
             continue;
         }
 
+        memcpy(dbg_rawSize[dbg_rawIdx], udp_buf + left_len, recv_len);
+        dbg_rawIdx++;
+        dbg_rawIdx = (dbg_rawIdx) % DEBUG_ARRAY_CNT;
+
+        //dump_hex_bytes(udp_buf, recv_len + left_len < 512 ? recv_len + left_len : 512, __FUNCTION__, __LINE__);
+        
         /* measure byte rate every 60 second */
         recvBytes += recv_len;
         recvSum += recv_len;
         if(get_tick() > lastMs + (60 * 1000))
         {
             influx_spd = recvBytes;
+            lastInfluxSpd = influx_spd / 60;
             recvBytes = 0;
             log_o(LOG_FDA, " recv %d bytes from %s:%d (influx: %d Bps)\n", recv_len, inet_ntoa(client_addr.sin_addr), ntohs(client_addr.sin_port), influx_spd / 60);
             lastMs = get_tick();
@@ -1410,26 +1575,244 @@ void * udp_source(void) {
 
         /* someip packet parse and inject */
         cur = udp_buf;
+        recv_len += left_len;
         pLen = (uint32_t *)&recv_len;
         packet = NULL;
         packLen = 0;
-        if(fda_udp_dbg) printf("\n[sbuf] --- udp received %u \n", recv_len);
+        if(fda_udp_dbg) printf("\n[sbuf] r %u ", recv_len);
         
         while(get_someip_packet(&cur, &pLen, &packet, &packLen)){
             if(packet && packLen){
                 if(fda_candata_stoplogic('U') == RET_ACCEPT){
-                    fda_udpdata_inject(packet, packLen);
+                    //dump_hex_bytes(packet, 64, __FUNCTION__, __LINE__);
+                    if(packLen + 4 <= SINGLE_UDP_MAX_LEN){
+                        char * pPack = udp_pack + PCAP_HEADER_LEN;
+                        memcpy(pPack, packet, 12);
+                        pPack[12] = 0x81;
+                        pPack[13] = 0x00;
+                        pPack[14] = 0x20;
+                        pPack[15] = 0x05;
+                        memcpy(pPack + 16, packet + 12, packLen - 12);
+                        fda_udpdata_inject(pPack, packLen + 4);
+                    }
                 }
             }
-            
-            if(fda_udp_dbg) printf("[sbuf] --- loop leftLen %u \n", *pLen);
+
+            if(!(*pLen)){
+                break;
+            }
+
+            if(fda_udp_dbg) printf(" l %u ", *pLen);
         };
 
-        if(fda_udp_dbg) printf("[sbuf] --- deposit_someip_fraction %u \n", *pLen);
-        deposit_someip_fraction(cur, *pLen);
+        if(fda_udp_dbg) printf(" d %u, %u\n", *pLen, recv_len);
+
+        left_len = 0;
+        if(recv_len){
+            memcpy(udp_buf, cur, recv_len);
+            left_len = recv_len;
+        }
     }
 
     close(sockfd);
+#else
+    struct sockaddr_ll sll;
+    char * if_name = "eth0.5";
+    int version = TPACKET_V3;
+    struct tpacket_req3 req;
+    size_t total_size;
+    uint8_t * ring;
+    static uint32_t block_num;
+
+    sockfd = socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL));
+    if (sockfd < 0) {
+        log_e(LOG_FDA, "[FDA] udp socket create fail");
+        return 0;
+    }
+
+    if (setsockopt(sockfd, SOL_PACKET, PACKET_VERSION, &version, sizeof(version)) == -1) {
+        log_e(LOG_FDA, "[FDA] setsockopt PACKET_VERSION fail");
+        return 0;
+    }
+
+    // ring buffer parameters
+    req.tp_block_size = 4096 * 4;     // Must be a multiple of PAGE_SIZE
+    req.tp_block_nr = BUF_BLOCK_NUM;             // Number of blocks
+    req.tp_frame_size = 2048;         // Size of each frame
+    req.tp_frame_nr = (req.tp_block_size * req.tp_block_nr) / req.tp_frame_size;
+    req.tp_retire_blk_tov = 100;    // Block timeout in milliseconds
+    req.tp_feature_req_word = 0;    // Optional features
+    if (setsockopt(sockfd, SOL_PACKET, PACKET_RX_RING, &req, sizeof(req)) == -1){
+        log_e(LOG_FDA, "[FDA] setsockopt PACKET_RX_RING fail");
+        return 0;
+    }
+
+    total_size = req.tp_block_size * req.tp_block_nr;
+    ring = mmap(NULL, total_size, PROT_READ | PROT_WRITE, MAP_SHARED, sockfd, 0);
+    if (ring == MAP_FAILED) {
+        log_e(LOG_FDA, "[FDA] mmap fail");
+        return 0;
+    }
+
+    // Prepare the sockaddr_ll structure for binding
+    memset(&sll, 0, sizeof(sll));
+    sll.sll_family = AF_PACKET;
+    sll.sll_protocol = htons(ETH_P_ALL);
+    sll.sll_ifindex = if_nametoindex(if_name);
+    if(sll.sll_ifindex == 0){
+        log_e(LOG_FDA, "[FDA] if_nametoindex fail");
+        close(sockfd);
+        return 0;
+    }
+
+    // Bind the socket to the specified interface
+    if (bind(sockfd, (struct sockaddr *)&sll, sizeof(sll)) < 0) {
+        log_e(LOG_FDA, "[FDA] bind fail");
+        close(sockfd);
+        return 0;
+    }
+
+    flags = fcntl(sockfd, F_GETFL, 0);
+    if (flags == -1) {
+        close(sockfd);
+        log_e(LOG_FDA, "[FDA] udp socket get flag failed");
+        return 0;
+    }
+    
+    if (fcntl(sockfd, F_SETFL, flags | O_NONBLOCK) == -1) {
+        close(sockfd);
+        log_e(LOG_FDA, "[FDA] udp socket set nonblock failed");
+        return 0;
+    }
+
+    log_o(LOG_FDA, "[FDA] udp receiver started, bind on dst port %d success", port);
+    
+    while (1) {
+        char * cur, * packet;
+        uint32_t * pLen, packLen;
+        struct tpacket_block_desc *pbd;
+        uint32_t bytes = 0;
+
+        if(srv_evt_enable & 0x08){
+            /* perform the sequential sync (first MCU then VDCU) */
+            if(!vlan_mirror_ctl){
+                uint8_t ctl = 1;
+                if(gl20_xpc_send_msg(MPU_VDCU_VLAN_MIRROR, (uint8_t*)&ctl, 1)){
+                    ERROR(" sending vlan_mirror_ctl 1, failed\n");
+                    usleep(100 * 1000);
+                }else{
+                    INFOR(" sending vlan_mirror_ctl 1, success\n");
+                    vlan_mirror_ctl = 1;
+                }
+            }
+        }else{
+            if(vlan_mirror_ctl){
+                uint8_t ctl = 0;
+                if(gl20_xpc_send_msg(MPU_VDCU_VLAN_MIRROR, (uint8_t*)&ctl, 1)){
+                    ERROR(" sending vlan_mirror_ctl 0, failed\n");
+                    usleep(100 * 1000);
+                }else{
+                    INFOR(" sending vlan_mirror_ctl 0, success\n");
+                    vlan_mirror_ctl = 0;
+                }
+            }
+        }
+        
+        if(!(srv_evt_enable & 0x08)){
+            sleep(1);
+            continue;
+        }
+
+#if UDP_RECV_PERF_INFO_ARRAY
+        dbg_startTimeSnapShot = get_ns_tick();
+#endif
+
+        while(1){
+            pbd = (struct tpacket_block_desc *)(ring + req.tp_block_size * block_num);
+
+            if ((pbd->hdr.bh1.block_status & TP_STATUS_USER) == 1){
+                int num_pkts = pbd->hdr.bh1.num_pkts, i;
+                struct tpacket3_hdr *ppd;
+
+                if(bytes >= SINGLE_UDP_MAX_LEN * BUF_BLK_SIZE - req.tp_block_size){
+                    printf(" no loss here, break due to no place for next block, %u bytes used\n", bytes);
+                    break;
+                }
+                
+                //printf(" block_num %u num_pkts %u pbd %x\n", block_num, num_pkts, pbd);
+                ppd = (struct tpacket3_hdr *) ((uint8_t *) pbd + pbd->hdr.bh1.offset_to_first_pkt);
+                for (i = 0; i < num_pkts; ++i) {
+                    if(bytes <= SINGLE_UDP_MAX_LEN * (BUF_BLK_SIZE - 1)){
+                        memcpy(udp_buf + bytes, (unsigned char *)ppd + ppd->tp_mac, ppd->tp_snaplen);
+                        bytes += ppd->tp_snaplen;
+                    }else{
+                        printf(" loss, buf depleted, %u\n", bytes);
+                    }
+                    ppd = (struct tpacket3_hdr *) ((uint8_t *) ppd + ppd->tp_next_offset);
+                }
+                
+                pbd->hdr.bh1.block_status = TP_STATUS_KERNEL;
+            }else{
+                usleep(50 * 1000);
+                if((pbd->hdr.bh1.block_status & TP_STATUS_USER) == 0){
+                    fda_candata_stoplogic('T');
+                }
+                break;
+            }
+
+            block_num = ((block_num + 1) % BUF_BLOCK_NUM);
+        }
+
+        /* measure byte rate every 60 second */
+        recvBytes += bytes;
+        recvSum += bytes;
+        if(get_tick() > lastMs + (60 * 1000))
+        {
+            influx_spd = recvBytes;
+            lastInfluxSpd = influx_spd / 60;
+            recvBytes = 0;
+            log_o(LOG_FDA, " recv %d bytes from %s:%d (influx: %d Bps)\n", bytes, inet_ntoa(client_addr.sin_addr), ntohs(client_addr.sin_port), influx_spd / 60);
+            lastMs = get_tick();
+        }
+
+        /* someip packet parse and inject */
+        cur = udp_buf;
+        pLen = (uint32_t *)&bytes;
+        packet = NULL;
+        packLen = 0;
+        if(fda_udp_dbg) printf("\n[sbuf] --- udp received %u \n", bytes);
+
+        while(get_someip_packet(&cur, &pLen, &packet, &packLen)){
+            if(packet && packLen){
+                if(fda_candata_stoplogic('U') == RET_ACCEPT){
+                    //dump_hex_bytes(packet, 64, __FUNCTION__, __LINE__);
+                    if(packLen + 4 <= SINGLE_UDP_MAX_LEN){
+                        char * pPack = udp_pack + PCAP_HEADER_LEN;
+                        memcpy(pPack, packet, 12);
+                        pPack[12] = 0x81;
+                        pPack[13] = 0x00;
+                        pPack[14] = 0x20;
+                        pPack[15] = 0x05;
+                        memcpy(pPack + 16, packet + 12, packLen - 12);
+                        fda_udpdata_inject(pPack, packLen + 4);
+                    }
+                }
+            }
+
+            if(!(*pLen)){
+                break;
+            }
+
+            if(fda_udp_dbg) printf(" l %u ", *pLen);
+        };
+
+        //if(fda_udp_dbg) printf(" d %u, %u\n", *pLen, recv_len);
+
+        bytes = 0;
+    }
+
+    close(sockfd);
+#endif
     return 0;
 }
 

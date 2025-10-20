@@ -161,8 +161,13 @@
 #define FT_VINF_LIBMS_AlarmPWR_OFF          0x8C //断电保护提醒
 #define FT_VINF_AlarmLowSOC                 0x8D //SOC低报警
 /* 预警功能 end */
+/* 远程诊断sdk start */
+#define FT_VINF_VBUS_VCU4_St_Gears                 0x8E //档位状态
+#define FT_VINF_VBUS_VCU5_N_SOC                    0x8F //动力电池剩余电量
+#define FT_VINF_VBUS_VCU5_N_DCVoltage              0x90 //动力电池总电压
+/* 远程诊断sdk end */
 
-#define FT_VINF_MAX      FT_VINF_AlarmLowSOC + 1
+#define FT_VINF_MAX      FT_VINF_VBUS_VCU5_N_DCVoltage + 1
 
 /* motor information index */
 #define FT_MINF_STATE       0x00
