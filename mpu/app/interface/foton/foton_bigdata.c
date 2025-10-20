@@ -5100,7 +5100,10 @@ static int ft_bigdata_frequency()
 	st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
 #else
 #endif
-    frequency_car_type = bigdata_carspeed_type();
+    //frequency_car_type = bigdata_carspeed_type();
+	frequency_car_type = FT_M4_EV_VEHICLE;
+    unsigned int len = 1;
+	st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
     //log_o(LOG_FOTON,"frequency_car_type(%u)", frequency_car_type);
 
 	if (onvalue == 1)
