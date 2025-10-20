@@ -408,4 +408,31 @@ void add_pkcs_padding( unsigned char *output, int output_len, int data_len )
     }
 }
 
+void AEScrypt(void* data, int length,unsigned char* key)
+{
+    unsigned char* in = (unsigned char*) data;
+    int i;
+    unsigned char w[11][4][4]; // // ?????,AES-128?11???
+    KeyExpansion(key,w); // ???????,?????
+    if(!length)
+    {
+        while(*(in+length++));
+        in = (unsigned char*) data;
+    }
+    for(i=0; i<length; i+=16)
+    {
+        Cipher(in+i,w);
+    }
+}
 
+void AESdecrypt(void* data, int length,unsigned char* key)
+{
+    unsigned char* in = (unsigned char*) data;
+    int i;
+    unsigned char w[11][4][4];
+    KeyExpansion(key,w);
+    for(i=0; i<length; i+=16)
+    {
+        InvCipher(in+i,w);
+    }
+}

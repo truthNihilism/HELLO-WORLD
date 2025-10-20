@@ -47,7 +47,7 @@ EX_DECLARE_SHCMD(icurl_get);
 EX_DECLARE_SHCMD(icurl_put);
 
 EX_DECLARE_SHCMD(rmtctl_get_result);
-EX_DECLARE_SHCMD(rmtctl_test);
+EX_DECLARE_SHCMD(rmtctl_xpc_test);
 EX_DECLARE_SHCMD(schedulechr_dump);
 EX_DECLARE_SHCMD(scheduleChr_cancel);
 EX_DECLARE_SHCMD(schedule_dump);
@@ -90,8 +90,9 @@ EX_DECLARE_SHCMD(fotasettmout);
 EX_DECLARE_SHCMD(fotagetsigst);
 EX_DECLARE_SHCMD(fotagetiface);
 EX_DECLARE_SHCMD(fotacmac);
+EX_DECLARE_SHCMD(ctrl_cmd_test);
+EX_DECLARE_SHCMD(ft_shell_setvin);
 EX_DECLARE_SHCMD(rdstest);
-
 EX_DECLARE_SHCMD(gbsuspend);
 EX_DECLARE_SHCMD(ftlogset);
 EX_DECLARE_SHCMD(drb);
@@ -132,6 +133,9 @@ static int init_shcmd(void)
     sh_regcmd((shcmd_t *)SHCMD_NODE(showtime),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(gbsuspend),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(ftlogset),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(ctrl_cmd_test),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(rmtctl_xpc_test),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(ft_shell_setvin),1);
 #ifdef FOTON_DM1
     sh_regcmd((shcmd_t *)SHCMD_NODE(dm1),1);
 #endif

@@ -16,18 +16,18 @@ typedef enum
 	VIN_FINISH,	
 }lcctrl_vin_auth_status_t;
 
-/*vin change process diff from ctrl process */
+/*vin change process diff from ctrl process *///?????
 int lcctrl_vertify_id(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 {
     if(sm->typ != CTRL_VIN_CHANGE_VERTIFY_ID)
     {
-        log_e(LOG_LCCTRL, "not vin changed contrl cmd[id and key of bcm]");
+        ERROR( "not vin changed contrl cmd[id and key of bcm]");
         return 1;
     }
 
     if(get_ctrl_state() == CTRL_PROCESS_USE && LCCTRL_VIN_CHANGE == *sig)
     {
-        log_e(LOG_LCCTRL, "remote cmd is working....abandom vin changed to bcm!");
+        ERROR( "remote cmd is working....abandom vin changed to bcm!");
         return 1;
     }
 
@@ -41,8 +41,8 @@ int lcctrl_vertify_id(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
     switch(sm->state)
     {
         case VIN_RSQ_AUTH_RSQ:
-            log_e(LOG_LCCTRL, "LCCTRL_MSG_VIN(TSP)_CHANGE");
-            lcctrl_mcu_send(LCCTRL_MCU_ID_INDEX);//Í¬²½idÃÜÔ¿µ½MCU¶Ë
+            ERROR( "LCCTRL_MSG_VIN(TSP)_CHANGE");
+            lcctrl_mcu_send(LCCTRL_MCU_ID_INDEX);//???id?????MCU??
             sm->start_time = tm_get_time();
             sm->state = VIN_RSQ_WAIT;
         break;
@@ -56,7 +56,7 @@ int lcctrl_vertify_id(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             {
                 sm->start_time = tm_get_time();
                 sm->state = VIN_RSQ_TIMEOUT;
-                log_e(LOG_LCCTRL, "waited vin auth timeout!");
+                ERROR( "waited vin auth timeout!");
             }
         break;
 
@@ -64,13 +64,13 @@ int lcctrl_vertify_id(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             //if(tm_get_time() - sm->start_time >= 10000)   /*Suspension of 10 seconds*/
 			{
 				sm->state = VIN_RSQ_AUTH_RSQ;
-				log_e(LOG_LCCTRL, "retry key of vin eol!");
+				ERROR( "retry key of vin eol!");
 			}	
 			break;
 			
 		case VIN_FINISH:
 			set_ctrl_state(CTRL_PROCESS_NO_USE);
-			log_e(LOG_LCCTRL, "vin change finished");
+			ERROR( "vin change finished");
 			ctrl_state.ctrl_sm[sm->typ].state = 0;
     		ctrl_state.ctrl_sm[sm->typ].start_time = 0;	
 			break;
@@ -90,22 +90,22 @@ int lcctrl_remote_diagnosis(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ
 		switch (msg->buf[0])
 		{
 			case CTRL_REMOTE_DIAG_START:
-				log_e(LOG_LCCTRL, "receive remote diagnosis cmd : on");
+				ERROR( "receive remote diagnosis cmd : on");
 				sm->state = STATUS_SEND_REMOTE_NM;
 				lcctrl_set_sleep_allow_inter(sm->typ, 0);
 				lcctrl_remote_wake_set_by_type(sm->typ);
 				lcctrl_on_set_by_type(sm->typ);
 				break;
 			case CTRL_REMOTE_DIAG_STOP:
-				log_e(LOG_LCCTRL, "receive remote diagnosis cmd : off");
+				ERROR( "receive remote diagnosis cmd : off");
 				sm->state = STATUS_ON_OFF;
 				break;
 			case CTRL_REMOTE_DIAG_PERSON_EVENT:
-				log_e(LOG_LCCTRL, "receive remote diagnosis cmd : person event");
+				ERROR( "receive remote diagnosis cmd : person event");
 				sm->state = STATUS_ON_OFF_PERSON_EVENT_ACTION;
 				break;
 			default:
-				log_e(LOG_LCCTRL, "remote diagnosis invalid megs");
+				ERROR( "remote diagnosis invalid megs");
 				break;
 		}
 	}
@@ -116,7 +116,7 @@ int lcctrl_remote_diagnosis(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ
 			sm->state = STATUS_WAIT_NM;	
 			ctrl_nm_mcu(1);			
 			sm->start_time = tm_get_time();
-			log_i(LOG_LCCTRL, "sm->state = %d", sm->state);	
+			INFOR( "sm->state = %d", sm->state);	
 			break;
 			
 		case STATUS_WAIT_NM:		
@@ -124,15 +124,15 @@ int lcctrl_remote_diagnosis(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ
 			if(ret == CHECK_OK)
 			{
 				sm->state = STATUS_ON_CMD;
-				log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+				INFOR( "sm->state = %d", sm->state);
 			}else if(tm_get_time() - sm->start_time >= NM_CHECK_TIMOUT)
 			{
 				sm->state = STATUS_NM_OFF;
-				log_e(LOG_LCCTRL, "wait nm timeout!");
-				log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+				ERROR( "wait nm timeout!");
+				INFOR( "sm->state = %d", sm->state);
 			}else
 			{
-				log_i(LOG_LCCTRL, "wait nm......");
+				INFOR( "wait nm......");
 			}
 			break;
 
@@ -140,7 +140,7 @@ int lcctrl_remote_diagnosis(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ
 			ctrl_bcm_on_boradcast(BCM_RSQ_ON);
 			sm->state = STATUS_WAIT_ON;
 			sm->start_time = tm_get_time();
-			log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+			INFOR( "sm->state = %d", sm->state);
 			break;
 			
 		case STATUS_WAIT_ON:
@@ -150,15 +150,15 @@ int lcctrl_remote_diagnosis(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ
 				ctrl_bcm_on_boradcast(BCM_RSQ_NO_RSQ);
 				sm->state = STATUS_ON_CONTINUE;
 				sm->start_time = tm_get_time();
-				log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+				INFOR( "sm->state = %d", sm->state);
 			}else if(tm_get_time() - sm->start_time >= 3500)
 			{
 				sm->state = STATUS_ON_OFF;
-				log_e(LOG_LCCTRL, "waiting on timout!");
-				log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+				ERROR( "waiting on timout!");
+				INFOR( "sm->state = %d", sm->state);
 			}else
 			{
-				log_i(LOG_LCCTRL, "waiting on......");
+				INFOR( "waiting on......");
 			}
 			break;	
 
@@ -171,7 +171,7 @@ int lcctrl_remote_diagnosis(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ
 			if(ctrl_hardline_on_check() != CHECK_OK)
 			{
 				sm->state = STATUS_ON_OFF;
-				log_e(LOG_LCCTRL, "maintain on preriod, but on abnormally invalid; syns to vehicle!");
+				ERROR( "maintain on preriod, but on abnormally invalid; syns to vehicle!");
 			}
 			break;
 
@@ -180,7 +180,7 @@ int lcctrl_remote_diagnosis(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ
 			lcctrl_on_release_by_type(sm->typ);
 			ctrl_bcm_on_boradcast(BCM_RSQ_NO_RSQ);
 			sm->state = STATUS_NM_OFF;
-			log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+			INFOR( "sm->state = %d", sm->state);
 			break;
 			
 		case STATUS_ON_OFF:
@@ -188,7 +188,7 @@ int lcctrl_remote_diagnosis(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ
 			lcctrl_on_release_by_type(sm->typ);
 			lcctrl_remote_on_off();
 			sm->state = STATUS_NM_OFF;
-			log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+			INFOR( "sm->state = %d", sm->state);
 			break;
 		
 		case STATUS_NM_OFF:	
@@ -198,7 +198,7 @@ int lcctrl_remote_diagnosis(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ
 				lcctrl_remote_nm_wake_off();
 				sm->state = 0;
 				sm->start_time = 0;
-				log_i(LOG_LCCTRL, "%s, sm->state = %d, over", ctrl_cmd_name[sm->typ], sm->state);	
+				INFOR( "%s, sm->state = %d, over", ctrl_cmd_name[sm->typ], sm->state);	
 				lcctrl_set_sleep_allow_inter(sm->typ, 1);
 			}
 			break;
