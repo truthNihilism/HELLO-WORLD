@@ -284,6 +284,7 @@ extern char poweron_logout;
 extern  int ft_aebs_dwarn_datafinish;
 
 extern int  ft_self_check_allow_login;
+int ft_remove_powerBattery_allow_login;//后续需要过扩展为预警功能的登入许可
 
 int tsp_connect_flag = 0;
 
@@ -4896,7 +4897,7 @@ static int ft_do_logout(ft_stat_t *state)
     //printf(" logout: %u,%u,%u,%u,%u,%u,%u,%u,%u\n", can_sample_st(), !ft_is_allow_login, ft_data_nosending(), state->login, !ft_message_allow_login, (tm_get_time() - state->caltime) > 5000, ft_ext_data_nosending(), !ft_self_check_allow_login, ft_aebs_dwarn_nosending());
  	#ifdef FOTON_BIGDATA
 	if ((can_sample_st() == 0)&&!ft_is_allow_login && ft_data_nosending() && ft_bigdata_nosending()&& state->login
-        &&!ft_message_allow_login&& (tm_get_time() - state->caltime) > 5000 && ft_ext_data_nosending()&& !ft_self_check_allow_login) 
+        &&!ft_message_allow_login&& (tm_get_time() - state->caltime) > 5000 && ft_ext_data_nosending()&& !ft_self_check_allow_login && !ft_remove_powerBattery_allow_login) 
     #else
 	if (/*(can_sample_st() == 0) &&*/ !ft_is_allow_login && ft_data_nosending() && state->login
         &&!ft_message_allow_login&& (tm_get_time() - state->caltime) > 5000 && /*ft_ext_data_nosending()&&*/ !ft_self_check_allow_login) 
@@ -7434,10 +7435,12 @@ void ft_data_do_save()
     ft_data_save_doing = 0;
 }
 
-void ft_diag_on()
+extern int ft_lcctrl_nosending(void);
+void ft_diag_on( ft_stat_t *state )
 {
     static char ig_last_st = 0;
     char ig_st = dev_get_KL15_signal();
+    unsigned long long removal_power_time = 0;
 
     if( ig_last_st == 0 && ig_st == 1 )// IG_OFF to IG_ON
     {
@@ -7453,7 +7456,19 @@ void ft_diag_on()
     }
     ig_last_st = ig_st;
 
-    ft_data_removal_powerrBattery_check();
+    //检测动力电池状态，如果状态切换，则登入请求登入保持一分钟，上报变更数据
+    if (ft_data_removal_powerrBattery_check())
+    {
+        ft_allow_sleep = 0;
+        state->network = 1;
+        ft_remove_powerBattery_allow_login = 1;
+        removal_power_time = tm_get_time();
+    }
+    if((removal_power_time && (tm_get_time() - removal_power_time) >= 60*1000) || ft_lcctrl_nosending() )
+    {
+        ft_remove_powerBattery_allow_login = 0;
+        removal_power_time = 0;
+    }
 }
 
 static void tsp_status_task(void)
@@ -7891,7 +7906,7 @@ static void *ft_main(void)
 
         foton_check_pki_cert_backups(&state);
         ft_security_certificate_info_reported(&state);  //20250818
-        ft_diag_on();
+        ft_diag_on(&state);
         if (state.online == 1)
         {
             tsp_connect_flag = 1;

@@ -2374,17 +2374,21 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     return len;
 }
 
-void ft_data_removal_powerrBattery_check()
+int ft_data_removal_powerrBattery_check()
 {
     static unsigned char last_status = 0xff;
     unsigned char current_status = (internal_sig_get_by_id(INTERN_SIG_WAKESRC) & INTERN_WAKESRC_PW_BIT)? 1:0;
+    int ret = 0;
 
     if( last_status != current_status && last_status != 0xff)
     {
         log_e( LOG_FOTON , "PowerBattery remooval change check %d last %d" , current_status ,last_status);
         ft_data_ctrl_change_report(ft_inf, 0, 0);
+        ret = 1;
     }
     last_status = current_status;
+
+    return ret;
 }
 
 //单次远控变化上报

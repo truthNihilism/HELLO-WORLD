@@ -1876,3 +1876,12 @@ int ft_lcctrl_init( INIT_PHASE phase )
 
     return ret;
 }
+
+int ft_lcctrl_nosending(void)
+{
+    int ret;
+    INST_CTRL_DATA_LOCK();
+    ret = list_empty(&ft_ctrl_used);
+    INST_CTRL_DATA_UNLOCK();
+    return ret;
+}
