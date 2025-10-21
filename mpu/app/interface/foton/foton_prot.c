@@ -7464,7 +7464,7 @@ void ft_diag_on( ft_stat_t *state )
         ft_remove_powerBattery_allow_login = 1;
         removal_power_time = tm_get_time();
     }
-    if((removal_power_time && ( (tm_get_time() - removal_power_time) >= 60*1000) || ft_lcctrl_nosending() ) )
+    if(removal_power_time && ( ((tm_get_time() - removal_power_time) >= 60*1000 ) || ft_lcctrl_nosending() ))
     {
         ft_remove_powerBattery_allow_login = 0;
         removal_power_time = 0;
