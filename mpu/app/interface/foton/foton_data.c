@@ -6361,14 +6361,15 @@ int ft_check_operate_status(void)
 uint8_t lcctrl_check_coldstatus_after_cmd(int* typ,  tsp_ctrl_msg* ctrl_ptr)
 {
     int8_t temp = ctrl_ptr->other_para.temp;
+#if 0
     int8_t defrost = ctrl_ptr->other_para.defrost; // 1：开，2：关
-	#if 0
 	unsigned int timeout_wait = (unsigned int)ctrl_cmd_type[sm->typ].timeout * 1000;
 	if(tm_get_time() - sm->start_time >= timeout_wait)
 	{
 		return CHECK_NG_TIMEOUT;
 	}
-	#endif
+#endif
+
 	if(ft_inf == NULL)
 	{
 		log_e(LOG_FOTON,"dbc not loaded or format error!");
