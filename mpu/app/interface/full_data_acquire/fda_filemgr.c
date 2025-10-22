@@ -671,12 +671,20 @@ FDA_RET fda_filemgr_scan(void)
 
 void fda_periodic_check(void)
 {
-    static unsigned int lastSec, thisSec;
-
+    //static unsigned int lastSec, thisSec;
+    static unsigned int needScan;
+    
     if(!g_fileMgrCtl)
     {
         if(filemgr_checked){
             log_o(LOG_FDA, "[FDA][fdapwr] filemgr stopped");
+        }
+
+        if(needScan){
+            if(fda_filemgr_scan() == RET_SUCCESS){
+                save_progress();
+            }
+            needScan = 0;
         }
         
         filemgr_checked = 0;
@@ -687,17 +695,20 @@ void fda_periodic_check(void)
     {
         if(fda_filemgr_scan() == RET_SUCCESS)
         {
-            lastSec = get_timesec();
+            //lastSec = get_timesec();
             filemgr_checked = 1;
             save_progress();
         }
 
+        needScan = 1;
         return;
     }
 
+#if 0
     /* scan every one hour */
     thisSec = get_timesec();
-    if(thisSec >= lastSec + 3600)
+    //if(thisSec >= lastSec + 3600)
+    if(thisSec >= lastSec + 120)
     {
         if(fda_filemgr_scan() == RET_SUCCESS)
         {
@@ -705,6 +716,7 @@ void fda_periodic_check(void)
         }
         lastSec = get_timesec();
     }
+#endif
 }
 
 FDA_RET fda_filemgr_request(unsigned int reqSize)

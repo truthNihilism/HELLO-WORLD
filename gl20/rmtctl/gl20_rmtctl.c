@@ -2204,25 +2204,5 @@ int rmtctl_command_test(rmtctl_command_Func_Id id)
 }
 
 
-/* set suspend shell CMD */
-
-
-static int
-shcmd_rmtctl_test(unsigned argc, const char **argv)
-{
-     sh_print("rmtctl_test\n");
-    int code = 0;
-    if (sscanf(argv[0], "%d", &code) != 1)
-    {
-        sh_leave(-2, "Invalid argument '%s'\n", argv[0]);
-    }
-    sh_print("rmtctl code %d\n",code);
-     rmtctl_command_test(code);
-     sh_leave(0);
-}
-DECLARE_SHCMD(rmtctl_test,
-        "get_result",
-        "Usage:rmtctl_command_test\n"
-        "<gl20 rmtctl_command_test\n");
 
 

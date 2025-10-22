@@ -3,6 +3,7 @@
 
 #include <sys/times.h>
 #include "init.h"
+#include "init_038.h"
 #include "lcctrl.h"
 #include "stdint.h"
 #include "lcctrl_can.h"
@@ -30,6 +31,7 @@ typedef enum
 
 typedef struct
 {
+    uint8_t ctrl_type;
     uint8_t ctrl_rst;                                //control result
     uint8_t head_code;                               //command code
     uint8_t pass_code[CTRL_AUTH_PASSWORD_LENGTH];    //password code
@@ -50,6 +52,7 @@ typedef struct _ctrl_sm
 
 	int (*result_fun)(int* typ);
     unsigned long long wake_time;
+    uint8_t timeoutcunt;
 } ctrl_sm_t;
 
 typedef struct
@@ -77,7 +80,7 @@ extern ctrl_state_t ctrl_state;
 #define ON_RSQ_BYTE_POSTION          4
 #define LOCAL_EVENT_TIMOUT          (500)
 //#define NM_CHECK_TIMOUT           (350)
-#define NM_CHECK_TIMOUT             (5100)
+#define NM_CHECK_TIMOUT             (2200)//(5100)
 
 
 //#define ON_REMOTE_CHECK_TIMOUT		(0xffffffff)	//TEST USE;
@@ -111,10 +114,10 @@ typedef enum
     LCCTRL_SIG_AIR_OFF_UNDER_ENGINE_OFF,		//Turn off engine. If the air conditioner is on at this time, turn off the air conditioner first and then turn off the engine.
     LCCTRL_SIG_ENGINE_OFF_UNDER_AIR_OFF,
 
-    LCCTRL_SIG_MAIN_SEAT_OFF_UNDER_ENGINE_OFF,          //Ö÷×ùÒÎ¼ÓÈÈÊÕµ½¹Ø±Õ·¢¶¯»úÖ¸Áî
-    LCCTRL_SIG_MAIN_SEAT_VENT_OFF_UNDER_ENGINE_OFF,     //Ö÷×ùÒÎÍ¨·çÊÕµ½¹Ø±Õ·¢¶¯»úÖ¸Áî
-    LCCTRL_SIG_SECOND_SEAT_OFF_UNDER_ENGINE_OFF,        //¸±×ùÒÎ¼ÓÈÈÊÕµ½¹Ø±Õ·¢¶¯»úÖ¸Áî
-    LCCTRL_SIG_SECOND_SEAT_VENT_OFF_UNDER_ENGINE_OFF,   //¸±×ùÒÎÍ¨·çÊÕµ½¹Ø±Õ·¢¶¯»úÖ¸Áî
+    LCCTRL_SIG_MAIN_SEAT_OFF_UNDER_ENGINE_OFF,          //ä¸»åº§æ¤…åŠ çƒ­æ”¶åˆ°å…³é—­å‘åŠ¨æœºæŒ‡ä»¤
+    LCCTRL_SIG_MAIN_SEAT_VENT_OFF_UNDER_ENGINE_OFF,     //ä¸»åº§æ¤…é€šé£æ”¶åˆ°å…³é—­å‘åŠ¨æœºæŒ‡ä»¤
+    LCCTRL_SIG_SECOND_SEAT_OFF_UNDER_ENGINE_OFF,        //å‰¯åº§æ¤…åŠ çƒ­æ”¶åˆ°å…³é—­å‘åŠ¨æœºæŒ‡ä»¤
+    LCCTRL_SIG_SECOND_SEAT_VENT_OFF_UNDER_ENGINE_OFF,   //å‰¯åº§æ¤…é€šé£æ”¶åˆ°å…³é—­å‘åŠ¨æœºæŒ‡ä»¤
     LCCTRL_SIG_ENGINE_OFF_UNDER_SEAT,
 
     LCCTRL_SIG_ENGINE_OFF_UNDER_MAIN_SEAT_HEAT,
@@ -163,52 +166,54 @@ typedef enum
    STATUS_ID_CMD,
    STATUS_WAIT_RANDOM_MSG,
    STATUS_ENCRPYT_HANDSHAKE,
-   STATUS_ID_CMD_IGON,               //ÃüÁî±êÊ¶×´Ì¬¡£
-   STATUS_ID_CMD_READY,
-   STATUS_ID_CMD_IGOFF,
-   STATUS_WAIT_RANDOM_MSG_IGON,      //µÈ´ıËæ»úÏûÏ¢×´Ì¬
-   STATUS_WAIT_RANDOM_MSG_READY,
-   STATUS_WAIT_RANDOM_MSG_IGOFF,
-   STATUS_ENCRPYT_HANDSHAKE_IGON,    //10¼ÓÃÜÎÕÊÖ×´Ì¬
-   STATUS_ENCRPYT_HANDSHAKE_READY,
-   STATUS_ENCRPYT_HANDSHAKE_IGOFF,
-   STATUS_WAIT_STATUS_IGON,          //µÈ´ı×´Ì¬Íê³É¡£
-   STATUS_WAIT_STATUS_READY,
-   STATUS_WAIT_STATUS_IGOFF,
-   STATUS_WAIT_ENGINE_ON,       //10
-
-   STATUS_BCM_RESPONSE_OK,
    STATUS_WAIT_STATUS_FINISH,
    STATUS_CMD_FINISH,
    STATUS_CMD_CONTINUE,
    STATUS_COLD_HOLD_TIMOUT,      //15
 
-   //STATUS_AIR_HOLD_TIMOUT_WAIT_CLMOFF,
-   //STATUS_MAIN_SEAT_HEAT_HOLD_TIMEOUT,
-   //STATUS_MAIN_SEAT_HEAT_HOLD_TIMEOUT_WAIT_OFF,
-   //STATUS_MAIN_SEAT_VENT_HOLD_TIMEOUT,
-   //STATUS_MAIN_SEAT_VENT_HOLD_TIMEOUT_WAIT_OFF,     //20
-
-   //STATUS_SECOND_SEAT_HEAT_HOLD_TIMEOUT,
-   //STATUS_SECOND_SEAT_HEAT_HOLD_TIMEOUT_WAIT_OFF,
-   //STATUS_SECOND_SEAT_VENT_HOLD_TIMEOUT,
-   //STATUS_SECOND_SEAT_VENT_HOLD_TIMEOUT_WAIT_OFF,
+   STATUS_AIR_HOLD_TIMOUT_WAIT_CLMOFF,
    STATUS_LOCAL_EVENT,          //25
 
    STATUS_LOCAL_EVNET_AFTER_ON,
    STATUS_BCM_RESPONSE_NG,
-   STATUS_BCM_RESPONSE_IGOFF_NG,      //BCMÏìÓ¦Ê§°Ü×´Ì¬--use
    STATUS_WAIT_TIMOUT,
-   STATUS_WAIT_IGOFF_TIMOUT,          //µÈ´ı³¬Ê±×´Ì¬--use
    STATUS_EXE_CMD_FAIL,
    STATUS_ON_OFF_PERSON_EVENT_ACTION,
-   STATUS_CONTIUNE_LOCAL_HAPPEN,    //30  //³ÖĞøÊ±£¬±¾µØÊÂ¼ş´¥·¢
-
    STATUS_RECV_ENGINE_OFF,
+   STATUS_ID_CODE_POWEER_OFF_COMMAND,
+   STATUS_HANDSHAKE_POWEER_OFF_COMMAND,
+   STATUS_WAIT_FINISH_POWEER_OFF_COMMAND,
+   STATUS_CMD_FINISH_POWEER_OFF_COMMAND,
+   STATUS_FINISH_POWEER_OFF_COMMAND,
 
    STATUS_ON_OFF,
    STATUS_NM_OFF,
 }lcctrl_status_t;
+typedef struct
+{
+    unsigned char ctrl_type;        //è¿œæ§ç±»å‹
+    unsigned char id;               //id--æ–°å¢id ç´¢å¼•
+    unsigned char cmd;              //cmd
+    unsigned char air_mode;         //ç©ºè°ƒæ¨¡å¼
+    unsigned char TempLevel;        //å†·æš–æ¡£ä½
+    unsigned char DefrostReq;       //å‰é™¤éœœ 0x0ï¼šNo Req 0x1ï¼šOff 0x2ï¼šOn
+    unsigned char Cockpit_Cleaning; //åº§èˆ±æ¸…æ´åŠŸèƒ½0x0ï¼šNo Req 0x1ï¼šOff 0x2ï¼šOn
+    unsigned char AcMaxSwt;         //æ€¥é€Ÿåˆ¶å†·å¼€å…³ 0x0ï¼šNo Req 0x1ï¼šOff 0x2ï¼šOn
+    unsigned char HeatingMaxSwt;    //æ€¥é€Ÿåˆ¶çƒ­ 0x0ï¼šNo Req 0x1ï¼šOff 0x2ï¼šOn
+    unsigned char DrSeatHeatSw;     //ä¸»é©¾åº§æ¤…åŠ çƒ­æ¡£ä½/æ–¹å‘ç›˜åŠ çƒ­æ¡£ä½ 0x0ï¼šNo Req,  0x1ï¼šOFF, 0x2ï¼šLevel1, 0x3ï¼šLevel2, 0x4ï¼šLevel3
+    unsigned char DCChargngByApntmntHourStart;      //	é¢„çº¦ç›´æµå……ç”µè®¾ç½®å¼€å§‹æ—¶é—´-æ—¶
+    unsigned char DCChargingByApntmntMinuteStart;   //é¢„çº¦ç›´æµå……ç”µè®¾ç½®å¼€å§‹æ—¶é—´-åˆ†
+    unsigned char DCChargingByApntmnReplication_St; //é¢„çº¦ç›´æµå……ç”µåŠŸèƒ½é¢‘æ¬¡è®¾ç½®
+    unsigned char DCChargngByApntmntHourEnd;        //é¢„çº¦ç›´æµå……ç”µè®¾ç½®ç»“æŸæ—¶é—´-æ—¶
+    unsigned char DCChargingByApntmntMinuteEnd;     //é¢„çº¦ç›´æµå……ç”µè®¾ç½®ç»“æŸæ—¶é—´-åˆ†
+
+   //0x18FFED4A 
+    unsigned char SetTemp;        //è®¾å®šæ¸©åº¦
+    unsigned char set;      //set type å‘¨æœŸç±»å‹ï¼Œå•æ¬¡æˆ–å‘¨æœŸ
+    unsigned char time[2];  //time
+    unsigned char id_key[23];
+    unsigned char flowid[6];
+}ctrl_rmt_cmd_type;
 
 
 int lcctrl_sm_init(INIT_PHASE phase);
@@ -231,8 +236,8 @@ int ctrl_bcm_on_boradcast(int enable);
 int ctrl_bcm_cold_machine(tsp_ctrl_msg* ctrl_ptr);
 int ctrl_bcm_cold_remotectrl(uint8_t lcctrl_code_type);
 int ctrl_bcm_timingheat_remotectrl(uint8_t ctrlid);
-int ctrl_bcm_encrypt_send1(ctrl_can_typ type, unsigned char* buf, int codetype,int* stype);
-int crtl_id_send( ctrl_can_typ type,int cantype, int* stype );
+// int ctrl_bcm_encrypt_send1(ctrl_can_typ type, unsigned char* buf, int codetype,int* stype);
+// int crtl_id_send( ctrl_can_typ type,int cantype, int* stype );
 int ctrl_nm_check(void);
 int ctrl_hardline_on_check(void);
 int ctrl_cmd_resp_check(double* val, unsigned int timeout);
@@ -241,11 +246,11 @@ int ctrl_bcm_airconditional(tsp_ctrl_msg* ctrl_ptr);
 int ctrl_air_result_check(ctrl_sm_t *sm, tsp_ctrl_msg* air_ctrl);
 int ctrl_chair_heat_result_check(ctrl_sm_t *sm, unsigned int seat_ctrl);
 extern int lcctrl_remote_op_before_event_action(ctrl_sm_t *sm, lcctrl_msg_t *msg, unsigned int* result, int* current_type);
-extern void lcctrl_remote_op_local_event_action(ctrl_sm_t *sm, unsigned int* result);
-extern void lcctrl_remote_cold_local_event_action(ctrl_sm_t *sm, unsigned int* result);
 
-extern const FT_CTRL_ACCOUNT_ST* lcctrl_get_cmd_type();
 int lcctrl_cfg_param_cold_init(void);
-
+int rmtctl_NM_status_send_handle(uint8_t id, uint8_t cmdid, uint8_t ctrl_type);
+int rmtctl_idkey_auth_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg);
+int rmtctl_control_cmd_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg);
+int ctrl_power_result_check(int comid, ctrl_sm_t *sm ,lcctrl_msg_t* msg);
 #endif //__LCCTRL_SM_H__
 

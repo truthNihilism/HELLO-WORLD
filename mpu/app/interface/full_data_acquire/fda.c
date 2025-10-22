@@ -39,10 +39,10 @@ extern char srv_evt_enable;
 
 extern uint32_t g_hardtype;
 
-//extern unsigned char fda_chunk_dbg;
 unsigned char fda_chunk_dbg = 0;
 unsigned char fda_data_source = 1; /* 0: can (default)   1: udp */
 unsigned char fda_udp_dbg = 0;
+unsigned char fda_perf_dbg = 0;
 
 #define FULLDATA_ACQUIRE_TMO0  (8 * 1000)
 #define FULLDATA_ACQUIRE_TMO1  (10 * 60 * 1000)
@@ -75,30 +75,23 @@ static int lastInfluxSpd;
 
 static uint8_t  vlan_mirror_ctl;
 
-#define PRESSURE_TEST_SEQ_INSPECT (0)
-#define UDP_RECV_PERF_INFO_ARRAY  (0)
+static uint8_t  need_report;
+static uint64_t total_Bytes;
+static uint32_t total_Seconds;
+static uint32_t peak_KBps;
+static uint32_t peak_time;
 
-#if UDP_RECV_PERF_INFO_ARRAY
-#define DEBUG_ARRAY_CNT 128
-uint64_t dbg_startTime[DEBUG_ARRAY_CNT];
-uint64_t dbg_timeConsume[DEBUG_ARRAY_CNT];
-uint32_t dbg_packSEQ[DEBUG_ARRAY_CNT];
-uint32_t dbg_bufSize[DEBUG_ARRAY_CNT];
-uint32_t dbg_lastIdx; /* position where to write the next group of data */
-uint64_t dbg_startTimeSnapShot;
+static uint32_t switchErrCnt;
+static uint32_t consumeErrCnt;
+static uint32_t busyErrCnt;
 
-uint32_t dbg_rawSize[DEBUG_ARRAY_CNT][256];
-uint32_t dbg_rawIdx;
+/* pressure test and auto analyse on SEQ of each UDP packet */
+#define SEQ_INSPECT (0)
 
-static void dbg_dump_udp_perf_info(int num)
-{
-    uint32_t ii;
-    uint32_t startIdx = (dbg_lastIdx + DEBUG_ARRAY_CNT - num) % DEBUG_ARRAY_CNT;
-    for(ii = 0; ii < num; ii++){
-        uint32_t jj = (startIdx + ii) % DEBUG_ARRAY_CNT;
-        printf("(%02u, 0x%08x, %llu, %llu, %u)\n", ii, dbg_packSEQ[jj], dbg_startTime[jj], dbg_timeConsume[jj], dbg_bufSize[jj]);
-    }
-}
+#if SEQ_INSPECT
+static int lastCount;
+static int errCount, errCount1;
+static uint32_t  rcvd_lc, rcvd_tc, rcvd_ec;
 #endif
 
 static void fill_dword(char * pDst, uint32_t data)
@@ -239,18 +232,16 @@ static long long get_tick(void)
     return  ms;
 }
 
-#if UDP_RECV_PERF_INFO_ARRAY
-static long long get_ns_tick(void)
+static long long get_us_tick(void)
 {
     struct timespec spec;
     long long ns;
     
     clock_gettime(CLOCK_REALTIME, &spec);
-    ns = spec.tv_sec * 1000 * 1000 * 1000 + spec.tv_nsec;
+    ns = spec.tv_sec * 1000 * 1000 + spec.tv_nsec / 1000;
     
     return  ns;
 }
-#endif
 
 static char * getDir(canpdu_t * msg)
 {
@@ -282,6 +273,53 @@ static uint8_t getDLC(uint8_t size)
         return size;
     }
 }
+
+#if 0
+static int get_current_rd(RAM_FILE * rf)
+{
+    if(rf->rd0_writing)
+    {
+        return 0;
+    }
+
+    if(rf->rd1_writing)
+    {
+        return 1;
+    }
+
+    return 0;
+}
+
+static int get_current_dataLen(RAM_FILE * rf)
+{
+    if(rf->rd0_writing)
+    {
+        return rf->rd0_len;
+    }
+
+    if(rf->rd1_writing)
+    {
+        return rf->rd1_len;
+    }
+
+    return 0;
+}
+
+static uint32_t get_current_nextAddr(RAM_FILE * rf)
+{
+    if(rf->rd0_writing)
+    {
+        return (uint32_t)&rf->rd0[rf->rd0_len];
+    }
+
+    if(rf->rd1_writing)
+    {
+        return (uint32_t)&rf->rd1[rf->rd1_len];
+    }
+
+    return 0;
+}
+#endif
 
 static int write_tmpfile(RAM_FILE * rf, char * msg, unsigned int len)
 {
@@ -363,19 +401,27 @@ FDA_RET fda_check_emmc(void)
     return RET_SUCCESS;
 }
 
-static int move_to_emmcfile(RAM_FILE * rf, unsigned char force)
+static int all_buf_busy(uint32_t size)
 {
-#if 0
-    unsigned int dataLen = rf->ramDataLen;
+    RAM_FILE * rf = &ramfiles[curIdx];
     
-    if( (dataLen > RAM_BUF_MAXLEN) || (dataLen == 0) )
-    {
-        log_e(LOG_FDA, "[FDA] dataLen beyond size restriction");
-        return -1;
+    if(!rf->rd1_writing){
+        if((rf->rd0_len + size) > (RAM_BUF_MAXLEN * RAM_BUF_CNT)){
+            return 1;
+        }
     }
 
-    return append_emmcfile((char *)rf->ramData, dataLen);
-#else
+    if(!rf->rd0_writing){
+        if((rf->rd1_len + size) > (RAM_BUF_MAXLEN * RAM_BUF_CNT)){
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+static int move_to_emmcfile(RAM_FILE * rf, unsigned char force)
+{
     pthread_mutex_lock(&fda_mutex);
     if(rf->last_rd == 1)
     {
@@ -388,20 +434,22 @@ static int move_to_emmcfile(RAM_FILE * rf, unsigned char force)
             {
                 if(rf->rd1_writing)
                 {
-                    if(fda_chunk_dbg)
-                        log_e(LOG_FDA, "[CHUNK] rf,%u rd1 being written to while switching to it ", rf - &ramfiles[0]);
+                    printf("[CHUNK] rf,%u rd1 being written to while switching to it \n", rf - &ramfiles[0]);
+                    switchErrCnt++;
                 }
                 else
                 {
                     if(rf->rd1_len)
                     {
-                        if(fda_chunk_dbg)
-                            log_e(LOG_FDA, "[CHUNK] rf,%u rd1 data not consumed (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+                        printf("[CHUNK] rf,%u rd1 data not consumed (%u,%u,%u,%u) \n", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+                        consumeErrCnt++;
                     }
                     else
                     {
                         if(fda_chunk_dbg)
-                            log_o(LOG_FDA, "[CHUNK] rf,%u rd1 data consumed (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+                            printf("[CHUNK] rf,%u rd1 data consumed (%u,%u,%u,%u) \n", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+                        if(fda_perf_dbg)
+                            printf("[PERF] rf%u rd0 to zip, rd1 to write \n", rf - &ramfiles[0]);
                     }
                 }
 
@@ -412,7 +460,7 @@ static int move_to_emmcfile(RAM_FILE * rf, unsigned char force)
             else
             {
                 if(fda_chunk_dbg)
-                    log_o(LOG_FDA, "[CHUNK] rf,%u rd0 committed without switching to rd1 (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+                    printf("[CHUNK] rf,%u rd0 committed without switching to rd1 (%u,%u,%u,%u) \n", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
             }
         }
     }
@@ -427,20 +475,22 @@ static int move_to_emmcfile(RAM_FILE * rf, unsigned char force)
             {
                 if(rf->rd0_writing)
                 {
-                    if(fda_chunk_dbg)
-                        log_e(LOG_FDA, "[CHUNK] rf,%u rd0 being written to while switching to it ", rf - &ramfiles[0]);
+                    printf("[CHUNK] rf,%u rd0 being written to while switching to it \n", rf - &ramfiles[0]);
+                    switchErrCnt++;
                 }
                 else
                 {
                     if(rf->rd0_len)
                     {
-                        if(fda_chunk_dbg)
-                            log_e(LOG_FDA, "[CHUNK] rf,%u rd0 data not consumed (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+                        printf("[CHUNK] rf,%u rd0 data not consumed (%u,%u,%u,%u) \n", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+                        consumeErrCnt++;
                     }
                     else
                     {
                         if(fda_chunk_dbg)
-                            log_o(LOG_FDA, " [CHUNK] rf,%u rd0 data consumed (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+                            printf("[CHUNK] rf,%u rd0 data consumed (%u,%u,%u,%u) \n", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+                        if(fda_perf_dbg)
+                            printf("[PERF] rf%u rd1 to zip, rd0 to write \n", rf - &ramfiles[0]);
                     }
                 }
                 
@@ -451,7 +501,7 @@ static int move_to_emmcfile(RAM_FILE * rf, unsigned char force)
             else
             {
                 if(fda_chunk_dbg)
-                    log_o(LOG_FDA, " [CHUNK] rf,%u rd1 committed without switching to rd0 (%u,%u,%u,%u)", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+                    printf("[CHUNK] rf,%u rd1 committed without switching to rd0 (%u,%u,%u,%u) \n", rf - &ramfiles[0], rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
             }
         }
     }
@@ -462,7 +512,6 @@ static int move_to_emmcfile(RAM_FILE * rf, unsigned char force)
     pthread_mutex_unlock(&fda_mutex);
 
     return 0;
-#endif
 }
 
 static int truncate_tmpfile(RAM_FILE * rf)
@@ -569,19 +618,26 @@ static void commit_to_compressor(void)
 
 static void pcap_formatter(unsigned char * pData, unsigned int len, struct gzFile_s * pZip, unsigned int * pErrCnt)
 {
-    unsigned int ii;
-    unsigned int errCnt = 0;
-    unsigned int leftLen = len;
+    uint32_t ii;
+    uint32_t errCnt = 0;
+    uint32_t leftLen = len;
+    uint32_t dataCnt = ROUND_DIV(len,(unsigned int)SINGLE_UDP_MAX_LEN);
+    uint32_t delayCnt = 1;
+#if SEQ_INSPECT
+    unsigned char * tmpData = pData;
+#endif
 
-    //dump_hex_bytes(pData, 512, __FUNCTION__, __LINE__);
-    
-    for(ii = 0; leftLen && (ii < ROUND_DIV(len,(unsigned int)SINGLE_UDP_MAX_LEN)); ii++)
+    for(ii = 0; leftLen && (ii < dataCnt); ii++)
     {
         unsigned int thisLen = (leftLen < SINGLE_UDP_MAX_LEN) ? leftLen : SINGLE_UDP_MAX_LEN;
-        
-        if(ii % ((RAM_BUF_MAXLEN * RAM_BUF_CNT / sizeof(CAN_MSG)) / 10) == 0)
+
+        if(dataCnt >= 10)
         {
-            usleep(500);
+            if(ii >= (dataCnt / 10) * delayCnt)
+            {
+                usleep(30*1000);
+                delayCnt++;
+            }
         }
         
         if(pZip && (gzwrite(pZip, (char *)pData, thisLen) != thisLen))
@@ -594,6 +650,31 @@ static void pcap_formatter(unsigned char * pData, unsigned int len, struct gzFil
             leftLen -= SINGLE_UDP_MAX_LEN;
         }
     }
+
+#if SEQ_INSPECT
+    for(ii = 0; ii < len; )
+    {
+        uint8_t * src = tmpData + ii + PCAP_HEADER_LEN;
+        uint32_t itemLen;
+        
+        if( src[12] == 0x81 && src[13] == 0x00 && src[16] == 0x08 && src[17] == 0x00 && \
+            src[23+4] == 0x11 && src[30+4] == 0xac && src[31+4] == 0x10 && src[32+4] == 0x05 && src[33+4] == 0x4a && \
+            src[34+4] == 0xc3 && src[35+4] == 0x51 && src[36+4] == 0xc3 && src[37+4] == 0x52){
+            
+            rcvd_tc = (src[0x46+4] << 24) + (src[0x47+4] << 16) + (src[0x48+4] << 8) + src[0x49+4];
+            
+            if(rcvd_lc + 1 != rcvd_tc){
+                printf(" loss, r_lc 0x%X, r_tc 0x%X @ 0x%X, r_ec %u \n", rcvd_lc, rcvd_tc, src, ++rcvd_ec);
+            }
+            rcvd_lc = rcvd_tc;
+            
+            memcpy((char *)&itemLen, tmpData + ii + 8, 4);
+            ii += (itemLen + PCAP_HEADER_LEN);
+        }else{
+            ii++;
+        }
+    }
+#endif
 
     if(pErrCnt)
     {
@@ -708,10 +789,11 @@ static void chunk_compress(void)
 {
     unsigned char ii;
     char line[256];
-    unsigned long long tickMS_in = tm_get_time();
+    unsigned long long tickMS_in = get_us_tick();
     unsigned long long tickMS_out;
     static unsigned long long tickMS_last;
-
+    uint32_t zipped_len;
+    
     if(!(srv_evt_enable & 0x08) || (!mainReady))
         return;
     
@@ -722,7 +804,7 @@ static void chunk_compress(void)
         if(!tickMS_last || (tickMS_in > tickMS_last + 1000))
         {
             if(fda_chunk_dbg)
-                log_o(LOG_FDA, " [CHUNK] period,%u (rd0, %u, %u) (rd1, %u, %u) \n", ii, rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+                printf(" [CHUNK] period,%u (rd0, %u, %u) (rd1, %u, %u) \n", ii, rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
 
             if(ii == 1)
                 tickMS_last = tickMS_in;
@@ -736,7 +818,7 @@ static void chunk_compress(void)
         if((!rf->rd0_writing && rf->rd0_len) || (!rf->rd1_writing && rf->rd1_len))
         {
             if(fda_chunk_dbg)
-                log_o(LOG_FDA, " [CHUNK] ii,%u (rd0, %u, %u) (rd1, %u, %u) \n", ii, rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
+                printf(" [CHUNK] ii,%u (rd0, %u, %u) (rd1, %u, %u) \n", ii, rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len);
             
             if(!rf->zipfile)
             {
@@ -784,12 +866,13 @@ static void chunk_compress(void)
                     }
                 }
                 pthread_mutex_lock(&fda_mutex);
+                zipped_len = rf->rd0_len;
                 rf->rd0_len = 0;
 
-                tickMS_out = tm_get_time();
-                if(fda_chunk_dbg){
-                    log_o(LOG_FDA, " [CHUNK] ii,%u (rd0, %u, %u) (rd1, %u, %u) rd0 zipped. (timediff: %llu)\n", ii, \
-                    rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len, tickMS_out - tickMS_in);
+                tickMS_out = get_us_tick();
+                if(fda_perf_dbg){
+                    printf("[PERF] rf%u (rd0, %u, %u) (rd1, %u, %u) rd0 %u bytes zipped. (timediff: %llu)\n", ii, \
+                    rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len, zipped_len, (tickMS_out>tickMS_in) ? (tickMS_out - tickMS_in) : 0);
                 }
             }
 
@@ -805,12 +888,13 @@ static void chunk_compress(void)
                     }
                 }
                 pthread_mutex_lock(&fda_mutex);
+                zipped_len = rf->rd1_len;
                 rf->rd1_len = 0;
 
-                tickMS_out = tm_get_time();
-                if(fda_chunk_dbg){
-                    log_o(LOG_FDA, " [CHUNK] ii,%u (rd0, %u, %u) (rd1, %u, %u) rd1 zipped. (timediff: %llu)\n", ii, \
-                    rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len, tickMS_out - tickMS_in);
+                tickMS_out = get_us_tick();
+                if(fda_perf_dbg){
+                    printf("[PERF] rf%u (rd0, %u, %u) (rd1, %u, %u) rd1 %u bytes zipped. (timediff: %llu)\n", ii, \
+                    rf->rd0_writing, rf->rd0_len, rf->rd1_writing, rf->rd1_len, zipped_len, (tickMS_out>tickMS_in) ? (tickMS_out - tickMS_in) : 0);
                 }
             }
         }
@@ -965,6 +1049,8 @@ void fda_module_turnoff(void)
 
     mainReady = 0;
     bootUpChk = 1;
+
+    need_report = 1;
 }
 
 void fda_init(void)
@@ -1066,14 +1152,7 @@ void fda_udpdata_inject(char * msg, uint32_t len)
 {
     RAM_FILE * rf = &ramfiles[curIdx];
     static int printctrl;
-#if PRESSURE_TEST_SEQ_INSPECT
-    static int lastCount;
-    static int errCount, errCount1;
-#endif
-#if UDP_RECV_PERF_INFO_ARRAY
-    int bytes_available = 0;
-#endif
-#if PRESSURE_TEST_SEQ_INSPECT || UDP_RECV_PERF_INFO_ARRAY
+#if SEQ_INSPECT
     int thisCount = 0;
 #endif
 
@@ -1094,37 +1173,11 @@ void fda_udpdata_inject(char * msg, uint32_t len)
 
         gettimeofday(&tv, NULL);
         //log_o(LOG_FDA, "[FDA] fda_udpdata_inject size %u + 16, sec %u us %u, %u, %u", len, tv.tv_sec, tv.tv_usec, rf->ramDataLen + len, RAM_BUF_MAXLEN - SINGLE_UDP_MAX_LEN);
-#if PRESSURE_TEST_SEQ_INSPECT
+#if SEQ_INSPECT
         thisCount = (msg[0x46] << 24) + (msg[0x47] << 16) + (msg[0x48] << 8) + msg[0x49];
-#endif
-
-#if UDP_RECV_PERF_INFO_ARRAY
-        dbg_startTime[dbg_lastIdx] = dbg_startTimeSnapShot;
-        dbg_timeConsume[dbg_lastIdx] = get_ns_tick() - dbg_startTimeSnapShot;
-        dbg_packSEQ[dbg_lastIdx] = thisCount;
-        dbg_bufSize[dbg_lastIdx] = 0;
-        if (ioctl(sockfd, FIONREAD, &bytes_available) >= 0) {
-            dbg_bufSize[dbg_lastIdx] = bytes_available;
-        }
-        dbg_lastIdx = ((dbg_lastIdx + 1) % DEBUG_ARRAY_CNT);
-#endif
-
-#if PRESSURE_TEST_SEQ_INSPECT
         if(thisCount != lastCount + 1){
-            //log_e(LOG_FDA, "[FDA] fda_udpdata_inject_loss 0, lastCount %u, thisCount %u", lastCount, thisCount);
             printf(" loss, lc 0x%X, tc 0x%X, ec %u \n", lastCount, thisCount, ++errCount);
-            #if 0
-            uint32_t ii;
-            uint32_t startIdx = (dbg_rawIdx + DEBUG_ARRAY_CNT - 2) % DEBUG_ARRAY_CNT;
-            for(ii = 0; ii < 2; ii++){
-               // uint32_t jj = (startIdx + ii) % DEBUG_ARRAY_CNT;
-               // dump_hex_bytes(dbg_rawSize[jj], 177, __FUNCTION__, __LINE__);
-            }
-            #endif
             dump_hex_bytes((uint8_t *)msg, len, __FUNCTION__, __LINE__);
-#if UDP_RECV_PERF_INFO_ARRAY
-            dbg_dump_udp_perf_info(32);
-#endif
         }
 
         thisCount = (msg[0xB1] << 24) + (msg[0xB2] << 16) + (msg[0xB3] << 8) + msg[0xB4];
@@ -1133,12 +1186,9 @@ void fda_udpdata_inject(char * msg, uint32_t len)
         }
 
         if(thisCount % 1024 == 0){
-            printf(" %X,%X,%u,%u,%u Bps\n", lastCount, thisCount, errCount, errCount1, lastInfluxSpd);
-#if UDP_RECV_PERF_INFO_ARRAY
-            dbg_dump_udp_perf_info(6);
-#endif
+            printf(" rcv: %X,%X,%u,%u,%u Bps (zip: %X,%X,%u)\n", lastCount, thisCount, errCount, errCount1, lastInfluxSpd, rcvd_lc, rcvd_tc, rcvd_ec);
         }
-
+        
         lastCount = thisCount;
 #endif
 
@@ -1153,7 +1203,7 @@ void fda_udpdata_inject(char * msg, uint32_t len)
         //dump_hex_bytes(msg, len, __FUNCTION__, __LINE__);
         len += PCAP_HEADER_LEN;
         
-        if(rf->ramDataLen + len > RAM_BUF_MAXLEN - SINGLE_UDP_MAX_LEN)
+        if(rf->ramDataLen + len > ((RAM_BUF_MAXLEN * (RAM_BUF_CNT - 1))  - SINGLE_UDP_MAX_LEN))
         {
             write_tmpfile(rf, (char *)msg, len);
             rf->ramDataLen += len;
@@ -1442,7 +1492,6 @@ static uint8_t get_someip_packet(char ** pSrc, uint32_t ** pSrcLen, char ** pPac
 }
 
 void * udp_source(void) {
-    struct sockaddr_in client_addr;
     int port = 50002;
     long long lastMs = get_tick();
     int recvBytes = 0;
@@ -1621,6 +1670,7 @@ void * udp_source(void) {
     int version = TPACKET_V3;
     struct tpacket_req3 req;
     size_t total_size;
+    uint32_t delayCnt;
     uint8_t * ring;
     static uint32_t block_num;
 
@@ -1694,6 +1744,25 @@ void * udp_source(void) {
         uint32_t bytes = 0;
 
         if(srv_evt_enable & 0x08){
+            if(need_report){
+                if(total_Bytes && total_Seconds){
+                    log_o(LOG_FDA, "[FDA] vlan5 influx, total %u MB, average: %u KBps  peak: %u KBps @ %s (switchErr:%u, consumeErr:%u, busyErr:%u)", \
+                         (uint32_t)(total_Bytes/(1024*1024)), \
+                         (uint32_t)(total_Bytes/(total_Seconds*1024)), \
+                         peak_KBps, getTimeStrSpaced(peak_time), switchErrCnt, consumeErrCnt, busyErrCnt);
+                }else{
+                    log_o(LOG_FDA, "[FDA] vlan5 influx, no data received");
+                }
+                
+                total_Bytes = 0;
+                total_Seconds = 0;
+                peak_KBps = 0;
+                peak_time = 0;
+                need_report = 0;
+            }
+        }
+        
+        if(srv_evt_enable & 0x08){
             /* perform the sequential sync (first MCU then VDCU) */
             if(!vlan_mirror_ctl){
                 uint8_t ctl = 1;
@@ -1722,10 +1791,6 @@ void * udp_source(void) {
             sleep(1);
             continue;
         }
-
-#if UDP_RECV_PERF_INFO_ARRAY
-        dbg_startTimeSnapShot = get_ns_tick();
-#endif
 
         while(1){
             pbd = (struct tpacket_block_desc *)(ring + req.tp_block_size * block_num);
@@ -1770,11 +1835,35 @@ void * udp_source(void) {
         {
             influx_spd = recvBytes;
             lastInfluxSpd = influx_spd / 60;
+            total_Bytes += recvBytes;
+            total_Seconds += 60;
             recvBytes = 0;
-            log_o(LOG_FDA, " recv %d bytes from %s:%d (influx: %d Bps)\n", bytes, inet_ntoa(client_addr.sin_addr), ntohs(client_addr.sin_port), influx_spd / 60);
+            //log_o(LOG_FDA, " recv %d bytes from %s:%d (influx: %d Bps)\n", bytes, inet_ntoa(client_addr.sin_addr), ntohs(client_addr.sin_port), influx_spd / 60);
             lastMs = get_tick();
+            if((influx_spd / 60) > peak_KBps){
+                peak_KBps = influx_spd / 60;
+                peak_time = getTimeSec();
+            }
+
+            if((total_Seconds % (60*10)) == 0)
+            {
+                need_report = 1;
+            }
         }
 
+        if(!bytes)
+            continue;
+
+        delayCnt = 0;
+        while(all_buf_busy(bytes)){
+            if(delayCnt++ > 20){
+                busyErrCnt++;
+                break;
+            }
+            printf(" [CHUNK] delay counting %u\n", delayCnt);
+            usleep(50 * 1000);
+        }
+        
         /* someip packet parse and inject */
         cur = udp_buf;
         pLen = (uint32_t *)&bytes;
@@ -1805,9 +1894,7 @@ void * udp_source(void) {
 
             if(fda_udp_dbg) printf(" l %u ", *pLen);
         };
-
-        //if(fda_udp_dbg) printf(" d %u, %u\n", *pLen, recv_len);
-
+        
         bytes = 0;
     }
 

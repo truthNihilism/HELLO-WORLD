@@ -51,7 +51,6 @@ typedef enum
     LCCTRL_MSG_RANDOM,
     LCCTRL_MSG_REMOTE_DIAGNOSIS_NEED,
     LCCTRL_MSG_TIMEOUT,
-    LCCTRL_MSG_CTRLCMDNEW,
     LCCTRL_MSG_ACK_MCUNEW,
 } LCCTRL_MSG_TYPE;
 
@@ -127,13 +126,20 @@ typedef enum
    	NM_REMOTE_CMD,
 } NM_WKUP_TYPE;
 
+typedef enum
+{
+    CTRL_NM_SET = 0,     //????????
+    CTRL_NM_CLEAN,
+    CTRL_AUTH_IDKEY,
+    CTRL_CONTROL_CMD,
+    CTRL_REQ_IDKEY,
+    CTRL_SET_IDKEY,
+    CTRL_MAX_IDKEY,
+}CTRL_CONTROL_TYPE;
+
 int lcctrl_set_sleep_allow_inter(int sm_index, int allow);
 int lcctrl_mcu_send(unsigned char msg_id);
-#ifdef FUNC_CAR_38
 int lcctrl_vehicle_check();
-#else
-#define lcctrl_vehicle_check()      0
-#endif
 
 typedef enum
 {

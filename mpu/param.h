@@ -4,7 +4,7 @@
 
 
 #define PARA_APP_VERSION        {"cycle:version/tb_tsp="C_STRING,  .val_s={"APP_TSP 00.00.00"}} 
-#define SOFT_VERSION            "APP_TSP 02.01.20" "\\" __DATE__ "\\" __TIME__
+#define SOFT_VERSION            "APP_TSP 02.01.21" "\\" __DATE__ "\\" __TIME__
 typedef enum
 {
 	PARA_CFG_ID_VIN = 0,        //#define PARA_VIN  {"sys:dev/tbox_vin
@@ -55,6 +55,11 @@ typedef enum
     PARA_CFG_ID_DYN_UPDATE_VERSION,       	
     PARA_CFG_ID_DYN_UPDATE_TIME,          	
     PARA_CFG_ID_REMOTE_COLD,
+    PARA_CFG_ID_REMOTE_DEF,
+    PARA_CFG_ID_REMOTE_AIR,
+    PARA_CFG_ID_REMOTE_SEAT,
+    PARA_CFG_ID_REMOTE_STEERING,
+    PARA_CFG_ID_REMOTE_MIRROR,
     PARA_CFG_GL20_CONFIG_BYTE,
     PARA_CFG_VERSION_MCU_APP,
     PARA_CFG_APN1,
@@ -157,6 +162,7 @@ typedef enum
     PARA_CFG_ID_CCS_FUNC_SWITCH,					
     PARA_CFG_ID_FT_CANACQ_FUNC_SWITCH,				        
     PARA_CFG_ID_BATTERY_HEART,				
+    PARA_CFG_ID_V2G_SWITCH,
     PARA_CFG_ID_NET_SMS_WAKEUP,
     PARA_CFG_GL20_NETTYPE,                 //------------- TBD																				
     PARA_CFG_PKI_CERT_REQ,						                                                        

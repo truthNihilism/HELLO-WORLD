@@ -16,7 +16,9 @@
 #include "lcctrl_api.h"
 #include "lcctrl_cold.h"
 #include "cfg_api.h"
-
+#include "xpc.h"
+#include "lcctrl_air.h"
+#include "lcctrl_charging.h"
 
 static pthread_mutex_t lcctrl_remote_mcu_mutex;
 static pthread_mutex_t lcctrl_process_status;
@@ -45,13 +47,31 @@ ctrl_state_t ctrl_state =
     
         {(int)CTRL_UNLOCK_VEHI  ,   0xff,   lcctrl_lock_seek,               0,  0,  0,  0,  NULL},
         {(int)CTRL_LOCK_VEHI    ,   0xff,   lcctrl_lock_seek,               0,  0,  0,  0,  NULL},
-        {(int)CTRL_DANGER_OPEN  ,   0xff,   lcctrl_lock_seek,               0,  0,  0,  0,  NULL},
-        {(int)CTRL_DANGER_CLOSE ,   0xff,   lcctrl_lock_seek,               0,  0,  0,  0,  NULL},
-        {(int)CTRL_SEEK_VEHI    ,   0xff,   lcctrl_lock_seek,               0,  0,  0,  0,  NULL},
+        {(int)CTRL_SEEK_VEHI_HORN, 	0xff, lcctrl_lock_seek, 0, 0, 0, 0, NULL}, //喇叭寻车
+        {(int)CTRL_SEEK_VEHI_LIGHT, 0xff, lcctrl_lock_seek, 0, 0, 0, 0, NULL}, //灯光寻车
+        {(int)CTRL_SEEK_VEHI_LIGHTCHK, 0xff, lcctrl_lock_seek, 0, 0, 0, 0, NULL}, //灯光巡检
+        {(int)CTRL_WINDOWN, 	0xff, lcctrl_lock_seek, 0, 0, 0, 0, NULL}, 
+        {(int)CTRL_WINDOWN_10, 	0xff, lcctrl_lock_seek, 0, 0, 0, 0, NULL}, 
+        {(int)CTRL_WINDOWN_50, 	0xff, lcctrl_lock_seek, 0, 0, 0, 0, NULL}, 
+        {(int)CTRL_WINDOWN_100, 0xff, lcctrl_lock_seek, 0, 0, 0, 0, NULL}, 
+        {(int)CTRL_OPEN_AIR_CONDITIIONER, 0xff, lcctrl_air_on, 0, 0, 0, 0, NULL},  //开启空调
+        {(int)CTRL_CLOSE_AIR_CONDITIONER, 0xff, lcctrl_air_off, 0, 0, 0, 0, NULL},  //关闭空调
+        {(int)CTRL_OPEN_SEAT_HEATING, 	0xff, lcctrl_air_on, 0, 0, 0, 0, NULL},    //座椅加热
+        {(int)CTRL_CLOSE_SEAT_HEATING, 	0xff, lcctrl_air_off, 0, 0, 0, 0, NULL}, 
+        {(int)CTRL_OPEN_STEERING_WHEEL_HEATING, 0xff, lcctrl_air_on, 0, 0, 0, 0, NULL},//方向盘加热
+        {(int)CTRL_CLOSE_STEERING_WHEEL_HEATING, 0xff, lcctrl_air_off, 0, 0, 0, 0, NULL}, 
+        {(int)CTRL_OPEN_MIRROR_HEATING, 	0xff, lcctrl_air_on, 0, 0, 0, 0, NULL},  //后视镜加热
+        {(int)CTRL_CLOSE_MIRROR_HEATING, 	0xff, lcctrl_air_off, 0, 0, 0, 0, NULL},
+        {(int)CTRL_OPEN_SCHEDULED_CHARGING, 0xff, lcctrl_charging, 0, 0, 0, 0, NULL}, //预约充电
+        {(int)CTRL_CLOSE_SCHEDULED_CHARGING, 0xff, lcctrl_charging, 0, 0, 0, 0, NULL},
+        {(int)CTRL_OPEN_INSTANT_CHARGING, 0xff, lcctrl_charging, 0, 0, 0, 0, NULL}, //立即充电
+        {(int)CTRL_CLOSE_INSTANT_CHARGING, 0xff, lcctrl_charging, 0, 0, 0, 0, NULL}, 
+        {(int)CTRL_OPEN_CHARGE_KEEPWARM, 0xff, lcctrl_charging, 0, 0, 0, 0, NULL},  //充电保温
+        {(int)CTRL_CLOSE_CHARGE_KEEPWARM, 0xff, lcctrl_charging, 0, 0, 0, 0, NULL},
         {(int)CTRL_OPEN_COLD_MACHINE  ,0xff,   lcctrl_cold_on,            0,  0,  0,  0,  NULL},//新增启动冷机
         {(int)CTRL_CLOSE_COLD_MACHINE ,0xff,   lcctrl_cold_off,           0,  0,  0,  0,  NULL},//新增关闭冷机
-        {(int)CTRL_MANUAL_DEFROST  ,   0xff,   lcctrl_cold_set,           0,  0,  0,  0,  NULL},//除霜
-        {(int)CTRL_TEMPERATURE_SET ,   0xff,   lcctrl_cold_set,           0,  0,  0,  0,  NULL},//调温
+        {(int)CTRL_MANUAL_DEFROST  ,   0xff,   lcctrl_cold_on,0,  0,  0,  0,  NULL},//除霜
+        {(int)CTRL_TEMPERATURE_SET ,   0xff,   lcctrl_cold_on,0,  0,  0,  0,  NULL},//调温+启动冷机
     //    {(int)CTRL_OPEN_BATTERY_HEART,    0xff,   lcctrlnew_lock_seek,               0,  0,  0,  0,  NULL},
     //    {(int)CTRL_CLOSE_BATTERY_HEART,   0xff,   lcctrlnew_lock_seek,               0,  0,  0,  0,  NULL},
         //{(int)CTRL_VIN_CHANGE_VERTIFY_ID  , 0xff, lcctrl_vertify_id,          0,  0,  0,  0,  NULL},
@@ -61,43 +81,65 @@ ctrl_state_t ctrl_state =
 
 FT_CTRL_ACCOUNT_ST ctrl_cmd_type[ CTRL_MAX ] = {
     /* ctrl_result  ,  cmd id             ,       cmd password                timeout */
-    {    2  , FT_CTRL_UNLOCK_DOOR     , { 0x02 , 0x00 , 0x00 , 0x00 , 0x00 } , 1 },     //CTRL_UNLOCK_VEHI
-    {    1  , FT_CTRL_LOCK_DOOR       , { 0x01 , 0x00 , 0x00 , 0x00 , 0x00 } , 1 },     //CTRL_LOCK_VEHI
-    {    1  , FT_CTRL_OPEN_ALARM      , { 0x00 , 0x04 , 0x00 , 0x00 , 0x00 } , 3 },     //CTRL_DANGER_OPEN
-    {    1  , FT_CTRL_CLOSE_ALARM     , { 0x00 , 0x08 , 0x00 , 0x00 , 0x00 } , 3 },     //CTRL_DANGER_CLOSE
-    {    1  , FT_CTRL_SEEK_VEHILE     , { 0x00 , 0x00 , 0x04 , 0x00 , 0x00 } , 3 },     //CTRL_SEEK_VEHI
-    {    1  , FT_CTRL_ENGINE_IGON     , { 0x05 , 0x12 , 0x00 , 0x10, 0x22 } , 5 },     //CTRL_ENGINE_IGON
-    {    1  , FT_CTRL_ENGINE_READY    , { 0x40 , 0x00 , 0x00 , 0x00, 0x00 } , 7 },     //CTRL_ENGINE_READY
-    {    1  , FT_CTRL_ENGINE_IGOFF    , { 0x80 , 0x00 , 0x00 , 0x00, 0x00 } , 2 },     //CTRL_ENGINE_CLOSE
-    {    1  , FT_CTRL_OPEN_COLD_MACHINE,{ 0x00 , 0x00 , 0x01 , 0x00, 0x00 } , 2 },     //CTRL_OPEN_COLD_MACHINE
-    {    1  , FT_CTRL_CLOSE_COLD_MACHINE , { 0x00 , 0x00 , 0x02 , 0x00, 0x00 } , 2 },  //CTRL_CLOSE_COLD_MACHINE
-    {    1  , FT_CTRL_MANUAL_DEFROST  , { 0x00 , 0x00 , 0x00 , 0x00, 0x00 } , 2 },     //CTRL_MANUAL_DEFROST
-    {    1  , FT_CTRL_TEMPERATURE_SET , { 0x00 , 0x00 , 0x00 , 0x00, 0x00 } , 2 },     //CTRL_TEMPERATURE_SET
-    {    1  , FT_CTRL_OPEN_TIMING_HEART  , { 0xF2 , 0x00 , 0x00 , 0x00, 0x00 } , 2 },     //CTRL_OPEN_TIMING_HEART
-    {    1  , FT_CTRL_CLOSE_TIMING_HEART , { 0xF3 , 0x00 , 0x00 , 0x00, 0x00 } , 2 },     //CTRL_CLOSE_TIMING_HEART
-    {    1  , FT_CTRL_OPEN_CHARGE_KEEPWARM  , { 0xF4 , 0x00 , 0x00 , 0x00, 0x00 } , 2 },  //CTRL_OPEN_CHARGE_KEEPWARM
-    {    1  , FT_CTRL_CLOSE_CHARGE_KEEPWARM , { 0xF5 , 0x00 , 0x00 , 0x00, 0x00 } , 2 },  //CTRL_CLOSE_CHARGE_KEEPWARM
+    {CTRL_UNLOCK_VEHI,   0  , 0x61 , { 0x02 , 0x00 , 0x00 , 0x00 , 0x00 } , 5 },     //CTRL_UNLOCK_VEHI
+    {CTRL_LOCK_VEHI,    1  , 0x62 , { 0x01 , 0x00 , 0x00 , 0x00 , 0x00 } , 5 },     //CTRL_LOCK_VEHI
+    {CTRL_SEEK_VEHI_HORN,    1  , 0xA1 , { 0xA1 , 0x00 , 0x00 , 0x00 , 0x00 } , 5 },     //CTRL_SEEK_VEHI_HORN
+    {CTRL_SEEK_VEHI_LIGHT,    1  , 0xA2 , { 0xA2 , 0x00 , 0x00 , 0x00 , 0x00 } , 5 },     //CTRL_SEEK_VEHI_LIGHT
+    {CTRL_SEEK_VEHI_LIGHTCHK,   1  , 0xA0 , { 0xA0 , 0x00 , 0x00 , 0x00 , 0x00 } , 5 },     //CTRL_SEEK_VEHI_LIGHTCHK
+	{CTRL_WINDOWN,   5,      0x65 ,   {0x04, 0x00, 0x00, 0x00, 0x00}, 10}, //全关
+	{CTRL_WINDOWN_10,   10,   	0x70 ,   {0x09, 0x00, 0x00, 0x00, 0x00}, 10},
+	{CTRL_WINDOWN_50,   50, 	0x68 ,   {0x06, 0x00, 0x00, 0x00, 0x00}, 10},
+	{CTRL_WINDOWN_100,   95, 	0x66 ,   {0x08, 0x00, 0x00, 0x00, 0x00}, 10}, //全开
+
+    {CTRL_OPEN_AIR_CONDITIIONER, 1, 0x35, {0x00, 0x00, 0x01, 0x00, 0x00}, 10}, //远程空调
+    {CTRL_CLOSE_AIR_CONDITIONER, 1, 0x36, {0x00, 0x00, 0x02, 0x00, 0x00}, 10}, 
+    {CTRL_OPEN_SEAT_HEATING, 1, 0xF6, {0xF6, 0x00, 0x00, 0x00, 0x00}, 10}, //座椅加热 
+    {CTRL_CLOSE_SEAT_HEATING,1, 0xF7, {0xF7, 0x00, 0x00, 0x00, 0x00}, 10},
+    {CTRL_OPEN_STEERING_WHEEL_HEATING,1, 0xF8, {0xF8, 0x00, 0x00, 0x00, 0x00}, 10}, //方向盘加热
+    {CTRL_CLOSE_STEERING_WHEEL_HEATING, 0, 0xF9, {0xF9, 0x00, 0x00, 0x00, 0x00}, 10},
+    {CTRL_OPEN_MIRROR_HEATING,1, 0xA3, {0xA3, 0x00, 0x00, 0x00, 0x00}, 10}, //后视镜加热
+    {CTRL_CLOSE_MIRROR_HEATING, 0, 0xA4, {0xA4, 0x00, 0x00, 0x00, 0x00}, 10},
+    {CTRL_OPEN_SCHEDULED_CHARGING,1, 0xFA, {0xFA, 0x00, 0x00, 0x00, 0x00}, 10}, //预约充电
+    {CTRL_CLOSE_SCHEDULED_CHARGING,0, 0xFB, {0xFB, 0x00, 0x00, 0x00, 0x00}, 10},
+    {CTRL_OPEN_INSTANT_CHARGING, 1, 0xFC, {0xFC, 0x00, 0x00, 0x00, 0x00}, 60}, //立即充电 开启和关闭判断不通的信号，但是值都是0x1
+    {CTRL_CLOSE_INSTANT_CHARGING, 1, 0xFD, {0xFD, 0x00, 0x00, 0x00, 0x00}, 30},
+    {CTRL_OPEN_CHARGE_KEEPWARM, 1, 0xF4, {0xF4, 0x00, 0x00, 0x00, 0x00}, 10}, //充电保温 0x14250027
+    {CTRL_CLOSE_CHARGE_KEEPWARM, 0, 0xF5, {0xF5, 0x00, 0x00, 0x00, 0x00}, 10},
+    {CTRL_OPEN_COLD_MACHINE, 2, 0x92, {0x00, 0x00, 0x01, 0x00, 0x00}, 30}, //冷机 0x18FFCF63  0x2开 0x1关
+    {CTRL_CLOSE_COLD_MACHINE,1, 0x93, {0x00, 0x00, 0x02, 0x00, 0x00}, 10},
+    {CTRL_MANUAL_DEFROST, 2, 0x94, {0x00, 0x00, 0x00, 0x00, 0x00}, 10},  //除霜 0x2开 0x1关
+    {CTRL_TEMPERATURE_SET,1, 0x95, {0x00, 0x00, 0x00, 0x00, 0x00}, 30},  //流程图没有判断条件
 };
 
 //control command name
 unsigned char ctrl_cmd_name[CTRL_NULL][50] = 
 {
-    {"Central control unlock"},
-    {"Central control lock"},
-    {"Daming Report Close"},
-    {"Daming Report Open"},
-    {"Car searching"},
-    {"control ig_on"},             //IG_ON
-    {"control engine ready"},      //发动机控制打开
-    {"control engine off"},        //动机控制关闭 
-    {"control cold machine open"}, //启动冷机
-    {"control cold machine close"},//关闭冷机
-    {"control manual defrost"},    //除霜
-    {"control temp set"},          //调温
-    {"control timing heart open"},    //定时加热开
-    {"control timing heart close"},   //定时加热关
-    {"control charge keepwarm open"}, //充电保温开
-    {"control charge keepwarm close"},//充电保温关
+    {"** unlock **"},  //解锁
+    {"** lock **"}, 
+    {"** seek vehi horn **"}, //寻车
+    {"** seek vehi light **"},
+    {"** seek vehi lightchk **"},
+    {"** windown **"},  //车窗
+    {"** windown 10 **"},
+    {"** windown 50 **"},
+    {"** windown 100 **"},
+    {"** open air **"}, //空调
+    {"** colse air **"},
+    {"** open seat heating **"}, //座椅
+    {"** close seat heating **"},
+    {"** open steeging wheel heating **"}, //方向盘
+    {"** close steeging whell heating **"},
+    {"** open scheduled charging **"}, //预约充电
+    {"** close scheduled charging **"},
+    {"** open instant charging **"}, //立即充电
+    {"** close instant charging **"},
+    {"** charg keep warm **"},
+    {"** charg keep warm **"},
+    {"** mirror heaing **"},
+    {"** mirror heaing **"},
+    {"** cold machine **"},
+    {"** ucold machinenlock **"},
+    {"** manual defrost **"},
     {"VIN CHANGE ID"},
 };
 
@@ -119,81 +161,6 @@ unsigned char ctrl_remote_error[][64] =
 	{"13: Accelerator pedal opening is greater than 0%"},
 };
 
-/*
-unsigned char ctrl_remote_engine_error[][128] = 
-{
-	{"0: Control content error"},
-	{"1: Response timeout"},
-	{"2: Bus communication error"},
-	{"3: ACC not off or car not sleep"},
-	{"4: Authentication Failure"},
-	{"5: Doors and cover open"},
-	{"6: Voltage not in range"},
-	{"7: Handbrake invalid "},
-	{"8: Fuel level below 20% "},
-	{"9: Current communication failure"},
-	{"10: Alarm of fortification status "},
-	{"11: Gear status change"},
-	{"12: Door maneuver  "},
-	{"13: Accelerator pedal valid"},
-	{"14: Non-P or N gear "},
-	{"0xF: Invalid"},
-};
-*/
-
-
-/****************************************************************
-function:     ft_lcctrl_get_pass_code
-description:  foton remote control get command password
-input:        cmd code , void buff
-output:       passwod code
-return:       password length
-****************************************************************/
-int ft_lcctrl_get_pass_code ( uint8_t cmd , unsigned char* pass_code , int pass_len)
-{
-    if( pass_code == NULL || pass_len < CTRL_AUTH_PASSWORD_LENGTH )
-    {
-        log_e( LOG_LCCTRL , "Input Parameter Invalid ,pass_code ->%d  pass_len -> %d " , (pass_code == NULL)?0:1 ,pass_len );
-        return  0;
-    }
-    int i = 0;
-
-    for( i = 0; i < CTRL_MAX ; i++)
-    {
-        if( ctrl_cmd_type[i].head_code == cmd )
-        {
-            break;
-        }
-    }
-    if( i >= CTRL_MAX )
-    {
-        log_e( LOG_FOTON , " PassWord not find !!! " );
-        return 0;
-    }
-
-    memcpy(pass_code , ctrl_cmd_type[i].pass_code , CTRL_AUTH_PASSWORD_LENGTH );
-    log_o( LOG_LCCTRL , "cmd %d :pass_code: %X %X %X %X %X" , cmd , pass_code[0], pass_code[1], pass_code[2], pass_code[3], pass_code[4]);
-
-    return CTRL_AUTH_PASSWORD_LENGTH;
-}
-
-int ft_lcctrl_get_pass_code_by_serial( uint8_t serial , unsigned char* pass_code , int pass_len )
-{
-    if( pass_code == NULL || pass_len < CTRL_AUTH_PASSWORD_LENGTH || serial < CTRL_UNLOCK_VEHI || serial >= CTRL_MAX )
-    {
-        log_e( LOG_LCCTRL , "Input Parameter Invalid ,pass_code ->%d  pass_len -> %d , serial --> %d " , (pass_code == NULL)?0:1 ,pass_len,serial );
-        return  0;
-    }
-    memcpy(pass_code , ctrl_cmd_type[serial].pass_code , CTRL_AUTH_PASSWORD_LENGTH );
-    return CTRL_AUTH_PASSWORD_LENGTH;
-}
-
-const FT_CTRL_ACCOUNT_ST* lcctrl_get_cmd_type()
-{
-    return (const FT_CTRL_ACCOUNT_ST*)ctrl_cmd_type;
-}
-
-
 /****************************************************************
 function:     lcctrl_decode_tsp_cmd
 description:  more decode tsp command
@@ -203,9 +170,10 @@ return:       FT_CTRL_CMD_LIST(specific instruction)
 ****************************************************************/
 int lcctrl_decode_tsp_cmd(lcctrl_msg_t* ctrl_msg)
 {
-    log_o( LOG_LCCTRL , "ctrl id : 0x%02x  ,  flowid : 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x  ,  ctrl para : 0x%02x  ctrl opt : 0x%02x"\
+    INFOR( "ctrl id : 0x%02x  ,  flowid : 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x  ,  ctrl para : 0x%02x  ctrl opt : 0x%02x airmod(%d), temp(%d) gear(%d)"\
         ,ctrl_msg->tsp_cmd.ctrlid,ctrl_msg->tsp_cmd.flowid[0],ctrl_msg->tsp_cmd.flowid[1],ctrl_msg->tsp_cmd.flowid[2],ctrl_msg->tsp_cmd.flowid[3]\
-        ,ctrl_msg->tsp_cmd.flowid[4],ctrl_msg->tsp_cmd.flowid[5],ctrl_msg->tsp_cmd.other_para.ctrlpara,ctrl_msg->tsp_cmd.other_para.ctrlopt);
+        ,ctrl_msg->tsp_cmd.flowid[4],ctrl_msg->tsp_cmd.flowid[5],ctrl_msg->tsp_cmd.other_para.ctrlpara,ctrl_msg->tsp_cmd.other_para.ctrlopt,
+        ctrl_msg->tsp_cmd.other_para.airmode,ctrl_msg->tsp_cmd.other_para.temp,ctrl_msg->tsp_cmd.other_para.gear);
     
 	switch(ctrl_msg->tsp_cmd.ctrlid)
 	{
@@ -213,24 +181,58 @@ int lcctrl_decode_tsp_cmd(lcctrl_msg_t* ctrl_msg)
             return CTRL_UNLOCK_VEHI;
         case FT_CTRL_LOCK_DOOR:
             return CTRL_LOCK_VEHI;
-        case FT_CTRL_OPEN_ALARM:
-            return CTRL_DANGER_OPEN;
-        case FT_CTRL_CLOSE_ALARM:
-            return CTRL_DANGER_CLOSE;
-        case FT_CTRL_SEEK_VEHILE:
-            return CTRL_SEEK_VEHI;
-        case FT_CTRL_OPEN_COLD_MACHINE:
+        case FT_CTRL_SEEK_VEHI_HORN:
+            return CTRL_SEEK_VEHI_HORN;
+        case FT_CTRL_SEEK_VEHI_LIGHT:
+            return CTRL_SEEK_VEHI_LIGHT;
+        case FT_CTRL_SEEK_VEHI_LIGHTCHK:
+            return CTRL_SEEK_VEHI_LIGHTCHK;
+        case FT_CTRL_WINDOWN:
+            return CTRL_WINDOWN;
+        case FT_CTRL_WINDOWN_10:
+            return CTRL_WINDOWN_10;
+        case FT_CTRL_WINDOWN_50:
+            return CTRL_WINDOWN_50;
+        case FT_CTRL_WINDOWN_100:
+                return CTRL_WINDOWN_100;
+        case FT_CTRL_OPEN_AIR_CONDITIIONER:
+                return CTRL_OPEN_AIR_CONDITIIONER;
+        case FT_CTRL_CLOSE_AIR_CONDITIONER:
+                return CTRL_CLOSE_AIR_CONDITIONER;
+        case FT_CTRL_OPEN_SEAT_HEATING:
+            return CTRL_OPEN_SEAT_HEATING;
+        case FT_CTRL_CLOSE_SEAT_HEATING:
+            return CTRL_CLOSE_SEAT_HEATING;
+        case FT_CTRL_OPEN_STEERING_WHEEL_HEATING:
+            return CTRL_OPEN_STEERING_WHEEL_HEATING;
+        case FT_CTRL_CLOSE_STEERING_WHEEL_HEATING:
+            return CTRL_CLOSE_STEERING_WHEEL_HEATING;
+        case FT_CTRL_OPEN_MIRROR_HEATING:
+            return CTRL_OPEN_MIRROR_HEATING;
+        case FT_CTRL_CLOSE_MIRROR_HEATING:
+            return CTRL_CLOSE_MIRROR_HEATING;
+        case FT_CTRL_OPEN_SCHEDULED_CHARGING:
+            return CTRL_OPEN_SCHEDULED_CHARGING;
+        case FT_CTRL_CLOSE_SCHEDULED_CHARGING:
+            return CTRL_CLOSE_SCHEDULED_CHARGING;
+        case FT_CTRL_OPEN_INSTANT_CHARGING:
+            return CTRL_OPEN_INSTANT_CHARGING;
+        case FT_CTRL_CLOSE_INSTANT_CHARGING:
+            return CTRL_CLOSE_INSTANT_CHARGING;
+        case FT_CTRL_OPEN_CHARGE_KEEPWARM:
+            return CTRL_OPEN_CHARGE_KEEPWARM;
+        case FT_CTRL_CLOSE_CHARGE_KEEPWARM:
+            return CTRL_CLOSE_CHARGE_KEEPWARM;
+        case FT_CTRL_OPEN_COLD_MACHINE: //开冷机和调温走同一流程
+        case FT_CTRL_TEMPERATURE_SET:
             return CTRL_OPEN_COLD_MACHINE;
         case FT_CTRL_CLOSE_COLD_MACHINE:
             return CTRL_CLOSE_COLD_MACHINE;
         case FT_CTRL_MANUAL_DEFROST:
             return CTRL_MANUAL_DEFROST;
-        case FT_CTRL_TEMPERATURE_SET:
-            return CTRL_TEMPERATURE_SET;
-
 		/***Impossible to RUN here. TSP filter remote control******/
 		default:
-			log_e(LOG_LCCTRL, "receive ctrl cmd and not meet the agreetment 0x%02x",ctrl_msg->tsp_cmd.ctrlid);
+			ERROR( "receive ctrl cmd and not meet the agreetment 0x%02x",ctrl_msg->tsp_cmd.ctrlid);
 			return CTRL_NULL;
 	}
 }
@@ -239,7 +241,7 @@ int lcctrl_decode_tsp_cmd(lcctrl_msg_t* ctrl_msg)
 
 int lcctrl_remote_op_before_event_action(ctrl_sm_t *sm, lcctrl_msg_t *msg, unsigned int* result, int* current_type)
 {
-    if( *result == FT_CTRL_RESULT_CMD_NOMARL )
+    if( *result == FT_CTRL_ERROR_NONE )
     {
         int veh_st = lcctrl_vehicle_check();
         
@@ -254,29 +256,25 @@ int lcctrl_remote_op_before_event_action(ctrl_sm_t *sm, lcctrl_msg_t *msg, unsig
         else
         {
             sm->state = STATUS_WAIT_TIMOUT;
-            log_e(LOG_LCCTRL , "vehicle is invalid cmd error");
+            ERROR( "vehicle is invalid cmd error");
             return -1;
         }
 
-        lcctrl_freq_cmd_set(0xFF);
         lcctrl_set_sleep_allow_inter(sm->typ, 0);   //remote control not allow sleep
-
-        set_ctrl_state(CTRL_PROCESS_USE);           //exist command is execute
-
         lcctrl_remote_wake_set_by_type(sm->typ);
 
         //if(sm->typ <= CTRL_WINDOWN_100)
         //{
         //lcctrl_on_set_by_type(sm->typ);
         //}
-        log_i(LOG_LCCTRL, "%s", ctrl_cmd_name[sm->typ]);
-        log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
+        INFOR( "%s", ctrl_cmd_name[sm->typ]);
+        INFOR( "sm->state = %d", sm->state);
 
         return 0;
     }
     else
     {
-        log_e(LOG_LCCTRL, "%s", ctrl_remote_error[*result]);
+       // log_e(LOG_LCCTRL, "%s", ctrl_remote_error[*result]);
 
         tsp_ctrl_msg ask_tsp_msg;
         memset(&ask_tsp_msg , 0 , sizeof(tsp_ctrl_msg));
@@ -284,52 +282,16 @@ int lcctrl_remote_op_before_event_action(ctrl_sm_t *sm, lcctrl_msg_t *msg, unsig
         ask_tsp_msg.ctrlid = msg->tsp_cmd.ctrlid;
         memcpy( ask_tsp_msg.flowid , msg->tsp_cmd.flowid , FT_CTRL_FLOWID_LENGTH );
         
-        ask_tsp_msg.result.plat_auth_st = FT_CTRL_AUTH_KEY_COORRECT;
-        ask_tsp_msg.result.ctrl_cmd_result = *result;
+        ask_tsp_msg.result.ctrl_cmd_result = FT_CTRL_EXECUTION_FAILURE;
+        ask_tsp_msg.result.errorcode_st = *result;
         
-        log_e(LOG_LCCTRL, "ctrl cmd format error!");
-        lcctrl_ack_foton(&ask_tsp_msg);
+        ERROR( "ctrl cmd format error!, errorcode_st:0x%04x", *result);
+        lcctrl_new_ack_foton(&ask_tsp_msg);
 
         return 1;
     }
 }
 
-void lcctrl_remote_op_local_event_action(ctrl_sm_t *sm, unsigned int* result)
-{
-    if(sm->state >= STATUS_ON_CMD && sm->state < STATUS_LOCAL_EVENT)
-    {
-        *result = Inst_ft_check_remote_operating_local_ctrl_event();
-
-        if ( *result != FT_CTRL_RESULT_CMD_NOMARL)
-        {
-            sm->state = STATUS_LOCAL_EVENT;//*result;
-
-            log_i(LOG_LCCTRL, "sm->state = %d", sm->state);
-
-            log_e(LOG_LCCTRL, "remote local event happened; quit remote process!");
-
-            log_e(LOG_LCCTRL, "%s", ctrl_remote_error[*result]);
-        }
-    }
-}
-extern uint8_t check_remote_cold_event_after_on_before_process(void);
-//在特定状态下执行远程本地事件操作，并根据结果更新状态机的状态
-void lcctrl_remote_cold_local_event_action(ctrl_sm_t *sm, unsigned int* result)
-{
-    //首先检查状态机sm的状态是否在STATUS_ON_CMD和STATUS_LOCAL_EVENT之间
-    if(sm->state >= STATUS_ON_CMD && sm->state < STATUS_LOCAL_EVNET_AFTER_ON) //STATUS_LOCAL_EVENT
-    {
-        *result = check_remote_cold_event_after_on_before_process();
-
-        //if ( *result != FT_CTRL_RESULT_CMD_NOMARL)
-        if ( *result != FT_CTRL_ERROR_NONE)
-        {
-            sm->state = STATUS_LOCAL_EVNET_AFTER_ON;// STATUS_LOCAL_EVENT;
-            log_i(LOG_LCCTRL, "errorcode:%02x, sm->state = %d", *result, sm->state);
-            log_e(LOG_LCCTRL, "remote local event happened; quit remote process!");
-        }
-    }
-}
 
 /****************************************************************
 function:     lcctrl_get_remote_wake_mcu_flag
@@ -478,11 +440,11 @@ void lcctrl_state_check(int* sig, lcctrl_msg_t *msg, int* typ)
             ask_tsp_msg.ctrlid = msg->tsp_cmd.ctrlid;
             memcpy( ask_tsp_msg.flowid , msg->tsp_cmd.flowid , FT_CTRL_FLOWID_LENGTH );
 
-            ask_tsp_msg.result.plat_auth_st = FT_CTRL_AUTH_KEY_COORRECT;
-            ask_tsp_msg.result.ctrl_cmd_result = FT_CTRL_RESULT_INVALID;
+            // ask_tsp_msg.result.errorcode_st = FT_CTRL_AUTH_KEY_COORRECT;
+            // ask_tsp_msg.result.ctrl_cmd_result = FT_CTRL_RESULT_INVALID;
 
-            log_e(LOG_LCCTRL, "ctrl cmd format error!");
-            lcctrl_ack_foton(&ask_tsp_msg);
+            ERROR( "ctrl cmd format error!");
+            //lcctrl_ack_foton(&ask_tsp_msg);
         }
     }
 }
@@ -500,7 +462,7 @@ void lcctrl_remote_on_off(void)
 
 			ctrl_bcm_on_boradcast(BCM_RSQ_NO_RSQ);
 		}
-		log_e(LOG_LCCTRL, "ctrl bcm off");
+		ERROR( "ctrl bcm off");
 	}
 }
 
@@ -510,13 +472,13 @@ void lcctrl_remote_nm_wake_off(void)
 	{
         //ctrl_bcm_on_boradcast(BCM_RSQ_NO_RSQ);
         ctrl_nm_mcu(0);
-		log_e(LOG_LCCTRL, "remote awake off");
+		ERROR( "remote awake off");
 	}
 }
 
 int ctrl_nm_mcu(int enable)
 {
-    dev_sync_timeout();
+   // dev_sync_timeout();
 
     #if 0
 	unsigned char msg[2];
@@ -536,11 +498,11 @@ int ctrl_bcm_on_boradcast(int enable)//֪ͨbcm��ON,P204��0x478����
     msg[1] = ON_RSQ_BYTE_POSTION;
     msg[2] = enable;
 
-    log_buf_dump(LOG_LCCTRL, "<<<<<<<<<<<<<lcctrl send<<<<<<<<<<<<<", msg, sizeof(msg));
+    IDUMP("<<<<<<<<<<<<<lcctrl send<<<<<<<<<<<<<", msg, sizeof(msg));
 
     if(scom_tl_send_frame(SCOM_TL_CMD_CUSTOM_CAN_SEND, 0, 0, msg, sizeof(msg)))
     {
-        log_e(LOG_LCCTRL, "Fail to send remte on to MCU");
+        ERROR( "Fail to send remte on to MCU");
         return 1;
     }
     return 0;
@@ -552,7 +514,7 @@ int ctrl_bcm_cold_machine(tsp_ctrl_msg* ctrl_ptr)
 	unsigned char msg[23];
 
 	//记录当前空调控制参数的日志，包括操作选项、除霜状态和温度设置
-	log_i(LOG_LCCTRL, "ctrlid:0x%x, holdtime:%d, temp:%d",  ctrl_ptr->ctrlid, ctrl_ptr->other_para.holdtime, ctrl_ptr->other_para.temp);
+	INFOR( "ctrlid:0x%x, holdtime:%d, temp:%d",  ctrl_ptr->ctrlid, ctrl_ptr->other_para.holdtime, ctrl_ptr->other_para.temp);
 
     switch(ctrl_ptr->ctrlid)
     {
@@ -560,7 +522,7 @@ int ctrl_bcm_cold_machine(tsp_ctrl_msg* ctrl_ptr)
             msg[0] = LCCTRL_MCU_COLD_CMD_INDEX;
             msg[1] = 1;
             memcpy(msg+2, &(ctrl_ptr->other_para.holdtime), 2);//持续时间 2位
-            msg[4] = ctrl_ptr->other_para.temp + 40;//温度
+            msg[4] = ctrl_ptr->other_para.temp;// + 40;//温度
             break;
 
         case FT_CTRL_CLOSE_COLD_MACHINE: //关闭冷机
@@ -574,10 +536,9 @@ int ctrl_bcm_cold_machine(tsp_ctrl_msg* ctrl_ptr)
             msg[1] = ctrl_ptr->other_para.defrost; // 1：开，2：关
             msg[2] = 0;
             break;
-            
         case FT_CTRL_TEMPERATURE_SET: //调温
             msg[0] = LCCTRL_MCU_TEMPERATURE_SET_CMD_INDEX;
-            msg[1] = ctrl_ptr->other_para.temp + 40;
+            msg[1] = ctrl_ptr->other_para.temp;// + 40;
             msg[2] = 0;
             break;
         default:
@@ -585,11 +546,11 @@ int ctrl_bcm_cold_machine(tsp_ctrl_msg* ctrl_ptr)
     }
 
 
-	log_buf_dump(LOG_LCCTRL, "<<<<<<<<<<<<<lcctrl send<<<<<<<<<<<<<", msg, sizeof(msg));
+	IDUMP("<<<<<<<<<<<<<lcctrl send<<<<<<<<<<<<<", msg, sizeof(msg));
 
 	if(scom_tl_send_frame(SCOM_TL_CMD_CUSTOM_CAN_SEND, 0, 0, msg, sizeof(msg)))
 	{
-		log_e(LOG_LCCTRL, "Fail to send airconditional ctrl to MCU");
+		ERROR( "Fail to send airconditional ctrl to MCU");
 		return 1;
 	}
 
@@ -600,154 +561,19 @@ int ctrl_bcm_cold_remotectrl(uint8_t lcctrl_code_type)
 {
 	unsigned char msg[23];
 
-    switch(lcctrl_code_type)
-    {
-        case FT_CTRL_ENGINE_IGON:   //IG_ON
-            msg[0] = LCCTRL_MCU_ROMTECTRL;
-            msg[1] = 1;
-            msg[2] = 0;
-            break;
 
-        case FT_CTRL_ENGINE_IGOFF: //IG_OFF
-            msg[0] = LCCTRL_MCU_ROMTECTRL;
-            msg[1] = 0;
-            msg[2] = 0;
-            break;
+    //         break;
+    // }
 
-        default:
-            break;
-    }
-
-	log_buf_dump(LOG_LCCTRL, "<<<<<<<<<<<<<lcctrl send<<<<<<<<<<<<<", msg, sizeof(msg));
+	IDUMP("<<<<<<<<<<<<<lcctrl send<<<<<<<<<<<<<", msg, sizeof(msg));
 	if(scom_tl_send_frame(SCOM_TL_CMD_CUSTOM_CAN_SEND, 0, 0, msg, sizeof(msg)))
 	{
-		log_e(LOG_LCCTRL, "Fail to send airconditional ctrl to MCU");
+		ERROR( "Fail to send airconditional ctrl to MCU");
 		return 1;
 	}
 
 	return 0;	
 }
-
-//通过lcctrl_send_brd_info_to_mcu接口发送秘钥数据CAN报文到mcu[msgid=0X18FFE74A] 
-int ctrl_bcm_encrypt_send1(ctrl_can_typ type, unsigned char* buf, int codetype,int* stype)
-{
-    ctrl_can_msg_info_t caninfo = {0};
-    unsigned char id_key[16] = {0};
-
-    lcctrl_get_contact_key(id_key , 16);
-
-    int vehicle_type = lcctrl_vehicle_check();
-
-    caninfo.typ = type;
-    caninfo.id = vehicle_type?(LCCTRL_ENCRYPT_CANID_B):(LCCTRL_ENCRYPT_CANID_A);
-    caninfo.period = 50;//10ms改为50ms
-    caninfo.port = 1;
-    caninfo.times_event = 3;
-    caninfo.len = 16;
-
-    memset((unsigned char*)caninfo.data, 0, sizeof(caninfo.data));
-    
-    ft_lcctrl_get_pass_code_by_serial(*stype , caninfo.data,5);//0~4
-    lcctrl_get_contact_local_id( &caninfo.data[5] , 6 );//����id
-
-    memcpy(&caninfo.data[11], &buf[1], 3);
-
-    caninfo.data[14] = 0xff;
-    caninfo.data[15] = 0xff;
-
-    log_buf_dump(LOG_LCCTRL, "<<<<<<<<<<<<<lcctrl before encrypt<<<<<<<<<<<<<", caninfo.data, 16);
-
-    AEScrypt(caninfo.data, 16, id_key); 
-
-    log_buf_dump(LOG_LCCTRL, "<<<<<<<<<<<<<key<<<<<<<<<<<<<",id_key, 16);
-
-    log_buf_dump(LOG_LCCTRL, "<<<<<<<<<<<<<lcctrl send: after encrpt<<<<<<<<<<<<<", caninfo.data, 16);
-
-    if(*stype == -1)
-    {
-        log_e(LOG_LCCTRL, "sstye -1 !");
-        return 2;
-    }
-
-    if (lcctrl_send_brd_info_to_mcu(&caninfo))
-    {
-        log_e(LOG_LCCTRL, "Fail to send encrypt msg to MCU");
-        return 1;
-    }
-
-    return 0;
-}
-
-int crtl_id_send (    ctrl_can_typ type,int cantype, int* stype )
-{
-    ctrl_can_msg_info_t caninfo = {0};
-
-    int vehicle_type = lcctrl_vehicle_check();
-    if( vehicle_type < 0)
-    {
-        log_e( LOG_LCCTRL , "vehicle type unknown , vehicle_type : %d",vehicle_type);
-        return -1;
-    }
-    
-    caninfo.id = vehicle_type?(LCCTRL_RSQ_BCM_CANID_B):(LCCTRL_RSQ_BCM_CANID_A);
-    caninfo.period = 200;
-    caninfo.port = 1;
-    caninfo.len = 8;
-    caninfo.typ = type;
-
-    switch( cantype )
-    {
-        case LCCTRL_WAKE:
-            caninfo.times_event = 3;
-            break;
-        case LCCTRL_CMD:
-            caninfo.data[0] = ctrl_cmd_type[*stype].head_code;
-            caninfo.times_event = vehicle_type?3:1;
-            break;
-    }
-    
-    caninfo.data[1] = 0x01;//wake
-    
-    log_i( LOG_LCCTRL , "stype : %d  head code : 0x%02x  times : %d" , *stype , ctrl_cmd_type[*stype].head_code , caninfo.times_event);
-    
-	if (lcctrl_send_brd_info_to_mcu(&caninfo))
-    {
-        log_e(LOG_LCCTRL, "Fail to send msg to MCU");
-		return 1;
-    }
-	return 0;
-
-}
-
-/*
-int crtl_id_send(ctrl_can_typ type, unsigned int canid, int* stype)
-{
-
-	ctrl_can_msg_info_t caninfo = {0};
-
-	caninfo.typ = type;
-	caninfo.id = canid;
-	caninfo.period = 100;
-	caninfo.port = 1;
-	caninfo.times_event = 4;
-	caninfo.len = 8;
-
-	memset((unsigned char*)caninfo.data, 0, sizeof(caninfo.data));
-	caninfo.data[0] = cmd_byte[*stype][1];
-
-	log_buf_dump(LOG_LCCTRL, "<<<<<<<<<<<<<lcctrl send<<<<<<<<<<<<<", (unsigned char*)&caninfo, sizeof(caninfo));
-
-	if (lcctrl_send_brd_info_to_mcu(&caninfo))
-    {
-        log_e(LOG_LCCTRL, "Fail to send msg to MCU");
-		return 1;
-    }
-	return 0;
-
-	return 0;
-
-}
-*/
 
 //����Ӧģ�鱨���Ƿ�ʱ
 int Inst_ctrl_nm_check()
@@ -798,38 +624,94 @@ int ctrl_result_check(ctrl_sm_t *sm)
 
     //log_o(LOG_LCCTRL, "timeout_wait %d result:%d",timeout_wait,ctrl_cmd_type[sm->typ].ctrl_rst);
     
-    //CTRL_DANGER_CLOSE check after 1 second
-    if( ( sm->typ == CTRL_DANGER_CLOSE ) && ( (tm_get_time() - sm->start_time) < 1000 ) )
-    {
-        return CHECK_NG_NOT_TIMEOUT;
-    }
 
     int check_ret = Inst_lcctrl_check_status_after_cmd(&(sm->typ), &(ctrl_cmd_type[sm->typ].ctrl_rst));
-
-    if( check_ret == CHECK_OK && sm->typ != CTRL_DANGER_CLOSE )
+    if( check_ret == CHECK_OK)
     {
         return CHECK_OK;
     }
-    else if( sm->typ == CTRL_DANGER_CLOSE)
+    else if( check_ret == CHECK_FAIL )
     {
-        if( check_ret == CHECK_FAIL )
-        {
-            return CHECK_FAIL;
-        }
+        return CHECK_FAIL;
     }
+
 
     if( tm_get_time() - sm->start_time >= timeout_wait )
     {
-        if(sm->typ == CTRL_DANGER_CLOSE && check_ret != CHECK_NG_CAN_TIMEOUT )
-        {
-            return CHECK_OK;
-        }
         return CHECK_NG_TIMEOUT;
     }
 
     return CHECK_NG_NOT_TIMEOUT;
 }
 
+int ctrl_power_result_check(int comid, ctrl_sm_t *sm ,lcctrl_msg_t* msg)
+{
+    unsigned int timeout_wait = (unsigned int)ctrl_cmd_type[sm->typ].timeout * 1000;
+    unsigned char expected_result = 0;
+    expected_result = ctrl_cmd_type[sm->typ].ctrl_rst;
+    switch (comid)
+    {
+        case CTRL_OPEN_AIR_CONDITIIONER:
+        {
+            expected_result = msg->tsp_cmd.other_para.temp;
+        }  
+            break;
+        case CTRL_CLOSE_AIR_CONDITIONER:
+        {
+            expected_result = ctrl_cmd_type[sm->typ].ctrl_rst;
+        }  
+            break;
+        case CTRL_OPEN_SEAT_HEATING:
+        {
+            expected_result =  msg->tsp_cmd.other_para.gear +1;
+        }  
+            break;
+        case CTRL_CLOSE_SEAT_HEATING:
+        {
+            expected_result = ctrl_cmd_type[sm->typ].ctrl_rst;
+        }  
+            break;
+        case CTRL_OPEN_STEERING_WHEEL_HEATING:
+        {
+            expected_result =  msg->tsp_cmd.other_para.gear;
+        }  
+            break;
+        case CTRL_CLOSE_STEERING_WHEEL_HEATING:
+        {
+            expected_result = ctrl_cmd_type[sm->typ].ctrl_rst;
+        }  
+            break;
+        default:
+            break;
+    }
+    log_o(LOG_LCCTRL, "comid(%d) expected_result(%d)",comid, expected_result);
+    int check_ret = 0;
+    if( (comid == CTRL_OPEN_AIR_CONDITIIONER) &&
+        ( msg->tsp_cmd.other_para.airmode == 0x01 ||
+        msg->tsp_cmd.other_para.airmode == 0x06 ||
+        msg->tsp_cmd.other_para.airmode == 0x07 ||
+        msg->tsp_cmd.other_para.airmode == 0x08 ))
+    {
+        check_ret = Inst_lcctrl_check_air_mode_sult(msg->tsp_cmd.other_para.airmode); 
+    }
+    else
+    {
+        check_ret  = Inst_lcctrl_check_status_after_cmd(&comid, &expected_result);
+    }
+    if( check_ret == CHECK_OK)
+    {
+        return CHECK_OK;
+    }
+    else if( check_ret == CHECK_FAIL )
+    {
+        return CHECK_FAIL;
+    }
+    if( tm_get_time() - sm->start_time >= timeout_wait )
+    {
+        return CHECK_NG_TIMEOUT;
+    }
+    return CHECK_NG_NOT_TIMEOUT;
+}
 
 int lcctrl_sm_ex(int* sig, lcctrl_msg_t *msg, int* type)
 {
@@ -861,12 +743,30 @@ int lcctrl_sm_ex(int* sig, lcctrl_msg_t *msg, int* type)
 }
 int lcctrl_cfg_param_cold_init(void)
 {
-    int i = 0;
+    int i = 0,j=0;
     lcc_cfg_param_t param;
     memset(&param, 0, sizeof(lcc_cfg_param_t));
     unsigned int len = sizeof(lcc_cfg_param_t);
-    if(0 == cfg_get_para(CFG_ITEM_REMOTE_COLD, &param, &len))
+    char data[sizeof(lcc_cfg_param_t)] = {0};
+    len = sizeof(data);
+    for(j = 0 ; j < CMD_MAX ; j++)
     {
+        memset(&data, 0, sizeof(data));
+        memset(&param, 0, sizeof(lcc_cfg_param_t));
+         INFOR("num(%d)\r\n", get_cfgnum_by_num(j));     
+        if(0 == cfg_get_para(get_cfgnum_by_num(j), &data, &len))
+        {
+            sscanf(data,
+                            "%d,%llu,%llu,%d,%d",
+                            &param.is_valid,
+                            (unsigned long long *)&param.end_time,
+                            (unsigned long long *)&param.hold_time,
+                            &param.sm_state,
+                            &param.type);
+            memset(&data, 0, sizeof(data));
+            INFOR("is_valid(%d) end_time(%lld) hold_time(%lld) state(%d) type(%d)\r\n", param.is_valid,
+                                        param.end_time,param.hold_time,param.sm_state,param.type);            
+        }
         if (param.is_valid)
         {
             for (i = 0; i < CTRL_VIN_CHANGE_VERTIFY_ID; i++)
@@ -878,27 +778,28 @@ int lcctrl_cfg_param_cold_init(void)
                     uint64_t tmp = 0;
                     tm_get_second(&cur_time);
                     tmp = param.end_time - cur_time;
+                    INFOR( "d_time(%lld)",tmp);
                     if(STATUS_CMD_CONTINUE != param.sm_state)
                     {
-                        log_o(LOG_LCCTRL, "set lcctrl param on off");
+                        INFOR( "set lcctrl param on off");
                         ctrl_state.ctrl_sm[i].state = STATUS_ON_OFF;
                     }
                     else
                     {
-                        log_o(LOG_LCCTRL, "set lcctrl param continue");
+                        INFOR( "set lcctrl param continue");
                         ctrl_state.ctrl_sm[i].state = param.sm_state;
                     }
-                    if(tmp > 0 && tmp <= 3*60*60)
+                    if(tmp > 0 && tmp <= 30*60)
                     {
                         hold_time = tmp;
                     }
                     else{
                         hold_time = 0;
                     }
-                    ctrl_state.ctrl_sm[i].start_time = 0;
+                    ctrl_state.ctrl_sm[i].start_time = tm_get_time();
                     ctrl_state.ctrl_sm[i].hold_time = hold_time*1000;
-                    log_o(LOG_LCCTRL, "set lcctrl param");
-                    log_o(LOG_LCCTRL, "hold time(%lld)", ctrl_state.ctrl_sm[i].hold_time);
+                    INFOR( "set lcctrl param");
+                    INFOR( "hold time(%lld)", ctrl_state.ctrl_sm[i].hold_time);
                     lcctrl_remote_wake_set_by_type(i);
                     lcctrl_on_set_by_type(i);
                     break;
@@ -907,12 +808,271 @@ int lcctrl_cfg_param_cold_init(void)
         }
         else
         {
-            log_e(LOG_LCCTRL, "set lcctrl param is invalid");
+            INFOR( "%d param is No need to read",j);
         }
     }
-    else
+    for(j = 0 ; j < 2 ; j++)
     {
-        log_o(LOG_LCCTRL, "get lcctrl param fail");
+        memset(&data, 0, sizeof(data));
+        if(0 == cfg_get_para(j ? CFG_ITEM_REMOTE_DEF : CFG_ITEM_REMOTE_COLD, &data, &len))
+        {
+            sscanf(data, "%d,%llu,%llu,%d,%d",
+                    &param.is_valid,
+                    (unsigned long long *)&param.end_time,
+                    (unsigned long long *)&param.hold_time,
+                    &param.sm_state,
+                    &param.type);
+            INFOR("is_valid(%d) end_time(%lld) hold_time(%lld) state(%d) type(%d)\r\n", param.is_valid,
+                                        param.end_time,param.hold_time,param.sm_state,param.type);   
+            if (param.is_valid)
+            {
+                for (i = 0; i < CTRL_VIN_CHANGE_VERTIFY_ID; i++)
+                {
+                    if(i == param.type)
+                    {
+                        uint64_t cur_time = 0;
+                        uint64_t hold_time = 0;
+                        uint64_t tmp = 0;
+                        tm_get_second(&cur_time);
+                        tmp = param.end_time - cur_time;
+                        if(STATUS_CMD_CONTINUE != param.sm_state)
+                        {
+                            INFOR( "set lcctrl param on off");
+                            ctrl_state.ctrl_sm[i].state = STATUS_ON_OFF;
+                        }
+                        else
+                        {
+                            INFOR( "set lcctrl param continue");
+                            ctrl_state.ctrl_sm[i].state = param.sm_state;
+                        }
+                        if(tmp > 0 && tmp <= 30*60)
+                        {
+                            hold_time = tmp;
+                        }
+                        else{
+                            hold_time = 0;
+                        }
+                        ctrl_state.ctrl_sm[i].start_time = 0;
+                        ctrl_state.ctrl_sm[i].hold_time = hold_time*1000;
+                        INFOR( "set lcctrl param");
+                        INFOR( "hold time(%lld)", ctrl_state.ctrl_sm[i].hold_time);
+                        lcctrl_remote_wake_set_by_type(i);
+                        lcctrl_on_set_by_type(i);
+                        break;
+                    }
+                }
+            }
+            else
+            {
+                ERROR( "set lcctrl param is invalid");
+            }
+        }
     }
     return 0;
 }
+/*  unsigned char ctrl_type;    //远控类型
+    unsigned char id;           //id--新增id 索引
+    unsigned char cmd;          //cmd
+    unsigned char set;          //set type 周期类型，单次或周期
+    unsigned char time[2];      //time
+    unsigned char flowid[6];    //flow id*/
+int rmtctl_NM_status_send_handle(uint8_t id, uint8_t cmdid, uint8_t ctrl_type)
+{
+   int retv = 0;
+   unsigned code = 0;
+   //unsigned ackcnt = 0;
+   ctrl_rmt_cmd_type command_dat = {0};
+
+   code = MPU_CMD_RMT;
+   command_dat.ctrl_type = ctrl_type; 
+   command_dat.id = id;
+   command_dat.cmd = cmdid;
+
+   IDUMP("CMD SEND:",&command_dat,sizeof(command_dat));
+    // 通过xpc_call接口发送命令，参数格式为：code + 数据指针 + 数据长度
+   errno = xpc_call("MPU_CMD_MSG", &retv, "%u%*p%u", code, (unsigned)sizeof(command_dat), (void*)&command_dat, sizeof(command_dat));
+   if(errno || retv)
+   {
+      ERROR("xpc_call remote_cmd = %d : error :%d,retv = %d \n",cmdid, errno, retv);
+      return -1;
+   }
+   INFOR("xpc_call remote_cmd ok \n");
+
+   return 0;
+
+}
+
+int rmtctl_idkey_auth_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg)
+{
+   int retv = 0;
+   unsigned code = 0;
+   //unsigned ackcnt = 0;
+   ctrl_rmt_cmd_type command_dat = {0};
+
+   code = MPU_CMD_RMT;
+   command_dat.ctrl_type = CTRL_AUTH_IDKEY;
+   command_dat.id = id;
+   command_dat.cmd = cmdid;
+
+    switch (command_dat.id)
+    {
+        case CTRL_OPEN_AIR_CONDITIIONER:
+        {
+            command_dat.air_mode  = msg->tsp_cmd.other_para.airmode;
+            command_dat.SetTemp   = msg->tsp_cmd.other_para.temp;
+            if(command_dat.air_mode == 1)
+            {
+                command_dat.DefrostReq = 0x02;
+            }
+            else if(command_dat.air_mode == 6) 
+            {
+                command_dat.HeatingMaxSwt = 0x02;
+            } 
+            else if(command_dat.air_mode == 7) 
+            {
+                command_dat.AcMaxSwt = 0x02;
+            } 
+            else if(command_dat.air_mode == 8) 
+            {
+                command_dat.Cockpit_Cleaning = 0x02;
+            }      
+        }  
+            break;
+        case CTRL_OPEN_SEAT_HEATING:
+        {
+            command_dat.DrSeatHeatSw  = msg->tsp_cmd.other_para.gear + 1;
+        } 
+            break;
+        case CTRL_OPEN_STEERING_WHEEL_HEATING:
+        {
+            command_dat.DrSeatHeatSw  = msg->tsp_cmd.other_para.gear;
+        } 
+            break;
+        default:
+            break;
+    }
+
+   INFOR( "mode(%d) SetTemp(%d) DrSeatHeatSw(%d)", command_dat.air_mode,command_dat.SetTemp,command_dat.DrSeatHeatSw);
+
+   IDUMP("CMD SEND:",&command_dat,sizeof(command_dat));
+    // 通过xpc_call接口发送命令，参数格式为：code + 数据指针 + 数据长度
+   errno = xpc_call("MPU_CMD_MSG", &retv, "%u%*p%u", code, (unsigned)sizeof(command_dat), (void*)&command_dat, sizeof(command_dat));
+   if(errno || retv)
+   {
+      ERROR("xpc_call remote_cmd = 0x%02x : error :%d,retv = %d \n",cmdid, errno, retv);
+      return -1;
+   }
+   INFOR("xpc_call remote_cmd ok \n");
+
+   return 0;
+
+}
+int rmtctl_control_cmd_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg)
+{
+   int retv = 0;
+   unsigned code = 0;
+   ctrl_rmt_cmd_type command_dat = {0};
+   code = MPU_CMD_RMT;
+   command_dat.ctrl_type = CTRL_CONTROL_CMD;
+   command_dat.id = id;
+   command_dat.cmd = cmdid;
+    switch (command_dat.id)
+    {
+        case CTRL_OPEN_AIR_CONDITIIONER:
+        {
+            command_dat.air_mode  = msg->tsp_cmd.other_para.airmode;
+            command_dat.SetTemp   = msg->tsp_cmd.other_para.temp;
+            if(command_dat.air_mode == 1)
+            {
+                command_dat.DefrostReq = 0x02;
+            }
+            else if(command_dat.air_mode == 6) 
+            {
+                command_dat.HeatingMaxSwt = 0x02;
+            } 
+            else if(command_dat.air_mode == 7) 
+            {
+                command_dat.AcMaxSwt = 0x02;
+            } 
+            else if(command_dat.air_mode == 8) 
+            {
+                command_dat.Cockpit_Cleaning = 0x02;
+            }      
+        } 
+            break;
+        case CTRL_OPEN_SEAT_HEATING:
+        {
+            command_dat.DrSeatHeatSw  = msg->tsp_cmd.other_para.gear + 1;
+        } 
+            break;
+        case CTRL_OPEN_STEERING_WHEEL_HEATING:
+        {
+            command_dat.DrSeatHeatSw  = msg->tsp_cmd.other_para.gear;
+        } 
+            break;
+        default:
+            break;
+    }
+   INFOR( "mode(%d) SetTemp(%d) DrSeatHeatSw(%d)", command_dat.air_mode,command_dat.SetTemp,command_dat.DrSeatHeatSw);
+   IDUMP("CMD SEND:",&command_dat,sizeof(command_dat));
+   errno = xpc_call("MPU_CMD_MSG", &retv, "%u%*p%u", code, (unsigned)sizeof(command_dat), (void*)&command_dat, sizeof(command_dat));
+   if(errno || retv)
+   {
+      ERROR("xpc_call remote_cmd = 0x%02x : error :%d,retv = %d \n",cmdid, errno, retv);
+      return -1;
+   }
+   INFOR("xpc_call remote_cmd ok \n");
+   return 0;
+}
+static int shcmd_rmtctl_xpc_test(unsigned argc, const char **argv)
+{
+    sh_print("rmtctl_xpc_test\n");
+
+    if (argc < 2)
+    {
+        sh_leave(-1, "Missing argument\n");
+        return -1;
+    }
+
+    unsigned int type_tmp = 0, typ_tmp = 0, ctrlid_tmp = 0;
+
+    int ret = sscanf(argv[1], "%x-%x-%x", &type_tmp, &typ_tmp, &ctrlid_tmp);
+    if (ret != 3)
+    {
+        sh_leave(-2, "Invalid argument '%s'\n", argv[1]);
+        return -2;
+    }
+
+    // 强制转换为 uint8_t，确保数值范围
+    uint8_t type = (uint8_t)type_tmp;
+    uint8_t typ = (uint8_t)typ_tmp;
+    uint8_t ctrlid = (uint8_t)ctrlid_tmp;
+
+    sh_print("rmtctl type %u, typ %u, ctrlid %u (0x%02x)\n", type, typ, ctrlid, ctrlid);
+
+    switch (type)
+    {
+        case 1:
+            rmtctl_NM_status_send_handle(typ, ctrlid, CTRL_NM_SET);
+            break;
+        case 2:
+            rmtctl_NM_status_send_handle(typ, ctrlid, CTRL_NM_CLEAN);
+            break;
+        case 3:
+           rmtctl_idkey_auth_send_handle(typ, ctrlid, NULL);
+            break;
+        case 4:
+           rmtctl_control_cmd_send_handle(typ, ctrlid, NULL);
+            break;
+        default:
+            sh_print("Unknown type %u\n", type);
+            break;
+    }
+
+    sh_leave(0);
+    return 0;
+}
+DECLARE_SHCMD(rmtctl_xpc_test,
+        "get_result",
+        "Usage:rmtctl_command_test\n"
+        "<lcctrl rmtctl_command_test\n");
