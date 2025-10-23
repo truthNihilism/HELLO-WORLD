@@ -24,6 +24,7 @@
 #include "internal_signals.h"
 #include "aes_e.h"
 #include "FuncRegister.h"
+#include "lcctrl_sm.h"
 
 
 fota_status_t  fota_st = {
@@ -715,9 +716,65 @@ FOTA_ECODE_E fota_tbox_get_car_state_by_singal(FOTA_CAR_SIG_GET_T *signal, uint8
     return FOTA_ECODE_OK;
 }
 
+int fota_NM_status_send_handle(uint8_t ctrl_type)
+{
+    int retv = 0;
+    unsigned code = 0;
+    //unsigned ackcnt = 0;
+    ctrl_rmt_cmd_type command_dat = {0};
+
+    code = MPU_CMD_RMT;
+    command_dat.ctrl_type = ctrl_type; 
+    command_dat.id = 0;
+    command_dat.cmd = 0;
+
+    IDUMP("CMD SEND:",&command_dat,sizeof(command_dat));
+    // 通过xpc_call接口发送命令，参数格式为：code + 数据指针 + 数据长度
+    errno = xpc_call("MPU_CMD_MSG", &retv, "%u%*p%u", code, (unsigned)sizeof(command_dat), (void*)&command_dat, sizeof(command_dat));
+    if(errno || retv)
+    {
+        ERROR("xpc_call remote_cmd = %d : error :%d,retv = %d \n",command_dat.id, errno, retv);
+        return -1;
+    }
+    INFOR("xpc_call remote_cmd ok \n");
+
+    return 0;
+}
+
 FOTA_ECODE_E fota_tbox_set_car_state_by_singal(FOTA_CAR_SIG_SET_T *signal, uint8_t nums) // 车辆总线信号设置(远程升级模式信号)
 {
-    return FOTA_ECODE_NOT_SUPPORT;
+    if (signal == NULL || nums == 0)
+    {
+        ERROR("Invalid para");
+        return FOTA_ECODE_PARAERROR;
+    }
+    
+    INFOR("call fota_tbox_send_can_message(), nums:%d\n", nums);
+    for (int i = 0; i < nums; i++, signal++)
+    {
+        INFOR("set num(%d)| type: %u, value: %.2f(0x%x)", i, signal->signal_type, signal->signal_value, signal->signal_value);
+        switch (signal->signal_type)
+        {
+            case CAR_SIGNAL_SET_OTA_REMOTE:
+            {
+                if (signal->signal_value == 0) {
+                    fota_NM_status_send_handle(CTRL_NM_CLEAN);
+                } else if (signal->signal_value == 1) {
+                    fota_NM_status_send_handle(CTRL_NM_SET);
+                } else {
+                    return FOTA_ECODE_PARAERROR;
+                }
+                
+            }break;
+            default:
+            {
+                ERROR("unknown signal type:%d,num:%d", signal->signal_type, i);
+                return FOTA_ECODE_PARAERROR;
+            }break;
+        }
+    }
+
+    return FOTA_ECODE_OK;
 }
 
 FOTA_ECODE_E fota_tbox_send_can_message(FOTA_CAN_MESSAGE_T *can_msg, uint32_t nums) // 车辆总线原始报文发送
@@ -1248,11 +1305,19 @@ static void fota_check_istimeout(void) //OTA 超时处理
         if(tm_get_time() >= (ringout_waketime + 1000))
         {
             /*
-            1、将车辆设置接口 FOTA_CAR_SIGNAL_SET_E 中的所有 CAN 信号设置为 0 (fota_tbox_set_car_state_by_singal)
+            1、将车辆设置接口 FOTA_CAR_SIG_SET_T 中的所有 CAN 信号设置为 0 (fota_tbox_set_car_state_by_singal)
             2、若 TBOX 无其他业务需要，应允许车辆进入休眠模式
             3、若 TBOX 无其他业务需要，应允许 TBOX 进入休眠模式
             4、将 fota_tbox_set_tbox_mode 接口设置的 TBOX 工作模式设置为 0
-            */
+            */   
+            FOTA_CAR_SIG_SET_T signal[CAR_SIGNAL_SET_MAX_NUM -1] = {0};
+            for (int i = 1; i < CAR_SIGNAL_SET_MAX_NUM; i++)
+            {
+                signal[i-1].signal_type = i;
+                signal[i-1].signal_value = 0;
+            }
+            fota_tbox_set_car_state_by_singal(signal,CAR_SIGNAL_SET_MAX_NUM -1);
+
             fota_st.fota_allow_sleep = SLEEP_CMD_ALLOW;
             ringout_waketime = 0;
             fota_st.timeout = 0;
@@ -2130,6 +2195,39 @@ static int shcmd_fotagetsigst(unsigned argc, const char** argv)
     return 0;
 }
 DECLARE_SHCMD(fotagetsigst, "fotagetsigst", "Usage:fotagetsigst\n");
+
+static int shcmd_fotasetsigst(unsigned argc, const char** argv)
+{
+    if (0 == argc)
+    {
+        shellprintf(" error:fotasetmode error!\r\n");
+        shellprintf(" usage: fotasetmode <0/1/2/3/4>\r\n");
+        return SHELL_INVALID_PARAMETER;
+    }else if(1 == argc){
+        // char *note[CAR_SIGNAL_SET_MAX_NUM ] = {
+        //     "void","ota remote",
+        // };
+        FOTA_CAR_SIG_SET_T signal[CAR_SIGNAL_SET_MAX_NUM -1] = {0};
+        if (argv[0][0] == '0'){
+            for (int i = 1; i < CAR_SIGNAL_SET_MAX_NUM; i++)
+            {
+                signal[i-1].signal_type = i;
+                signal[i-1].signal_value = 0;
+            }
+        }else if (argv[0][0] == '1'){
+            for (int i = 1; i < CAR_SIGNAL_SET_MAX_NUM; i++)
+            {
+                signal[i-1].signal_type = i;
+                signal[i-1].signal_value = 1;
+            }
+        }
+        fota_func.fota_tbox_set_car_state_by_singal(signal,CAR_SIGNAL_SET_MAX_NUM -1);
+    }
+    shellprintf("cmd execute completed\r\n");
+
+    return 0;
+}
+DECLARE_SHCMD(fotasetsigst, "fotagetsigst", "Usage:fotagetsigst\n");
 
 static int shcmd_fotagetiface(unsigned argc, const char** argv)
 {
