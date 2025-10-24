@@ -28,7 +28,11 @@ enum
 #define UDS_REMOATEDIAG_RESPONSE_22     0x62
 #define FOTA_UDS_TIMEOUT    3
 
+#define HARDWARE_SEQ_L5		0	
+#define HARDWARE_SEQ_P4		1	
+#define HARDWARE_SEQ_MAX	2	
 
+extern uint32_t g_hardtype;
 #ifdef FUNC_CAR_38_POWERON
 static pthread_mutex_t uds_mutex = PTHREAD_MUTEX_INITIALIZER; 
 static pthread_cond_t  uds_cond1 = PTHREAD_COND_INITIALIZER; 
@@ -48,14 +52,25 @@ static uint8_t uds_data[512];
 FOTON_ECU_SEV22_RSP_22 foton_sev22_ds[REMOTEDIAG_DURATION_MAX_CNT];
 
 
-static const remotediag_block_info_t remotediag_block_info_old[OLD_BLOCK_MAX] = 
-{
-    {VCU_BLOCK,0x00,0x00,0x7E2,0x7EA},
-    {BMS_BLOCK,0x00,0x00,0x7E1,0x7E9},
-    {MCU_BLOCK,0x00,0x00,0x724,0x7A4},
-    {3,0x00,0x00,0x00,0x00},
-    {4,0x00,0x00,0x00,0x00},
-    {TBOX_BLOCK,0x00,0x01,0x782,0x78A},
+//P4»ì¶¯
+static const remotediag_block_info_t remotediag_block_info_old[HARDWARE_SEQ_MAX][OLD_BLOCK_MAX] = 
+{	// id attribute canport reqcanid respcanid
+    {//doip
+		{VCU_BLOCK,0x00,0x00,0x1025,0x1025},
+		{BMS_BLOCK,0x00,0x00,0x07E1,0x07E1},
+		{MCU_BLOCK,0x00,0x00,0x0724,0x0724},
+		{3,0x00,0x00,0x00,0x00},
+		{4,0x00,0x00,0x00,0x00},
+		{TBOX_BLOCK,0x00,0x00,0x0F00,0x004A},
+	},
+    {//docan
+		{VCU_BLOCK,0x00,0x00,0x7E2,0x7EA},
+		{BMS_BLOCK,0x00,0x00,0x7E1,0x7E9},
+		{MCU_BLOCK,0x00,0x00,0x724,0x7A4},
+		{3,0x00,0x00,0x00,0x00},
+		{4,0x00,0x00,0x00,0x00},
+		{TBOX_BLOCK,0x00,0x01,0x782,0x78A}
+	}
 };
 static const remotediag_block_info_t remotediag_block_info_new[NEW_BLOCK_MAX] = 
 {
@@ -398,9 +413,10 @@ int foton_msg_remotediag_data(ft_stat_t *state,unsigned char *data)
             foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id == MCU_BLOCK || \
             foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id == TBOX_BLOCK)
             {
-                // pid = remotediag_block_info_old[foton_diag_rsp_data.diag_ecu_info[i].ecu_id].req_canid;
-                resp_canid = remotediag_block_info_old[foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id].resp_canid |\
-                ( (dev_get_part_no() == L179400000092)?(1):(remotediag_block_info_old[foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id].can_port)) << 31;
+				if((g_hardtype >= HARDWARE_TYPE_FIRST)&&(g_hardtype < HARDWARE_TYPE_MAX)){
+					resp_canid = remotediag_block_info_old[g_hardtype - HARDWARE_TYPE_FIRST][foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id].resp_canid |\
+					( (dev_get_part_no() == L179400000092)?(1):(remotediag_block_info_old[g_hardtype - HARDWARE_TYPE_FIRST][foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id].can_port)) << 31;
+				}
             }
             else if(foton_diag_rsp_data.diag_ecu_info[i].ecu_id == DEFINE_BLOCK)
             {
@@ -881,9 +897,10 @@ int foton_msg_remotediag_data_2(ft_stat_t *state,unsigned char *data,unsigned ch
         foton_diag_rq_data.foton_diag_ecu_seq[index].ecu_id == MCU_BLOCK || \
         foton_diag_rq_data.foton_diag_ecu_seq[index].ecu_id == TBOX_BLOCK)
         {
-        	// pid = remotediag_block_info_old[foton_diag_rsp_data.diag_ecu_info[i].ecu_id].req_canid;
-            resp_canid = remotediag_block_info_old[foton_diag_rq_data.foton_diag_ecu_seq[index].ecu_id].resp_canid |\
-			( (dev_get_part_no() == L179400000092)?(1):(remotediag_block_info_old[foton_diag_rq_data.foton_diag_ecu_seq[index].ecu_id].can_port)) << 31;
+			if((g_hardtype >= HARDWARE_TYPE_FIRST)&&(g_hardtype < HARDWARE_TYPE_MAX)){
+				resp_canid = remotediag_block_info_old[g_hardtype - HARDWARE_TYPE_FIRST][foton_diag_rq_data.foton_diag_ecu_seq[index].ecu_id].resp_canid |\
+				( (dev_get_part_no() == L179400000092)?(1):(remotediag_block_info_old[g_hardtype - HARDWARE_TYPE_FIRST][foton_diag_rq_data.foton_diag_ecu_seq[index].ecu_id].can_port)) << 31;
+			}
         }
         else if(foton_diag_rsp_data.diag_ecu_info[index].ecu_id == DEFINE_BLOCK)
         {
@@ -1215,9 +1232,10 @@ int foton_msg_remotediag_data_3(ft_stat_t *state,unsigned char *data,unsigned ch
 		foton_diag_rq_data.foton_diag_ecu_seq[diagecuindex].ecu_id == MCU_BLOCK || \
 		foton_diag_rq_data.foton_diag_ecu_seq[diagecuindex].ecu_id == TBOX_BLOCK)
 		{
-			// pid = remotediag_block_info_old[foton_diag_rsp_data.diag_ecu_info[i].ecu_id].req_canid;
-			resp_canid = remotediag_block_info_old[foton_diag_rq_data.foton_diag_ecu_seq[diagecuindex].ecu_id].resp_canid |\
-			( (dev_get_part_no() == L179400000092)?(1):(remotediag_block_info_old[foton_diag_rq_data.foton_diag_ecu_seq[diagecuindex].ecu_id].can_port)) << 31;
+			if((g_hardtype >= HARDWARE_TYPE_FIRST)&&(g_hardtype < HARDWARE_TYPE_MAX)){
+				resp_canid = remotediag_block_info_old[g_hardtype - HARDWARE_TYPE_FIRST][foton_diag_rq_data.foton_diag_ecu_seq[diagecuindex].ecu_id].resp_canid |\
+				( (dev_get_part_no() == L179400000092)?(1):(remotediag_block_info_old[g_hardtype - HARDWARE_TYPE_FIRST][foton_diag_rq_data.foton_diag_ecu_seq[diagecuindex].ecu_id].can_port)) << 31;
+			}
 		}
 		else if(foton_diag_rsp_data.diag_ecu_info[diagecuindex].ecu_id == DEFINE_BLOCK)
 		{
@@ -1877,10 +1895,12 @@ int ft_remotediag_uds_hanle(void)
             foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id == MCU_BLOCK || \
             foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id == TBOX_BLOCK)
         {
-            pid = remotediag_block_info_old[foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id].req_canid;
-            rid = remotediag_block_info_old[foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id].resp_canid;
-			request_channel = ( (dev_get_part_no() == L179400000092)?(1):(remotediag_block_info_old[foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id].can_port));
-            old_ver = 0;
+			if((g_hardtype >= HARDWARE_TYPE_FIRST)&&(g_hardtype < HARDWARE_TYPE_MAX)){
+				pid = remotediag_block_info_old[g_hardtype - HARDWARE_TYPE_FIRST][foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id].req_canid;
+				rid = remotediag_block_info_old[g_hardtype - HARDWARE_TYPE_FIRST][foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id].resp_canid;
+				request_channel = ( (dev_get_part_no() == L179400000092)?(1):(remotediag_block_info_old[g_hardtype - HARDWARE_TYPE_FIRST][foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id].can_port));
+				old_ver = 0;
+			}
         }
         else if(foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id == DEFINE_BLOCK)
         {
@@ -2217,10 +2237,12 @@ int ft_remotediag_uds_hanle_22(unsigned int cnt)
             foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id == MCU_BLOCK || \
             foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id == TBOX_BLOCK)
         {
-            pid = remotediag_block_info_old[foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id].req_canid;
-            rid = remotediag_block_info_old[foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id].resp_canid;
-			request_channel = remotediag_block_info_old[foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id].can_port;
-            old_ver = 0;
+			if((g_hardtype >= HARDWARE_TYPE_FIRST)&&(g_hardtype < HARDWARE_TYPE_MAX)){
+				pid = remotediag_block_info_old[g_hardtype - HARDWARE_TYPE_FIRST][foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id].req_canid;
+				rid = remotediag_block_info_old[g_hardtype - HARDWARE_TYPE_FIRST][foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id].resp_canid;
+				request_channel = remotediag_block_info_old[g_hardtype - HARDWARE_TYPE_FIRST][foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id].can_port;
+				old_ver = 0;
+			}
         }
         else if(foton_diag_rq_data.foton_diag_ecu_seq[i].ecu_id == DEFINE_BLOCK)
         {

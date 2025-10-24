@@ -80,7 +80,7 @@
 int sock_tmp;
 int ft_pki_flag = 0;    //0:none pki 1:use pki
 //uint32_t g_resp_pending;
-uint32_t g_hardtype = 0x32; /* default to L5 */
+uint32_t g_hardtype = HARDWARE_TYPE_L5; /* default to L5 */
 
 #define PROT_LOGIN        0x01
 #define PROT_REPORT       0x02

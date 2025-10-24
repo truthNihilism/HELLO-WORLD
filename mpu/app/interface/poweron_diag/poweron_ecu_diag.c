@@ -38,7 +38,7 @@ enum
 };
 extern uint32_t g_hardtype;
 #ifdef FUNC_CAR_38_POWERON
-#define TBOX_RX_CANID         0x78A //can response
+#define TBOX_RESPONSE_CANID         0x78A //can response
 static ECU_DIAG_PARA poweron_diag_ecu[ECU_DIAG_MAX] =
 {
 //	uds_ecuid  attr    can      tx(pid)     rx(rid)     fn
@@ -54,13 +54,13 @@ static ECU_DIAG_PARA poweron_diag_ecu_92[ECU_DIAG_MAX] =
     {ECU_MCU, 	0,      1,      0x724,      0x7A4,      0x7DF}
 };
 #else
-#define TBOX_RX_CANID         0x0F00 //tbox doip
+#define TBOX_RESPONSE_CANID         0x004A //tbox doip
 static ECU_DIAG_PARA poweron_diag_ecu[ECU_DIAG_MAX] =
 {
 //	uds_ecuid  attr  doip（def）tx(doip)     rx(docan)    fn(doip)
-    {ECU_VCU, 	0,      0,      0x1025,      0x18DAF927, 0xE400},   //0x0027
-    {ECU_BMS, 	0,      0,      0x00F3,      0x7E9,      0xE400},
-    {ECU_MCU, 	0,      0,      0x00F0,      0x7A4,      0xE400}
+    {ECU_VCU, 	0,      0,      0x1025,      0x1025,    0xE400},
+    {ECU_BMS, 	0,      0,      0x07E1,      0x07E1,    0xE400},
+    {ECU_MCU, 	0,      0,      0x0724,      0x0724,     0xE400}
 };
 static char ecu_name[ECU_DIAG_MAX][8] = {
     {"VDCU"}, //VDCU
@@ -163,7 +163,7 @@ void Dtc_upload_do_pkg()
     unsigned char data[1024];
     unsigned char dtc[1000];
     unsigned int length = 0,dtc_len = 0;
-    unsigned int can_id = TBOX_RX_CANID;
+    unsigned int can_id = TBOX_RESPONSE_CANID;
     dtc_len = Uds_Get_Dtc_data(dtc);
 
 	data[length++] = 0x01;      //开机上报
@@ -404,7 +404,7 @@ int poweron_diag_execute_1902(DIAG_ECU *ecu_info, char *response_data, int *resp
     uint32_t rxlen = sizeof(rxbuf);
     poweron_diag_code = 0;
 	poweron_rsp_sid = 0;
-    if(g_hardtype == FUNC_VEHTYPE_P4){  //20250930
+    if(g_hardtype == HARDWARE_TYPE_P4){  //20250930
         log_i(LOG_POWERON_DIAG, "execute_1902 exist by p4");
         return -1;
     }
@@ -508,7 +508,7 @@ int poweron_diag_execute(POWERON_DIAG_PACK_INFO *pack, DIAG_ECU *ecu_info)
     int pbuf_len = sizeof(pbuf);
     int id = 0;
     int occupy = 0;
-    if(g_hardtype == FUNC_VEHTYPE_P4){  //20250930
+    if(g_hardtype == HARDWARE_TYPE_P4){  //20250930
         log_i(LOG_POWERON_DIAG, "parameter exist by p4");
         return -1;
     }
