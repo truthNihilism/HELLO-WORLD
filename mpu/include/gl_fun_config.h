@@ -67,6 +67,14 @@ typedef enum
 }FunConfig_VehType_enum;
 
 typedef enum
+{   
+    HARDWARE_TYPE_L5 = 0x32,
+    HARDWARE_TYPE_P4 = 0x33,
+    HARDWARE_TYPE_MAX,
+}Hareware_Type_enum;
+#define HARDWARE_TYPE_FIRST HARDWARE_TYPE_L5
+
+typedef enum
 {
     CAN_BC_L5 = 1 << 0,
     CAN_BC_P4 = 1 << 1,

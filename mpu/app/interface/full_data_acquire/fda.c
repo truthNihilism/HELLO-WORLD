@@ -1057,7 +1057,7 @@ void fda_init(void)
 {
     int ii = 0;
 
-    if(g_hardtype == 0x33){
+    if(g_hardtype == HARDWARE_TYPE_P4){
         fda_data_source = 0;
     }
 
