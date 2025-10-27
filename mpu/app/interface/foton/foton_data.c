@@ -93,7 +93,7 @@ static int        ft_pendflag;
 static int        ft_triggerflag;  //新增远控变化上报标识
 static int        ft_isallow_triggerflag = 0;  //远控数据变化上报标识
 int 	          ft_is_allow_login = 0;
-extern int 	      ft_allow_sleep;
+extern uint32_t ft_forbit_sleep_set(int flag, int who);
 
 DECLARE_DBCFLAG(ft_warn);
 //DECLARE_DBCFLAG(ft_triggerflag);
@@ -4606,7 +4606,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                     if(++s_time_10Hz >= 10){
                         s_time_10Hz = 0;
 						ft_is_allow_login = 1;
-						ft_allow_sleep = 0;
+						ft_forbit_sleep_set(FORBIT_SET,FT_FORBIT_SLEEP_ENUM_CAN);
 						ft_data_periodic(ft_inf, ft_datintv, s_time);
                     }
                 }
@@ -4701,7 +4701,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         || onvalue ) && L5_cancat)
                     {
                         ft_is_allow_login = 1;
-                        ft_allow_sleep = 0;
+                        ft_forbit_sleep_set(FORBIT_SET,FT_FORBIT_SLEEP_ENUM_DATA_PERRIOD);   //20251027
                         get_ft_state_st()->network = 1;
                         ft_data_periodic(ft_inf, ft_datintv, s_time);
                     }
@@ -4710,7 +4710,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         if( internal_sig_NM_LogStCheck() )
                         {
                             ft_is_allow_login = 1;
-                            ft_allow_sleep = 0;
+                            ft_forbit_sleep_set(FORBIT_SET,FT_FORBIT_SLEEP_ENUM_NM);
                             get_ft_state_st()->network = 1;
                         }
                         else
@@ -5068,7 +5068,7 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
                             || onvalue )&& L5_cancat )
 						{
 							ft_is_allow_login = 1;
-							ft_allow_sleep = 0;
+							ft_forbit_sleep_set(FORBIT_SET,FT_FORBIT_SLEEP_ENUM_DATA_PERRIOD);
 							ft_data_periodic(ft_inf, ft_datintv, msg->uptime);
 						}
 						else

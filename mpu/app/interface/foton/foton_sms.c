@@ -25,8 +25,7 @@
 
 extern int 	        ft_message_allow_login;
 extern timer_t      ft_messagewake_timer;
-extern int 	   ft_allow_sleep;
-
+extern uint32_t ft_forbit_sleep_set(int flag, int who);
 
 typedef enum
 {
@@ -84,7 +83,7 @@ static int ft_sms_encode(uint8_t *inbuf, uint8_t inlen,
    {
        *pos++ = tab[0];
        *pos++ = tab[0];
-       // ??3?μ?4??
+       // ??3??g?4??
        *pos++ = tab[*inbuf >> 4];
 
        // ??3???4??
@@ -94,7 +93,7 @@ static int ft_sms_encode(uint8_t *inbuf, uint8_t inlen,
        outlen += 4;
    }
 
-   // ??3?×?·?′?????????·?
+   // ??3?×??P?′??????????P?
    *pos = '\0';
    
    return outlen;
@@ -260,13 +259,13 @@ static int ft_handle_sms(uint8_t *cmd, uint8_t len, uint8_t *ack)
 				log_o(LOG_FOTON,"cmd: Wake up by SMS, connect to the platform");
 				ft_message_allow_login = 1;//short message wakeup allow to login
                 st_set_vir_on(VIRON_MESSAGE_WAKEUP);
-				ft_allow_sleep = 0;
+                ft_forbit_sleep_set(FORBIT_SET,FT_FORBIT_SLEEP_ENUM_SMS_WAKE);
                 tm_stop(ft_messagewake_timer);
 				tm_start(ft_messagewake_timer, 180*1000, TIMER_TIMEOUT_REL_ONCE);
                 log_o(LOG_FOTON,"recv message wakeup reset timer");
-                char re[12] = {"set success"};  //"?置成功"
+                char re[12] = {"set success"};  //"?置成?\"
                 ack_len = strlen(re);
-                memcpy(ack, re, ack_len + 1);  // 确保复制了null?止符
+                memcpy(ack, re, ack_len + 1);  // 确保复?謅Fnull?止符
 			}
             else   /*paramiter refer*/
             {
@@ -384,17 +383,17 @@ static int ft_weak_clys_parse_check(int value1, int value2, int value3)
 {
     if (value1 < 3 || value1 > 20) {
         log_e(LOG_FOTON,"value1 (%d) Out of valid range (3~20)\n", value1); 
-        return 0; // 返回0表示?效
+        return 0; // ?藀^0?磳????
     }
-    if (value2 < 2 || value2 > 24) { //?醒周期不能小于2小?
+    if (value2 < 2 || value2 > 24) { //?醒周期不?鄐p?_2?p?
         log_e(LOG_FOTON,"value2 (%d) Out of valid range (2~24)\n", value2);
-        return 0; // 返回0表示?效
+        return 0; // ?藀^0?磳????
     }
     if (value3 < 1 || value3 > 15) {
         log_e(LOG_FOTON,"value3 (%d) Out of valid range (1~15)\n", value3);
-        return 0; // 返回0表示?效
+        return 0; // ?藀^0?磳????
     }
-    return 1; // 返回1表示有效
+    return 1; // ?藀^1?磳雃陵?
 }
 
 int ft_do_sms(uint8_t *inbuf, int inlen)
@@ -437,7 +436,7 @@ int ft_do_sms(uint8_t *inbuf, int inlen)
     
         ft_message_allow_login = 1;//short message wakeup allow to login
         st_set_vir_on(VIRON_MESSAGE_WAKEUP);
-        ft_allow_sleep = 0;
+        ft_forbit_sleep_set(FORBIT_SET,FT_FORBIT_SLEEP_ENUM_SMS_WAKE);
         tm_stop(ft_messagewake_timer);
         tm_start(ft_messagewake_timer, wake_time*60*1000, TIMER_TIMEOUT_REL_ONCE);
         log_o(LOG_FOTON,"recv message wakeup reset timer");
