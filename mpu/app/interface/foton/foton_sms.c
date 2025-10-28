@@ -25,7 +25,7 @@
 
 extern int 	        ft_message_allow_login;
 extern timer_t      ft_messagewake_timer;
-extern uint32_t ft_forbit_sleep_set(int flag, int who);
+extern uint32_t ft_forbid_sleep_set(int flag, int who);
 
 typedef enum
 {
@@ -261,7 +261,7 @@ static int ft_handle_sms(uint8_t *cmd, uint8_t len, uint8_t *ack)
 				log_o(LOG_FOTON,"cmd: Wake up by SMS, connect to the platform");
 				ft_message_allow_login = 1;//short message wakeup allow to login
                 st_set_vir_on(VIRON_MESSAGE_WAKEUP);
-                ft_forbit_sleep_set(FORBIT_SET,FT_FORBIT_SLEEP_ID_SMS_WAKE);
+                ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_SMS_WAKE);
                 tm_stop(ft_messagewake_timer);
 				tm_start(ft_messagewake_timer, 180*1000, TIMER_TIMEOUT_REL_ONCE);
                 log_o(LOG_FOTON,"recv message wakeup reset timer");
@@ -439,7 +439,7 @@ int ft_do_sms(uint8_t *inbuf, int inlen)
     
         ft_message_allow_login = 1;//short message wakeup allow to login
         st_set_vir_on(VIRON_MESSAGE_WAKEUP);
-        ft_forbit_sleep_set(FORBIT_SET,FT_FORBIT_SLEEP_ID_SMS_WAKE);
+        ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_SMS_WAKE);
         tm_stop(ft_messagewake_timer);
         tm_start(ft_messagewake_timer, wake_time*60*1000, TIMER_TIMEOUT_REL_ONCE);
         log_o(LOG_FOTON,"recv message wakeup reset timer");

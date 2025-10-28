@@ -263,16 +263,16 @@ timer_t      ft_messagewake_timer;
 int ft_message_allow_login = 0;
 
 uint8_t    ft_register;
-static uint32_t   ft_forbit_sleep_mask = 0;
-static int ft_forbit_sleep_tick[FT_FORBIT_SLEEP_ID_MAX] = {
-    FT_FORBIT_SLEEP_TIMEOUT_CAN,
-    FT_FORBIT_SLEEP_TIMEOUT_GPS_STATUS,
-    FT_FORBIT_SLEEP_TIMEOUT_SMS_WAKE,
+static uint32_t   ft_forbid_sleep_mask = 0;
+static int ft_forbid_sleep_tick[FT_FORBID_SLEEP_ID_MAX] = {
+    FT_FORBID_SLEEP_TIMEOUT_CAN,
+    FT_FORBID_SLEEP_TIMEOUT_GPS_STATUS,
+    FT_FORBID_SLEEP_TIMEOUT_SMS_WAKE,
 };  
-static const int   ft_forbit_sleep_tick_const[FT_FORBIT_SLEEP_ID_MAX] = {
-    FT_FORBIT_SLEEP_TIMEOUT_CAN,
-    FT_FORBIT_SLEEP_TIMEOUT_GPS_STATUS,
-    FT_FORBIT_SLEEP_TIMEOUT_SMS_WAKE,
+static const int   ft_forbid_sleep_tick_const[FT_FORBID_SLEEP_ID_MAX] = {
+    FT_FORBID_SLEEP_TIMEOUT_CAN,
+    FT_FORBID_SLEEP_TIMEOUT_GPS_STATUS,
+    FT_FORBID_SLEEP_TIMEOUT_SMS_WAKE,
 }; 
 static int L5_canact = 0;
 uint8_t    ft_data_save_doing = 0;
@@ -313,29 +313,29 @@ extern fota_ftp_param_t fota_upg_xml;
 
 extern unsigned char ecu_upgrade_finish_report_ecu_info_flag;
 
-uint32_t ft_forbit_sleep_set(int flag, int who)
+uint32_t ft_forbid_sleep_set(int flag, int who)
 {
     uint32_t i = 1;
     uint32_t mask = 0;
-    mask = ft_forbit_sleep_mask;
+    mask = ft_forbid_sleep_mask;
     if(flag){
         mask |= (i << who);
     }else{
         mask &= ~(i << who);
     } 
-    if(ft_forbit_sleep_mask != mask){
-        log_o(LOG_FOTON, "forbit sleep who:%d mask from 0x%X to 0x%X\r\n",who,ft_forbit_sleep_mask,mask);
-        ft_forbit_sleep_mask = mask;
+    if(ft_forbid_sleep_mask != mask){
+        log_o(LOG_FOTON, "forbid sleep who:%d mask from 0x%X to 0x%X\r\n",who,ft_forbid_sleep_mask,mask);
+        ft_forbid_sleep_mask = mask;
     }
     if(flag){
-        ft_forbit_sleep_tick[who] = ft_forbit_sleep_tick_const[who];
+        ft_forbid_sleep_tick[who] = ft_forbid_sleep_tick_const[who];
     }
     return mask;
 }
 
-uint32_t ft_forbit_sleep_get(void)
+uint32_t ft_forbid_sleep_get(void)
 {
-    return (ft_forbit_sleep_mask);
+    return (ft_forbid_sleep_mask);
 }
 
 
@@ -455,7 +455,7 @@ void ft_sms_waketimer_reset()
     //st_set_vir_on(VIRON_MESSAGE_WAKEUP);
     tm_stop(ft_messagewake_timer);
     tm_start(ft_messagewake_timer, 180*1000, TIMER_TIMEOUT_REL_ONCE);
-    ft_forbit_sleep_set(FORBIT_SET,FT_FORBIT_SLEEP_ID_SMS_WAKE);
+    ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_SMS_WAKE);
 }
 
 unsigned char ft_get_login_stat(void)
@@ -4434,8 +4434,8 @@ static int ft_do_checksock(ft_stat_t *state)
 {
     int res = 0;
     res = check_gmssl_sync_pare();
-    log_i(LOG_FOTON, "start to connect cond=%d-%d-%d-%d-%d",!state->network,!ft_addr.port,!ft_addr.url[0],ft_forbit_sleep_mask,res);
-    if (!state->network || !ft_addr.port || !ft_addr.url[0] || (ft_forbit_sleep_mask == 0) || res)
+    log_i(LOG_FOTON, "start to connect cond=%d-%d-%d-%d-%d",!state->network,!ft_addr.port,!ft_addr.url[0],ft_forbid_sleep_mask,res);
+    if (!state->network || !ft_addr.port || !ft_addr.url[0] || (ft_forbid_sleep_mask == 0) || res)
     {
         #ifdef FOTON_AUTO_REG
         if (0 == ft_register && sock_status_ext(state->socket) == SOCK_STAT_OPENED)
@@ -4522,7 +4522,7 @@ static int ft_do_wait(ft_stat_t *state)
             {
                 state->login = 0;
                 ft_login_stat = 0;
-                //ft_forbit_sleep_set(FORBIT_CLR,FT_FORBIT_SLEEP_ID_DATA_PERRIOD);
+                //ft_forbid_sleep_set(FORBID_CLR,FT_FORBID_SLEEP_ID_DATA_PERRIOD);
             }
 
             log_e(LOG_FOTON, "communication time out, reset protocol");
@@ -4853,7 +4853,7 @@ static int ft_sms_do_logout(ft_stat_t *state)
     if(!(state->online))
     {
         ft_set_sms_allow_login(0);
-        ft_forbit_sleep_set(FORBIT_CLR,FT_FORBIT_SLEEP_ID_SMS_WAKE);
+        ft_forbid_sleep_set(FORBID_CLR,FT_FORBID_SLEEP_ID_SMS_WAKE);
     }
     
     log_i(LOG_FOTON, "message timeout start to log out from server");
@@ -4866,7 +4866,7 @@ static int ft_sms_do_logout(ft_stat_t *state)
     {
         log_e(LOG_FOTON, "socket send error, reset protocol");
         ft_reset(state);
-        ft_forbit_sleep_set(FORBIT_CLR,FT_FORBIT_SLEEP_ID_SMS_WAKE);
+        ft_forbid_sleep_set(FORBID_CLR,FT_FORBID_SLEEP_ID_SMS_WAKE);
     }
     else if (res == 0)
     {
@@ -4897,7 +4897,7 @@ static int ft_do_logout(ft_stat_t *state)
         }
         else{
             logout_time = 0;
-            //ft_forbit_sleep_set(FORBIT_CLR,FT_FORBIT_SLEEP_ID_DATA_PERRIOD);
+            //ft_forbid_sleep_set(FORBID_CLR,FT_FORBID_SLEEP_ID_DATA_PERRIOD);
             ft_allow_logout = 0;
         }
 
@@ -5415,7 +5415,7 @@ static int ft_do_receive_shell (ft_stat_t *state,unsigned char * buf,int len)
                 log_o(LOG_FOTON, "logout is succeed");
                 ft_reset(state);
                 state->login = 0;
-                //ft_forbit_sleep_set(FORBIT_CLR,FT_FORBIT_SLEEP_ID_DATA_PERRIOD);
+                //ft_forbid_sleep_set(FORBID_CLR,FT_FORBID_SLEEP_ID_DATA_PERRIOD);
                 ret = -1;
                 break;
 				
@@ -5451,7 +5451,7 @@ static int ft_do_receive_shell (ft_stat_t *state,unsigned char * buf,int len)
                                     
 						log_o(LOG_FOTON, "regist is succeed");
 						/*
-						if(ft_forbit_sleep_get())
+						if(ft_forbid_sleep_get())
 				     	{
 							sock_close_ext(state->socket);
 						}
@@ -5690,7 +5690,7 @@ static int ft_do_receive(ft_stat_t *state)
                 ft_reset(state);
                 state->login = 0;
                 ft_login_stat = 0;
-                //ft_forbit_sleep_set(FORBIT_CLR,FT_FORBIT_SLEEP_ID_DATA_PERRIOD);
+                //ft_forbid_sleep_set(FORBID_CLR,FT_FORBID_SLEEP_ID_DATA_PERRIOD);
                 ret = -1;
                 break;
 				
@@ -5726,7 +5726,7 @@ static int ft_do_receive(ft_stat_t *state)
                                     
 						log_o(LOG_FOTON, "regist is succeed");
 						/*
-						if(ft_forbit_sleep_get())
+						if(ft_forbid_sleep_get())
 				     	{
 							sock_close_ext(state->socket);
 						}
@@ -7326,7 +7326,7 @@ static void ft_show_status(ft_stat_t *state)
     shellprintf("  reg seq     : %u\r\n", ft_regseq);
     shellprintf("  fix iccid   : %s\r\n", ft_iccid);
     shellprintf("  batt code   : %s\r\n", ft_battcode);
-    shellprintf("  sleep mask  : %X\r\n", ft_forbit_sleep_get());
+    shellprintf("  sleep mask  : %X\r\n", ft_forbid_sleep_get());
     shellprintf("  logout allow: %s\r\n", ft_is_allow_login?"not allow":"allow");
     memset(version, 0, sizeof(version));
     ft_get_tbox_ver(version, sizeof(version));
@@ -7497,7 +7497,7 @@ void ft_diag_on( ft_stat_t *state )
     //检测动力电池状态，如果状态切换，则登入请求登入保持一分钟，上报变更数据
     if (ft_data_removal_powerrBattery_check())
     {
-        //ft_forbit_sleep_set(FORBIT_SET,FT_FORBIT_SLEEP_ID_DIAG_ON); //20251027 close
+        //ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_DIAG_ON); //20251027 close
         state->network = 1;
         ft_remove_powerBattery_allow_login = 1;
         removal_power_time = tm_get_time();
@@ -7517,21 +7517,21 @@ static int ft_sleep_monitor_On1Hz(void)
     if(canst != L5_canact){
         log_o(LOG_FOTON,"L5_canact from %d to %d",canst,L5_canact);
         if(L5_canact){
-            ft_forbit_sleep_set(FORBIT_SET,FT_FORBIT_SLEEP_ID_CAN);
+            ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_CAN);
         }else{
-            ft_forbit_sleep_set(FORBIT_CLR,FT_FORBIT_SLEEP_ID_CAN);
+            ft_forbid_sleep_set(FORBID_CLR,FT_FORBID_SLEEP_ID_CAN);
         }
         canst = L5_canact;
     }
-    for(i = 0; i < FT_FORBIT_SLEEP_ID_MAX; i++){
-        if((ft_forbit_sleep_tick[i] >= 0) && (ft_forbit_sleep_mask & (mask << i))){
-            if(ft_forbit_sleep_tick[i]){
-                ft_forbit_sleep_tick[i]--;
-                if(ft_forbit_sleep_tick[i] == 0){
-                    ft_forbit_sleep_set(FORBIT_CLR,i);
+    for(i = 0; i < FT_FORBID_SLEEP_ID_MAX; i++){
+        if((ft_forbid_sleep_tick[i] >= 0) && (ft_forbid_sleep_mask & (mask << i))){
+            if(ft_forbid_sleep_tick[i]){
+                ft_forbid_sleep_tick[i]--;
+                if(ft_forbid_sleep_tick[i] == 0){
+                    ft_forbid_sleep_set(FORBID_CLR,i);
                 }
             }else{
-                ft_forbit_sleep_set(FORBIT_CLR,i);
+                ft_forbid_sleep_set(FORBID_CLR,i);
             }
         }
     }
@@ -7839,7 +7839,7 @@ static void *ft_main(void)
                 //根据mcu返回状态进行处理 
                 if (msgdata.ctrl_t.result.ctrl_cmd_result == FT_CTRL_EXECUTION_TERM_LOGIN)//终端登入
                 {
-                    //ft_forbit_sleep_set(FORBIT_SET,FT_FORBIT_SLEEP_ID_LCCTRL_BATTHEAT);
+                    //ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_LCCTRL_BATTHEAT);
                     ft_allow_logout = 1;
                     login_time = tm_get_time();
                 }
@@ -7857,7 +7857,7 @@ static void *ft_main(void)
                     if (tm_get_time() - login_time >= 10*1000)
                     {
                         logout_time = 0;
-                        //ft_forbit_sleep_set(FORBIT_CLR,FT_FORBIT_SLEEP_ID_LCCTRL_BATTHEAT);
+                        //ft_forbid_sleep_set(FORBID_CLR,FT_FORBID_SLEEP_ID_LCCTRL_BATTHEAT);
                         ft_allow_logout = 0;
                     }
                 }
@@ -7998,7 +7998,7 @@ int get_tsp_connect_status(void)
 
 int ft_allow_sleep_handler(PM_EVT_ID id)
 {
-    return ((ft_forbit_sleep_get() == 0) && (ft_data_save_doing == 0) );// allow sleep && end of cache data save down
+    return ((ft_forbid_sleep_get() == 0) && (ft_data_save_doing == 0) );// allow sleep && end of cache data save down
 }
 
 int ft_get_ota_status(void)
@@ -8560,7 +8560,7 @@ void modulePM_Pm_state_subscribe_cb_func(const uint8_t *data,uint32_t *data_len)
 
     if( last_sms_wake != sms_wake && sms_wake == 1)// other --> 1
     {
-        ft_forbit_sleep_set(FORBIT_SET,FT_FORBIT_SLEEP_ID_SMS_WAKE);         //sms wake up
+        ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_SMS_WAKE);         //sms wake up
         ft_set_sms_allow_login(1);
         get_ft_state_st()->network = 1;
         sms_wake = 2 ;
@@ -9273,10 +9273,10 @@ static int shcmd_ftstat(unsigned argc, const char** argv)
             sh_print(" error: \"%s\" is a invalid j\r\n",j);
         }
         if(i == 1){
-            sh_print("forbit=0x%X save=%d fota=%d http=%d busy=%d\r\n",ft_forbit_sleep_get(),ft_data_save_doing,fota_allow_sleep_st(0),httpuploader_allow_sleep_get(),fda_compressor_busy());
+            sh_print("forbid=0x%X save=%d fota=%d http=%d busy=%d\r\n",ft_forbid_sleep_get(),ft_data_save_doing,fota_allow_sleep_st(0),httpuploader_allow_sleep_get(),fda_compressor_busy());
             if(j == 1){
-                for(k = 0; k < FT_FORBIT_SLEEP_ID_MAX; k++){
-                    sh_print("who:%d tick=%d\r\n",k,ft_forbit_sleep_tick[k]);
+                for(k = 0; k < FT_FORBID_SLEEP_ID_MAX; k++){
+                    sh_print("who:%d tick=%d\r\n",k,ft_forbid_sleep_tick[k]);
                 }
             }
         }
