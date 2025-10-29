@@ -86,6 +86,7 @@ include_directories(
   mpu/app/interface/rmtdiag
   mpu/app/interface/full_data_acquire
   mpu/app/interface/lcctrl
+  mpu/app/interface/conf_can_sample
   mpu/app/base/shell
   mpu/app/base/tcom
   mpu/mid/dev_rw
@@ -132,6 +133,7 @@ AUX_SOURCE_DIRECTORY(mpu/app/interface/http_uploader       DIR_SRCS25)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/full_data_acquire/  DIR_SRCS26)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/pki          DIR_SRCS27)
 AUX_SOURCE_DIRECTORY(mpu/app/base/uds/J1939                DIR_SRCS28)
+AUX_SOURCE_DIRECTORY(mpu/app/interface/conf_can_sample/    DIR_SRCS29)
 
 SET(SRC
 ${DIR_SRCS0}
@@ -163,6 +165,7 @@ ${DIR_SRCS25}
 ${DIR_SRCS26}
 ${DIR_SRCS27}
 ${DIR_SRCS28}
+${DIR_SRCS29}
 )
 
 ADD_EXECUTABLE(${PROJECT_NAME}  ${SRC})
@@ -178,12 +181,12 @@ target_compile_options(${PROJECT_NAME} PUBLIC
     -DFOTON_FULLDATA_ACQ
     -DFOTON_ZONED_DATA
     -DFOTON_DM1
+    -DFOTON_CCS
 )
 
 #   -DFOTON_AUTO_OFF_REMOTELOG
 #   -DFOTON_ZONED_DATA
 #   -DFOTON_UPG_MCUBTL
-#   -DFOTON_CCS
 #   -DFOTON_EMC_CHECK //commit [-DFOTON_AUTO_REG]
 #   -DFOTON_G5_CHECK  //commit [-DFOTON_AUTO_REG]
 
