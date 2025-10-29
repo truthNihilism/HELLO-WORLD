@@ -56,7 +56,7 @@ static uint8_t key_timestamp[TIMESTAMP_LENGTH];
 static uint8_t query_key_timestamp[TIMESTAMP_LENGTH];
 static int log_rpt_info = 0;
 static uint16_t lock_flowid = 0;
-extern int 	ft_allow_sleep;
+extern int ft_forbid_sleep_get(void);
 extern char ft_vin[18];
 ft_stat_t *lc_state;
 
@@ -1764,7 +1764,7 @@ void ft_lock_car_para_sync_form_mcu()
 void ft_lock_car_report(ft_stat_t *state)
 {
     lc_state = state;
-    if(ft_allow_sleep)
+    if(ft_forbid_sleep_get())
     {
         return ;
     }
