@@ -233,7 +233,7 @@ int gb_get_emmc_status(void);
 int gb_set_wake_stamptimes(void);
 extern void gb_savedat_set(uint8_t dat);
 extern int gb_rptflag_set(void);
-extern int get_gb_version(void);
+int get_gb_version(void);
 void gb32960_can_st(int act);
 void inspe_gb_data_ack_pack(void);
 

@@ -398,11 +398,11 @@ static void gb_ack_active(gb_stat_t *state, uint8_t *data, int len)
             param_set_by_id_u8(GB_CFG_ACTIVE, state->active , 1);
         }
             
-        INFOR("send record is succeed");
+        INFOR("tbox active is succeed");
     }
     else
     {
-        DEBUG("send record is failed(0x%02x, 0x%02x)", status_code, info_code);
+        DEBUG("tbox active is is failed(0x%02x, 0x%02x)", status_code, info_code);
     }
 }
 
@@ -912,10 +912,6 @@ gb_do_logout(gb_stat_t *state)
         uint8_t buf[256];
         int len, res;
 
-#ifdef FOTON_GB32960_INSPECTION  
-        ft_do_logout_flag();//下电后发送的登出包数     
-#else
-#endif
         DEBUG("Start to log out from server");
         logout_cnt++;
         len = gb_pack_logout(buf);
@@ -1293,7 +1289,7 @@ paramcb_gb(unsigned int paramid, paramer_struct *arg1, unsigned int arg2)
         case PARA_CFG_NET_APN2_ACT:
         {
             state.network = gb_param->val_u;  
-            INFOR("g6 data network:%u", state.network);  
+            INFOR("gb_insp data network:%u", state.network);  
             gb_reset(&state);
             break;
         }
@@ -1314,6 +1310,15 @@ paramcb_gb(unsigned int paramid, paramer_struct *arg1, unsigned int arg2)
             gb_reset(&state);
             gb_para.gb_version = gb_param->val_u;
             GB_UNLOCK();
+        }
+        break;
+        case GB_CFG_ACTIVE:
+        {
+            INFOR("gb_insp data active:%u", state.active);  
+            state.active = gb_param->val_u;
+            // GB_LOCK();
+            // gb_reset(&state);
+            // GB_UNLOCK();
         }
         break;
         default:break;
@@ -1372,16 +1377,11 @@ static void task_GB(void)
         pm_st_check(&state);
         poll_timer_2s(time_msec());
         if(state.can)state.allow_sleep = 0;
-        if (state.login) {
-            if (ft_do_logout_check()) {
-                state.allow_logout = 1;
-            }
-        } 
         if (state.network && gb_para.svr_addr.url[0]&&gb_para.svr_addr.port && gb_para.gb_version ) {
             ret = gb_do_checksock(&state) ||
                   gb_do_receive(&state) ||
                   gb_do_wait(&state) ||
-                //   gb_do_active(&state) || 
+                  gb_do_active(&state) || 
                   gb_do_login(&state) ||
                   gb_do_suspend(&state) ||
                   gb_do_report(&state) ||
@@ -1466,7 +1466,7 @@ int gb_set_battcode(char *code)
 static void
 gb_show_status(gb_stat_t *state)
 {
-    sh_print("------GB32960 status------\r\n");
+    sh_print("------GB32960 insp status------\r\n");
     sh_print("  gb_can         : %s\n", state->can ? "active" : "inactive");
     sh_print("  gb_network     : %s\n", state->network ? "on" : "off");
     // sh_print("  gb_ifrn_name    : %s\n", state->ifrn_name);
@@ -1484,7 +1484,8 @@ gb_show_status(gb_stat_t *state)
     sh_print("  gb_fix iccid   : %s\n", gb_para.iccid);
     sh_print("  gb_batt code   : %s\n", gb_para.battcode);
     sh_print("  gb version     : %u\n", gb_para.gb_version);
-    sh_print("  gb pmst        : %u\n", pm_pmst);    
+    sh_print("  gb pmst        : %u\n", pm_pmst);
+    sh_print("  gb_active      : %s\n", state->active ? "actived" : "no active");    
 }
 
 

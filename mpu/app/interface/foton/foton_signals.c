@@ -36,6 +36,12 @@ static int cellVoltAccuracy;
 
 static int sig_received(ft_info_t *ftinf, int mcuIdx, int id)
 {
+    if (ftinf->motor[mcuIdx].info[id] == 0)
+    {
+        log_e(LOG_FOTON, " [sig_received] mcuIdx[%d].[%d] error",mcuIdx,id);
+        return 0;
+    }
+
     if(dbc_get_signal_from_id(ftinf->motor[mcuIdx].info[id]))
     {
         if(lastUpTime && dbc_get_signal_last_uptime(ftinf->motor[mcuIdx].info[id]) > lastUpTime)
@@ -48,7 +54,13 @@ static int sig_received(ft_info_t *ftinf, int mcuIdx, int id)
 }
 
 static double sig_value(ft_info_t *ftinf, int mcuIdx, int id)
-{
+{   
+    if (ftinf->motor[mcuIdx].info[id] == 0)
+    {
+        log_e(LOG_FOTON, " [sig_value] mcuIdx[%d].[%d] error",mcuIdx,id);
+        return 0;
+    }
+
     if(dbc_get_signal_from_id(ftinf->motor[mcuIdx].info[id]))
     {
         return dbc_get_signal_curr_value(ftinf->motor[mcuIdx].info[id]);
@@ -212,9 +224,13 @@ double foton_dynainfo_getval(ft_info_t *ftinf, int mcuIdx, int id)
                 {
                     return sig_value(ftinf, 0, id);
                 }
-                else if(sig_received(ftinf, 2, id))
+                else if(sig_received(ftinf, 9, id))
                 {
-                    return sig_value(ftinf, 2, id);
+                    if ((ftinf->motor[9].info[id]) && dbc_get_signal_from_id(ftinf->motor[9].info[id])->invalid)
+                    {
+                        return 0xfffffffe;
+                    }
+                    return sig_value(ftinf, 9, id);
                 }
                 else
                 {
@@ -232,11 +248,19 @@ double foton_dynainfo_getval(ft_info_t *ftinf, int mcuIdx, int id)
             {
                 if(sig_received(ftinf, 0, id))
                 {
+                    if ((ftinf->motor[0].info[id]) && dbc_get_signal_from_id(ftinf->motor[0].info[id])->invalid)
+                    {
+                        return 0xfffffffe;
+                    }
                     return sig_value(ftinf, 0, id);
                 }
-                else if(sig_received(ftinf, 2, id))
+                else if(sig_received(ftinf, 9, id))
                 {
-                    return sig_value(ftinf, 2, id);
+                    if ((ftinf->motor[9].info[id]) && dbc_get_signal_from_id(ftinf->motor[9].info[id])->invalid)
+                    {
+                        return 0xfffffffe;
+                    }
+                    return sig_value(ftinf, 9, id);
                 }
                 else
                 {
@@ -253,6 +277,11 @@ double foton_dynainfo_getval(ft_info_t *ftinf, int mcuIdx, int id)
         case FT_MINF_VOLTAGE:
         case FT_MINF_CURRENT:
         {
+            if ((ftinf->motor[mcuIdx].info[id]) && dbc_get_signal_from_id(ftinf->motor[mcuIdx].info[id])->invalid)
+            {
+                return 0xfffffffe;
+            }
+            
             return sig_value(ftinf, mcuIdx, id);
         }
         break;
@@ -269,12 +298,12 @@ void foton_dynainfo_dumpall(ft_info_t *ftinf)
     printf(" MCU Number: %s %u (GB Value)\n", sig_received(ftinf, 0, FT_MINF_MCUNUM)?"real":"default", (unsigned int)foton_dynainfo_getval(ftinf, 0, FT_MINF_MCUNUM));
     printf(" MCU SEQ   : %s %d %s %d (GB Value)\n", sig_received(ftinf, 0, FT_MINF_MCUSEQ)?"real":"default", (int)foton_dynainfo_getval(ftinf, 0, FT_MINF_MCUSEQ), \
                                           sig_received(ftinf, 1, FT_MINF_MCUSEQ)?"real":"default", (int)foton_dynainfo_getval(ftinf, 1, FT_MINF_MCUSEQ));
-    printf(" MCU State : %s %d %d \n", sig_received(ftinf, 0, FT_MINF_STATE)?"0x220":(sig_received(ftinf, 2, FT_MINF_STATE)?"0x225":"default"), \
-                                       (int)foton_dynainfo_getval(ftinf, 0, FT_MINF_STATE), (int)foton_dynainfo_getval(ftinf, 2, FT_MINF_STATE));
-    printf(" MCU0 Speed: %s %f %f \n", sig_received(ftinf, 0, FT_MINF_SPEED)?"0x220":(sig_received(ftinf, 2, FT_MINF_SPEED)?"0x225":"default"), \
-                                       sig_value(ftinf, 0, FT_MINF_SPEED), sig_value(ftinf, 2, FT_MINF_SPEED));
-    printf(" MCU0Torque: %s %f %f \n", sig_received(ftinf, 0, FT_MINF_TORQUE)?"0x220":(sig_received(ftinf, 2, FT_MINF_TORQUE)?"0x225":"default"), \
-                                       sig_value(ftinf, 0, FT_MINF_TORQUE), sig_value(ftinf, 2, FT_MINF_TORQUE));
+    printf(" MCU State : %s %d %d \n", sig_received(ftinf, 0, FT_MINF_STATE)?"0x220":(sig_received(ftinf, 9, FT_MINF_STATE)?"0x225":"default"), \
+                                       (int)foton_dynainfo_getval(ftinf, 0, FT_MINF_STATE), (int)foton_dynainfo_getval(ftinf, 9, FT_MINF_STATE));
+    printf(" MCU0 Speed: %s %f %f \n", sig_received(ftinf, 0, FT_MINF_SPEED)?"0x220":(sig_received(ftinf, 9, FT_MINF_SPEED)?"0x225":"default"), \
+                                       sig_value(ftinf, 0, FT_MINF_SPEED), sig_value(ftinf, 9, FT_MINF_SPEED));
+    printf(" MCU0Torque: %s %f %f \n", sig_received(ftinf, 0, FT_MINF_TORQUE)?"0x220":(sig_received(ftinf, 9, FT_MINF_TORQUE)?"0x225":"default"), \
+                                       sig_value(ftinf, 0, FT_MINF_TORQUE), sig_value(ftinf, 9, FT_MINF_TORQUE));
     printf(" MCU Temp  : mcu0 %d, mcu1 %d \n", (int)sig_value(ftinf, 0, FT_MINF_MCUTMP), (int)sig_value(ftinf, 1, FT_MINF_MCUTMP));
     printf(" Voltage Accuracy: %s \n", (cellVoltAccuracy==2) ? "0.001":"0.01");
     // printf(" batt cell cnt: %d \n", ftinf->batt.cell_cnt);
@@ -440,24 +469,24 @@ void ft_check_batt_signal(ft_info_t *ftinf, uint32_t msid)
             return; // 包号越界保护
         }
         tempmsg_cnt = dbc_get_signal_curr_value(ftinf->batt.temp[FT_BATT_BMS_57A_MsgNo]);//[1,50]
-        if (tempmsg_cnt >= CEIL_DIV(ftinf->batt.batt_pack[pack_no -1].temp_cnt, 6) || tempmsg_cnt == 0) {//包号变更或 N换算单体总数超过最大值
+        if (tempmsg_cnt > CEIL_DIV(ftinf->batt.batt_pack[pack_no -1].temp_cnt, 6) || tempmsg_cnt == 0) {//包号变更或 N换算单体总数超过最大值
             tempmsg_cnt = 0;
             return; // 包号越界保护
         }
         last_packno_57A = pack_no;
 
-        ftinf->batt.batt_pack[pack_no -1].point_temp[6 * (tempmsg_cnt -1) + 0] = 
-            dbc_get_signal_busval(ftinf->batt.temp[FT_BATT_57A_1_temppoint_temp]);
-        ftinf->batt.batt_pack[pack_no -1].point_temp[6 * (tempmsg_cnt -1) + 1] = 
-            dbc_get_signal_busval(ftinf->batt.temp[FT_BATT_57A_2_temppoint_temp]);
-        ftinf->batt.batt_pack[pack_no -1].point_temp[6 * (tempmsg_cnt -1) + 2] = 
-            dbc_get_signal_busval(ftinf->batt.temp[FT_BATT_57A_3_temppoint_temp]);
-        ftinf->batt.batt_pack[pack_no -1].point_temp[6 * (tempmsg_cnt -1) + 3] = 
-            dbc_get_signal_busval(ftinf->batt.temp[FT_BATT_57A_4_temppoint_temp]);
-        ftinf->batt.batt_pack[pack_no -1].point_temp[6 * (tempmsg_cnt -1) + 4] = 
-            dbc_get_signal_busval(ftinf->batt.temp[FT_BATT_57A_5_temppoint_temp]);
-        ftinf->batt.batt_pack[pack_no -1].point_temp[6 * (tempmsg_cnt -1) + 5] = 
-            dbc_get_signal_busval(ftinf->batt.temp[FT_BATT_57A_6_temppoint_temp]);
+        ftinf->batt.batt_pack[pack_no -1].point_temp[6 * (tempmsg_cnt -1) + 0] = (dbc_get_signal_from_id(ftinf->batt.temp[FT_BATT_57A_1_temppoint_temp])->invalid) 
+            ? 0xFE: dbc_get_signal_busval(ftinf->batt.temp[FT_BATT_57A_1_temppoint_temp]);
+        ftinf->batt.batt_pack[pack_no -1].point_temp[6 * (tempmsg_cnt -1) + 1] = (dbc_get_signal_from_id(ftinf->batt.temp[FT_BATT_57A_2_temppoint_temp])->invalid) 
+            ? 0xFE: dbc_get_signal_busval(ftinf->batt.temp[FT_BATT_57A_2_temppoint_temp]);
+        ftinf->batt.batt_pack[pack_no -1].point_temp[6 * (tempmsg_cnt -1) + 2] = (dbc_get_signal_from_id(ftinf->batt.temp[FT_BATT_57A_3_temppoint_temp])->invalid) 
+            ? 0xFE: dbc_get_signal_busval(ftinf->batt.temp[FT_BATT_57A_3_temppoint_temp]);
+        ftinf->batt.batt_pack[pack_no -1].point_temp[6 * (tempmsg_cnt -1) + 3] = (dbc_get_signal_from_id(ftinf->batt.temp[FT_BATT_57A_4_temppoint_temp])->invalid) 
+            ? 0xFE: dbc_get_signal_busval(ftinf->batt.temp[FT_BATT_57A_4_temppoint_temp]);
+        ftinf->batt.batt_pack[pack_no -1].point_temp[6 * (tempmsg_cnt -1) + 4] = (dbc_get_signal_from_id(ftinf->batt.temp[FT_BATT_57A_5_temppoint_temp])->invalid) 
+            ? 0xFE: dbc_get_signal_busval(ftinf->batt.temp[FT_BATT_57A_5_temppoint_temp]);
+        ftinf->batt.batt_pack[pack_no -1].point_temp[6 * (tempmsg_cnt -1) + 5] = (dbc_get_signal_from_id(ftinf->batt.temp[FT_BATT_57A_6_temppoint_temp])->invalid) 
+            ? 0xFE: dbc_get_signal_busval(ftinf->batt.temp[FT_BATT_57A_6_temppoint_temp]);
     } else if (msid == 0x570) { //0x570 电池电压、电流，并联单元（单体）
         pack_no = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_570_BattPackNo]);
         if (pack_no > (sizeof(ftinf->batt.batt_pack)/sizeof(batt_pack_t)) || pack_no == 0) {
@@ -474,15 +503,16 @@ void ft_check_batt_signal(ft_info_t *ftinf, uint32_t msid)
             return;
         }
         batt_cnt_575 = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_575_MsgNo]);//N值[1,50]
-        if (batt_cnt_575 >= CEIL_DIV(ftinf->batt.batt_pack[pack_no -1].cell_cnt, 12) || batt_cnt_575 == 0) {
+        if (batt_cnt_575 > CEIL_DIV(ftinf->batt.batt_pack[pack_no -1].cell_cnt, 12) || batt_cnt_575 == 0) {
+            // log_o( LOG_FOTON , "batt info ==== %d %d",CEIL_DIV(ftinf->batt.batt_pack[pack_no -1].cell_cnt, 12),batt_cnt_575);
             batt_cnt_575 = 0;
             return;
         }
         last_packno_575 = pack_no;
         
-        cell_volt1 = (dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_1_cell_voltage]) > 0xEA60) ? 0xFFFE : dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_1_cell_voltage]);
-        cell_volt2 = (dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_2_cell_voltage]) > 0xEA60) ? 0xFFFE : dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_2_cell_voltage]);
-        cell_volt3 = (dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_3_cell_voltage]) > 0xEA60) ? 0xFFFE : dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_3_cell_voltage]);
+        cell_volt1 = (dbc_get_signal_from_id(ftinf->batt.info[FT_BATT_12N1_1_cell_voltage])->invalid) ? 0xFFFE: dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_1_cell_voltage]);
+        cell_volt2 = (dbc_get_signal_from_id(ftinf->batt.info[FT_BATT_12N1_2_cell_voltage])->invalid) ? 0xFFFE: dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_2_cell_voltage]);
+        cell_volt3 = (dbc_get_signal_from_id(ftinf->batt.info[FT_BATT_12N1_3_cell_voltage])->invalid) ? 0xFFFE: dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_3_cell_voltage]);
         
         // 赋值到ftinf结构体中的cell_volt数组
         ftinf->batt.batt_pack[pack_no -1].cell_volt[12 * (batt_cnt_575 -1) + 0] = cell_volt1;
@@ -495,16 +525,16 @@ void ft_check_batt_signal(ft_info_t *ftinf, uint32_t msid)
         }
         
         batt_cnt_576 = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_576_MsgNo]);//N值[1,50]
-        if (batt_cnt_576 >= CEIL_DIV(ftinf->batt.batt_pack[pack_no -1].cell_cnt, 12) || batt_cnt_576 == 0) {
+        if (batt_cnt_576 > CEIL_DIV(ftinf->batt.batt_pack[pack_no -1].cell_cnt, 12) || batt_cnt_576 == 0) {
             batt_cnt_576 = 0;
             return;
         }
         last_packno_576 = pack_no;
         
-        cell_volt1 = (dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_4_cell_voltage]) > 0xEA60) ? 0xFFFE : dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_4_cell_voltage]);
-        cell_volt2 = (dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_5_cell_voltage]) > 0xEA60) ? 0xFFFE : dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_5_cell_voltage]);
-        cell_volt3 = (dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_6_cell_voltage]) > 0xEA60) ? 0xFFFE : dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_6_cell_voltage]);
-        
+        cell_volt1 = (dbc_get_signal_from_id(ftinf->batt.info[FT_BATT_12N1_4_cell_voltage])->invalid) ? 0xFFFE : dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_4_cell_voltage]);
+        cell_volt2 = (dbc_get_signal_from_id(ftinf->batt.info[FT_BATT_12N1_5_cell_voltage])->invalid) ? 0xFFFE : dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_5_cell_voltage]);
+        cell_volt3 = (dbc_get_signal_from_id(ftinf->batt.info[FT_BATT_12N1_6_cell_voltage])->invalid) ? 0xFFFE : dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_6_cell_voltage]);
+
         ftinf->batt.batt_pack[pack_no -1].cell_volt[12 * (batt_cnt_576 -1) + 3] = cell_volt1;
         ftinf->batt.batt_pack[pack_no -1].cell_volt[12 * (batt_cnt_576 -1) + 4] = cell_volt2;
         ftinf->batt.batt_pack[pack_no -1].cell_volt[12 * (batt_cnt_576 -1) + 5] = cell_volt3;
@@ -514,15 +544,15 @@ void ft_check_batt_signal(ft_info_t *ftinf, uint32_t msid)
             return;
         }
         batt_cnt_577 = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_577_MsgNo]);//N值[1,50]
-        if (batt_cnt_577 >= CEIL_DIV(ftinf->batt.batt_pack[pack_no -1].cell_cnt, 12) || batt_cnt_577 == 0) {
+        if (batt_cnt_577 > CEIL_DIV(ftinf->batt.batt_pack[pack_no -1].cell_cnt, 12) || batt_cnt_577 == 0) {
             batt_cnt_577 = 0;
             return;
         }
         last_packno_577 = pack_no;
         
-        cell_volt1 = (dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_7_cell_voltage]) > 0xEA60) ? 0xFFFE : dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_7_cell_voltage]);
-        cell_volt2 = (dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_8_cell_voltage]) > 0xEA60) ? 0xFFFE : dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_8_cell_voltage]);
-        cell_volt3 = (dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_9_cell_voltage]) > 0xEA60) ? 0xFFFE : dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_9_cell_voltage]);
+        cell_volt1 = (dbc_get_signal_from_id(ftinf->batt.info[FT_BATT_12N1_7_cell_voltage])->invalid) ? 0xFFFE : dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_7_cell_voltage]);
+        cell_volt2 = (dbc_get_signal_from_id(ftinf->batt.info[FT_BATT_12N1_8_cell_voltage])->invalid) ? 0xFFFE : dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_8_cell_voltage]);
+        cell_volt3 = (dbc_get_signal_from_id(ftinf->batt.info[FT_BATT_12N1_9_cell_voltage])->invalid) ? 0xFFFE : dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_9_cell_voltage]);
               
         ftinf->batt.batt_pack[pack_no -1].cell_volt[12 * (batt_cnt_577 -1) + 6] = cell_volt1;
         ftinf->batt.batt_pack[pack_no -1].cell_volt[12 * (batt_cnt_577 -1) + 7] = cell_volt2;
@@ -534,19 +564,35 @@ void ft_check_batt_signal(ft_info_t *ftinf, uint32_t msid)
         }
         
         batt_cnt_578 = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_578_MsgNo]);//N值[1,50]
-        if (batt_cnt_578 >= CEIL_DIV(ftinf->batt.batt_pack[pack_no -1].cell_cnt, 12) || batt_cnt_578 == 0) {
+        if (batt_cnt_578 > CEIL_DIV(ftinf->batt.batt_pack[pack_no -1].cell_cnt, 12) || batt_cnt_578 == 0) {
             batt_cnt_578 = 0;
             return;
         }
         last_packno_578 = pack_no;
         
-        cell_volt1 = (dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_10_cell_voltage]) > 0xEA60) ? 0xFFFE : dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_10_cell_voltage]);
-        cell_volt2 = (dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_11_cell_voltage]) > 0xEA60) ? 0xFFFE : dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_11_cell_voltage]);
-        cell_volt3 = (dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_12_cell_voltage]) > 0xEA60) ? 0xFFFE : dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_12_cell_voltage]);
+        cell_volt1 = (dbc_get_signal_from_id(ftinf->batt.info[FT_BATT_12N1_10_cell_voltage])->invalid) ? 0xFFFE : dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_10_cell_voltage]);
+        cell_volt2 = (dbc_get_signal_from_id(ftinf->batt.info[FT_BATT_12N1_11_cell_voltage])->invalid) ? 0xFFFE : dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_11_cell_voltage]);
+        cell_volt3 = (dbc_get_signal_from_id(ftinf->batt.info[FT_BATT_12N1_12_cell_voltage])->invalid) ? 0xFFFE : dbc_get_signal_busval(ftinf->batt.info[FT_BATT_12N1_12_cell_voltage]);
         
         ftinf->batt.batt_pack[pack_no -1].cell_volt[12 * (batt_cnt_578 -1) +  9] = cell_volt1;
         ftinf->batt.batt_pack[pack_no -1].cell_volt[12 * (batt_cnt_578 -1) + 10] = cell_volt2;
         ftinf->batt.batt_pack[pack_no -1].cell_volt[12 * (batt_cnt_578 -1) + 11] = cell_volt3;
+    }
+}
+
+void ft_batt_info_clear(ft_info_t *ftinf)
+{
+    for (uint8_t i = 0; i < (sizeof(ftinf->batt.batt_pack)/sizeof(batt_pack_t)); i++) {
+        for (uint32_t j = 0; j < (sizeof(ftinf->batt.batt_pack[0].cell_volt)/sizeof(uint16_t)); j++) {
+            ftinf->batt.batt_pack[i].cell_volt[j] = 0xFFFF;
+        }
+        
+        memset(ftinf->batt.batt_pack[i].point_temp, 0xFF, sizeof(ftinf->batt.batt_pack[i].point_temp));
+        
+        // 初始化其他字段
+        ftinf->batt.batt_pack[i].batt_packno = i+1;
+        ftinf->batt.batt_pack[i].voltage = 0;
+        ftinf->batt.batt_pack[i].current = 0;
     }
 }
 
@@ -559,10 +605,10 @@ void ft_init_batt_info(ft_info_t *ftinf)
     
     for (uint8_t i = 0; i < (sizeof(ftinf->batt.batt_pack)/sizeof(batt_pack_t)); i++) {
         for (uint32_t j = 0; j < (sizeof(ftinf->batt.batt_pack[0].cell_volt)/sizeof(uint16_t)); j++) {
-            ftinf->batt.batt_pack[i].cell_volt[j] = 0xEA61;
+            ftinf->batt.batt_pack[i].cell_volt[j] = 0xFFFF;
         }
         
-        memset(ftinf->batt.batt_pack[i].point_temp, 0xFB, sizeof(ftinf->batt.batt_pack[i].point_temp));
+        memset(ftinf->batt.batt_pack[i].point_temp, 0xFF, sizeof(ftinf->batt.batt_pack[i].point_temp));
         
         // 初始化其他字段
         ftinf->batt.batt_pack[i].batt_packno = i+1;
@@ -701,8 +747,8 @@ void ft_print_batt_debug_info(ft_info_t *ftinf,uint8_t mode)
                         printf("       ");
                     }
                     
-                    if (pack->cell_volt[j] == 0xEA61) {
-                        printf(" INVALID");
+                    if (pack->cell_volt[j] == 0xFFFE) {
+                        printf(" INVAL");
                     } else {
                         printf(" %5.2fV", pack->cell_volt[j] / 1000.0);
                     }

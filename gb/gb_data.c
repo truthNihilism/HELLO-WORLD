@@ -858,11 +858,11 @@ static int _gb_data_parse_surfix(gb_info_t *gbinf, int sigid, const char *sfx)
         break;
 
     case GB_DATA_MOTORINFO:
-        if ((gbindex >> 8) >= GB_MAX_MOTOR)
-        {
-            ERROR("motor ID over %d! ", gbindex >> 8);
-            break;
-        }
+        // if ((gbindex >> 8) >= GB_MAX_MOTOR)
+        // {
+        //     ERROR("motor ID over %d! ", gbindex >> 8);
+        //     break;
+        // }
 
         if ((gbindex & 0xff) >= GB_MAX_MOTOR_INFO)
         {
@@ -872,6 +872,10 @@ static int _gb_data_parse_surfix(gb_info_t *gbinf, int sigid, const char *sfx)
 
         gbinf->motor[gbindex >> 8].info[gbindex & 0xff] = sigid;
 
+        if ((gbindex >> 8) > GB_MAX_MOTOR)//组合判断信号
+        {
+            break;
+        }
         if ((gbindex >> 8) + 1 > gbinf->motor_cnt)
         {
             gbinf->motor_cnt = (gbindex >> 8) + 1;

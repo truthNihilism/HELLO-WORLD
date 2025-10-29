@@ -354,7 +354,7 @@ double zd_get_chgState(unsigned int * pTime)
             }
             else
             {
-                log_o(LOG_ZONEDDATA, " chgstate timed out 11");
+                // log_o(LOG_ZONEDDATA, " chgstate timed out 11");
                 return 1; /* return a forced 'charging state' */
             }
         }

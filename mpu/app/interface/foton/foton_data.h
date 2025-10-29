@@ -11,12 +11,14 @@
 #define FT_MAX_MOTOR_INFO   FT_MINF_MAX
 #define FT_MAX_ENGIN_INFO   4
 #define FT_MAX_EXTR_INFO    16
-#define FT_MAX_MOTOR        4		
+#define FT_MAX_MOTOR            8   // 0-8表示对应电机，大于8为组合判断信号
+#define FT_MAX_MOTOR_SIG        0x10 		
 #define FT_BIGDATA_MAX_WARN_INFO 512
 #define FT_MAX_AEBS_DWARN_INFO   FT_AEINF_MAX
 #define FT_CUSTOM_MAX_WARN_INFO 64
 #define FT_MAX_CHAREPORT_INFO   32
 #define FT_MAX_COLD_INFO    16
+#define FT_POWERON_SELF_TIME          (12*1000)
 
 /* vehicle type */
 #define FT_VEHITYPE_ELECT   0x01	
@@ -909,7 +911,7 @@ typedef struct
 typedef struct _ft_info_t
 {
     ft_vehi_t  vehi;
-    ft_motor_t motor[FT_MAX_MOTOR];
+    ft_motor_t motor[FT_MAX_MOTOR_SIG];
     uint32_t   motor_cnt;
     ft_fuelcell_t fuelcell;
     ft_engin_t engin;
@@ -1010,10 +1012,16 @@ uint8_t ft_get_batt_code(uint8_t sysno, uint8_t pack_no, uint8_t* batt_code);
 void ft_print_batt_debug_info(ft_info_t *ftinf,uint8_t mode);
 void ft_print_batt_basic_info(ft_info_t *ftinf);
 void ft_init_batt_info(ft_info_t *ftinf);
+void ft_batt_info_clear(ft_info_t *ftinf);
 
 uint64_t ft_get_tm_time();
 
 extern uint8_t sign_type;
+
+
+#define GB_VERSION_2025  2025
+#define GB_VERSION_2016  2016
+int get_gb_report_version(void);
 
 #endif
 
