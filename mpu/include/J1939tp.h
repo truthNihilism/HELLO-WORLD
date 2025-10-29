@@ -55,4 +55,6 @@ J1939TP_TRANSFER * j1939tp_request_by_canid(uint32_t canid);
 
 void j1939tp_inject_canframe(CAN_MSG * pMsg);
 
+void j1939tp_inject_tick(void);
+
 #endif

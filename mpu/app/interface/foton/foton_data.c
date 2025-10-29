@@ -40,6 +40,10 @@
 #include "foton_disp.h"
 #include "internal_signals.h"
 #include "../zoneddata/zd.h"
+#if FOTON_CCS
+#include "ccs.h"
+#include "J1939tp.h"
+#endif
 
 /* vehicle type */
 /* vehicle information index */
@@ -4957,6 +4961,40 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
                     uint8_t onvalue; 
                     unsigned int len = 1;
 
+#ifdef FOTON_CCS
+                    #include "ccs.h"
+                    #include "J1939tp.h"
+                    extern uint32_t g_ccsNewTbl, g_ccsTblLen, g_ccsOnOff, g_ccsTblClr;
+                    extern uint8_t  g_ccsTbl[];
+
+                    if(g_ccsOnOff)
+                    {
+                        ccs_tsp_func_onoff(g_ccsOnOff);
+                        g_ccsOnOff = 0;
+                    }
+
+                    if(g_ccsTblClr)
+                    {
+                        ccs_tsp_tbl_clear();
+                        g_ccsTblClr = 0;
+                    }
+                    
+                    if(g_ccsNewTbl)
+                    {
+                        ccs_tbl_parse(g_ccsTbl, g_ccsTblLen);
+                        g_ccsNewTbl = 0;
+                    }
+
+                    if(ccs_tbl_get_pending())
+                    {
+                        ccs_tsp_tbl_renew();
+                    }
+
+                    j1939tp_inject_tick();
+                    
+                    ccs_sample_tick();
+#endif
+
                     st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
 
                     if(onvalue)
@@ -5021,6 +5059,21 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
                             fda_candata_inject(pdu, pdu->size);
                         }
                     }
+#endif
+
+#ifdef FOTON_CCS
+                    if(pdu->ide && pdu->size == 8){
+                        CAN_MSG msg;
+                        
+                        msg.MsgID = pdu->msid;
+                        msg.dlc = pdu->size;
+                        msg.port = pdu->port + 1;
+                        memcpy(msg.Data, pdu->da08, pdu->size);
+                        
+                        j1939tp_inject_canframe(&msg);
+                    }
+                    
+                    ccs_sample_inject(pdu);
 #endif
                 }
 

@@ -4,6 +4,8 @@
 #include "scom_api.h"
 #include "can_api.h"
 #include "J1939tp.h"
+#include "can.h"
+#include "xpc.h"
 
 #define CHN_MASK  (0xC0000000)
 #define CHN_SHIFT (30)
@@ -35,6 +37,37 @@ static J1939TP_TRANSFER transfers[5];
 static J1939TP_CB tp_callback;
 
 static uint32_t tp_ticks;
+
+uint32_t jdbg_flag;
+
+static uint32_t send_frame(uint8_t port, CAN_SEND_MSG * pMsg)
+{
+    int retv;
+    unsigned ret;
+    mpu_can_bc_msg_t msg;
+    
+    msg.pdu.port = port;
+    msg.pdu.msid = pMsg->MsgID;
+    msg.pdu.size = pMsg->DLC;
+    msg.pdu.edl = 1;
+    memcpy(msg.pdu.da08, pMsg->Data, pMsg->DLC);
+    
+    
+    msg.send_type = MSG_SENDTYPE_EVENT;
+    msg.cycle = 0;
+    msg.fast_cycle = 1;
+    msg.fast_reption = 1;
+    msg.byte_order = 0;
+    
+    ret = xpc_call("CAN_SEND_MSG", &retv, "%u%*p%u", BC_MSG_REG_MSG, sizeof(mpu_can_bc_msg_t), (void *)&msg, sizeof(mpu_can_bc_msg_t));
+    if(ret || retv)
+    {
+        ERROR("xpc_call j1939_snd_frame err %u, retv %d\n", ret, retv);
+        return 1;
+    }
+    
+    return 0;
+}
 
 static uint32_t get_da(CAN_MSG * pMsg)
 {
@@ -143,7 +176,7 @@ static void arise_bam_reception(CAN_MSG * pMsg)
             /* update reception control info */
             pTrans->dstAddr = sa;
             pTrans->myAddr = 255;
-            log_o(LOG_UDS, " [JDBG] pTrans (0x%x) updated", pTrans->pgn);
+            if(jdbg_flag) log_o(LOG_UDS, " [JDBG] pTrans (0x%x) updated", pTrans->pgn);
         }
     }
 }
@@ -171,7 +204,7 @@ static void send_cts(J1939TP_TRANSFER * pTrans)
     cmdStr[0] = pTrans->port;
     memcpy(&cmdStr[1], (char *)&msg, sizeof(CAN_SEND_MSG));
 
-    scom_tl_send_frame(SCOM_TL_CMD_CAN_SEND, SCOM_TL_SINGLE_FRAME, 0, cmdStr, sizeof(CAN_SEND_MSG) + 1);
+    send_frame(pTrans->port, &msg);
 }
 
 static J1939TP_RECV_MODE get_method(J1939TP_TRANSFER * pTrans, CAN_MSG * pMsg, uint32_t * pCnt)
@@ -331,13 +364,13 @@ J1939TP_TRANSFER * j1939tp_request_pgn(uint32_t pgn, uint8_t sa, uint8_t da, uin
     pTrans = get_trans(port, pgn);
     if(pTrans)
     {
-        //log_o(LOG_UDS, " [JDBG] pgn (0x%05x), port %u, req reused.", pTrans->pgn, pTrans->port);
+        if(jdbg_flag) log_o(LOG_UDS, " [JDBG] pgn (0x%05x), port %u, req reused.", pTrans->pgn, pTrans->port);
         memset((char *)pTrans, 0, sizeof(J1939TP_TRANSFER));
         pTrans->inUse = 1;
     }
     else
     {
-        //log_o(LOG_UDS, " [JDBG] pgn (0x%05x), port %u, req new.", pgn, port);
+        if(jdbg_flag) log_o(LOG_UDS, " [JDBG] pgn (0x%05x), port %u, req new.", pgn, port);
         pTrans = alloc_transfer();
     }
     
@@ -347,14 +380,15 @@ J1939TP_TRANSFER * j1939tp_request_pgn(uint32_t pgn, uint8_t sa, uint8_t da, uin
         
         if(send)
         {
-            ret = scom_tl_send_frame(SCOM_TL_CMD_CAN_SEND, SCOM_TL_SINGLE_FRAME, 0, cmdStr, sizeof(CAN_SEND_MSG) + 1);
+            if(jdbg_flag) log_o(LOG_UDS, " [JDBG] sending pgn (0x%05x), port %u.", pgn, port);
+            ret = send_frame(port, &msg);
         }
         
         if(ret)
         {
             cancel_transfer(pTrans);
 
-            log_e(LOG_UDS, " pgn (0x%x) request canceled (sending request failed)", pgn);
+            if(jdbg_flag) log_e(LOG_UDS, " [JDBG] pgn (0x%x) request canceled (sending request failed)", pgn);
             pthread_mutex_unlock(&tp_mutex);
             return NULL;
         }
@@ -368,13 +402,13 @@ J1939TP_TRANSFER * j1939tp_request_pgn(uint32_t pgn, uint8_t sa, uint8_t da, uin
 
             pTrans->state = TP_REQUESTED;
 
-            //log_o(LOG_UDS, " [JDBG] requested pgn (0x%x) sa (0x%x) da (0x%x) port (%u) success", pgn, sa, da, port);
+            if(jdbg_flag) log_o(LOG_UDS, " [JDBG] requested pgn (0x%x) sa (0x%x) da (0x%x) port (%u) success", pgn, sa, da, port);
             pthread_mutex_unlock(&tp_mutex);
             return pTrans;
         }
     }
 
-    log_e(LOG_UDS, " [JDBG] pgn (0x%x) request canceled (too many transfers)", pgn);
+    if(jdbg_flag) log_e(LOG_UDS, " [JDBG] pgn (0x%x) request canceled (too many transfers)", pgn);
     pthread_mutex_unlock(&tp_mutex);
     return NULL;
 }
@@ -397,17 +431,44 @@ J1939TP_TRANSFER * j1939tp_request_by_canid(uint32_t canid)
         da  = pgn & 0x000000ff;
         pgn = pgn & 0xffffff00;
 
-        //log_o(LOG_UDS, " [JDBG] req pgn (0x%05x) in PDU1 fmt (id: 0x%08x), port %u", pgn, canid, port);
+        if(jdbg_flag) log_o(LOG_UDS, " [JDBG] req pgn (0x%05x) in PDU1 fmt (id: 0x%08x), port %u", pgn, canid, port);
         
         return j1939tp_request_pgn(pgn, sa, da, priority, !ext, port, 1);
     }
     else
     {
         /* PDU2 FORMAT */
-        //log_o(LOG_UDS, " [JDBG] req pgn (0x%05x) in PDU2 fmt (id: 0x%08x), port %u", pgn, canid, port);
+        if(jdbg_flag) log_o(LOG_UDS, " [JDBG] req pgn (0x%05x) in PDU2 fmt (id: 0x%08x), port %u", pgn, canid, port);
         
         return j1939tp_request_pgn(pgn, sa, 255, priority, !ext, port, 1);
     }
+}
+
+void j1939tp_inject_tick(void)
+{
+    uint32_t ii;
+
+    pthread_mutex_lock(&tp_mutex);
+    
+    if(tp_ticks % 10 == 0)
+    {
+        for(ii = 0; ii < sizeof(transfers)/sizeof(J1939TP_TRANSFER); ii++)
+        {        
+            if(transfers[ii].inUse)
+            {
+                transfers[ii].waitCnt++;
+                if(transfers[ii].waitCnt > 5 * 10) /* 5 second timeout */
+                {
+                    if(jdbg_flag) log_o(LOG_UDS, " [JDBG] pgn (0x%05x) request at %u closed (timeout)", transfers[ii].pgn, ii);
+                    transfers[ii].inUse = 0; /* 500ms elapsed on an existing transfer, then do a TP close */
+                }
+            }
+        }
+    }
+    
+    tp_ticks++;
+    pthread_mutex_unlock(&tp_mutex);
+    return;
 }
 
 void j1939tp_inject_canframe(CAN_MSG * pMsg)
@@ -416,35 +477,12 @@ void j1939tp_inject_canframe(CAN_MSG * pMsg)
 
     pthread_mutex_lock(&tp_mutex);
     
-    if(pMsg->type == 'T')
-    {
-        if(tp_ticks % 10 == 0)
-        {
-            for(ii = 0; ii < sizeof(transfers)/sizeof(J1939TP_TRANSFER); ii++)
-            {        
-                if(transfers[ii].inUse)
-                {
-                    transfers[ii].waitCnt++;
-                    if(transfers[ii].waitCnt > 5 * 10) /* 5 second timeout */
-                    {
-                        log_o(LOG_UDS, " [JDBG] pgn (0x%05x) request at %u closed (timeout)", transfers[ii].pgn, ii);
-                        transfers[ii].inUse = 0; /* 500ms elapsed on an existing transfer, then do a TP close */
-                    }
-                }
-            }
-        }
-        
-        tp_ticks++;
-        pthread_mutex_unlock(&tp_mutex);
-        return;
-    }
-    
-    if(pMsg->type != 'C' || !pMsg->exten)
+    if(!pMsg->exten)
     {
         pthread_mutex_unlock(&tp_mutex);
         return;
     }
-    
+
     if( (get_da(pMsg) && ((get_da(pMsg) - 1) == 255)) && (get_pgn(pMsg) == 0x00EC00) )
     {
         arise_bam_reception(pMsg);
