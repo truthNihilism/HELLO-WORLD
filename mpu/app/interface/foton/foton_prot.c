@@ -4111,15 +4111,18 @@ static int ft_do_ccs_report(ft_stat_t *state)
     return 0;
 }
 
-int shell_ccs(int argc, const char **argv)
+static int shcmd_ccs(unsigned argc, const char **argv)
 {
     uint32_t param;
     char subfunc[256];
-
+    extern uint32_t jdbg_flag;
+    
+    INFOR(" getting from url0: (%s)", argv[0]);
+    INFOR(" getting from url1: (%s)", argv[1]);
+    
     if (argc != 2)
     {
-        shellprintf(" usage: ccs <subfunc> <param>\r\n");
-        return -1;
+        sh_leave(-1, " usage: ccs <subfunc> <param>\n");
     }
 
     memset(subfunc,0,sizeof(subfunc));
@@ -4168,6 +4171,14 @@ int shell_ccs(int argc, const char **argv)
                 shellprintf(" g_ccsRead %u \r\n", g_ccsRead);
             }
         }
+        else if(!strcmp(subfunc, "jdbg"))
+        {
+            if (sscanf(argv[1], "%u", &param) == 1)
+            {
+                jdbg_flag = param;
+                shellprintf(" jdbg_flag %u \r\n", jdbg_flag);
+            }
+        }
         else if(!strcmp(subfunc, "dump"))
         {
             if (sscanf(argv[1], "%u", &param) == 1)
@@ -4176,14 +4187,24 @@ int shell_ccs(int argc, const char **argv)
                 shellprintf(" g_ccsDumpAll %u \r\n", g_ccsDumpAll);
             }
         }
+        else if(!strcmp(subfunc, "switchon"))
+        {
+            uint8_t ccson = 1;
+            
+            cfg_set_para(CFG_ITEM_CCS_FUNC_SWITCH, &ccson, 1);
+            shellprintf(" switching on ccs \r\n");
+            g_ccsOnOff = 1;
+        }
         else
         {
 
         }
     }
     
-    return 0;
+    sh_leave(0, 0);
 }
+
+DECLARE_SHCMD(ccs, "ccs", "Usage:ccs <subfunc> <param>\n");
 #endif
 
 
@@ -8828,10 +8849,6 @@ int ft_init(INIT_PHASE phase)
             ret |= shell_cmd_register ( "setpkienable", shell_set_pki_enable, "set pki/ca enable" );
             ret |= shell_cmd_register ( "cmssetaddr", shell_set_cms_netaddress, "set CMS IP and port" );
             ret |= shell_cmd_register("ftsetplat", ft_shell_set_platform, "set platform config word");
-        #endif
-
-        #ifdef FOTON_CCS
-            ret |= shell_cmd_register ( "ccs", shell_ccs, "configurable can sample tests" );
         #endif
 
 #ifdef FUNC_CAR_38
