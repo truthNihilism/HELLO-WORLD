@@ -10,7 +10,7 @@
 //L5 doip:
 char doip_bt_ecu_name[]={"VDCU"};
 char doip_bt_net_name[]={"net3"};
-unsigned int doip_bt_logical_addr = 0x1025; //0x0027
+unsigned int doip_bt_logical_addr = 0x1025;
 //P4 docan:
 unsigned docan_bt_net_id = 0;
 char docan_bt_ecu_name[]={"DKM"};   
@@ -41,14 +41,14 @@ static int poweron_bt_diag_open(void)
 {
     int ret = 0;
     if(bt_diag_open_flag == 0){ //20250813
-        if(g_hardtype == FUNC_VEHTYPE_P4)
+        if(g_hardtype == HARDWARE_TYPE_P4)
         {
             ret = diag_can_get_ecu_netn_my(docan_bt_ecu_name,strlen(docan_bt_ecu_name),docan_bt_net_name,&docan_bt_physaddr,&docan_bt_respaddr);
             if(ret == 0){
                 ret = diag_can_request_set_client(docan_bt_ecu_name);
             }
         }
-        else //if(g_hardtype == FUNC_VEHTYPE_L5)
+        else //if(g_hardtype == HARDWARE_TYPE_L5)
         {
             ret = diag_doip_request_open_client(doip_bt_net_name,doip_bt_ecu_name);
         }
@@ -63,11 +63,11 @@ static int poweron_bt_diag_open(void)
 static int poweron_bt_diag_close(void)
 {
     int ret = 0;
-    if(g_hardtype == FUNC_VEHTYPE_P4)
+    if(g_hardtype == HARDWARE_TYPE_P4)
     {
         diag_can_request_close(docan_bt_ecu_name);
     }
-    else //if(g_hardtype == FUNC_VEHTYPE_L5)
+    else //if(g_hardtype == HARDWARE_TYPE_L5)
     {
         ret = diag_doip_request_close_client(doip_bt_net_name,doip_bt_ecu_name);
     }
@@ -78,11 +78,11 @@ static int poweron_bt_diag_close(void)
 static int poweron_bt_diag_send_recv(uint8_t mode, char *net_name, char *ecu_name, uint32_t target_adr, unsigned char *txbuf, uint32_t txlen, unsigned char *rxbuf, uint32_t *rxlen, uint32_t tmod)
 {
     int ret = 0;
-    if(g_hardtype == FUNC_VEHTYPE_P4)
+    if(g_hardtype == HARDWARE_TYPE_P4)
     {
         diag_can_client_req(docan_bt_net_id,docan_bt_ecu_name,docan_bt_net_name,txbuf,sizeof(txbuf),rxbuf,rxlen);
     }
-    else //if(g_hardtype == FUNC_VEHTYPE_L5)
+    else //if(g_hardtype == HARDWARE_TYPE_L5)
     {
         ret = diag_doip_send_recv(mode,net_name,ecu_name,target_adr,txbuf,txlen,rxbuf,rxlen,tmod);
     }

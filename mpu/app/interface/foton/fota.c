@@ -500,7 +500,7 @@ FOTA_ECODE_E fota_tbox_post_ota_state(FOTA_OTA_STATE_T *ota_state) // å‘ TSP å¹
                 return FOTA_ECODE_PARAERROR;
             }
             IDUMP("fota 0x8788 data recv", ota_state->data, ota_state->data_len);
-            fota_upgst_data_put((fota_upgst_t *)ota_state->data, fota_fms_upgst_ack, ota_state->data_len);
+            fota_upgst_data_put(ota_state->data, fota_fms_upgst_ack, ota_state->data_len);
         }
         break;
         case 0x879f:

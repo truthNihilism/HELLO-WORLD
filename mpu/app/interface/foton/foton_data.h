@@ -16,8 +16,8 @@
 #define FT_BIGDATA_MAX_WARN_INFO 512
 #define FT_MAX_AEBS_DWARN_INFO   FT_AEINF_MAX
 #define FT_CUSTOM_MAX_WARN_INFO 64
-#define FT_MAX_CHAREPORT_INFO   32
-#define FT_MAX_COLD_INFO    16
+#define FT_MAX_CHAREPORT_INFO   FT_CTRL_MAX
+#define FT_MAX_CYCLE_INFO    FT_CTRL_CYCLE_MAX
 #define FT_POWERON_SELF_TIME          (12*1000)
 
 /* vehicle type */
@@ -743,37 +743,76 @@
 #define FT_MAX_BTTT_TEMP                    (FT_BATT_57A_6_temppoint_temp +1)
 
 
-//远控变化上报
-#define FT_CTRL_CHAREPORT_BATTHEART_ACTIST 0x01   //预约加热功能启动状态
-#define FT_CTRL_CHAREPORT_BATTHEART_ST     0x02   //动力电池加热状态
-#define FT_CTRL_CHAREPORT_CANACTIVE_STOPST 0x03   //请求CAN激活报文停止信号
-#define FT_CTRL_VCU_DEFROST_STA            0x04   //除霜状态
+//远控变化上报信号
+//#define FT_CTRL_CHAREPORT_BATTHEART_ACTIST 0x01   //预约加热功能启动状态
+#define FT_CTRL_VBUS_CHARGING_KEEPWARM_SWITCH_STA 0x01  //充电保温功能开关状态 0x14250027
+#define FT_CTRL_CHAREPORT_BATTHEART_ST     0x02   //动力电池加热状态 0x14250027
+//#define FT_CTRL_CHAREPORT_CANACTIVE_STOPST 0x03   //请求CAN激活报文停止信号
+#define FT_CTRL_VCU_DEFROST_STA            0x04   //除霜状态 0x18FFCF63 beg
 #define FT_CTRL_VCU_OPERATE_STA            0x05   //冷机启动状态
-#define FT_CTRL_VCU_COOLANDHEAT_STA        0x06   //制冷加温运行状态
-#define FT_CTRL_VCU_STANDBY_STA            0x07   //备电状态
-#define FT_CTRL_VCU_FLT_STA                0x08   //故障状态
-#define FT_CTRL_PEPS_POWERMODE             0x09   //电源档位信号
-#define FT_CTRL_VCU_REMOTE_HV              0x0a   //远程高压状态
+#define FT_CTRL_VCU_STANDBY_STA            0x06   //备电状态
+#define FT_CTRL_VCU_COLD_FAULT_STA         0x07   //冷机故障状态
+#define FT_CTRL_VCU_MODE_STA               0x08   //模式状态 0x18FFCF63 end
+#define FT_CTRL_PEPS_POWERMODE             0x09   //低压电源状态 VDCU_0x102500EF
 #define FT_CTRL_VBUS_CHARGE_KEEPWARM_STA   0x0b   //充电保温功能开关状态 tsp发起，vbus反馈
 #define FT_CTRL_IC_TIMEHEAT_SW             0x0c   //定时加热功能设置开关 IC发起
 #define FT_CTRL_DoorSt_FL                  0x0d   //左前门状态
 #define FT_CTRL_DoorSt_FR                  0x0e   //右前门状态
 #define FT_CTRL_MechKey_St                 0x0f   //机械开闭锁信号状态
 #define FT_CTRL_PostionLight_St            0x10   //小灯状态
-#define FT_CTRL_VBUS_CHARGING_KEEPWARM_STA 0x11   //动力电池充电保温状态
-#define FT_CTRL_MAX         (FT_CTRL_VBUS_CHARGING_KEEPWARM_STA + 1)
+#define FT_CTRL_VBUS_CHARGING_KEEPWARM_STA 0x11   //动力电池充电保温状态 0x14250027
+#define FT_CTRL_VBUS_DCChgByApSwtFb         0x12   //预约直流充电功能开关状态反馈_W 0x14250027
+#define FT_CTRL_VBUS_DCChgByApStartFb       0x13   //预约直流充电功能开启状态反馈_W 0x14250027
+#define FT_CTRL_VBUS_StopDCChargingSwtFb    0x14   //直流充电停止开关反馈_W 0x14250027
+#define FT_CTRL_VBUS_ExtLightInspectionCtrl 0x15   //外部灯光巡检控制状态_W 0x14250027
+#define FT_CTRL_VBUS_SearchVehLiCtrlSts     0x16   //灯光寻车控制状态_W 0x14250027
+#define FT_CTRL_VDCU_OpenStatusofDoor_Drvr   0x17   //司机门状态 0x18FDA564  2-2 
+#define FT_CTRL_VDCU_OpenStatusofDoor_Pass   0x18   //副司机门状态 0x18FDA564  8-2 
+#define FT_CTRL_VDCU_LockStatusofDoor_Drvr   0x19   //主驾门锁开闭状态 0x18FDA564  0-2 
+#define FT_CTRL_VDCU_LockStatusofDoor_Pass   0x1a   //副驾门锁开闭状态 0x18FDA564  6-2 
+#define FT_CTRL_VDCU_ACTempLevelDisp         0x20   //用户设定温度显示  0x14250019
+#define FT_CTRL_VDCU_ACOnOffDisp             0x21   //OFF档位显示_W  0x14250019
+#define FT_CTRL_VDCU_ACFrontDefrostDisp      0x22   //前除霜档位显示_W  0x14250019
+#define FT_CTRL_VDCU_ACBlowerLevelDisp       0x23   //风量档位显示  0x14250019
+#define FT_CTRL_VDCU_ACCycleMotorDisp        0x24   //内外循环档位显示  0x14250019
+#define FT_CTRL_VDCU_ACMaxDisp               0x25   //ACMax档位显示急速制冷_W  0x14250019
+#define FT_CTRL_VDCU_AC_HeatingMaxSts        0x26   //前排急速制热状态急速制热_W  0x14250019
+#define FT_CTRL_VDCU_DrSeatHeatSts           0x27   //主驾座椅加热状态_W  0x18FFA836
+#define FT_CTRL_VDCU_St_ChargerLine          0x28   //充电线连接状态_W  0x142500EF
+#define FT_CTRL_VDCU_St_ChargerIndicator     0x29   //充电指示_W  0x142500EF
+#define FT_CTRL_VDCU_RearviewHeatSts         0x2a   //后视镜加热状态_W  0x18FF6564
+#define FT_CTRL_VDCU_SWH_St_Heat             0x2b   //方向盘加热PWM输出状态_W  0x18FF6564
+#define FT_CTRL_VDCU_SPosnLigjtReq           0x2c   //位置灯控制请求_W  0x8250027
+#define FT_CTRL_VDCU_SearchingCarElectricHorReq 0x2d   //寻车电喇叭请求_W  0x18FF6664
+#define FT_CTRL_VBUS_VCU21_StopACDcDischargingSwtFb 0x2e //交直流放电停止开关反馈 0x14250027
+//#define FT_CTRL_VBUS_VCU20_StopACDCChargingSwtFb    0x2f //交直流充电停止开关反馈 0x14250027 同0x14
+#define FT_CTRL_MAX         (FT_CTRL_VBUS_VCU21_StopACDcDischargingSwtFb + 1)
 
-//远控打冷
-#define FT_CTRL_PEPS_HAND_RESP_RESULT      0x01   //握手状态反馈
-#define FT_CTRL_VCU_DOOR_STA               0x03   //门碰开关
-#define FT_CTRL_VCU_PARKINGBRAKE_SWITCH    0x04   //手刹开关
-#define FT_CTRL_VCU_VBUS_ST_GEARS          0x05   //档位状态
-#define FT_CTRL_VCU_ACCELPEDAL_POS         0x06   //油门开度
-#define FT_CTRL_VCU_SEC_ALARM              0x07   //设防报警状态
-#define FT_CTRL_VCU_TEMP_VAL               0x08   //设定温度值
-#define FT_CTRL_VCU_TEMP_INVAL             0x09   //库内温度(THF)值
-
-#define FT_CTRL_COLD_MAX         (FT_CTRL_VCU_TEMP_INVAL + 1)
+//远控周期+远控结果+远控事件
+#define FT_CTRL_PEPS_HAND_RESP_RESULT         0x01   //握手状态反馈 VDCU_0x18254A27	Intel Standard	10	82-2
+#define FT_CTRL_VCU_WinPsn_Drvr               0x02  //司机门窗位置 0x18FF6964  BYTE2-16-8
+#define FT_CTRL_VCU_WinPsn_Pass               0x03  //副司机门窗位置 0x18FF6964 BYTE3-24-8
+#define FT_CTRL_VDCU_RandomData               0x04  //VDCU认证随机数 0x4254A27 32|24
+// #define FT_CTRL_VCU_DOOR_STA               0x03   //门碰开关-本地事件
+// #define FT_CTRL_VCU_PARKINGBRAKE_SWITCH    0x04   //手刹开关-本地事件
+// #define FT_CTRL_VCU_VBUS_ST_GEARS          0x05   //档位状态-本地事件
+// #define FT_CTRL_VCU_ACCELPEDAL_POS         0x06   //油门开度-本地事件
+// #define FT_CTRL_VCU_SEC_ALARM              0x07   //设防报警状态-本地事件
+#define FT_CTRL_VCU_TEMP_VAL                   0x08   //设定温度值 0x18FFCF63
+#define FT_CTRL_VCU_TEMP_INVAL                 0x09   //库内温度(THF)值 0x18FFCF63
+#define FT_CTRL_VCU_DCChgByApReplicationSetFb  0x0a//  预约直流充电功能循环设置状态反馈 0x14250027
+#define FT_CTRL_VCU_DCChgByApHourStartFb       0x0b//  预约直流充电设置开始时间-时
+#define FT_CTRL_VCU_DCChgByApMinuteStartFb     0x0c//  预约直流充电设置开始时间-分
+#define FT_CTRL_VCU_LDCChgByApHourEndFb        0x0d//  预约直流充电设置结束时间-时
+#define FT_CTRL_VCU_DCChgByApMinuteEndFb       0x0e//  预约直流充电设置结束时间-分 0x14250027
+#define FT_CTRL_VDCU_Local_event               0x0f   //VDCU本地事件 VDCU_0x102500EF
+#define FT_CTRL_VBUS_VCU20_V2GSwtFb            0x10 // 直流V2G开关状态反馈 0x14250027  0x0：直流对外放电功能关闭 0x1：开启
+#define FT_CTRL_VBUS_VCU20_V2GByApntmntMinuteStart   0x11 //预计用车时间（分）-设置反馈 0x14250027
+#define FT_CTRL_VBUS_VCU20_V2GByApntmntHourStart     0x12 //预计用车时间（时）-设置反馈 0x14250027
+#define FT_CTRL_VBUS_VCU20_V2GDischargeCut_offSOC    0x13//对外放电截止SOC设置反馈 0x14250027
+#define FT_CTRL_VBUS_VCU20_V2GExpectedSOCForVehicleUse 0x14 //用车时期望SOC设置反馈 0x14250027
+#define FT_CTRL_VBUS_VCU22_N_DischgPower 0x15//对外放电功率 0x102500EF
+#define FT_CTRL_CYCLE_MAX         (FT_CTRL_VBUS_VCU22_N_DischgPower + 1)
 
 /* battery information index */
 #define FT_BINF_BATTSIGUNBALANCE     0x3fe
@@ -809,10 +848,12 @@
 
 
 #define FT_DATA_CHAREPORT   0x01 //远控变化上报信号
-#define FT_DATA_COLDEPORT   0x02 //打冷信号
+#define FT_DATA_CYCLEEPORT   0x02 //周期上报
 
 
 #define FT_CANDATA_REPORT_MSGID  0x8103  //CAN数据采集上报 --上行
+#define  CTRL_CHANGE_BITMAP_INFO_COUNT 10
+#define  CTRL_CYCLE_BITMAP_INFO_COUNT  2
 
 
 #define FT_INFO_TYPE_WARNNING    0x06	//G7
@@ -925,7 +966,7 @@ typedef struct _ft_info_t
     int aebs_dwarn[FT_MAX_AEBS_DWARN_INFO];
     int warn_custom[3 * 4][FT_CUSTOM_MAX_WARN_INFO];   /* custom warnings of rechargeable system OR electric motor OR power engine OR other subsystems */
     int trigger_info[FT_MAX_CHAREPORT_INFO]; //远控变化上报
-    int cold_info[FT_MAX_COLD_INFO];         //打冷
+    int cycle_info[FT_MAX_CYCLE_INFO];         //周期上报
    struct _ft_info_t *next;
 } ft_info_t;
 
@@ -1023,5 +1064,14 @@ extern uint8_t sign_type;
 #define GB_VERSION_2016  2016
 int get_gb_report_version(void);
 
+char ft_platform_get_bluetooth_key();
+char ft_platform_get_ac();
+char ft_platform_get_window();
+char ft_platform_get_remote_cool();
+char ft_platform_get_seat_heat();
+char ft_platform_get_steering();
+char ft_platform_get_V2G();
+
+extern int ft_data_removal_powerrBattery_check();
 #endif
 

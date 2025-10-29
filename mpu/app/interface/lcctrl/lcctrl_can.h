@@ -1,6 +1,7 @@
 #ifndef __LCCTRL_CAN_H__
 #define __LCCTRL_CAN_H__
 #include "init.h"
+#include "init_038.h"
 
 typedef enum
 {

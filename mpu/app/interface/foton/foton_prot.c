@@ -73,14 +73,16 @@
 #include "commonapi/ModuleSyncTimeClientImpl.h"
 #include "can.h"
 #include "http_uploader_api.h"
+#include "xpc.h"
 #include "internal_signals.h"
 #include "inst_se.h"
  
+#include "shell.h"
 
 int sock_tmp;
 int ft_pki_flag = 0;    //0:none pki 1:use pki
 //uint32_t g_resp_pending;
-uint32_t g_hardtype = 0x32; /* default to L5 */
+uint32_t g_hardtype = HARDWARE_TYPE_L5; /* default to L5 */
 
 #define PROT_LOGIN        0x01
 #define PROT_REPORT       0x02
@@ -285,6 +287,7 @@ extern char poweron_logout;
 extern  int ft_aebs_dwarn_datafinish;
 
 extern int  ft_self_check_allow_login;
+int ft_remove_powerBattery_allow_login;//后续需要过扩展为预警功能的登入许可
 
 int tsp_connect_flag = 0;
 
@@ -1031,7 +1034,7 @@ void ft_security_certificate_info_reported(ft_stat_t *state)//add pki 230608
     static uint64_t delay_time = 0;
     if( tm_get_time() >  delay_time + 5000)//5s延时
     {
-        // log_e(LOG_FOTON," 0A80(%d %d)",first_reported_flag,sdkenable_st);
+        log_e(LOG_FOTON," 0A80(%d %d)",first_reported_flag,sdkenable_st);
         delay_time = tm_get_time();
         if((!first_reported_flag) && (sdkenable_st))
     {
@@ -4960,7 +4963,6 @@ static int ft_sms_do_logout(ft_stat_t *state)
     return 0;
 }
 
-extern int get_cold_allow_logout(void);
 static int ft_do_logout(ft_stat_t *state)
 {
     uint8_t onvalue; 
@@ -5014,7 +5016,7 @@ static int ft_do_logout(ft_stat_t *state)
     //printf(" logout: %u,%u,%u,%u,%u,%u,%u,%u,%u\n", can_sample_st(), !ft_is_allow_login, ft_data_nosending(), state->login, !ft_message_allow_login, (tm_get_time() - state->caltime) > 5000, ft_ext_data_nosending(), !ft_self_check_allow_login, ft_aebs_dwarn_nosending());
  	#ifdef FOTON_BIGDATA
 	if ((can_sample_st() == 0)&&!ft_is_allow_login && ft_data_nosending() && ft_bigdata_nosending()&& state->login
-        &&!ft_message_allow_login&& (tm_get_time() - state->caltime) > 5000 && ft_ext_data_nosending()&& !ft_self_check_allow_login) 
+        &&!ft_message_allow_login&& (tm_get_time() - state->caltime) > 5000 && ft_ext_data_nosending()&& !ft_self_check_allow_login && !ft_remove_powerBattery_allow_login) 
     #else
 	if (/*(can_sample_st() == 0) &&*/ !ft_is_allow_login && ft_data_nosending() && state->login
         &&!ft_message_allow_login&& (tm_get_time() - state->caltime) > 5000 && /*ft_ext_data_nosending()&&*/ !ft_self_check_allow_login) 
@@ -5938,8 +5940,7 @@ static int ft_do_receive(ft_stat_t *state)
                         ccs_table_get(data, dlen);
                     }
 #endif
-                    else if( (cust_msgid == TSPTOTBOX_CONTROL_CMD) || (cust_msgid == TSPTOTBOX_CONTROL_ENCRY) || \
-                             (cust_msgid == TSPTOTBOX_CONTROL_CMD_NEW) )
+                    else if(cust_msgid == TSPTOTBOX_CONTROL_CMD_NEW) 
                     {
                         //log_i(LOG_FOTON, "receive remote control CMD, control_cmdid:0x%04X", cust_msgid);
                         Inst_ft_lcctrl_recv_proc( cust_msgid, data, dlen );
@@ -5990,11 +5991,6 @@ static int ft_do_receive(ft_stat_t *state)
                         cust_msgid == FOTA_CUST_MSGID_UPGST_RPT)
                     {
                         fota_tsp_recv_proc(state, data, dlen, ack);
-                    }
-                    else if( cust_msgid == TERMINAL_CALC_ENRCY_CREATE )//remote control
-                    {
-                        //log_i(LOG_FOTON, "receive remote control CMD, control_cmdid:0x%04X", cust_msgid);
-                        Inst_ft_lcctrl_recv_proc( cust_msgid, data, dlen );
                     }
                 }
                 {
@@ -6553,9 +6549,8 @@ static int ft_do_config(ft_stat_t *state, ft_cfg_t *cfg)
             ft_reset(state);
             first_reported_flag =  0;
             set_tsp_port_by_pki_enable();
-        #ifdef FUNC_CAR_38
+
             ft_send_lcctrl_vin_change();
-        #endif
             break;
         }
 
@@ -6903,7 +6898,8 @@ static int ft_shell_set_register(int argc, const char **argv)
     return 0;    
 }
 
-static int ft_shell_setvin(int argc, const char **argv)
+//static int shcmd_ft_shell_setvin(int argc, const char **argv)
+static int shcmd_ft_shell_setvin(unsigned int argc, const char **argv)
 {
     if (argc != 1)
     {
@@ -6927,6 +6923,7 @@ static int ft_shell_setvin(int argc, const char **argv)
 
     return 0;
 }
+DECLARE_SHCMD(ft_shell_setvin, "ftsetvin", "Usage:set FOTON vin \n");
 
 static int ft_shell_setaddr(int argc, const char **argv)
 {
@@ -7567,10 +7564,12 @@ void ft_data_do_save()
     ft_data_save_doing = 0;
 }
 
-void ft_diag_on()
+extern int ft_lcctrl_nosending(void);
+void ft_diag_on( ft_stat_t *state )
 {
     static char ig_last_st = 0;
     char ig_st = dev_get_KL15_signal();
+    unsigned long long removal_power_time = 0;
 
     if( ig_last_st == 0 && ig_st == 1 )// IG_OFF to IG_ON
     {
@@ -7585,6 +7584,20 @@ void ft_diag_on()
         log_o(LOG_FOTON,"KL15 ON->OFF");
     }
     ig_last_st = ig_st;
+
+    //检测动力电池状态，如果状态切换，则登入请求登入保持一分钟，上报变更数据
+    if (ft_data_removal_powerrBattery_check())
+    {
+        ft_allow_sleep = 0;
+        state->network = 1;
+        ft_remove_powerBattery_allow_login = 1;
+        removal_power_time = tm_get_time();
+    }
+    if(removal_power_time && ( ((tm_get_time() - removal_power_time) >= 60*1000 ) || ft_lcctrl_nosending() ))
+    {
+        ft_remove_powerBattery_allow_login = 0;
+        removal_power_time = 0;
+    }
 }
 
 static void tsp_status_task(void)
@@ -7857,23 +7870,19 @@ static void *ft_main(void)
              case FT_REMOTE_DIAG_MSG_SEND:
 			 	ft_remotediag_report(&state);
 				break;
-             case FT_MSG_CTRL_RANDOM_TIMEOUT:
-                log_i( LOG_FOTON , "foton message control command" );
-                Inst_ft_random_timeout();
-                break;
-             case FT_MSG_LCCTRL_SEND_RESULT:
-                log_e(LOG_FOTON, "receive control result event,did 0x%2x!",msgdata.ctrl_t.ctrlid);
-                ft_lcctrl_result_send( &state , (tsp_ctrl_msg*)&msgdata);
-                break;
              case FT_MSG_LCCTRL_SEND_ID_TSP:
-                ft_lcctrl_local_id_send((void *)&msgdata, msg.msglen);
+                //ft_lcctrl_local_id_send((void *)&msgdata, msg.msglen);
                 break;
              case FT_MSG_LCCTRL_SEND_TSP_ID:
-                ft_lcctrl_set_id_key_resp(0);
-                ft_lcctrl_send_calc_enrcy_create( &state );
+                // ft_lcctrl_set_id_key_resp(0);
+                // ft_lcctrl_send_calc_enrcy_create( &state );
                 break;
              case FT_MSG_DOORLOCK_REP_TICK:
                 ft_doorlock_st_det();
+                break;
+             case FT_MSG_LCCTRL_NEW_RESULT: //发送结果的逻辑控制消息
+                log_e(LOG_FOTON, "receive new control result event,did 0x%2x!",msgdata.ctrl_t.ctrlid);
+                ft_lcctrl_new_result_send( &state , (tsp_ctrl_msg*)&msgdata);
                 break;
              case FT_MSG_LCCTRL_COLD_RESULT: //发送结果的逻辑控制消息
                 log_e(LOG_FOTON, "receive control cold result event,did 0x%2x!",msgdata.ctrl_t.ctrlid);
@@ -7883,21 +7892,12 @@ static void *ft_main(void)
                 log_e(LOG_FOTON, "receive control charge keepwarm result event,did 0x%2x!",msgdata.ctrl_t.ctrlid);
                 ft_lcctrl_charge_keepwarm_result_send( &state , (tsp_ctrl_msg*)&msgdata);
                 break;
-             case FT_MSG_LCCTRL_BLUETOOTH_KEY_RESULT: //蓝牙钥匙唤醒整车
-                log_e(LOG_FOTON, "receive control bluetooth_key wakeup car result event,did 0x%2x!",msgdata.ctrl_t.ctrlid);
-                ft_lcctrl_bluetooth_key_result_send( &state , (tsp_ctrl_msg*)&msgdata);
-                break;
-             case FT_MSG_LCCTRL_TIMING_PREHEAT_RESULT: //发送结果的逻辑控制消息
+
              case FT_MSG_LCCTRL_BATTHEAT_RESULT: //电池加热结果
                 log_e(LOG_FOTON, "receive control timingheat or battheat result event,did 0x%2x!",msgdata.ctrl_t.ctrlid);
                 //控制结果上报，终端组数据上报至平台，终端反馈控制状态(0x86A1)  --上行
-                if (msg.msgid == FT_MSG_LCCTRL_BATTHEAT_RESULT)
-                {
-                    ft_lcctrl_battheat_result_send( &state , (tsp_ctrl_msg*)&msgdata);  //此处msgdata原格式为ft_msg_t
-                }
-                else{
-                    ft_lcctrl_timing_preheat_result_send( &state , (tsp_ctrl_msg*)&msgdata);
-                }
+                ft_lcctrl_battheat_result_send( &state , (tsp_ctrl_msg*)&msgdata);  //此处msgdata原格式为ft_msg_t
+
                 //根据mcu返回状态进行处理 
                 if (msgdata.ctrl_t.result.ctrl_cmd_result == FT_CTRL_EXECUTION_TERM_LOGIN)//终端登入
                 {
@@ -8039,13 +8039,12 @@ static void *ft_main(void)
 		#if TERMINAL_MANAGE
 		ft_terminal_para_report_judge(&state);
 		#endif
-    #ifdef FUNC_CAR_38
         foton_lcctrl_msg_report(&state);
         foton_hfdata_msg_report(&state); //获取ft_hfdata_used链表数据上报
-    #endif
+
         foton_check_pki_cert_backups(&state);
         ft_security_certificate_info_reported(&state);  //20250818
-        ft_diag_on();
+        ft_diag_on(&state);
         if (state.online == 1)
         {
             tsp_connect_flag = 1;
@@ -8670,11 +8669,11 @@ int ft_init(INIT_PHASE phase)
 	ret |= ft_extend_init(phase);
     #endif
     ret |= ft_emergency_unlock_init(phase);
+    ret |= ft_lcctrl_init(phase);
+    ret |= ft_hfdata_init(phase); 
 #ifdef FUNC_CAR_38
     ret |= ft_specific_event_init(phase);
     ret |= ft_dyn_event_init(phase);    //FOTON_DYNAMIC_EVENT
-    ret |= ft_lcctrl_init(phase);
-    ret |= ft_hfdata_init(phase);
 #endif //end of FUNC_CAR_38
 
     #ifdef FOTON_DRIVE_BEHAVIOR
@@ -8861,8 +8860,8 @@ int ft_init(INIT_PHASE phase)
             #ifdef FUNC_CAR_38
             ret |= pm_reg_handler(MPU_MID_FOTON, ft_allow_sleep_handler);
             #endif
-            // ret |= shell_cmd_register("ftstat", ft_shell_status, "show FOTON status");
-            ret |= shell_cmd_register("ftsetvin", ft_shell_setvin, "set FOTON vin");
+            ret |= shell_cmd_register("ftstat", ft_shell_status, "show FOTON status");
+            // ret |= shell_cmd_register("ftsetvin", ft_shell_setvin, "set FOTON vin");
             ret |= shell_cmd_register("ftsetaddr", ft_shell_setaddr, "set FOTON server address");
             ret |= shell_cmd_register("ftsettmout", ft_shell_settmout, "set FOTON server timeout");
             ret |= shell_cmd_register("ftsetregtm", ft_shell_setregtm, "set FOTON register period");
@@ -9014,7 +9013,9 @@ int init_ft_init(void)
     httpuploader_init(INIT_PHASE_INSIDE);
     httpuploader_init(INIT_PHASE_RESTORE);
     httpuploader_init(INIT_PHASE_OUTSIDE);
-
+    lcctrl_init(INIT_PHASE_INSIDE);
+    lcctrl_init(INIT_PHASE_RESTORE);
+    lcctrl_init(INIT_PHASE_OUTSIDE);
     set_dbg_level(2);
 
     {
@@ -9049,6 +9050,7 @@ int init_ft_init(void)
     nevlink0_run();
     nevlink1_run();
     httpuploader_run();
+    lcctrl_run();
 
     return 0;
 }

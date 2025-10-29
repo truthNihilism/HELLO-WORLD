@@ -67,6 +67,8 @@ extern ft_info_t *ft_inf;
             ( (sign)?(uint8_t)((dbc_get_signal_curr_value(sign)+offset)*Res):0)
 #define FT_GEN_INFOR_U16_SIGNVALUE_GET(sign,Res,offset)         \
             ( (sign)?Reverse16((uint16_t)((dbc_get_signal_curr_value(sign)+offset)*Res)):0)
+#define FT_GEN_INFOR_U32_SIGNVALUE_GET(sign,Res,offset)         \
+            ( (sign)?Reverse32((uint32_t)((dbc_get_signal_curr_value(sign)+offset)*Res)):0)
 #define FT_GEN_INFOR_CPYINBUFF(buf,para,len)    do {\
             memcpy(buf + len , &para , sizeof(para));\
             len+=sizeof(para);\
@@ -120,6 +122,7 @@ typedef struct
 
 extern ft_info_t *ft_inf;
 extern uint16_t Reverse16(uint16_t value);
+extern uint32_t Reverse32(uint32_t value);
 extern int ft_pack_head(int type, int dir, uint8_t *buf);
 extern int ft_checksum(uint8_t *data, int len);
 extern unsigned int bigdata_adapted_cartype(void);
@@ -4147,7 +4150,7 @@ int get_car_type(void)
     
     return -1;
 }
-
+extern int foton_dm1_sa_pack( unsigned int ecu , unsigned char* buff , unsigned int buff_len);
 static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int charge)
 {
     if( !ft_inf ) return -1;
@@ -4196,9 +4199,9 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
     }
 
-    FT_GEN_INFOR_SETBIT( bitmap , 162 );
-    Byte_t = (internal_sig_get_by_id(INTERN_SIG_WAKESRC) & INTERN_WAKESRC_PW_BIT)? 1:0;
-    FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+    //FT_GEN_INFOR_SETBIT( bitmap , 162 );
+    //Byte_t = (internal_sig_get_by_id(INTERN_SIG_WAKESRC) & INTERN_WAKESRC_PW_BIT)? 1:0;
+    //FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_SLIPPERY_ROAD_WARN_STM], FT_INFOCOLLECT_TMOUT))
     {
@@ -4356,6 +4359,12 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
     }
 
+    if( !foton_dm1_sa_pack( 0x33 ,sdata+slen , 28) )//0x18FECA33   sa = 0x33
+    {
+        FT_GEN_INFOR_SETBIT( bitmap , 172 );
+        slen += 28;
+    }
+
     sdata[ex_pos] = (slen - ex_pos - 2 ) >> 8;
     sdata[ex_pos+1] = (slen - ex_pos - 2 );
 
@@ -4375,406 +4384,6 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
 
     return 0;
 }
-
-#if 0
-static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int charge)
-{
-    uint8_t sdata[1024] = {0};
-    uint8_t bitmapHB = 0; /* the second byte of bitmap */
-    uint8_t bitmap3B = 0; /* the third byte of bitmap */
-    uint8_t bitmap4B = 0; /* the fourth byte of bitmap */
-    uint8_t bitmap5B = 0; /* the five byte of bitmap */
-
-    int slen = 0,ulen = 0, extLen = 0, dbInfoOffset = 0;
-    int flowid = 0;
-    int data_cnt = 0;
-    int w_pos;
-    candata_collect_report_t general_info_rpt;
-    data_block_info_t * pInfo = &general_info_rpt.data_group_info.data_block_info;
-    int cartype = get_car_type();
-
-    memset(&general_info_rpt,0,sizeof(general_info_rpt));
-
-    AEBS_DWARN_LOCK();
-    ft_aebs_dwarn_pack_t *rpt;
-    rpt = ft_aebs_dwarn_get_unuse_node(&ft_aebs_dwarn_realtm_lst,node_insert_before);
-
-    flowid = ft_get_event_flowid();
-    slen = ft_aebs_dwarn_pack_head_abstime(sdata,flowid);
-
-    sdata[slen++] = 0x81;
-    sdata[slen++] = 0x03;
-
-    w_pos = slen;
-    slen += 2;   //预留�?定义消息体长�?
-
-    if(!ft_inf)
-    {
-        AEBS_DWARN_UNLOCK();
-        return -1;
-    }
-
-    general_info_rpt.pkg_total_snum = 1;
-    general_info_rpt.pkg_total_snum = Reverse16(general_info_rpt.pkg_total_snum);
-    general_info_rpt.pkg_num = 1;
-    general_info_rpt.pkg_num = Reverse16(general_info_rpt.pkg_num);
-    general_info_rpt.data_group_total_num = 1;
-    memcpy(sdata+slen,&general_info_rpt,5);
-    slen += 5;
-
-    general_info_rpt.data_group_info.data_group_snum = 1;
-    general_info_rpt.data_group_info.data_block_num = 1;
-    memcpy(sdata+slen,&general_info_rpt.data_group_info,2);
-    slen += 2;
-
-    general_info_rpt.data_group_info.data_block_info.block_id = 0x1;
-
-    #if 0
-    if(cartype == 3){
-        general_info_rpt.data_group_info.data_block_info.bitmap_sig_bit = 0x3 + 0x3 + 0x6;
-    }else{
-        general_info_rpt.data_group_info.data_block_info.bitmap_sig_bit = 0x3 + 0x3;
-    }
-    #endif
-    general_info_rpt.data_group_info.data_block_info.bitmap_sig_bit = FT_GEN_INFO_BIT_NUM;
-    general_info_rpt.data_group_info.data_block_info.bitmap_sig_bit = Reverse16(general_info_rpt.data_group_info.data_block_info.bitmap_sig_bit);
-
-    dbInfoOffset = slen;
-
-    if(charge == 0x01)
-    {
-        if(ft_infocollect_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_DATA_REMAIN_CHARGE_TIME],FT_INFOCOLLECT_TMOUT))
-        {
-            CLBIT(general_info_rpt.data_group_info.data_block_info.bitmap_info,0); 
-        }
-        else
-        {
-            STBIT(general_info_rpt.data_group_info.data_block_info.bitmap_info,0);	
-            general_info_rpt.data_group_info.data_block_info.candata_info_len += 2;
-            general_info_rpt.data_group_info.data_block_info.candata_rpt_signal[data_cnt] = ft_inf->aebs_dwarn[FT_DATA_REMAIN_CHARGE_TIME] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_REMAIN_CHARGE_TIME]) : 0x0;
-            general_info_rpt.data_group_info.data_block_info.candata_rpt_signal[data_cnt] = Reverse16(general_info_rpt.data_group_info.data_block_info.candata_rpt_signal[data_cnt]);
-            data_cnt++;
-            
-        }
-
-        if(ft_infocollect_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_DATA_REMAIN_RUN_MILA],FT_INFOCOLLECT_TMOUT))
-        {
-            CLBIT(general_info_rpt.data_group_info.data_block_info.bitmap_info,1); 
-        }
-        else
-        {
-            STBIT(general_info_rpt.data_group_info.data_block_info.bitmap_info,1);	
-            general_info_rpt.data_group_info.data_block_info.candata_info_len += 2;
-            general_info_rpt.data_group_info.data_block_info.candata_rpt_signal[data_cnt] = ft_inf->aebs_dwarn[FT_DATA_REMAIN_RUN_MILA] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_REMAIN_RUN_MILA]) : 0x0;
-            general_info_rpt.data_group_info.data_block_info.candata_rpt_signal[data_cnt] = Reverse16(general_info_rpt.data_group_info.data_block_info.candata_rpt_signal[data_cnt]);
-            data_cnt++;
-        }
-        
-        STBIT(general_info_rpt.data_group_info.data_block_info.bitmap_info,2);
-        general_info_rpt.data_group_info.data_block_info.candata_info_len += 2;
-        general_info_rpt.data_group_info.data_block_info.candata_rpt_signal[data_cnt] += current_charge_time/60;
-        general_info_rpt.data_group_info.data_block_info.candata_rpt_signal[data_cnt] = Reverse16(general_info_rpt.data_group_info.data_block_info.candata_rpt_signal[data_cnt]);
-        data_cnt++;
-        
-        //general_info_rpt.data_group_info.data_block_info.candata_info_len = Reverse16(general_info_rpt.data_group_info.data_block_info.candata_info_len);
-        memcpy(sdata+slen,&general_info_rpt.data_group_info.data_block_info,6);
-        slen += FT_GEN_INFO_DATA_MIGRATION;
-        
-        memcpy(sdata+slen,general_info_rpt.data_group_info.data_block_info.candata_rpt_signal,data_cnt*2);
-        slen += data_cnt*2;
-    }	
-    else
-    {
-        if(ft_infocollect_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_DATA_REMAIN_RUN_MILA],FT_INFOCOLLECT_TMOUT))
-        {
-            CLBIT(general_info_rpt.data_group_info.data_block_info.bitmap_info,1); 
-        }
-        else
-        {
-            STBIT(general_info_rpt.data_group_info.data_block_info.bitmap_info,1);
-            general_info_rpt.data_group_info.data_block_info.candata_info_len += 2;
-            general_info_rpt.data_group_info.data_block_info.candata_rpt_signal[data_cnt] = ft_inf->aebs_dwarn[FT_DATA_REMAIN_RUN_MILA] ? dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_REMAIN_RUN_MILA]) : 0x0;
-            general_info_rpt.data_group_info.data_block_info.candata_rpt_signal[data_cnt] = Reverse16(general_info_rpt.data_group_info.data_block_info.candata_rpt_signal[data_cnt]);
-            data_cnt++;
-            
-        }
-        //general_info_rpt.data_group_info.data_block_info.candata_info_len = Reverse16(general_info_rpt.data_group_info.data_block_info.candata_info_len);
-        memcpy(sdata+slen,&general_info_rpt.data_group_info.data_block_info,6);
-        slen += FT_GEN_INFO_DATA_MIGRATION;
-
-        memcpy(sdata+slen,general_info_rpt.data_group_info.data_block_info.candata_rpt_signal,data_cnt*2);
-        slen += data_cnt*2;
-    }
-
-    // clear bits
-    CLBIT(pInfo->bitmap_info, 3);
-    CLBIT(pInfo->bitmap_info, 4);
-    CLBIT(pInfo->bitmap_info, 5);
-
-    CLBIT(pInfo->bitmap_info,  6);
-    CLBIT(pInfo->bitmap_info,  7);
-    CLBIT(bitmapHB, 0);
-    CLBIT(bitmapHB, 1);
-    CLBIT(bitmapHB, 2);
-    CLBIT(bitmapHB, 3);
-    
-    CLBIT(bitmapHB, 4); /* SOH */
-    CLBIT(bitmapHB, 5); /* Energy Regeneration Rank */
-    CLBIT(bitmapHB, 6); /* EBI Switch */
-    CLBIT(bitmapHB, 7); /* Energy Regeneration State */
-    CLBIT(bitmap3B, 0); /* Power Battery Max Available Energy */
-    CLBIT(bitmap3B, 1); /* Power Battery Current Charging Type */
-    CLBIT(bitmap4B, 7); 
-    CLBIT(bitmap5B, 0); 
-    CLBIT(bitmap5B, 1); 
-    CLBIT(bitmap5B, 2); 
-    
-    // SOE, bit4
-    if(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY],FT_INFOCOLLECT_TMOUT)))
-    {
-        STBIT(pInfo->bitmap_info, 3);
-        pInfo->soe = Reverse16((uint16_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY]) * 100));
-
-        memcpy(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen, &pInfo->soe, 2);
-        extLen += 2;
-    }
-
-    // ready signal, bit5
-    if(ft_inf->vehi.info[FT_VINF_READY] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_READY],FT_INFOCOLLECT_TMOUT)))
-    {
-        STBIT(pInfo->bitmap_info, 4);
-        pInfo->readySig = (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_READY]));
-        
-        memcpy(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen, &pInfo->readySig, 1);
-        extLen += 1;
-    }
-
-    // power cosumption per hundred kilometers, bit6
-    if(ft_inf->aebs_dwarn[FT_DATA_ENERGY_PER_100KM] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_DATA_ENERGY_PER_100KM],FT_INFOCOLLECT_TMOUT)))
-    {
-        STBIT(pInfo->bitmap_info, 5);
-        pInfo->PwrConsume = Reverse16((uint16_t)(dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_ENERGY_PER_100KM]) * 10));
-
-        memcpy(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen, &pInfo->PwrConsume, 2);
-        extLen += 2;
-    }
-
-    if(cartype == 3)
-    {
-        // hydrogen SOC
-        if(ft_inf->aebs_dwarn[FT_DATA_HYDROGEN_SOC] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_DATA_HYDROGEN_SOC],FT_INFOCOLLECT_TMOUT)))
-        {
-            STBIT(pInfo->bitmap_info, 6);
-            pInfo->hydrogenSoc = (uint8_t)(dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_HYDROGEN_SOC]));
-            memcpy(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen, &pInfo->hydrogenSoc, 1);
-            extLen += 1;
-        }
-
-        // fuel cell running power
-        if(ft_inf->aebs_dwarn[FT_DATA_FC_RUNNING_POWER] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_DATA_FC_RUNNING_POWER],FT_INFOCOLLECT_TMOUT)))
-        {
-            STBIT(pInfo->bitmap_info, 7);
-            pInfo->fcRunningPower = (uint8_t)(dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_FC_RUNNING_POWER]));
-            memcpy(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen, &pInfo->fcRunningPower, 1);
-            extLen += 1;
-        }
-
-        // fuel cell setting power
-        if(ft_inf->aebs_dwarn[FT_DATA_FC_SETTING_POWER] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_DATA_FC_SETTING_POWER],FT_INFOCOLLECT_TMOUT)))
-        {
-            STBIT(bitmapHB, 0);
-            pInfo->fcSettingPower = Reverse16((uint16_t)(dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_FC_SETTING_POWER]) * 10));
-            memcpy(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen, &pInfo->fcSettingPower, 2);
-            extLen += 2;
-        }
-
-        // fuel cell work status code
-        if(ft_inf->aebs_dwarn[FT_DATA_FC_WORKST_CODE] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_DATA_FC_WORKST_CODE],FT_INFOCOLLECT_TMOUT)))
-        {
-            STBIT(bitmapHB, 1);
-            pInfo->fcWorkstCode = (uint8_t)(dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_FC_WORKST_CODE]));
-            memcpy(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen, &pInfo->fcWorkstCode, 1);
-            extLen += 1;
-        }
-
-        // fuel cell fault rank
-        if(ft_inf->aebs_dwarn[FT_DATA_FC_FAULT_RANK] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_DATA_FC_FAULT_RANK],FT_INFOCOLLECT_TMOUT)))
-        {
-            STBIT(bitmapHB, 2);
-            pInfo->fcFaultRank = (uint8_t)(dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_FC_FAULT_RANK]));
-            memcpy(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen, &pInfo->fcFaultRank, 1);
-            extLen += 1;
-        }
-
-        // fuel cell negative pole insulation resistance
-        if(ft_inf->aebs_dwarn[FT_DATA_FC_NP_INS_RESISTANCE] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_DATA_FC_NP_INS_RESISTANCE],FT_INFOCOLLECT_TMOUT)))
-        {
-            STBIT(bitmapHB, 3);
-            pInfo->fcNpResistance = Reverse16((uint16_t)(dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_FC_NP_INS_RESISTANCE])));
-            memcpy(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen, &pInfo->fcNpResistance, 2);
-            extLen += 2;
-        }
-    }
-
-    if(ft_inf->aebs_dwarn[FT_DATA_PWR_BAT_HEALTH_STATE] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_DATA_PWR_BAT_HEALTH_STATE],FT_INFOCOLLECT_TMOUT * 30)))
-    {
-        STBIT(bitmapHB, 4);
-        pInfo->soh = (uint8_t)(dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_PWR_BAT_HEALTH_STATE]));
-        memcpy(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen, &pInfo->soh, 1);
-        extLen += 1;
-    }
-    
-    if((cartype == 0) || (cartype == 3))
-    {
-        if(ft_inf->aebs_dwarn[FT_DATA_ENERGY_REGEN_RANK] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_DATA_ENERGY_REGEN_RANK],FT_INFOCOLLECT_TMOUT * 30)))
-        {
-            STBIT(bitmapHB, 5);
-            pInfo->energyRegenRank = (uint8_t)(dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_ENERGY_REGEN_RANK]));
-            memcpy(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen, &pInfo->energyRegenRank, 1);
-            extLen += 1;
-        }
-
-        if(ft_inf->aebs_dwarn[FT_DATA_EBI_SWITCH_STATE] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_DATA_EBI_SWITCH_STATE],FT_INFOCOLLECT_TMOUT * 30)))
-        {
-            STBIT(bitmapHB, 6);
-            pInfo->ebiSwitch = (uint8_t)(dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_EBI_SWITCH_STATE]));
-            memcpy(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen, &pInfo->ebiSwitch, 1);
-            extLen += 1;
-        }
-    }
-
-    if(!((cartype == 0) || (cartype == 3)))
-    {
-        if(ft_inf->aebs_dwarn[FT_DATA_ENERGY_REGEN_STATE] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_DATA_ENERGY_REGEN_STATE],FT_INFOCOLLECT_TMOUT * 30)))
-        {
-            STBIT(bitmapHB, 7);
-            pInfo->energyRegenState = (uint8_t)(dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_ENERGY_REGEN_STATE]));
-            memcpy(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen, &pInfo->energyRegenState, 1);
-            extLen += 1;
-        }
-    }
-
-    if(ft_inf->aebs_dwarn[FT_DATA_PB_MAX_AVAIL_ENERGY] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->aebs_dwarn[FT_DATA_PB_MAX_AVAIL_ENERGY],FT_INFOCOLLECT_TMOUT * 30)))
-    {
-        STBIT(bitmap3B, 0);
-        pInfo->pbMaxAvailEnergy = Reverse16((uint16_t)(dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_PB_MAX_AVAIL_ENERGY]) * 100));
-        memcpy(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen, &pInfo->pbMaxAvailEnergy, 2);
-        extLen += 2;
-    }
-    
-    if(ft_inf->vehi.info[FT_VINF_CHARGE_MODE] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE_MODE],FT_INFOCOLLECT_TMOUT * 30)))
-    {
-        STBIT(bitmap3B, 1);
-        pInfo->pbCurChgType = (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE_MODE]));
-        memcpy(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen, &pInfo->pbCurChgType, 1);
-        extLen += 1;
-    }
-
-    if( (cartype == 0) || (cartype == 3) )
-    {
-        if(ft_inf->vehi.info[FT_VINF_ACCM_CMPSROPVOL] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ACCM_CMPSROPVOL],FT_INFOCOLLECT_TMOUT * 30)))
-        {
-            STBIT(bitmap4B, 7);
-            pInfo->ACCM_CmpsrOpVol = (uint8_t)((dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ACCM_CMPSROPVOL]))/4);
-            memcpy(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen, &pInfo->ACCM_CmpsrOpVol, 1);
-            extLen += 1;
-        }
-        if(ft_inf->vehi.info[FT_VINF_ACCM_CMPSROPRNT] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ACCM_CMPSROPRNT],FT_INFOCOLLECT_TMOUT * 30)))
-        {
-            STBIT(bitmap5B, 0);
-            pInfo->ACCM_CmpsrOpCrnt = (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ACCM_CMPSROPRNT]) * 10);
-            memcpy(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen, &pInfo->ACCM_CmpsrOpCrnt, 1);
-            extLen += 1;
-        }
-        if(ft_inf->vehi.info[FT_VINF_ACCM_CMPSRSTS] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ACCM_CMPSRSTS],FT_INFOCOLLECT_TMOUT * 30)))
-        {
-            STBIT(bitmap5B, 1);
-            pInfo->ACCM_CmpsrSts = (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ACCM_CMPSRSTS]));
-            memcpy(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen, &pInfo->ACCM_CmpsrSts, 1);
-            extLen += 1;
-        }
-        if(ft_inf->vehi.info[FT_VINF_VCU_VEHWEIGHT] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_VCU_VEHWEIGHT],FT_INFOCOLLECT_TMOUT * 30)))
-        {
-            STBIT(bitmap5B, 2);
-            pInfo->VCU_St_VehWeight = (uint8_t)(dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_VCU_VEHWEIGHT]));
-            memcpy(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen, &pInfo->VCU_St_VehWeight, 1);
-            extLen += 1;
-        }
-    }
-    // update len begin
-    pInfo->candata_info_len += extLen;
-    pInfo->candata_info_len = Reverse16(pInfo->candata_info_len);
-
-#if 0
-    if(cartype == 3){
-        uint8_t * pData = (uint8_t *)(sdata + dbInfoOffset + 6 + data_cnt * 2 + extLen);
-        int bytes = 0;
-        
-        memcpy(sdata + dbInfoOffset, &pInfo->block_id , 3);
-        //*(sdata + dbInfoOffset + 3) = bitmapHB; /* high byte of bitmap */
-        *(sdata + dbInfoOffset + 3) = pInfo->bitmap_info; /* high byte of bitmap */
-        
-        /* shift all bytes in data section to the right by one byte */
-        while(bytes < (data_cnt * 2 + extLen))
-        {
-            *(pData - bytes) = *(pData - bytes - 1);
-            bytes++;
-        }
-
-        memcpy(sdata + dbInfoOffset + 4, &pInfo->bitmap_info, 3);
-        *(sdata + dbInfoOffset + 4) = bitmapHB;
-        
-        extLen += 1;
-    }else{
-        memcpy(sdata + dbInfoOffset, &pInfo->block_id , 6);
-    }
-#else
-    uint8_t * pData = (uint8_t *)(sdata + dbInfoOffset + FT_GEN_INFO_DATA_MIGRATION + data_cnt * 2 + extLen);
-    int bytes = 0;
-    
-    memcpy(sdata + dbInfoOffset, &pInfo->block_id , 3);
-    //*(sdata + dbInfoOffset + 3) = bitmapHB; /* high byte of bitmap */
-    *(sdata + dbInfoOffset + 3) = pInfo->bitmap_info; /* first byte of bitmap */
-    
-    /* 
-       *  shift all bytes in data section to the right by one byte if bitmap got two bytes, meanwhile FT_BITMAP_EXTRA_OFFSET should be 0 
-       *  by two bytes if bitmap got three bytes, meanwhile FT_BITMAP_EXTRA_OFFSET should be 1 
-       *  by three bytes if bitmap got three bytes, meanwhile FT_BITMAP_EXTRA_OFFSET should be 2  etc
-       */
-    while(bytes < (data_cnt * 2 + extLen))
-    {
-        *(pData - bytes + FT_BITMAP_EXTRA_OFFSET) = *(pData - bytes - 1);
-        bytes++;
-    }
-
-    memcpy(sdata + dbInfoOffset + 4 + FT_BITMAP_EXTRA_OFFSET + FT_GEN_INTO_OFFSET , &pInfo->bitmap_info, 3);
-    *(sdata + dbInfoOffset + 4) = bitmapHB;
-    *(sdata + dbInfoOffset + 5) = bitmap3B;
-    *(sdata + dbInfoOffset + 6) = bitmap4B;
-    *(sdata + dbInfoOffset + 7) = bitmap5B;
-
-    extLen += (1 + FT_BITMAP_EXTRA_OFFSET );
-#endif
-    slen += (extLen);
-    // update len end
-    
-    ulen = slen - 15;
-    sdata[w_pos++] = ulen>>8;
-    sdata[w_pos++] = ulen;
-
-    memcpy(rpt->data,sdata,slen);
-
-    rpt->len = slen;
-
-    rpt->ack = 0;
-    rpt->flowid = flowid;
-    rpt->cust_msgid = 0x8103;
-    rpt->dir = 0xFE;
-
-    AEBS_DWARN_UNLOCK();
-    return 0;
-}
-#endif
 
 extern uint8_t ft_get_chg_confirmed_state(void);
 extern void ft_reset_chg_confirmed_state(void);
@@ -4819,7 +4428,7 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     unsigned int  i_bcd_len;
 
     uint32_t cfglen = 1;
-    uint8_t  ccs_switch = 0;
+    uint8_t  ccs_switch = 0, v2g_switch = 0;
     char plat[FT_PTF_CONFIG_WORD_LENGTH];
     memset(plat , 0 ,FT_PTF_CONFIG_WORD_LENGTH );
     unsigned int plat_len = FT_PTF_CONFIG_WORD_LENGTH;
@@ -5009,6 +4618,13 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     rpt->data[len++] = 0x17;
     rpt->data[len++] = 1;   //1 byte
     rpt->data[len++] = 0x32; //ft_get_cartype();
+	data_len+=(3+1);
+    param_count++;
+    rpt->data[len++] = 0xF0;
+    rpt->data[len++] = 0x1E;
+    rpt->data[len++] = 1;   //1 byte
+    cfg_get_para(CFG_ITEM_V2G_SWITCH, &v2g_switch, &cfglen);
+    rpt->data[len++] = v2g_switch & 0x01;
 	data_len+=(3+1);
 
     rpt->data[param_cnt_offset] = param_count;  //renew
@@ -5316,7 +4932,7 @@ int ft_terminal_para_report_judge(ft_stat_t *state)
 {
     static int login_flag = 1;
 
-	if(state->online == 1 && login_flag == 1 && ( dev_get_KL15_signal() || ft_get_chg_state()) && (get_bt_diag_st() == PON_BT_DIAG_ST_FINISH))
+	if(state->online == 1 && login_flag == 1 && (( dev_get_KL15_signal() && (get_bt_diag_st() == PON_BT_DIAG_ST_FINISH)) || ft_get_chg_state()))
 	{
 		ft_aebs_dwarn_8401(ft_get_event_flowid());
 		login_flag = 0;
@@ -5496,6 +5112,14 @@ static int ft_handle_set_termpara(ft_stat_t *state, uint8_t *data,uint8_t *time,
                 ft_specific_event_set_switch(cfgdata,sizeof(cfgdata));
                 data += sizeof(cfgdata);
                 log_o(LOG_FOTON,"ft spe down switch %llX to %llX: 0x%02x",cur_switch,ft_specific_event_get_switch());
+            }
+            break;
+            case 0xF01E:
+            {
+                uint8_t ft_v2g_switch = 0;
+                ft_v2g_switch = *data++;
+                cfg_set_para(CFG_ITEM_V2G_SWITCH,&ft_v2g_switch,1);
+                log_o(LOG_FOTON,"ft_v2g_switch : 0x%02x",ft_v2g_switch);
             }
             break;
 

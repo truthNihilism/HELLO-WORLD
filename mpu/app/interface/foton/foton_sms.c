@@ -345,19 +345,41 @@ static void ft_weak_clys_parse_values(const uint8_t *buf, int *value1, int *valu
     size_t values_length = hash_pos ? (hash_pos - values_part) : strlen(values_part);
     char values[values_length + 1];
     strncpy(values, values_part, values_length);
-    values[values_length] = '\0'; // ²K¥[¦r²Å¦ê?§ô²Å
-    char *token = strtok(values, "*");
-    if (token != NULL) {
-        *value1 = atoi(token); // ?²Ä¤@??­È?? value1
-        token = strtok(NULL, "*");
+    values[values_length] = '\0';
+ 
+     // �ָ���ֵ
+    // ѡ��ָ�����֧��'*'��','
+    if (strchr(values, '*'))
+    {
+        char *token = strtok(values, "*");
+        if (token != NULL) {
+            *value1 = atoi(token); // ����һ����ֵ���� value1
+            token = strtok(NULL, "*");
+        }
+        if (token != NULL) {
+            *value2 = atoi(token); // ���ڶ�����ֵ���� value2
+            token = strtok(NULL, "#");
+        }
+        if (token != NULL) {
+            *value3 = atoi(token); // ����������ֵ���� value3
+        }
     }
-    if (token != NULL) {
-        *value2 = atoi(token); // ?²Ä¤G??­È?? value2
-        token = strtok(NULL, "#");
+    else if (strchr(values, ','))
+    {
+        char *token = strtok(values, ",");
+        if (token != NULL) {
+            *value1 = atoi(token); // ����һ����ֵ���� value1
+            token = strtok(NULL, ",");
+        }
+        if (token != NULL) {
+            *value2 = atoi(token); // ���ڶ�����ֵ���� value2
+            token = strtok(NULL, "#");
+        }
+        if (token != NULL) {
+            *value3 = atoi(token); // ����������ֵ���� value3
+        }
     }
-    if (token != NULL) {
-        *value3 = atoi(token); // ?²Ä¤T??­È?? value3
-    }
+    return;
 }
 #endif // DEBUG
 static int ft_weak_clys_parse_check(int value1, int value2, int value3) 

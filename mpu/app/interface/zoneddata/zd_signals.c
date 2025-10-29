@@ -338,7 +338,7 @@ double zd_get_chgState(unsigned int * pTime)
 
     if(SIG_CAN_UPTIME(sig) && zd_get_uptime() > SIG_CAN_UPTIME(sig) + 3 * 100){
         if(history == 1){
-            log_o(LOG_ZONEDDATA, " chgstate sig timed out");
+            //log_w(LOG_ZONEDDATA, " chgstate sig timed out");
             history = 0;
         }
         return 0;
@@ -354,7 +354,7 @@ double zd_get_chgState(unsigned int * pTime)
             }
             else
             {
-                // log_o(LOG_ZONEDDATA, " chgstate timed out 11");
+                //log_w(LOG_ZONEDDATA, " chgstate timed out 11");
                 return 1; /* return a forced 'charging state' */
             }
         }
@@ -370,7 +370,7 @@ double zd_get_chgState(unsigned int * pTime)
         {
             lastTime = SIG_CAN_UPTIME(sig);
             bLast = 1;
-            log_o(LOG_ZONEDDATA, " chgstate timed out");
+            //log_w(LOG_ZONEDDATA, " chgstate timed out");
             return 1; /* return a forced 'charging state' */
         }
         lastVal = sig->curr_val;

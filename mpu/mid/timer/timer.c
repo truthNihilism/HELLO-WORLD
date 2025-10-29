@@ -299,3 +299,24 @@ int tm_get_abstime(RTCTIME *abstime)
     return 0;
 }
 
+//获取当前本地时间S
+int tm_get_second(unsigned long long *second)
+{
+    struct timeval  tv;
+    struct timezone tz;
+    struct tm timenow;
+
+    if (NULL == second)
+    {
+        log_e(LOG_MID, "invalid second pointer");
+        return TIMER_INVALID_PARAMETER;
+    }
+
+    gettimeofday(&tv, &tz);
+    localtime_r(&tv.tv_sec, &timenow);
+    
+    *second = mktime(&timenow);
+
+    return 0;
+}
+

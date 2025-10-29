@@ -274,7 +274,7 @@ extern void fota_get_bcd_time(uint8_t *buf);
 extern uint8_t dec_to_bcd(uint8_t decimal);
 extern int fota_xmlst_pack_gen_put(fota_ftp_param_t *ftpst, const char *func);
 extern int fota_upgrade_report(ft_stat_t *state);
-extern int fota_upgst_data_put(fota_upgst_t *data, int (*ack_proc)(int), int len);
+extern int fota_upgst_data_put(uint8_t *data, int (*ack_proc)(int), int len);
 extern void fota_str_to_hex(uint8_t *str, int len, uint8_t *hex);
 extern int fota_pkg_pki_verify(const char *path, char *pkgpath);
 void set_fota_poweroff_st(uint8_t poweroff_st);

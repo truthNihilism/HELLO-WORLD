@@ -96,36 +96,6 @@ static int lcctrl_shell_cmd_test (int argc, const char **argv )
     return 0;
 }
 
-int lcctrl_shell_can_send_test(int argc, const char **argv)
-{
-    if ( argc != 1 )
-    {
-        shellprintf("Input parameter number unvalid \r\n");
-        shellprintf("cmd: ctrlsendtest <type>[1:single frame  2:multiframe]\r\n");
-        return 0;
-    }
-    unsigned char type = 0;
-
-    int stype = 0x61;
-    unsigned char buf[4] = {0x01,0x02,0x03,0x04};
-    
-    sscanf(argv[0] , "%x" , (unsigned int*)&type);
-    shellprintf("type 0x%x\r\n",type);
-    switch( type )
-    {
-        case 1:
-            crtl_id_send(LCCTRL_CAN_TYP_EVENT, LCCTRL_WAKE, &stype);
-            break;
-        case 2:
-            ctrl_bcm_encrypt_send1(LCCTRL_CAN_TYP_MIX, buf, LCCTRL_CMD ,&stype);
-            break;
-        default:
-            break;
-    }
-    shellprintf("shell can send test over\r\n");
-    return 0;
-}
-
 int lcctrl_shell_init(INIT_PHASE phase)
 {
     int ret = 0;
@@ -141,7 +111,7 @@ int lcctrl_shell_init(INIT_PHASE phase)
         case INIT_PHASE_OUTSIDE:
                 ret |= shell_cmd_register_ex("settspctrlup", NULL , lcctrl_shell_set_tsp_resp ,"lcctrl set ID KEY platform response");
                 ret |= shell_cmd_register_ex("lcctrltest", NULL , lcctrl_shell_cmd_test ,"lcctrl test command send to lcctrl module");
-                ret |= shell_cmd_register_ex("ctrlsendtest", NULL , lcctrl_shell_can_send_test ,"lcctrl can send test");
+                //ret |= shell_cmd_register_ex("ctrlsendtest", NULL , lcctrl_shell_can_send_test ,"lcctrl can send test");
             break;
     }
 
