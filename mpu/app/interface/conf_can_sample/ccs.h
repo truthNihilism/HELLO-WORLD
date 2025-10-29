@@ -38,8 +38,8 @@
 #define CCS_HDR_MAX_SAVED    (CCS_HDR_NUM_INRAM - 3)
 #else
 //#define CCS_MAX_HDR_NUM      (3600 * 24 * 2)  /* 172800 */
-//#define CCS_MAX_HDR_NUM      (1024 * 170)  /* 174080 */
-#define CCS_MAX_HDR_NUM      (1024 * 2)
+#define CCS_MAX_HDR_NUM      (1024 * 170)  /* 174080 */
+//#define CCS_MAX_HDR_NUM      (1024 * 2)
 #define CCS_MAX_DATASET_SIZE (1560)  /* 60 * (4 + 1 + 8) * 2 = 1560 */
 
 #define CCS_HDR_NUM_INRAM    (30)
