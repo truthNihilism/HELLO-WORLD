@@ -370,7 +370,7 @@ typedef struct
 	ft_power_temper_t batt_power_temper;		//������ع���/������������ֲ�
 	ft_dcdc_power_temper_t 	dcdc_power_temper;	//DCDCģ�鹦��/DCDCģ�������ֲ�
 //	ft_charge_curr_temper_t	charge_curr_temper;	//������/�����������ֲ�
-	ft_time_mile_single_t speed[13];				//���ٷֲ���ʱ��/��̣�
+	ft_time_mile_single_t speed[14];				//���ٷֲ���ʱ��/��̣�
 	ft_time_mile_single_t accpad[11];				//����̤�忪�ȷֲ���ʱ��/��̣�
 	ft_time_mile_single_t gear[9];					//��λ�ֲ���ʱ��/��̣�
 	ft_time_mile_single_t altitudebak[9];			//���ηֲ���ʱ��/��̣�
@@ -452,7 +452,7 @@ char calc_aver_amb_temper_flag = 0;
 FOTON_QUEUE acc_queue;
 FOTON_QUEUE dec_queue;
 
-
+static void motor_temperature_event();
 extern ft_bigdata_pack_t* ft_bigdata_get_unuse_node(list_t *list,ft_bigdata_list_insert_dir dir);
 extern uint32_t ft_data_gpsconv(double dddmm);
 
@@ -1956,7 +1956,7 @@ static uint32_t ft_bigdata_save_speed_distrb(ft_distrib_data_t *ft_distrib_info,
 
 	len += sizeof(ft_distrib_info->speed);
 */	
-	for (i = 0;i <13; i++)
+	for (i = 0;i <14; i++)
 	{
 		if ((ft_distrib_info->speed[i].sec !=0)||(ft_distrib_info->speed[i].mile !=0))
 		{
@@ -2490,8 +2490,8 @@ static int ft_bigdata_charge()
 				charge_curr = ft_inf->vehi.info[FT_VINF_CURRENT] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CURRENT]) : 0;
 				charge_vol = ft_inf->vehi.info[FT_VINF_VOLTAGE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_VOLTAGE])  : 0;
 				
-				charge_mode = ft_inf->vehi.info[FT_VINF_CHARGE_MODE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE_MODE]) : 0xffff;
-
+				//charge_mode = ft_inf->vehi.info[FT_VINF_CHARGE_MODE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE_MODE]) : 0xffff;
+				charge_mode =ft_inf->vehi.info[FT_VINF_CHARGE_MODE] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE_MODE],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE_MODE]) :0xfe)  : 0xfe;
 				if ((charge_mode!=1)&&(charge_mode!=2))
 					ft_bigdata_info.charge_info.evt = (charge_curr <= -20) ? 0x1 : 0x0;
 				else
@@ -2777,7 +2777,16 @@ static int ft_bigdata_charge()
 
     		if (charge_curr_start_calc_flag ==1)
     		{
-    			ft_bigdata_info.charge_info.max_aver_charge_curr = ft_bigdata_info.charge_info.evt ? abs((int)(aver_charge_curr*10)) + 4000 :0xffff;
+				log_i(LOG_FOTON, "** %d aver_charge_curr %f",ft_bigdata_info.charge_info.evt ,aver_charge_curr);
+				if(aver_charge_curr < 0)
+				{
+					ft_bigdata_info.charge_info.max_aver_charge_curr = ft_bigdata_info.charge_info.evt ? 4000 - abs((int)(aver_charge_curr*10)) :0xffff;
+				}
+				else
+				{
+					ft_bigdata_info.charge_info.max_aver_charge_curr = ft_bigdata_info.charge_info.evt ? 4000 + abs((int)(aver_charge_curr*10)) :0xffff;
+				}	
+				log_i(LOG_FOTON, "max  aver_charge_curr %d",ft_bigdata_info.charge_info.max_aver_charge_curr);	
     		}
     		else
     		{
@@ -2793,7 +2802,7 @@ static int ft_bigdata_charge()
 
 			if (ft_bigdata_info.charge_info.evt == 0x1)
 			{
-				ft_bigdata_info.charge_info.aver_fast_charge_power = (sum_fast_charge_power) ? abs((int)(sum_fast_charge_power/(uptimep - uptimep2))): 0xfffe;
+				ft_bigdata_info.charge_info.aver_fast_charge_power = (sum_fast_charge_power) ? abs((int)((sum_fast_charge_power*10)/(uptimep - uptimep2))): 0xfffe;
 
 				
 			   if ((cell_temper_end != 0xfffffffe)&&(cell_temper_start != 0xfffffffe))
@@ -2912,16 +2921,14 @@ unsigned int bigdata_carodo_type(void)
     if (0 == cfg_get_para(CFG_ITEM_DBC_PATH, (void *)dbcpath, &length))
 #endif
     {
-        if((strstr(dbcpath, "[0]") != 0) || (strstr(dbcpath, "[3]") != 0) || (strstr(dbcpath, "[2]") != 0)) 
+		if((strstr(dbcpath, "0X32") != 0)) 
         {
             return 1;
         }
-        else if((strstr(dbcpath, "[1]") != 0) || (strstr(dbcpath, "[4]") != 0))
+		else
         {
             return 2;
         }
-        else
-            return 3;
     }
     return 0;
 }
@@ -2959,7 +2966,7 @@ static int ft_bigdata_trip()
 	static uint32_t coldtime = 0;
 	static uint32_t coldstartmile= 0;
 	static uint32_t coldendmile= 0;
-	static uint32_t coldmile= 0;
+	static uint32_t coldmile= 0xFFFE;
 	static uint32_t coldstartenergy= 0;
 	static float coldendenergy= 0;
 	static float coldenergy= 0;
@@ -2970,7 +2977,7 @@ static int ft_bigdata_trip()
 	static uint32_t heattime = 0;
 	static uint32_t heatstartmile= 0;
 	static uint32_t heatendmile= 0;
-	static uint32_t heatmile= 0;
+	static uint32_t heatmile= 0xFFFE;
 	static uint32_t heatstartenergy= 0;
 	static uint32_t heatendenergy= 0;
 	static float heatenergy= 0;
@@ -3028,7 +3035,7 @@ static int ft_bigdata_trip()
 	static uint32_t temper_up_cnt = 0;
 	static ft_temperup_id temper_up_id[9] = {{0}};	
 
-	uint32_t  accpad = 0;
+	float  accpad = 0;
     uint32_t  accpad_serino = 0;    
 
 	uint32_t altitudeBak = 0;
@@ -3100,14 +3107,15 @@ static int ft_bigdata_trip()
 			if (coldcnt == 1)
 			{
 			    if(odo_cartype == 1)
-				    coldstartmile = ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0x0;
-                else if(odo_cartype == 2)
-				    coldstartmile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0x0;
-                else
-				    coldstartmile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0x0;
+					coldstartmile = ft_inf->vehi.info[FT_VINF_ODO] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ODO],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO])*10 :0xfffe)  : 0xfffe;
+				    //coldstartmile = ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0x0;
+                // else if(odo_cartype == 2)
+				//     coldstartmile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0x0;
+                // else
+				//     coldstartmile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0x0;
                 
 				coldstartenergy = ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 : 0x0;
-				log_i(LOG_FOTON, "Colding  Start !!! coldstartmile = %d,coldstartenergy = %d",coldstartmile, coldstartenergy);	
+				log_i(LOG_FOTON, "odo_cartype %d Colding  Start !!! coldstartmile = %d,coldstartenergy = %d",odo_cartype,coldstartmile, coldstartenergy);	
 			}
 
             sum_coldenergy += tm_curr * tm_vol;
@@ -3116,11 +3124,12 @@ static int ft_bigdata_trip()
 		else if ((cold == 0)&&(temper == 1)) //�������
 		{
             if(odo_cartype == 1)
-                coldendmile = ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0x0;
-            else if(odo_cartype == 2)
-                coldendmile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0x0;
-            else
-                coldendmile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0x0;
+				coldendmile = ft_inf->vehi.info[FT_VINF_ODO] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ODO],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO])*10 :0xfffe)  : 0xfffe;
+                //coldendmile = ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0x0;
+            // else if(odo_cartype == 2)
+            //     coldendmile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0x0;
+            // else
+            //     coldendmile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0x0;
             
 			coldendenergy = ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 : 0x0;
 
@@ -3132,7 +3141,15 @@ static int ft_bigdata_trip()
             }
             else
             {
+				if( !ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ODO],FT_BIGDATA_TMOUT) )
+				{
                 coldmile += (coldendmile - coldstartmile);
+				}
+				else
+				{
+					coldmile = 0xFFFE;
+				}
+                
     			coldenergy += sum_coldenergy;
     			log_i(LOG_FOTON, "Colding  End !!! coldendmile = %d,coldendenergy = %d,coldmile = %d,coldenergy = %f",coldendmile, coldendenergy,coldmile,coldenergy);	
             }
@@ -3152,11 +3169,12 @@ static int ft_bigdata_trip()
 			if (heatcnt == 1)
 			{	
 			    if(odo_cartype == 1)
-                    heatstartmile = ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0x0;
-                else if(odo_cartype == 2)
-                    heatstartmile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0x0;
-                else
-                    heatstartmile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0x0;
+                    heatstartmile = ft_inf->vehi.info[FT_VINF_ODO] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ODO],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO])*10 :0xfffe)  : 0xfffe;
+					//heatstartmile = ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0x0;
+                // else if(odo_cartype == 2)
+                //     heatstartmile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0x0;
+                // else
+                //     heatstartmile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0x0;
                 
 				heatstartenergy = ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 : 0x0;
 				log_i(LOG_FOTON, "Heat  Start !!! heatstartmile = %d,heatstartenergy = %d",heatstartmile, heatstartenergy);	
@@ -3169,11 +3187,12 @@ static int ft_bigdata_trip()
 		else if ((heat == 0)&&(temper == 2)) //���Ƚ���
 		{
 			if(odo_cartype == 1)
-                heatendmile = ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0x0;
-            else if(odo_cartype == 2)
-                heatendmile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0x0;
-            else
-                heatendmile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0x0;
+                heatendmile = ft_inf->vehi.info[FT_VINF_ODO] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ODO],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO])*10 :0xfffe)  : 0xfffe;
+				//heatendmile = ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0x0;
+            // else if(odo_cartype == 2)
+            //     heatendmile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0x0;
+            // else
+            //     heatendmile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0x0;
             
 			heatendenergy = ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 : 0x0;
 
@@ -3184,7 +3203,14 @@ static int ft_bigdata_trip()
             }
             else
             {                
+				if(!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ODO],FT_BIGDATA_TMOUT))
+				{
                 heatmile += (heatendmile - heatstartmile);
+				} 
+				else
+				{
+					heatmile = 0xFFFE;
+				}            
     			heatenergy += sum_heatenergy;   		
                 log_i(LOG_FOTON, "Heat End !!! heatendmile = %d,heatendenergy = %d,heatmile = %d,heatenergy = %f",heatendmile, heatendenergy,heatmile,heatenergy);              
     		}
@@ -3221,6 +3247,7 @@ static int ft_bigdata_trip()
 			{
 				BIGDATA_AMB_LOCK2();
 				trip_amb_flag = 1;	
+				log_i(LOG_FOTON, "*** trip_amb_flag ***");
 				BIGDATA_AMB_UNLOCK2();
 			}
 			
@@ -3257,11 +3284,12 @@ static int ft_bigdata_trip()
 			//ft_bigdata_info.hundred_km_energy_info.init_remain_energy = ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 : 0xfffe;
 			ft_bigdata_info.hundred_km_energy_info.init_remain_energy =	ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 :0xfffe)  : 0xfffe;														    	
             if(odo_cartype == 1)
-                ft_bigdata_info.hundred_km_energy_info.init_mile = ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0xfffffffe;
-            else if(odo_cartype == 2)
-                ft_bigdata_info.hundred_km_energy_info.init_mile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0xfffffffe;
-            else
-                ft_bigdata_info.hundred_km_energy_info.init_mile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0xfffffffe;
+				ft_bigdata_info.hundred_km_energy_info.init_mile = ft_inf->vehi.info[FT_VINF_ODO] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ODO],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO])*10 :0xfffffffe)  : 0xfffffffe;														    	
+				//ft_bigdata_info.hundred_km_energy_info.init_mile = ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0xfffffffe;
+			// else if(odo_cartype == 2)
+            //     ft_bigdata_info.hundred_km_energy_info.init_mile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0xfffffffe;
+            // else
+            //     ft_bigdata_info.hundred_km_energy_info.init_mile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0xfffffffe;
             
 			log_i(LOG_FOTON, "Trip start trip_init_remain_energy = %d,trip_init_mile = %d",ft_bigdata_info.hundred_km_energy_info.init_remain_energy,ft_bigdata_info.hundred_km_energy_info.init_mile);
 			
@@ -3283,20 +3311,20 @@ static int ft_bigdata_trip()
 
 		}
 		
-          if (ft_bigdata_info.hundred_km_energy_info.init_mile == 0)
+          if (ft_bigdata_info.hundred_km_energy_info.init_mile == 0xfffffffe)
           {
             if(odo_cartype == 1)
-                ft_bigdata_info.hundred_km_energy_info.init_mile = ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(
-                                  ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0xfffffffe;
-            else if(odo_cartype == 2)
-                ft_bigdata_info.hundred_km_energy_info.init_mile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(
-                                  ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0xfffffffe;
-            else
-                ft_bigdata_info.hundred_km_energy_info.init_mile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(
-                                  ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0xfffffffe;
+			    ft_bigdata_info.hundred_km_energy_info.init_mile = ft_inf->vehi.info[FT_VINF_ODO] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ODO],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO])*10 :0xfffffffe) : 0xfffffffe;
+                //ft_bigdata_info.hundred_km_energy_info.init_mile = ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0xfffffffe;
+            // else if(odo_cartype == 2)
+            //     ft_bigdata_info.hundred_km_energy_info.init_mile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(
+            //                       ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0xfffffffe;
+            // else
+            //     ft_bigdata_info.hundred_km_energy_info.init_mile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(
+            //                       ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0xfffffffe;
           }
 		  
-          if (ft_bigdata_info.hundred_km_energy_info.init_remain_energy == 0)
+          if (ft_bigdata_info.hundred_km_energy_info.init_remain_energy == 0xfffe)
           {
               ft_bigdata_info.hundred_km_energy_info.init_remain_energy = ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? \
 			                                                       (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY],FT_BIGDATA_TMOUT) ? \
@@ -3304,33 +3332,32 @@ static int ft_bigdata_trip()
           }
 
 
-          if ((ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(
-                  ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0) && (odo_cartype == 1))
-          {
-              accoff_berfore_term_mile = ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(
-                  ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0xfffffffe;
-          }
-          else if ((ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(
-                    ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0) && (odo_cartype == 2))
-            {
-                accoff_berfore_term_mile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(
-                    ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0xfffffffe;
-            }
-            else if((ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(
-                      ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0) && (odo_cartype == 3))
-              {
-                  accoff_berfore_term_mile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(
-                      ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0xfffffffe;
-              }
+        //   if ((ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(
+        //           ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0) && (odo_cartype == 1))
+        //   {
+              accoff_berfore_term_mile = ft_inf->vehi.info[FT_VINF_ODO] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ODO],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO])*10 :0xfffffffe) : 0xfffffffe;
+        //  }
+        //   else if ((ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(
+        //             ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0) && (odo_cartype == 2))
+        //     {
+        //         accoff_berfore_term_mile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(
+        //             ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0xfffffffe;
+        //     }
+        //     else if((ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(
+        //               ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0) && (odo_cartype == 3))
+        //       {
+        //           accoff_berfore_term_mile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(
+        //               ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0xfffffffe;
+        //       }
 
                                     
-          if (ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? \
-                  dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 : 0)
-          {
+        //   if (ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? 
+        //           dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 : 0)
+        //   {
               accoff_berfore_term_remain_energy= ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? \
 			                                                       (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY],FT_BIGDATA_TMOUT) ? \
 			                                                       dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 :0xfffe)  : 0xfffe;                         
-          }
+        //  }
 
 				  
 			/****************************************************�ֲ�����***************************************************************/
@@ -3662,16 +3689,22 @@ static int ft_bigdata_trip()
 			case 300 ... 339:
 				motor_power_serino = 0xc;
 				break;
-
+			case 340 ... 1000000:
+				motor_power_serino = 0xd;
+				break;
 
 			default:
-				if(motor_power < 0)
-					motor_power_serino = 0x0;
-				else
+				if(motor_power >= 340)
 					motor_power_serino = 0xd;
+				else
+					motor_power_serino = 0x0;
 				break;
 		}
 
+		if(mcu_bus_cur < 0)
+		{
+			motor_power_serino = 0x0;
+		}
      
 		if((cur_speed>0)&&(cur_speed<=9.9999))
 			speed_serino = 0x0;
@@ -3821,48 +3854,76 @@ static int ft_bigdata_trip()
 				break;
 		}
 
-        switch (accpad)
-		{
-			case 0:
+
+		if (accpad == 0.0f) {
 				accpad_serino = 0x0;
-				break;
-			case 1 ... 10:
+		} else if (accpad > 0.0f && accpad <= 10.0f) {
 				accpad_serino = 0x1;
-				break;
-			case 11 ... 20:
+		} else if (accpad > 10.0f && accpad <= 20.0f) {
 				accpad_serino = 0x2;
-				break;
-			case 21 ... 30:
+		} else if (accpad > 20.0f && accpad <= 30.0f) {
 				accpad_serino = 0x3;
-				break;
-			case 31 ... 40:
+		} else if (accpad > 30.0f && accpad <= 40.0f) {
 				accpad_serino = 0x4;
-				break;
-            case 41 ... 50:
+		} else if (accpad > 40.0f && accpad <= 50.0f) {
 				accpad_serino = 0x5;
-				break;
-			case 51 ... 60:
-				accpad_serino = 0x6;
-				break;
-			case 61 ... 70:
-				accpad_serino = 0x7;
-				break;
-			case 71 ... 80:
-				accpad_serino = 0x8;
-				break;
-			case 81 ... 90:
-				accpad_serino = 0x9;
-				break;
-			case 91 ... 100:
-				accpad_serino = 0xa;
-				break;
+		} else if (accpad > 50.0f && accpad <= 60.0f) {
+			accpad_serino = 0x6;
+		} else if (accpad > 60.0f && accpad <= 70.0f) {
+			accpad_serino = 0x7;
+		} else if (accpad > 70.0f && accpad <= 80.0f) {
+			accpad_serino = 0x8;
+		} else if (accpad > 80.0f && accpad <= 90.0f) {
+			accpad_serino = 0x9;
+		} else if (accpad > 90.0f && accpad <= 100.0f) {
+			accpad_serino = 0xA;
+		} else {
+			// 如果accpad超出范围，默认赋值0x0
+			accpad_serino = 0x0;
+		}      
+
+        // switch (accpad)
+		// {
+		// 	case 0:
+		// 		accpad_serino = 0x0;
+		// 		break;
+		// 	case 1 ... 10:
+		// 		accpad_serino = 0x1;
+		// 		break;
+		// 	case 11 ... 20:
+		// 		accpad_serino = 0x2;
+		// 		break;
+		// 	case 21 ... 30:
+		// 		accpad_serino = 0x3;
+		// 		break;
+		// 	case 31 ... 40:
+		// 		accpad_serino = 0x4;
+		// 		break;
+        //     case 41 ... 50:
+		// 		accpad_serino = 0x5;
+		// 		break;
+		// 	case 51 ... 60:
+		// 		accpad_serino = 0x6;
+		// 		break;
+		// 	case 61 ... 70:
+		// 		accpad_serino = 0x7;
+		// 		break;
+		// 	case 71 ... 80:
+		// 		accpad_serino = 0x8;
+		// 		break;
+		// 	case 81 ... 90:
+		// 		accpad_serino = 0x9;
+		// 		break;
+		// 	case 91 ... 100:
+		// 		accpad_serino = 0xa;
+		// 		break;
 
 
-			default:
-				if(accpad > 100)
-					accpad_serino = 0x0;
-				break;
-		}
+		// 	default:
+		// 		if(accpad > 100)
+		// 			accpad_serino = 0x0;
+		// 		break;
+		// }
 
 		aver_mile = (float)(cur_speed+last_speed)/3.6/2.0;
 		
@@ -3939,7 +4000,7 @@ static int ft_bigdata_trip()
     		ft_bigdata_info.distrib_info.speed[speed_serino_2].sec++;
         }
         
-		for (i = 0;i < 13;i++)
+		for (i = 0;i < 14;i++)
 			ft_bigdata_info.distrib_info.speed[i].tag1 = i;
         
 		if ((cur_speed)||(accpad))
@@ -3994,13 +4055,16 @@ static int ft_bigdata_trip()
         if(speed_serino >=0)
         {
     		log_i(LOG_FOTON, "ft_bigdata_info.distrib_info.speed_instant_power[%d][%d] = %d",speed_serino,instant_power_serino, ft_bigdata_info.distrib_info.speed_instant_power[speed_serino][instant_power_serino].sec);
+        }
 
-    		log_i(LOG_FOTON, "ft_bigdata_info.distrib_info.speed[%d].sec = %d, mile = %d",speed_serino,ft_bigdata_info.distrib_info.speed[speed_serino].sec,  \
-    								 ft_bigdata_info.distrib_info.speed[speed_serino].mile);
+		if(speed_serino_2 >=0)
+		{
+			log_i(LOG_FOTON, "ft_bigdata_info.distrib_info.speed[%d].sec = %d, mile = %d",speed_serino_2,ft_bigdata_info.distrib_info.speed[speed_serino_2].sec,  \
+    								 ft_bigdata_info.distrib_info.speed[speed_serino_2].mile);
         }
         
-		log_i(LOG_FOTON, "ft_bigdata_info.distrib_info.accpad[%d].sec = %d, mile = %d",accpad,ft_bigdata_info.distrib_info.accpad[accpad].sec,  \
-										 ft_bigdata_info.distrib_info.accpad[accpad].mile);
+		log_i(LOG_FOTON, "ft_bigdata_info.distrib_info.accpad[%d].sec = %d, mile = %d",accpad_serino,ft_bigdata_info.distrib_info.accpad[accpad_serino].sec,  \
+										 ft_bigdata_info.distrib_info.accpad[accpad_serino].mile);
         if (gear != 0xfffffffe)
         {
     		log_i(LOG_FOTON, "ft_bigdata_info.distrib_info.gear[%d].sec = %d, mile = %d",gear,ft_bigdata_info.distrib_info.gear[gear].sec,  \
@@ -4024,7 +4088,7 @@ static int ft_bigdata_trip()
 				if ((tmp != 0xfffe)&&(tmp != 0xffff))
 					temperup[temper_up_id[0].id++].motor_output_power = dbc_get_signal_curr_value(ft_inf->motor[0].info[FT_MINF_POWER]);
 			}
-			//log_i(LOG_FOTON, "temperup[%d].motor_output_power = %f,value = %f,flash_aver_amb_temp = %d",(temper_up_id[0].id -1),temperup[temper_up_id[0].id -1].motor_output_power,dbc_get_signal_curr_value(ft_inf->motor[0].info[FT_MINF_POWER]),flash_aver_amb_temp);
+			log_i(LOG_FOTON, "temperup[%d].motor_output_power = %f,value = %f,flash_aver_amb_temp = %d",(temper_up_id[0].id -1),temperup[temper_up_id[0].id -1].motor_output_power,dbc_get_signal_curr_value(ft_inf->motor[0].info[FT_MINF_POWER]),flash_aver_amb_temp);
 
 
 			if (ft_inf->motor[0].info[FT_MINF_MCUTMP])
@@ -4035,7 +4099,7 @@ static int ft_bigdata_trip()
 					temperup[temper_up_id[1].id++].motor_ctrl_temper = ((dbc_get_signal_curr_value(ft_inf->motor[0].info[FT_MINF_MCUTMP]) + 40 - flash_aver_amb_temp) >0) ? \
 					  ( dbc_get_signal_curr_value(ft_inf->motor[0].info[FT_MINF_MCUTMP]) + 40 - flash_aver_amb_temp) : 0;
 				
-					  //log_i(LOG_FOTON, "temperup[%d].motor_ctrl_temper = %d,value = %f,flash_aver_amb_temp = %d",(temper_up_id[1].id -1),temperup[temper_up_id[1].id-1].motor_ctrl_temper,dbc_get_signal_curr_value(ft_inf->motor[0].info[FT_MINF_MCUTMP]),flash_aver_amb_temp);
+					  log_i(LOG_FOTON, "temperup[%d].motor_ctrl_temper = %d,value = %f,flash_aver_amb_temp = %d",(temper_up_id[1].id -1),temperup[temper_up_id[1].id-1].motor_ctrl_temper,dbc_get_signal_curr_value(ft_inf->motor[0].info[FT_MINF_MCUTMP]),flash_aver_amb_temp);
 
 			}
 		}
@@ -4085,12 +4149,12 @@ static int ft_bigdata_trip()
 		   for (i = 0;i <8; i++)
 		   	{
 			   sum_motor_ctrl_temper += temperup[i].motor_ctrl_temper;
-			   //log_i(LOG_FOTON, "temperup[%d].motor_ctrl_temper = %d",i,temperup[i].motor_ctrl_temper);
+			   log_i(LOG_FOTON, "temperup[%d].motor_ctrl_temper = %d sum_motor_ctrl_temper(%d)",i,temperup[i].motor_ctrl_temper,sum_motor_ctrl_temper);
 		   	}
 		   
 		   aver_motor_ctrl_temper_tmp = sum_motor_ctrl_temper/8;
 		   aver_motor_ctrltemper = (aver_motor_ctrl_temper_tmp > aver_motor_ctrltemper) ? aver_motor_ctrl_temper_tmp : aver_motor_ctrltemper;
-					   
+		   log_i(LOG_FOTON, "aver_motor_ctrltemper(%d)",aver_motor_ctrltemper);			   
 		   ft_bigdata_info.distrib_info.motor_power_ctrltemper.temper = aver_motor_ctrltemper +40;			   
 		   
 		   log_i(LOG_FOTON, "ft_bigdata_info.distrib_info.motor_power_ctrltemper.temper = %d,sum_motor_ctrl_temper = %d",ft_bigdata_info.distrib_info.motor_power_ctrltemper.temper,sum_motor_ctrl_temper);
@@ -4401,11 +4465,12 @@ static int ft_bigdata_trip()
     			if (temper ==1)
     			{
                     if(odo_cartype == 1)
-                        coldhalfmile = ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0xfffffffe;
-                    else if(odo_cartype == 2)
-                        coldhalfmile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0xfffffffe;
-                    else
-                        coldhalfmile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0xfffffffe;
+                        coldhalfmile = ft_inf->vehi.info[FT_VINF_ODO] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ODO],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO])*10 :0xfffe) : 0xfffe;
+						//ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0xfffffffe;
+                    // else if(odo_cartype == 2)
+                    //     coldhalfmile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0xfffffffe;
+                    // else
+                    //     coldhalfmile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0xfffffffe;
                     
                     if (coldcnt < no_report_data_time)
                     {
@@ -4415,30 +4480,38 @@ static int ft_bigdata_trip()
                     }
                     else
                     {
+						if( !ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ODO],FT_BIGDATA_TMOUT) )
+						{
                         coldmile += (coldhalfmile - coldstartmile);
+						}
+						else
+						{
+							coldmile = 0xFFFE;
+						}
                         coldenergy += sum_coldenergy;
 						ft_bigdata_info.hundred_km_energy_info.cold_time = coldtime;	
                         log_i(LOG_FOTON, "Colding  half now !!! coldendmile = %d,coldendenergy = %d,coldmile = %d,coldenergy = %d",coldendmile, coldendenergy,coldmile,coldenergy);  
                     }
 
-    			//	ft_bigdata_info.hundred_km_energy_info.cold_energy = (coldenergy!=0) ? abs((int)(coldenergy/36000)): 0xfffe;
-    				ft_bigdata_info.hundred_km_energy_info.cold_energy = abs((int)(coldenergy/36000));
-    				ft_bigdata_info.hundred_km_energy_info.cold_mile = coldmile;			
-    				ft_bigdata_info.hundred_km_energy_info.cold_hundred_km_energy = ((coldmile>0)&&(ft_bigdata_info.hundred_km_energy_info.cold_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.cold_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.cold_mile : 0xfffe;
+    				ft_bigdata_info.hundred_km_energy_info.cold_energy = (coldenergy!=0) ? abs((int)(coldenergy/36000)): 0xfffe;
+    				//ft_bigdata_info.hundred_km_energy_info.cold_energy = abs((int)(coldenergy/36000));
+    				ft_bigdata_info.hundred_km_energy_info.cold_mile = (coldmile!=0) ? coldmile: 0xfffe;		
+    				ft_bigdata_info.hundred_km_energy_info.cold_hundred_km_energy = ((coldmile!= 0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.cold_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.cold_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.cold_mile : 0xfffe;
 
     				ft_bigdata_info.hundred_km_energy_info.heat_time = heattime;
-    				ft_bigdata_info.hundred_km_energy_info.heat_energy =  abs((int)(heatenergy/36000));
-    				ft_bigdata_info.hundred_km_energy_info.heat_mile = heatmile;
-    				ft_bigdata_info.hundred_km_energy_info.heat_hundred_km_energy = ((heatmile>0)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy!=0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.heat_energy*100.0/(float)heatmile : 0xfffe;
+    				ft_bigdata_info.hundred_km_energy_info.heat_energy = (heatenergy!=0) ? abs((int)(heatenergy/36000)): 0xfffe;
+    				ft_bigdata_info.hundred_km_energy_info.heat_mile = (heatmile!=0) ? heatmile: 0xfffe;
+    				ft_bigdata_info.hundred_km_energy_info.heat_hundred_km_energy = ((heatmile!= 0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy!=0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.heat_energy*100.0/(float)heatmile : 0xfffe;
     			}
     			else if (temper == 2)
     			{
                     if(odo_cartype == 1)
-                        heathalfmile = ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0xfffffffe;
-                    else if(odo_cartype == 2)
-                        heathalfmile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0xfffffffe;
-                    else
-                        heathalfmile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0xfffffffe;
+                        heathalfmile = ft_inf->vehi.info[FT_VINF_ODO] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ODO],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO])*10 :0xfffe) : 0xfffe;
+						//ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0xfffffffe;
+                    // else if(odo_cartype == 2)
+                    //     heathalfmile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0xfffffffe;
+                    // else
+                    //     heathalfmile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0xfffffffe;
                     
   //  				heathalfenergy = ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY])*100 : 0xfffe;			
     		
@@ -4450,42 +4523,49 @@ static int ft_bigdata_trip()
                     }
                     else
                     {
+						if( !ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ODO],FT_BIGDATA_TMOUT) )
+						{
                         heatmile += (heathalfmile - heatstartmile);
+						}
+						else
+						{
+							heatmile = 0xFFFE;
+						}
                         heatenergy += sum_heatenergy;
 						ft_bigdata_info.hundred_km_energy_info.heat_time = heattime;	
                         log_i(LOG_FOTON, "Heat half now !! heatendmile = %d,heatendenergy = %d,heatmile = %d",heatendmile, heatendenergy,heatmile);    
                     }
                     
     				ft_bigdata_info.hundred_km_energy_info.cold_time = coldtime;	
-    				ft_bigdata_info.hundred_km_energy_info.cold_energy =  abs((int)(coldenergy/36000));
-    				ft_bigdata_info.hundred_km_energy_info.cold_mile =	coldmile;
-    				ft_bigdata_info.hundred_km_energy_info.cold_hundred_km_energy = ((coldmile >0)&&(ft_bigdata_info.hundred_km_energy_info.cold_energy!=0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.cold_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.cold_mile : 0xfffe;
+    				ft_bigdata_info.hundred_km_energy_info.cold_energy =  (coldenergy!=0) ? abs((int)(coldenergy/36000)): 0xfffe;
+    				ft_bigdata_info.hundred_km_energy_info.cold_mile = (coldmile!=0) ? coldmile: 0xfffe;
+    				ft_bigdata_info.hundred_km_energy_info.cold_hundred_km_energy = ((coldmile !=0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.cold_energy!=0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.cold_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.cold_mile : 0xfffe;
 
                  //   ft_bigdata_info.hundred_km_energy_info.heat_time = heattime;	
-      				ft_bigdata_info.hundred_km_energy_info.heat_energy =  abs((int)(heatenergy/36000));
-    				ft_bigdata_info.hundred_km_energy_info.heat_mile = heatmile;			    			
-    				ft_bigdata_info.hundred_km_energy_info.heat_hundred_km_energy = ((heatmile>0)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.heat_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.heat_mile : 0xfffe;
+      				ft_bigdata_info.hundred_km_energy_info.heat_energy = (heatenergy!=0) ? abs((int)(heatenergy/36000)): 0xfffe; 
+    				ft_bigdata_info.hundred_km_energy_info.heat_mile = (heatmile!=0) ? heatmile: 0xfffe;			    			
+    				ft_bigdata_info.hundred_km_energy_info.heat_hundred_km_energy = ((heatmile !=0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.heat_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.heat_mile : 0xfffe;
     			}
     			else
     			{
     				ft_bigdata_info.hundred_km_energy_info.cold_time = coldtime;	
     				ft_bigdata_info.hundred_km_energy_info.cold_energy = (coldenergy>0) ? abs((int)(coldenergy/36000)): 0xfffe;
-    				ft_bigdata_info.hundred_km_energy_info.cold_mile =  coldmile;
-    				ft_bigdata_info.hundred_km_energy_info.cold_hundred_km_energy = ((coldmile>0)&&(ft_bigdata_info.hundred_km_energy_info.cold_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.cold_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.cold_mile : 0xfffe;
+    				ft_bigdata_info.hundred_km_energy_info.cold_mile =  (coldmile!=0) ? coldmile: 0xfffe;
+    				ft_bigdata_info.hundred_km_energy_info.cold_hundred_km_energy = ((coldmile !=0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.cold_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.cold_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.cold_mile : 0xfffe;
 
     				
     				ft_bigdata_info.hundred_km_energy_info.heat_time = heattime;
-    				ft_bigdata_info.hundred_km_energy_info.heat_energy =  abs((int)(heatenergy/36000));
-    				ft_bigdata_info.hundred_km_energy_info.heat_mile = heatmile;
-    				ft_bigdata_info.hundred_km_energy_info.heat_hundred_km_energy = ((heatmile>0)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.heat_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.heat_mile : 0xfffe;
+    				ft_bigdata_info.hundred_km_energy_info.heat_energy = (heatenergy>0) ? abs((int)(heatenergy/36000)): 0xfffe;
+    				ft_bigdata_info.hundred_km_energy_info.heat_mile = (heatmile!=0) ? heatmile: 0xfffe;
+    				ft_bigdata_info.hundred_km_energy_info.heat_hundred_km_energy = ((heatmile !=0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.heat_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.heat_mile : 0xfffe;
     			}
 
-    			ft_bigdata_info.hundred_km_energy_info.normal_time = (((float)(uptimep - tripstarttime)/100.0 -heattime -coldtime)>0) ? ((float)(uptimep - tripstarttime)/100.0 -heattime -coldtime) :0x0;
-    			ft_bigdata_info.hundred_km_energy_info.normal_energy = ((abs((int)(sum_energy)) > abs((int)(coldenergy + heatenergy )))&&(ft_bigdata_info.hundred_km_energy_info.cold_energy != 0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy != 0xfffe))? (abs((int)((sum_energy - coldenergy - heatenergy )/36000))) : 0x0;
+    			ft_bigdata_info.hundred_km_energy_info.normal_time = (((float)(uptimep - tripstarttime)/1000.0 -heattime -coldtime)>0) ? ((float)(uptimep - tripstarttime)/1000.0 -heattime -coldtime) :0x0;
+    			ft_bigdata_info.hundred_km_energy_info.normal_energy = ((abs((int)(sum_energy)) > abs((int)(coldenergy + heatenergy )))&&(ft_bigdata_info.hundred_km_energy_info.cold_energy != 0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy != 0xfffe))? (abs((int)((sum_energy - coldenergy - heatenergy )/36000))) : 0xfffe;
     			ft_bigdata_info.hundred_km_energy_info.normal_mile = (((int)(ft_bigdata_info.hundred_km_energy_info.term_mile - ft_bigdata_info.hundred_km_energy_info.init_mile \
     							 - ft_bigdata_info.hundred_km_energy_info.heat_mile -ft_bigdata_info.hundred_km_energy_info.cold_mile)>=0)&&(ft_bigdata_info.hundred_km_energy_info.cold_mile != 0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.heat_mile!=0xfffe)) ? (ft_bigdata_info.hundred_km_energy_info.term_mile - ft_bigdata_info.hundred_km_energy_info.init_mile \
-    							 - ft_bigdata_info.hundred_km_energy_info.heat_mile -ft_bigdata_info.hundred_km_energy_info.cold_mile) : 0x0;
-    			ft_bigdata_info.hundred_km_energy_info.normal_hundred_km_energy = ((ft_bigdata_info.hundred_km_energy_info.normal_mile > 0)&&(ft_bigdata_info.hundred_km_energy_info.normal_energy >=0)) ? (float)ft_bigdata_info.hundred_km_energy_info.normal_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.normal_mile : 0xfffe;
+    							 - ft_bigdata_info.hundred_km_energy_info.heat_mile -ft_bigdata_info.hundred_km_energy_info.cold_mile) : 0xfffe;
+    			ft_bigdata_info.hundred_km_energy_info.normal_hundred_km_energy = ((ft_bigdata_info.hundred_km_energy_info.normal_mile != 0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.normal_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.normal_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.normal_mile : 0xfffe;
 
     			
     
@@ -4519,7 +4599,8 @@ static int ft_bigdata_trip()
                   
                 bcd_to_str(strbdctriptournotmp,bdctriptourno,sizeof(bdctriptourno));
                 ft_str_to_bcd(bdctriptournotmp, strbdctriptournotmp,6);
-                if ((uptimep - tripstarttime)/100.0  >= no_report_data_time)  
+				log_i(LOG_FOTON,"uptimep(%d) tripstarttime(%d) no_report_data_time(%d) %d !!",uptimep,tripstarttime,no_report_data_time,(uptimep - tripstarttime)/1000.0  >= no_report_data_time);
+                if ((uptimep - tripstarttime)/1000.0  >= no_report_data_time)  
                 {
                     ft_bigdata_save_trip(&ft_bigdata_info.hundred_km_energy_info,uptimep,bdctriptournotmp,triptourno,tourserino);
 
@@ -4527,7 +4608,7 @@ static int ft_bigdata_trip()
         			ft_bigdata_save_distrib(&ft_bigdata_info.distrib_info,uptimep,bdctriptournotmp,triptourno,tourserino);
                 }
 				
-				if ((uptimep - tripstarttime)/100.0  >= no_report_data_time*2)  
+				if ((uptimep - tripstarttime)/1000.0  >= no_report_data_time*2)  
 					ft_bigdata_save_dcdc_distrib(&ft_bigdata_info.distrib_info,uptimep,bdctriptournotmp,triptourno,tourserino);
 
 				ft_bigdata_save_distrib_immediately(&ft_bigdata_info.distrib_info,uptimep,bdctriptournotmp,triptourno,tourserino);
@@ -4569,7 +4650,7 @@ static int ft_bigdata_trip()
 		BIGDATA_AMB_UNLOCK2();
 
 		bigdata_get_time(&ft_bigdata_info.hundred_km_energy_info.end_time,timep);
-		log_i(LOG_FOTON, "Trip end at %d-%d-%d,%d:%d:%d",ft_bigdata_info.hundred_km_energy_info.end_time.year,ft_bigdata_info.hundred_km_energy_info.end_time.mon,ft_bigdata_info.hundred_km_energy_info.end_time.mday,\
+		log_o(LOG_FOTON, "Trip end at %d-%d-%d,%d:%d:%d",ft_bigdata_info.hundred_km_energy_info.end_time.year,ft_bigdata_info.hundred_km_energy_info.end_time.mon,ft_bigdata_info.hundred_km_energy_info.end_time.mday,\
 						ft_bigdata_info.hundred_km_energy_info.end_time.hour,ft_bigdata_info.hundred_km_energy_info.end_time.min,ft_bigdata_info.hundred_km_energy_info.end_time.sec);
 		
         ft_bigdata_info.hundred_km_energy_info.term_mile = accoff_berfore_term_mile;
@@ -4584,11 +4665,12 @@ static int ft_bigdata_trip()
 		 if (temper == 1)
          {
              if(odo_cartype == 1)
-                 coldtripendmile = ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0xfffffffe;
-             else if(odo_cartype == 2)
-                 coldtripendmile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0xfffffffe;
-             else
-                 coldtripendmile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0xfffffffe;
+                 coldtripendmile =  ft_inf->vehi.info[FT_VINF_ODO] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ODO],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO])*10 :0xfffe) : 0xfffe;
+			//	 ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0xfffffffe;
+            //  else if(odo_cartype == 2)
+            //      coldtripendmile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0xfffffffe;
+            //  else
+            //      coldtripendmile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0xfffffffe;
              
             if (coldcnt < no_report_data_time)
             {
@@ -4598,30 +4680,38 @@ static int ft_bigdata_trip()
             }
             else
             {
+				if(!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ODO],FT_BIGDATA_TMOUT))
+				{
                 coldmile += (coldtripendmile - coldstartmile);
+				}
+				else
+				{
+					coldmile = 0xFFFE;
+				}
                 coldenergy += sum_coldenergy;
 				ft_bigdata_info.hundred_km_energy_info.cold_time = coldtime;
                 log_i(LOG_FOTON, "Colding	tripend now !!! coldendmile = %d,coldendenergy = %f,coldmile = %d,coldenergy = %f",coldendmile, coldendenergy,coldmile,coldenergy);  
             }
 
           //  ft_bigdata_info.hundred_km_energy_info.cold_time = coldtime;    
-            ft_bigdata_info.hundred_km_energy_info.cold_energy = abs((int)(coldenergy/36000));
-            ft_bigdata_info.hundred_km_energy_info.cold_mile = coldmile;            
-            ft_bigdata_info.hundred_km_energy_info.cold_hundred_km_energy = ((coldmile>0)&&(ft_bigdata_info.hundred_km_energy_info.cold_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.cold_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.cold_mile : 0xfffe;
+            ft_bigdata_info.hundred_km_energy_info.cold_energy = (coldenergy!=0) ? abs((int)(coldenergy/36000)): 0xfffe;
+            ft_bigdata_info.hundred_km_energy_info.cold_mile = (coldmile!=0) ? coldmile: 0xfffe;   
+            ft_bigdata_info.hundred_km_energy_info.cold_hundred_km_energy = ((coldmile != 0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.cold_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.cold_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.cold_mile : 0xfffe;
 
             ft_bigdata_info.hundred_km_energy_info.heat_time = heattime;
-            ft_bigdata_info.hundred_km_energy_info.heat_energy = abs((int)(heatenergy/36000));
-            ft_bigdata_info.hundred_km_energy_info.heat_mile = heatmile;
-            ft_bigdata_info.hundred_km_energy_info.heat_hundred_km_energy = ((heatmile>0)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy!=0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.heat_energy*100.0/(float)heatmile : 0xfffe;
+            ft_bigdata_info.hundred_km_energy_info.heat_energy =  (heatenergy!=0) ? abs((int)(heatenergy/36000)): 0xfffe;
+            ft_bigdata_info.hundred_km_energy_info.heat_mile = (heatmile!=0) ? heatmile: 0xfffe;
+            ft_bigdata_info.hundred_km_energy_info.heat_hundred_km_energy = ((heatmile != 0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy!=0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.heat_energy*100.0/(float)heatmile : 0xfffe;
          }
 		 else if (temper == 2)
          {
              if(odo_cartype == 1)
-                 heattripendmile = ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0xfffffffe;
-              else if(odo_cartype == 2)
-                  heattripendmile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0xfffffffe;
-              else
-                  heattripendmile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0xfffffffe;
+                 heattripendmile = ft_inf->vehi.info[FT_VINF_ODO] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ODO],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO])*10 :0xfffe) : 0xfffe;
+				// ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0xfffffffe;
+            //   else if(odo_cartype == 2)
+            //       heattripendmile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0xfffffffe;
+            //   else
+            //       heattripendmile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0xfffffffe;
               
             if (heatcnt < no_report_data_time)
             {
@@ -4632,44 +4722,50 @@ static int ft_bigdata_trip()
             }
             else
             {
+				if(!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ODO],FT_BIGDATA_TMOUT))
+				{
                 heatmile += (heattripendmile - heatstartmile);
+				}
+				{
+					heatmile = 0xFFFE;
+				}
                 heatenergy += sum_heatenergy;
 				ft_bigdata_info.hundred_km_energy_info.cold_time = coldtime;
                 log_i(LOG_FOTON, "Heat half now !! heatendmile = %d,heatendenergy = %d,heatmile = %d",heatendmile, heatendenergy,heatmile);    
             }
             
          //   ft_bigdata_info.hundred_km_energy_info.cold_time = coldtime;    
-            ft_bigdata_info.hundred_km_energy_info.cold_energy =  abs((int)(coldenergy/36000));
-            ft_bigdata_info.hundred_km_energy_info.cold_mile =  coldmile;
-            ft_bigdata_info.hundred_km_energy_info.cold_hundred_km_energy = ((coldmile >0)&&(ft_bigdata_info.hundred_km_energy_info.cold_energy!=0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.cold_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.cold_mile : 0xfffe;
+            ft_bigdata_info.hundred_km_energy_info.cold_energy =  (coldenergy!=0) ? abs((int)(coldenergy/36000)): 0xfffe; 
+            ft_bigdata_info.hundred_km_energy_info.cold_mile =  (coldmile!=0) ? coldmile: 0xfffe;
+            ft_bigdata_info.hundred_km_energy_info.cold_hundred_km_energy = ((coldmile !=0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.cold_energy!=0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.cold_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.cold_mile : 0xfffe;
             
             ft_bigdata_info.hundred_km_energy_info.heat_time = heattime;    
-            ft_bigdata_info.hundred_km_energy_info.heat_energy = abs((int)(heatenergy/36000));
-            ft_bigdata_info.hundred_km_energy_info.heat_mile = heatmile;                            
-            ft_bigdata_info.hundred_km_energy_info.heat_hundred_km_energy = ((heatmile>0)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.heat_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.heat_mile : 0xfffe;
+            ft_bigdata_info.hundred_km_energy_info.heat_energy = (heatenergy!=0) ? abs((int)(heatenergy/36000)): 0xfffe;
+            ft_bigdata_info.hundred_km_energy_info.heat_mile = (heatmile!=0) ? heatmile: 0xfffe;                            
+            ft_bigdata_info.hundred_km_energy_info.heat_hundred_km_energy = ((heatmile !=0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.heat_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.heat_mile : 0xfffe;
 		 }
 		 else
 		 {
              ft_bigdata_info.hundred_km_energy_info.cold_time = coldtime;    
-             ft_bigdata_info.hundred_km_energy_info.cold_energy = abs((int)(coldenergy/36000));
-             ft_bigdata_info.hundred_km_energy_info.cold_mile =  coldmile;
-             ft_bigdata_info.hundred_km_energy_info.cold_hundred_km_energy = ((coldmile>0)&&(ft_bigdata_info.hundred_km_energy_info.cold_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.cold_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.cold_mile : 0xfffe;
+             ft_bigdata_info.hundred_km_energy_info.cold_energy = (coldenergy!=0) ? abs((int)(coldenergy/36000)): 0xfffe;
+             ft_bigdata_info.hundred_km_energy_info.cold_mile = (coldmile!=0) ? coldmile: 0xfffe; 
+             ft_bigdata_info.hundred_km_energy_info.cold_hundred_km_energy = ((coldmile !=0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.cold_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.cold_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.cold_mile : 0xfffe;
              
              
              ft_bigdata_info.hundred_km_energy_info.heat_time = heattime;
-             ft_bigdata_info.hundred_km_energy_info.heat_energy = abs((int)(heatenergy/36000));
-             ft_bigdata_info.hundred_km_energy_info.heat_mile = heatmile;
-             ft_bigdata_info.hundred_km_energy_info.heat_hundred_km_energy = ((heatmile>0)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.heat_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.heat_mile : 0xfffe;
+             ft_bigdata_info.hundred_km_energy_info.heat_energy = (heatenergy!=0) ? abs((int)(heatenergy/36000)): 0xfffe;
+             ft_bigdata_info.hundred_km_energy_info.heat_mile = (heatmile!=0) ? heatmile: 0xfffe; ;
+             ft_bigdata_info.hundred_km_energy_info.heat_hundred_km_energy = ((heatmile !=0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.heat_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.heat_mile : 0xfffe;
 		 }
 	 
-         log_i(LOG_FOTON," uptimep =%d,tripstarttime = %d,heattime = %d,coldtime = %d, %f,%f,%d ",uptimep,tripstarttime,heattime,coldtime,(float)(uptimep - tripstarttime)/100.0,((float)(uptimep - tripstarttime)/100.0 -heattime -coldtime),ft_bigdata_info.hundred_km_energy_info.normal_time);   
+         log_i(LOG_FOTON," uptimep =%d,tripstarttime = %d,heattime = %d,coldtime = %d, %f,%f,%d ",uptimep,tripstarttime,heattime,coldtime,(float)(uptimep - tripstarttime)/1000.0,((float)(uptimep - tripstarttime)/1000.0 -heattime -coldtime),ft_bigdata_info.hundred_km_energy_info.normal_time);   
 
-         ft_bigdata_info.hundred_km_energy_info.normal_time = (((float)(uptimep - tripstarttime)/100.0 -heattime -coldtime)>0) ? ((float)(uptimep - tripstarttime)/100.0 -heattime -coldtime) :0x0;
-                     ft_bigdata_info.hundred_km_energy_info.normal_energy = ((abs((int)(sum_energy)) > abs((int)(coldenergy + heatenergy )))&&(ft_bigdata_info.hundred_km_energy_info.cold_energy != 0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy != 0xfffe))? (abs((int)((sum_energy - coldenergy - heatenergy )/36000))) : 0x0;
+         ft_bigdata_info.hundred_km_energy_info.normal_time = (((float)(uptimep - tripstarttime)/1000.0 -heattime -coldtime)>0) ? ((float)(uptimep - tripstarttime)/1000.0 -heattime -coldtime) :0x0;
+                     ft_bigdata_info.hundred_km_energy_info.normal_energy = ((abs((int)(sum_energy)) > abs((int)(coldenergy + heatenergy )))&&(ft_bigdata_info.hundred_km_energy_info.cold_energy != 0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy != 0xfffe))? (abs((int)((sum_energy - coldenergy - heatenergy )/36000))) : 0xfffe;
                      ft_bigdata_info.hundred_km_energy_info.normal_mile = (((int)(ft_bigdata_info.hundred_km_energy_info.term_mile - ft_bigdata_info.hundred_km_energy_info.init_mile \
                                       - ft_bigdata_info.hundred_km_energy_info.heat_mile -ft_bigdata_info.hundred_km_energy_info.cold_mile)>=0)&&(ft_bigdata_info.hundred_km_energy_info.cold_mile != 0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.heat_mile!=0xfffe)) ? (ft_bigdata_info.hundred_km_energy_info.term_mile - ft_bigdata_info.hundred_km_energy_info.init_mile \
-                                      - ft_bigdata_info.hundred_km_energy_info.heat_mile -ft_bigdata_info.hundred_km_energy_info.cold_mile) : 0x0;
-                     ft_bigdata_info.hundred_km_energy_info.normal_hundred_km_energy = ((ft_bigdata_info.hundred_km_energy_info.normal_mile > 0)&&(ft_bigdata_info.hundred_km_energy_info.normal_energy >=0)) ? (float)ft_bigdata_info.hundred_km_energy_info.normal_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.normal_mile : 0xfffe;
+                                      - ft_bigdata_info.hundred_km_energy_info.heat_mile -ft_bigdata_info.hundred_km_energy_info.cold_mile) : 0xfffe;
+                     ft_bigdata_info.hundred_km_energy_info.normal_hundred_km_energy = ((ft_bigdata_info.hundred_km_energy_info.normal_mile != 0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.normal_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.normal_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.normal_mile : 0xfffe;
        
          len = sizeof(uint32_t);
     	 cfg_get_para(CFG_ITEM_FTBIGDATA_AVER_AMB_TEMPER_TIME, &flash_aver_amb_temp_time, &len);
@@ -4717,8 +4813,8 @@ static int ft_bigdata_trip()
 
 
 
-		log_i(LOG_FOTON, "Trip end bdctriptourno = %d-%d-%d-%d\ntourserino = %d\nterm_remain_energy = %d\nterm_mile = %d\nhundred_km_energy = %d\ncold_time = %d\ncold_energy = %d\ncold_mile = %d\ncold_hundred_km_energy = %d\nheat_time = %d\nheat_energy = %d\nheat_mile = %d\nheat_hundred_km_energy = %d\n\
-normal_time = %d\nnormal_energy = %d\nnormal_mile = %d\nnormal_hundred_km_energy = %d\nft_bigdata_info.hundred_km_energy_info.aver_amb_temp = %d",bdctriptourno[0],bdctriptourno[1],bdctriptourno[2],triptourno,tourserino,ft_bigdata_info.hundred_km_energy_info.term_remain_energy,ft_bigdata_info.hundred_km_energy_info.term_mile,ft_bigdata_info.hundred_km_energy_info.hundred_km_energy, \
+		log_o(LOG_FOTON, "Trip end bdctriptourno = %d-%d-%d-%d\ntourserino = %d\nterm_remain_energy = %d\nterm_mile = %x\nhundred_km_energy = %d\ncold_time = %d\ncold_energy = %d\ncold_mile = %x\ncold_hundred_km_energy = %d\nheat_time = %d\nheat_energy = %d\nheat_mile = %x\nheat_hundred_km_energy = %d\n\
+normal_time = %d\nnormal_energy = %d\nnormal_mile = %x\nnormal_hundred_km_energy = %d\nft_bigdata_info.hundred_km_energy_info.aver_amb_temp = %d",bdctriptourno[0],bdctriptourno[1],bdctriptourno[2],triptourno,tourserino,ft_bigdata_info.hundred_km_energy_info.term_remain_energy,ft_bigdata_info.hundred_km_energy_info.term_mile,ft_bigdata_info.hundred_km_energy_info.hundred_km_energy, \
 				ft_bigdata_info.hundred_km_energy_info.cold_time,ft_bigdata_info.hundred_km_energy_info.cold_energy,ft_bigdata_info.hundred_km_energy_info.cold_mile,ft_bigdata_info.hundred_km_energy_info.cold_hundred_km_energy,ft_bigdata_info.hundred_km_energy_info.heat_time, \
 				ft_bigdata_info.hundred_km_energy_info.heat_energy,ft_bigdata_info.hundred_km_energy_info.heat_mile,ft_bigdata_info.hundred_km_energy_info.heat_hundred_km_energy,ft_bigdata_info.hundred_km_energy_info.normal_time,ft_bigdata_info.hundred_km_energy_info.normal_energy,\
 				ft_bigdata_info.hundred_km_energy_info.normal_mile,ft_bigdata_info.hundred_km_energy_info.normal_hundred_km_energy,ft_bigdata_info.hundred_km_energy_info.aver_amb_temp);
@@ -4729,7 +4825,7 @@ normal_time = %d\nnormal_energy = %d\nnormal_mile = %d\nnormal_hundred_km_energy
         ft_str_to_bcd(bdctriptournotmp, strbdctriptournotmp,6);
 
         //���г̿�ʼ���г̽�����ʱ��С��5min�����ϱ��ٹ����ܺĵ��������
-        if ((uptimep - tripstarttime)/100.0  >= no_report_data_time)     
+        if ((uptimep - tripstarttime)/1000.0  >= no_report_data_time)     
         {    
             ft_bigdata_save_trip(&ft_bigdata_info.hundred_km_energy_info,uptimep,bdctriptournotmp,triptourno,tourserino);       
  	
@@ -4737,7 +4833,7 @@ normal_time = %d\nnormal_energy = %d\nnormal_mile = %d\nnormal_hundred_km_energy
     		ft_bigdata_save_distrib(&ft_bigdata_info.distrib_info,uptimep,bdctriptournotmp,triptourno,tourserino);
         }
 
-		if ((uptimep - tripstarttime)/100.0  >= no_report_data_time*2)  
+		if ((uptimep - tripstarttime)/1000.0  >= no_report_data_time*2)  
 			ft_bigdata_save_dcdc_distrib(&ft_bigdata_info.distrib_info,uptimep,bdctriptournotmp,triptourno,tourserino);
 
 		ft_bigdata_save_distrib_immediately(&ft_bigdata_info.distrib_info,uptimep,bdctriptournotmp,triptourno,tourserino);
@@ -4875,11 +4971,12 @@ normal_time = %d\nnormal_energy = %d\nnormal_mile = %d\nnormal_hundred_km_energy
    		    if (temper == 1)
             {
                 if(odo_cartype == 1)
-                    coldcrossdaymile = ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0xfffffffe;
-                else if(odo_cartype == 2)
-                    coldcrossdaymile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0xfffffffe;
-                else
-                    coldcrossdaymile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0xfffffffe;
+                    coldcrossdaymile = ft_inf->vehi.info[FT_VINF_ODO] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ODO],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO])*10 :0xfffe) : 0xfffe;
+				//	ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0xfffffffe;
+                // else if(odo_cartype == 2)
+                //     coldcrossdaymile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0xfffffffe;
+                // else
+                //     coldcrossdaymile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0xfffffffe;
               
                if (coldcnt < no_report_data_time)
                {
@@ -4890,7 +4987,14 @@ normal_time = %d\nnormal_energy = %d\nnormal_mile = %d\nnormal_hundred_km_energy
                }
                else
                {
+				    if( !ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ODO],FT_BIGDATA_TMOUT) )
+				    {
                    coldmile += (coldcrossdaymile - coldstartmile);
+				    }
+					else
+					{
+						coldmile = 0xFFFE;
+					}
 				   ft_bigdata_info.hundred_km_energy_info.cold_time = coldtime;
                    coldenergy += sum_coldenergy;
                    log_i(LOG_FOTON, "Colding	crossday now !!! coldendmile = %d,coldendenergy = %f,coldmile = %d,coldenergy = %f",coldendmile, coldendenergy,coldmile,coldenergy);  
@@ -4899,23 +5003,24 @@ normal_time = %d\nnormal_energy = %d\nnormal_mile = %d\nnormal_hundred_km_energy
   
           //     ft_bigdata_info.hundred_km_energy_info.cold_time = coldtime;    
           //     ft_bigdata_info.hundred_km_energy_info.cold_energy = (coldenergy!=0) ? abs((int)(coldenergy/36000)): 0xfffe;
-           	   ft_bigdata_info.hundred_km_energy_info.cold_energy = abs((int)(coldenergy/36000));
-               ft_bigdata_info.hundred_km_energy_info.cold_mile = coldmile;            
-               ft_bigdata_info.hundred_km_energy_info.cold_hundred_km_energy = ((coldmile>0)&&(ft_bigdata_info.hundred_km_energy_info.cold_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.cold_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.cold_mile : 0xfffe;
+           	   ft_bigdata_info.hundred_km_energy_info.cold_energy = (coldenergy!=0) ? abs((int)(coldenergy/36000)): 0xfffe; 
+               ft_bigdata_info.hundred_km_energy_info.cold_mile = (coldmile!=0) ? coldmile: 0xfffe;        
+               ft_bigdata_info.hundred_km_energy_info.cold_hundred_km_energy = ((coldmile != 0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.cold_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.cold_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.cold_mile : 0xfffe;
 
                ft_bigdata_info.hundred_km_energy_info.heat_time = heattime;
-               ft_bigdata_info.hundred_km_energy_info.heat_energy =  abs((int)(heatenergy/36000));
-               ft_bigdata_info.hundred_km_energy_info.heat_mile = heatmile;
-               ft_bigdata_info.hundred_km_energy_info.heat_hundred_km_energy = ((heatmile>0)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy!=0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.heat_energy*100.0/(float)heatmile : 0xfffe;
+               ft_bigdata_info.hundred_km_energy_info.heat_energy = (heatenergy!=0) ? abs((int)(heatenergy/36000)): 0xfffe; 
+               ft_bigdata_info.hundred_km_energy_info.heat_mile = (heatmile!=0) ? heatmile: 0xfffe;
+               ft_bigdata_info.hundred_km_energy_info.heat_hundred_km_energy = ((heatmile != 0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy!=0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.heat_energy*100.0/(float)heatmile : 0xfffe;
              }
 			 else if (temper == 2)
              {
                  if(odo_cartype == 1)
-                     heatcrossdaymile = ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0xfffffffe;
-                 else if(odo_cartype == 2)
-                     heatcrossdaymile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0xfffffffe;
-                 else
-                     heatcrossdaymile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0xfffffffe;
+                     heatcrossdaymile = ft_inf->vehi.info[FT_VINF_ODO] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ODO],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO])*10 :0xfffe) : 0xfffe;
+				//	 ft_inf->vehi.info[FT_VINF_ODO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO]) * 10 : 0xfffffffe;
+                //  else if(odo_cartype == 2)
+                //      heatcrossdaymile = ft_inf->vehi.info[FT_VINF_ODO_TWO] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_TWO]) * 10 : 0xfffffffe;
+                //  else
+                //      heatcrossdaymile = ft_inf->vehi.info[FT_VINF_ODO_THREE] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO_THREE]) * 10 : 0xfffffffe;
                
                 if (heatcnt < no_report_data_time)
                 {
@@ -4926,44 +5031,51 @@ normal_time = %d\nnormal_energy = %d\nnormal_mile = %d\nnormal_hundred_km_energy
                 }
                 else
                 {
+					if( !ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ODO],FT_BIGDATA_TMOUT) )
+					{
                     heatmile += (heatcrossdaymile - heatstartmile);
+					}
+					else
+					{
+						heatmile = 0xFFFE;
+					}
                     heatenergy += sum_heatenergy;
 					ft_bigdata_info.hundred_km_energy_info.heat_time = heattime ;
                     log_i(LOG_FOTON, "Heat crossday now !! heatendmile = %d,heatendenergy = %d,heatmile = %d",heatendmile, heatendenergy,heatmile);    
                 }
                 
                 ft_bigdata_info.hundred_km_energy_info.cold_time = coldtime;    
-                ft_bigdata_info.hundred_km_energy_info.cold_energy =  abs((int)(coldenergy/36000));
-                ft_bigdata_info.hundred_km_energy_info.cold_mile =  coldmile;
-                ft_bigdata_info.hundred_km_energy_info.cold_hundred_km_energy = ((coldmile >0)&&(ft_bigdata_info.hundred_km_energy_info.cold_energy!=0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.cold_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.cold_mile : 0xfffe;
+                ft_bigdata_info.hundred_km_energy_info.cold_energy = (coldenergy!=0) ? abs((int)(coldenergy/36000)): 0xfffe;  
+                ft_bigdata_info.hundred_km_energy_info.cold_mile =  (coldmile!=0) ? coldmile: 0xfffe;
+                ft_bigdata_info.hundred_km_energy_info.cold_hundred_km_energy = ((coldmile !=0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.cold_energy!=0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.cold_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.cold_mile : 0xfffe;
                 
              //   ft_bigdata_info.hundred_km_energy_info.heat_time = heattime;    
-                ft_bigdata_info.hundred_km_energy_info.heat_energy =  abs((int)(heatenergy/36000));
-                ft_bigdata_info.hundred_km_energy_info.heat_mile = heatmile;                            
-                ft_bigdata_info.hundred_km_energy_info.heat_hundred_km_energy = ((heatmile>0)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.heat_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.heat_mile : 0xfffe;
+                ft_bigdata_info.hundred_km_energy_info.heat_energy = (heatenergy!=0) ? abs((int)(heatenergy/36000)): 0xfffe;  
+                ft_bigdata_info.hundred_km_energy_info.heat_mile = (heatmile!=0) ? heatmile: 0xfffe;                            
+                ft_bigdata_info.hundred_km_energy_info.heat_hundred_km_energy = ((heatmile !=0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.heat_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.heat_mile : 0xfffe;
     		 }
 			 else
 			 {
                  ft_bigdata_info.hundred_km_energy_info.cold_time = coldtime;    
-                 ft_bigdata_info.hundred_km_energy_info.cold_energy =  abs((int)(coldenergy/36000));
-                 ft_bigdata_info.hundred_km_energy_info.cold_mile =  coldmile;
-                 ft_bigdata_info.hundred_km_energy_info.cold_hundred_km_energy = ((coldmile>0)&&(ft_bigdata_info.hundred_km_energy_info.cold_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.cold_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.cold_mile : 0xfffe;
+                 ft_bigdata_info.hundred_km_energy_info.cold_energy =  (coldenergy!=0) ? abs((int)(coldenergy/36000)): 0xfffe;
+                 ft_bigdata_info.hundred_km_energy_info.cold_mile =  (coldmile!=0) ? coldmile: 0xfffe;
+                 ft_bigdata_info.hundred_km_energy_info.cold_hundred_km_energy = ((coldmile !=0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.cold_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.cold_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.cold_mile : 0xfffe;
                  
                  
                  ft_bigdata_info.hundred_km_energy_info.heat_time = heattime;
-                 ft_bigdata_info.hundred_km_energy_info.heat_energy = abs((int)(heatenergy/36000));
-                 ft_bigdata_info.hundred_km_energy_info.heat_mile = heatmile;
-                 ft_bigdata_info.hundred_km_energy_info.heat_hundred_km_energy = ((heatmile>0)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.heat_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.heat_mile : 0xfffe;
+                 ft_bigdata_info.hundred_km_energy_info.heat_energy =  (heatenergy!=0) ? abs((int)(heatenergy/36000)): 0xfffe; 
+                 ft_bigdata_info.hundred_km_energy_info.heat_mile = (heatmile!=0) ? heatmile: 0xfffe;
+                 ft_bigdata_info.hundred_km_energy_info.heat_hundred_km_energy = ((heatmile !=0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.heat_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.heat_mile : 0xfffe;
 			 }
 	 
 	         uptimep = ft_inf->vehi.info[FT_VINF_READY] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_READY]) : 0;
              
-             ft_bigdata_info.hundred_km_energy_info.normal_time = (((float)(uptimep - tripstarttime)/100.0 -heattime -coldtime)>0) ? ((float)(uptimep - tripstarttime)/100.0 -heattime -coldtime) :0x0;
-             ft_bigdata_info.hundred_km_energy_info.normal_energy = ((abs((int)(sum_energy)) > abs((int)(coldenergy + heatenergy )))&&(ft_bigdata_info.hundred_km_energy_info.cold_energy != 0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy != 0xfffe))? (abs((int)((sum_energy - coldenergy - heatenergy )/36000))) : 0x0;
+             ft_bigdata_info.hundred_km_energy_info.normal_time = (((float)(uptimep - tripstarttime)/1000.0 -heattime -coldtime)>0) ? ((float)(uptimep - tripstarttime)/1000.0 -heattime -coldtime) :0x0;
+             ft_bigdata_info.hundred_km_energy_info.normal_energy = ((abs((int)(sum_energy)) > abs((int)(coldenergy + heatenergy )))&&(ft_bigdata_info.hundred_km_energy_info.cold_energy != 0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy != 0xfffe))? (abs((int)((sum_energy - coldenergy - heatenergy )/36000))) : 0xfffe;
              ft_bigdata_info.hundred_km_energy_info.normal_mile = (((int)(ft_bigdata_info.hundred_km_energy_info.term_mile - ft_bigdata_info.hundred_km_energy_info.init_mile \
                               - ft_bigdata_info.hundred_km_energy_info.heat_mile -ft_bigdata_info.hundred_km_energy_info.cold_mile)>=0)&&(ft_bigdata_info.hundred_km_energy_info.cold_mile != 0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.heat_mile!=0xfffe)) ? (ft_bigdata_info.hundred_km_energy_info.term_mile - ft_bigdata_info.hundred_km_energy_info.init_mile \
-                              - ft_bigdata_info.hundred_km_energy_info.heat_mile -ft_bigdata_info.hundred_km_energy_info.cold_mile) : 0x0;
-             ft_bigdata_info.hundred_km_energy_info.normal_hundred_km_energy = ((ft_bigdata_info.hundred_km_energy_info.normal_mile > 0)&&(ft_bigdata_info.hundred_km_energy_info.normal_energy >=0)) ? (float)ft_bigdata_info.hundred_km_energy_info.normal_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.normal_mile : 0xfffe;
+                              - ft_bigdata_info.hundred_km_energy_info.heat_mile -ft_bigdata_info.hundred_km_energy_info.cold_mile) : 0xfffe;
+             ft_bigdata_info.hundred_km_energy_info.normal_hundred_km_energy = ((ft_bigdata_info.hundred_km_energy_info.normal_mile != 0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.normal_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.normal_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.normal_mile : 0xfffe;
 
              len = sizeof(uint32_t);
         	 cfg_get_para(CFG_ITEM_FTBIGDATA_AVER_AMB_TEMPER_TIME, &flash_aver_amb_temp_time, &len);
@@ -4986,7 +5098,7 @@ normal_time = %d\nnormal_energy = %d\nnormal_mile = %d\nnormal_hundred_km_energy
 				  ft_bigdata_info.distrib_info.batt_power_temper.temper = 0xfe;
 
 
-		     log_i(LOG_FOTON, "Trip crossday now bdctriptourno = %d-%d-%d-%d\ntourserino = %d\nterm_remain_energy = %d\nterm_mile = %d\nhundred_km_energy = %d\ncold_time = %d\ncold_energy = %d\ncold_mile = %d\ncold_hundred_km_energy = %d\nheat_time = %d\nheat_energy = %d\nheat_mile = %d\nheat_hundred_km_energy = %d\n\
+		     log_o(LOG_FOTON, "Trip crossday now bdctriptourno = %d-%d-%d-%d\ntourserino = %d\nterm_remain_energy = %d\nterm_mile = %d\nhundred_km_energy = %d\ncold_time = %d\ncold_energy = %d\ncold_mile = %d\ncold_hundred_km_energy = %d\nheat_time = %d\nheat_energy = %d\nheat_mile = %d\nheat_hundred_km_energy = %d\n\
 normal_time = %d\nnormal_energy = %d\nnormal_mile = %d\nnormal_hundred_km_energy = %d\nft_bigdata_info.hundred_km_energy_info.aver_amb_temp = %d",bdctriptourno[0],bdctriptourno[1],bdctriptourno[2],triptourno,tourserino,ft_bigdata_info.hundred_km_energy_info.term_remain_energy,ft_bigdata_info.hundred_km_energy_info.term_mile,ft_bigdata_info.hundred_km_energy_info.hundred_km_energy, \
 				ft_bigdata_info.hundred_km_energy_info.cold_time,ft_bigdata_info.hundred_km_energy_info.cold_energy,ft_bigdata_info.hundred_km_energy_info.cold_mile,ft_bigdata_info.hundred_km_energy_info.cold_hundred_km_energy,ft_bigdata_info.hundred_km_energy_info.heat_time, \
 				ft_bigdata_info.hundred_km_energy_info.heat_energy,ft_bigdata_info.hundred_km_energy_info.heat_mile,ft_bigdata_info.hundred_km_energy_info.heat_hundred_km_energy,ft_bigdata_info.hundred_km_energy_info.normal_time,ft_bigdata_info.hundred_km_energy_info.normal_energy,\
@@ -5005,7 +5117,7 @@ normal_time = %d\nnormal_energy = %d\nnormal_mile = %d\nnormal_hundred_km_energy
     			ft_bigdata_save_distrib(&ft_bigdata_info.distrib_info,uptimep,bdctriptournotmp,triptourno,tourserino);
             }
 			
-			if ((uptimep - tripstarttime)/100.0  >= no_report_data_time*2)  
+			if ((uptimep - tripstarttime)/1000.0  >= no_report_data_time*2)  
 				ft_bigdata_save_dcdc_distrib(&ft_bigdata_info.distrib_info,uptimep,bdctriptournotmp,triptourno,tourserino);			
 
 			ft_bigdata_save_distrib_immediately(&ft_bigdata_info.distrib_info,uptimep,bdctriptournotmp,triptourno,tourserino);
@@ -6552,13 +6664,13 @@ static void bark_end()
 	//���ٶ�
 	//aver_barkdec = (brak_startspeed - brak_end_speed) / (((float)canmsgtime - (float)brak_start_time)/100*3.6) ;//?
 	//log_i(LOG_FOTON, "1 brak_startspeed = %f,brak_end_speed = %f,aver_barkdec = %f time %d ",brak_startspeed,brak_end_speed,aver_barkdec,(canmsgtime -brak_start_time)/100);
-	aver_barkdec = (brak_startspeed - brak_end_speed) / ((canmsgtime -brak_start_time -2000)/1000);//km/h/s
-	log_o(LOG_FOTON, "2 brak_startspeed = %f,brak_end_speed = %f,aver_barkdec = %f time %d ",brak_startspeed,brak_end_speed,aver_barkdec,(canmsgtime -brak_start_time-2000)/1000);
+	aver_barkdec = (brak_startspeed - brak_end_speed) / ((canmsgtime -brak_start_time )/1000);//km/h/s
+	log_o(LOG_FOTON, "2 brak_startspeed = %f,brak_end_speed = %f,aver_barkdec = %f time %d ",brak_startspeed,brak_end_speed,aver_barkdec,(canmsgtime -brak_start_time)/1000);
 
 	//���
 	//ft_bigdata_info.brak_info.odo = ((float)canmsgtime - (float)brak_start_time)/100.0*((float)brak_startspeed/3.6 - 0.5*aver_barkdec*((float)canmsgtime - (float)brak_start_time)/100.0);
 	//log_i(LOG_FOTON,"odo calc 1 : %d",ft_bigdata_info.brak_info.odo);
-	ft_bigdata_info.brak_info.odo = (unsigned short)((((brak_startspeed + brak_end_speed) * (float)((canmsgtime -brak_start_time -2000)/1000))/(3600*2))*1000);//unit : 0.001km
+	ft_bigdata_info.brak_info.odo = (unsigned short)((((brak_startspeed + brak_end_speed) * (float)((canmsgtime -brak_start_time )/1000))/(3600*2))*1000);//unit : 0.001km
 	log_o(LOG_FOTON,"odo calc 2 : %d",ft_bigdata_info.brak_info.odo);
 	
 	//ft_bigdata_info.brak_info.aver_deceleration = abs((int)(aver_barkdec * 3.6 * 10.0));
@@ -6683,10 +6795,10 @@ static void Rapid_acceleration_end()
 	ft_bigdata_info.acc_decele_info.min_speed *=10;
 
 	if (((float)canmsgtime - (float)acc_start_time) >0)
-		ft_bigdata_info.acc_decele_info.odo = (float)((canmsgtime - acc_start_time-2000)/1000)*((float)acc_start_speed/3.6 + 0.5* acc_aver_acceleration *(float)((canmsgtime - acc_start_time-2000)/1000));
+		ft_bigdata_info.acc_decele_info.odo = (float)((canmsgtime - acc_start_time)/1000)*((float)acc_start_speed/3.6 + 0.5* acc_aver_acceleration *(float)((canmsgtime - acc_start_time)/1000));
 	else
 		ft_bigdata_info.acc_decele_info.odo = 0xfe;
-	log_o(LOG_FOTON, "canmsgtime = %lld,acc_start_time = %d, canmsgtime - acc_start_time = %lld ",canmsgtime,acc_start_time,canmsgtime - acc_start_time-2000);
+	log_o(LOG_FOTON, "canmsgtime = %lld,acc_start_time = %d, canmsgtime - acc_start_time = %lld ",canmsgtime,acc_start_time,canmsgtime - acc_start_time);
 	log_o(LOG_FOTON, "canmsgtime = %d,acc_start_time = %d, acc_start_speed = %f,acc_aver_acceleration = %f",canmsgtime,acc_start_time,acc_start_speed,acc_aver_acceleration);
 
 	//log_i(LOG_FOTON,"odo1 %f",(((float)canmsgtime - (float)acc_start_time)/100*((float)acc_start_speed/3.6 + 0.5*acc_aver_acceleration*((float)canmsgtime - (float)acc_start_time)/100)));
@@ -6738,7 +6850,7 @@ static void Rapid_acceleration_event()
 		{
 				accpadtime = canmsgtime;
 
-				log_e(LOG_FOTON,"accpadtime %f  ",accpadtime);
+				log_e(LOG_FOTON,"accpadtime %d ",accpadtime);
 		}
 
 	}
@@ -6796,7 +6908,7 @@ static void Rapid_acceleration_event()
 				ft_bigdata_info.acc_decele_info.start_latitude = acc_dec_cache_data.start_latitude;
 				ft_bigdata_info.acc_decele_info.start_longitude = acc_dec_cache_data.start_longitude;
 				acc_start_speed = acc_dec_cache_data.speed;
-			
+				log_o(LOG_FOTON, "acc_start_speed = %f,%f",acc_start_speed,ft_bigdata_info.acc_decele_info.min_speed );
 				ft_bigdata_info.acc_decele_info.max_speed = (ft_bigdata_info.acc_decele_info.max_speed > acc_start_speed) ? ft_bigdata_info.acc_decele_info.max_speed : acc_start_speed;
 												
 				ft_bigdata_info.acc_decele_info.min_speed = ((ft_bigdata_info.acc_decele_info.min_speed < acc_start_speed)&&(ft_bigdata_info.acc_decele_info.min_speed != 0)) ? ft_bigdata_info.acc_decele_info.min_speed : acc_start_speed;
@@ -6852,7 +6964,7 @@ static void  Rapid_deceleration_end()
 	ft_bigdata_info.acc_decele_info.min_speed*=10;
 
 	if (((float)canmsgtime - (float)dec_start_time) >0)
-		ft_bigdata_info.acc_decele_info.odo = ((float)canmsgtime - (float)dec_start_time -2000)/1000*(dec_start_speed/3.6 + 0.5*dec_aver_deceleration*((float)canmsgtime - (float)dec_start_time -2000)/1000);
+		ft_bigdata_info.acc_decele_info.odo = ((float)canmsgtime - (float)dec_start_time )/1000*(dec_start_speed/3.6 + 0.5*dec_aver_deceleration*((float)canmsgtime - (float)dec_start_time )/1000);
 	else
 		
 	log_o(LOG_FOTON, "canmsgtime = %d,dec_start_time = %d, dec_start_speed = %f,dec_aver_deceleration = %f",canmsgtime,dec_start_time,dec_start_speed,dec_aver_deceleration);
@@ -6892,7 +7004,7 @@ static void  Rapid_deceleration_event()
 
 		foton_enqueue(&dec_queue,&acc_dec_cache_data,1);
 		
-		log_i(LOG_FOTON, "longitude = %d,longitude = %d,acc_dec_cache_data.speed = %f",acc_dec_cache_data.start_latitude,acc_dec_cache_data.start_longitude,acc_dec_cache_data.speed);                               
+		//log_o(LOG_FOTON, "longitude = %d,longitude = %d,acc_dec_cache_data.speed = %f",acc_dec_cache_data.start_latitude,acc_dec_cache_data.start_longitude,acc_dec_cache_data.speed);                               
 
 		if(deceletime == 0)
 				deceletime = canmsgtime;
@@ -7147,6 +7259,8 @@ static int dbccb_ft_big_data_dbc_cb(int event, long arg1, long arg2)
 						if (deceleflag == 1)
 							Rapid_deceleration_end();
 					}
+
+					motor_temperature_event();
                 }
 
 				if (((cur_time - time_10ms) >= 10)) //10ms
@@ -7172,7 +7286,8 @@ static int dbccb_ft_big_data_dbc_cb(int event, long arg1, long arg2)
 			//arg2����can��������
 			// for(i=0; i<arg2; i++)
 			// {
-				if(((canmsg->message->can_id == 0x98FF12EF ||(canmsg->message->can_id == 0x214)) && (carType == 1)) || ( (canmsg->message->can_id == 0x520) && (carType == 0)))
+				if((canmsg->message->can_id == 0x98FF12EF ||(canmsg->message->can_id == 0x214 )  ||(canmsg->message->can_id == 0x212 )||(canmsg->message->can_id == 0x210 )) 
+				   && (carType == 1) )
 				{
 					barkpad = ft_inf->vehi.info[FT_VINF_BRKPAD] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_BRKPAD],FT_BIGDATA_SPEED_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BRKPAD]) :0x0): 0x0;
 
@@ -7197,24 +7312,31 @@ static int dbccb_ft_big_data_dbc_cb(int event, long arg1, long arg2)
 					//log_o(LOG_FOTON, " D(%f) time_D(%d)", ((speed - last_speed)/3.6),(canmsgtime-last_speed_time)  );
 					printcnt ++;
 
-					if(printcnt > 5)	
-					{
-						printcnt = 0;
-						log_o(LOG_FOTON, "accpad(%f) speed(%f) acceleration(%f) canmsgtime(%d) uptime(%d)", 
-						accpad,
-						speed,
-						acceleration,
-						canmsgtime,
-						dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_SPEED]));
-					}
+					// if(printcnt > 5)	
+					// {
+					// 	printcnt = 0;
+					// 	log_o(LOG_FOTON, "accpad(%f) speed(%f) acceleration(%f) canmsgtime(%d) uptime(%d)", 
+					// 	accpad,
+					// 	speed,
+					// 	acceleration,
+					// 	canmsgtime,
+					// 	dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_SPEED]));
+					// }
 
 					float last_speed_bk = last_speed;
 					last_speed = speed;	
 					last_speed_time = canmsgtime;
-
-					bark_event(last_speed_bk);
+					if( (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_SPEED],FT_BIGDATA_SPEED_TMOUT))  &&
+					    (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ACCPAD],FT_BIGDATA_SPEED_TMOUT)))
+						{
 					Rapid_acceleration_event();
+						}
+					if( (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_SPEED],FT_BIGDATA_SPEED_TMOUT))  &&
+					    (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_BRKPAD],FT_BIGDATA_SPEED_TMOUT)))
+						{
+							bark_event(last_speed_bk);
 					Rapid_deceleration_event();
+						}
 					
 					if (printcnt == 10)
 						printcnt = 0;				
@@ -7222,7 +7344,7 @@ static int dbccb_ft_big_data_dbc_cb(int event, long arg1, long arg2)
 					
 				if(canmsg->message->can_id == 0x223)//����¶ȱ���
 				{
-					motor_temperature_event();			
+					//motor_temperature_event();			
 				}	
 
 			//}	
