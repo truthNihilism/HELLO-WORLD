@@ -113,8 +113,8 @@
 #define FT_VINF_OTA_ParkingBrakeSwitch      0x5E //手刹状态
 
 /* 预警功能 */
-#define FT_VINF_BATY_THERMAL_WARN_STM       0x5F //动力电池热失控预警
-#define FT_VINF_SLIPPERY_ROAD_WARN_STM      0x60 //车辆溜坡报警
+#define FT_VINF_BATY_THERMAL_WARN_STM       0x5F //动力电池热失控预警           //调整到数变
+#define FT_VINF_SLIPPERY_ROAD_WARN_STM      0x60 //车辆溜坡报警                //调整到数变
 #define FT_VINF_LIBMS_CHA_REQ               0x61 //蓄电池补电请求
 #define FT_VINF_LIBMS_FAU_STA               0x62 //蓄电池故障状态
 #define FT_VINF_LIBMS_RECHARGE_STA          0x63 //蓄电池低压锂电池补电状态
@@ -704,7 +704,10 @@
 #define FT_CTRL_VDCU_SearchingCarElectricHorReq 0x2d   //寻车电喇叭请求_W  0x18FF6664
 #define FT_CTRL_VBUS_VCU21_StopACDcDischargingSwtFb 0x2e //交直流放电停止开关反馈 0x14250027
 //#define FT_CTRL_VBUS_VCU20_StopACDCChargingSwtFb    0x2f //交直流充电停止开关反馈 0x14250027 同0x14
-#define FT_CTRL_MAX         (FT_CTRL_VBUS_VCU21_StopACDcDischargingSwtFb + 1)
+#define FT_CTRL_BATY_THERMAL_WARN_STM       0x55        //动力电池热失控预警
+#define FT_CTRL_SLIPPERY_ROAD_WARN_STM      0x56        //车辆溜坡报警
+
+#define FT_CTRL_MAX         (FT_CTRL_SLIPPERY_ROAD_WARN_STM + 1)
 
 //远控周期+远控结果+远控事件
 #define FT_CTRL_PEPS_HAND_RESP_RESULT         0x01   //握手状态反馈 VDCU_0x18254A27	Intel Standard	10	82-2

@@ -4191,23 +4191,23 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
     ex_pos = slen;
     slen += 2;
 
-    if( FT_GEN_INFOR_SIGN_TIMECHECK( ft_inf->vehi.info[FT_VINF_BATY_THERMAL_WARN_STM] , FT_INFOCOLLECT_TMOUT ) )
-    {
-        FT_GEN_INFOR_SETBIT( bitmap , 161 );
-        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_BATY_THERMAL_WARN_STM],1,0);
-        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-    }
+    // if( FT_GEN_INFOR_SIGN_TIMECHECK( ft_inf->vehi.info[FT_VINF_BATY_THERMAL_WARN_STM] , FT_INFOCOLLECT_TMOUT ) )//调整到数变
+    // {
+    //     FT_GEN_INFOR_SETBIT( bitmap , 161 );
+    //     Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_BATY_THERMAL_WARN_STM],1,0);
+    //     FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+    // }
 
     //FT_GEN_INFOR_SETBIT( bitmap , 162 );
     //Byte_t = (internal_sig_get_by_id(INTERN_SIG_WAKESRC) & INTERN_WAKESRC_PW_BIT)? 1:0;
     //FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_SLIPPERY_ROAD_WARN_STM], FT_INFOCOLLECT_TMOUT))
-    {
-        FT_GEN_INFOR_SETBIT( bitmap , 163 );
-        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_SLIPPERY_ROAD_WARN_STM],1,0);
-        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-    }
+    // if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_SLIPPERY_ROAD_WARN_STM], FT_INFOCOLLECT_TMOUT))//调整到数变
+    // {
+    //     FT_GEN_INFOR_SETBIT( bitmap , 163 );
+    //     Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_SLIPPERY_ROAD_WARN_STM],1,0);
+    //     FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+    // }
 
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_LIBMS_CHA_REQ],FT_INFOCOLLECT_TMOUT) )
     {
