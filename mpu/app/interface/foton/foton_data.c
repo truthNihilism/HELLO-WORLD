@@ -402,12 +402,10 @@ int ft_poweron_diag_ready_check()
 {
     const dbc_sig_t *sig = NULL;
     int sign_value = 0;
-    unsigned long long change = 0;
 
     if ((ft_inf != NULL) && (sig = dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_READY_2])) != NULL)
     {
         sign_value = sig->curr_val;
-        change = SIG_LAST_UPTIME(sig);
     }
     else
     {
@@ -415,9 +413,9 @@ int ft_poweron_diag_ready_check()
         return 0;
     }
 
-    log_i(LOG_POWERON_DIAG,"ready 0x13: %d %lld ",sign_value,change);
+    log_i(LOG_POWERON_DIAG,"ready value: %d",sign_value);
 
-    if (sign_value && ((tm_get_time() -change) <= FT_CANDAT_TMOUT))
+    if (sign_value && ((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_READY_2])) <= FT_CANDAT_TMOUT))
     {
         return 1;
     }

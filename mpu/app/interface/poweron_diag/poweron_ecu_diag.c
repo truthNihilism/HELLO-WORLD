@@ -77,8 +77,9 @@ static POWERON_DIAG_PACK_INFO poweron_diag_pack_iteam;      //组包相关信息
 char poweron_logout = 0;
 
 int poweron_diag_code = 0;
+#ifdef FUNC_CAR_38_POWERON
 unsigned char poweron_rsp_sid = 0;
-
+#endif
 
 /*    DTC fault upload    */
 //#define DTC_DATA_LENGTH       26
@@ -402,8 +403,8 @@ int poweron_diag_execute_1902(DIAG_ECU *ecu_info, char *response_data, int *resp
     unsigned char deny[3]={0x7F,0x19,0x00}; //0:noAck 1:DtcOver 2:over 3:unExec 4:unCond 0x12:subfuncNoSupport
     unsigned char rxbuf[1024];
     uint32_t rxlen = sizeof(rxbuf);
+    uint32_t chklen = 0;
     poweron_diag_code = 0;
-	poweron_rsp_sid = 0;
     if(g_hardtype == HARDWARE_TYPE_P4){  //20250930
         log_i(LOG_POWERON_DIAG, "execute_1902 exist by p4");
         return -1;
@@ -426,17 +427,23 @@ int poweron_diag_execute_1902(DIAG_ECU *ecu_info, char *response_data, int *resp
     memset(rxbuf,0,sizeof(rxbuf));
     rxlen = sizeof(rxbuf);
     ret = diag_doip_send_recv(UDS_DIAG_MODE_PHY, "net3",ecu_name[id], ecu_info->ecu_para.uds_tx_canid, data, sizeof(data),rxbuf, &rxlen,1000);
-    if(ret == 0)
+    if((ret == DOIP_OK)||(ret == DOIP_NEGATIVE_RESPONSE))
     {   //ack ok
         log_o(LOG_POWERON_DIAG,"doip 1902 ok ret:%d len=%d Data=%02X %02X %02X %02X\n",ret,rxlen,rxbuf[0],rxbuf[1],rxbuf[2],rxbuf[3]);
         poweron_diag_code = 0;  //TODO
-        poweron_rsp_sid = rxbuf[1];
         if(rxlen > *response_len){
             memcpy(response_data,deny,3);
             response_data[2] = 1;
             *response_len = 3;
             log_e(LOG_POWERON_DIAG,"doip 1902 over %d > %d",rxlen,*response_len);
         }else{
+            if(rxlen > 7){
+                chklen = (rxlen - 3) % 4;
+                if(chklen){
+                    log_o(LOG_POWERON_DIAG,"doip 1902 dtc len adjust from %d to %d last data=0x%X",rxlen,rxlen-chklen,rxbuf[rxlen-1]);
+                    rxlen = rxlen - chklen; 
+                }
+            }
             memcpy(response_data,rxbuf,rxlen);
             *response_len = rxlen;
         }
@@ -787,7 +794,7 @@ void poweron_diag_timechk_handle(void)
 		return;
     }
     if (((int)time_tick) % 2 == 0)
-        log_i(LOG_POWERON_DIAG, "poweron diag time seconds %d ", time_tick/2);
+        log_i(LOG_POWERON_DIAG, "poweron diag time seconds %d", time_tick/2);
 
     if ((time_tick < 12) && (ft_poweron_diag_ready_check() == 1 ))
     {
