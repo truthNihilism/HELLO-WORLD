@@ -1223,6 +1223,14 @@ __ReWait:
         goto __Exit;
     }
 
+    if (rsp.dat[0] == 0x7F)
+    {
+        //WDUMP("nrc dat", rsp.dat, rsp.dlc <= 20 ? rsp.dlc : 20);
+        log_o(LOG_FOTON, "diag doip negative response code:%02X\n", rsp.dat[2]);
+        ret = DOIP_NEGATIVE_RESPONSE;
+        goto __SaveExit;
+    }
+    
     if ((rsp.dat[0] != (txbuf[0] + 0x40)))
     {
         //WDUMP("ota_doip_tda", txbuf, txlen);
@@ -1230,14 +1238,6 @@ __ReWait:
         log_e(LOG_FOTON, "diag doip req&rsp not match,[%02X:%02X]\n", txbuf[0], rsp.dat[0]);
         ret = DOIP_RESPONSE_ERROR;
         goto __Exit;
-    }
-
-    if (rsp.dat[0] == 0x7F)
-    {
-        //WDUMP("nrc dat", rsp.dat, rsp.dlc <= 20 ? rsp.dlc : 20);
-        log_o(LOG_FOTON, "diag doip negative response code:%02X\n", rsp.dat[2]);
-        ret = DOIP_NEGATIVE_RESPONSE;
-        goto __SaveExit;
     }
 
     
