@@ -2257,11 +2257,6 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
         }
     }    
 
-    //位图0x38 协议要求位图采用小端
-    for (int i = 0; i < CTRL_CHANGE_BITMAP_INFO_COUNT; i++) {
-        buf[len++] = bitmap_info[i];
-    }
-
     if(ft_inf->trigger_info[FT_CTRL_BATY_THERMAL_WARN_STM] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_BATY_THERMAL_WARN_STM],FT_INFOCOLLECT_TMOUT*10))) 
     {
         bit = 115;
@@ -2274,6 +2269,10 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
         bit = 116;
         STBIT(bitmap_info[bit / 8], bit % 8);
         pInfo->candata_info_len++;
+    }
+    //位图0x38 协议要求位图采用小端
+    for (int i = 0; i < CTRL_CHANGE_BITMAP_INFO_COUNT; i++) {
+        buf[len++] = bitmap_info[i];
     }
 
     pInfo->candata_info_len = Reverse16(pInfo->candata_info_len); //can数据信息长度
