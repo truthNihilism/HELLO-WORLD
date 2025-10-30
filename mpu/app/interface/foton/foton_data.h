@@ -167,7 +167,16 @@
 #define FT_VINF_VBUS_VCU5_N_DCVoltage              0x90 //动力电池总电压
 /* 远程诊断sdk end */
 
-#define FT_VINF_MAX      FT_VINF_VBUS_VCU5_N_DCVoltage + 1
+//add for V7.4
+#define FT_VINF_VBUS_VCU4_N_AverageConsumedPower   0x91 //平均电耗
+#define FT_VINF_Vehicle_Power_consumption          0x92 //整车耗电量 
+#define FT_VINF_EngRecovery_Power_accumulation     0x93 //能量回收电量
+#define FT_VINF_Driving_Power_consumption          0x94 //驱动系统耗电量     
+#define FT_VINF_Appliance_Power_consumption        0x95 //电器用电量 
+#define FT_VINF_TM_Power_consumption               0x96 //热管理系统用电量 
+#define FT_VINF_V2X_Power_consumption              0x97 //对外放电用电量 
+
+#define FT_VINF_MAX      FT_VINF_V2X_Power_consumption + 1
 
 /* motor information index */
 #define FT_MINF_STATE       0x00
@@ -703,8 +712,46 @@
 #define FT_CTRL_VDCU_SPosnLigjtReq           0x2c   //位置灯控制请求_W  0x8250027
 #define FT_CTRL_VDCU_SearchingCarElectricHorReq 0x2d   //寻车电喇叭请求_W  0x18FF6664
 #define FT_CTRL_VBUS_VCU21_StopACDcDischargingSwtFb 0x2e //交直流放电停止开关反馈 0x14250027
+#define FT_CTRL_EHB_St_FluidLevel            0x2f     //制动液位信号状态 0x18FFFEDE  
+#define FT_CTRL_AdvancedemergencybrakingsystemstateAEBS1 0x30 //0xCF02FA0 AdvancedemergencybrakingsystemstateAEBS1碰撞等级
+#define FT_CTRL_WTM_WarnningStatus           0x31    //0x18FFC30B  车轮松动报警状态
+#define FT_CTRL_LCM_L_St_LeftTurnLight       0x32    //左侧转向灯工作状态 0-2 0x18FF5D64 
+#define FT_CTRL_LCM_L_F_LeftTurnLight        0x33    //左侧转向灯故障模式 2-2 0x18FF5D64 
+#define FT_CTRL_LCM_R_St_RightTurnLight      0x34    //右侧转向灯工作状态 4-2 0x18FF5D64 
+#define FT_CTRL_LCM_R_F_LeftTurnLight        0x35    //右侧转向灯故障模式 6-2 0x18FF5D64    
+#define FT_CTRL_LCM_L_St_RunningLight        0x36    //左侧昼行灯工作状态 16-2 0x18FF5D64 
+#define FT_CTRL_LCM_L_F_RunningLight         0x37    //左侧昼行灯故障模式 18-2 0x18FF5D64 
+#define FT_CTRL_LCM_R_St_RunningLight        0x38    //右侧昼行灯工作状态 20-2 0x18FF5D64 
+#define FT_CTRL_LCM_R_F_RunningLight         0x39    //右侧昼行灯故障模式 22-2 0x18FF5D64 
+#define FT_CTRL_LCM_L_St_TractorMarkerLight  0x3a    //左前位置灯工作状态 24-2 0x18FF5D64 
+#define FT_CTRL_LCM_L_F_TractorMarkerLigh    0x3b    //左前位置灯故障模式 26-2 0x18FF5D64 
+#define FT_CTRL_LCM_R_St_TractorMarkerLight  0x3c    //右前位置灯工作状态 28-2 0x18FF5D64 
+#define FT_CTRL_LCM_R_F_TractorMarkerLight   0x3d    //右前位置灯故障模式 30-2 0x18FF5D64 
+#define FT_CTRL_RearPositionLightSts_L       0x3e    //左后位置灯驱动状态 32-2 0x18FF5D64 
+#define FT_CTRL_RearPositionLighFltMode_L    0x3f    //左后位置灯故障模式 34-2 0x18FF5D64 
+#define FT_CTRL_RearPositionLightSts_R       0x40    //右后位置灯驱动状态 36-2 0x18FF5D64   
+#define FT_CTRL_RearPositionLighFltMode_R    0x41    //右后位置灯故障模式 38-2 0x18FF5D64 
+#define FT_CTRL_MainReverseLampSts           0x42    //主车倒车灯状态     40-2 0x18FF5D64 
+#define FT_CTRL_MainReverseLampFltMode       0x43    //主车倒车灯故障模式 42-2 0x18FF5D64 
+#define FT_CTRL_MainBrkLightSts              0x44    //主车制动灯状态     44-2 0x18FF5D64 
+#define FT_CTRL_MainBrkLightFltMode          0x45    //主车制动灯故障模式 46-2 0x18FF5D64 
+#define FT_CTRL_RearFogLightSts              0x46    //后雾灯驱动状态     48-2 0x18FF5D64 
+#define FT_CTRL_RearFogLightFltMode          0x47    //后雾灯故障模式     50-2 0x18FF5D64 
+#define FT_CTRL_LeftLowBeamSts               0x48    //左近光灯状态       52-2 0x18FF5D64 
+#define FT_CTRL_LeftLowBeamFlt               0x49    //左近光灯故障模式   54-2 0x18FF5D64 
+#define FT_CTRL_RightLowBeamSts              0x4a    //右近光灯状态       56-2 0x18FF5D64 
+#define FT_CTRL_RightLowBeamFlt              0x4b    //右近光灯故障模式   58-2 0x18FF5D64 
+#define FT_CTRL_HighBeamSts                  0x4c    //远光灯状态         60-2 0x18FF5D64 
+#define FT_CTRL_HighBeamFlt                  0x4d    //远光灯故障模式     62-2 0x18FF5D64 
+#define FT_CTRL_WiperMotorFlt                0x4e    //雨刮电机故障 0x18FF6664  18-1
+#define FT_CTRL_WasherMotorFlt               0x4f    //喷淋电机故障 0x18FF6664  19-1
+#define FT_CTRL_ParkingBrakeSwitch           0x50    //0x14250027  手刹开关状态 34-2
+#define FT_CTRL_VBUS_VCU3_St_DRIVE_MODE      0x51    //0x142500EF  驾驶模式 184-4
+#define FT_CTRL_DriverBeltlockStatus         0x52    //0x18FD1717  驾驶员安全带状态 0-2
+#define FT_CTRL_FrontOperatorWiperSwt        0x53    //0x18FDCD21  雨刷状态 4-4
+#define FT_CTRL_VBUS_VCU4_St_DISCHARGE_STA   0x54    //车辆放电状态 0x102500EF  78-2
 //#define FT_CTRL_VBUS_VCU20_StopACDCChargingSwtFb    0x2f //交直流充电停止开关反馈 0x14250027 同0x14
-#define FT_CTRL_MAX         (FT_CTRL_VBUS_VCU21_StopACDcDischargingSwtFb + 1)
+#define FT_CTRL_MAX         (FT_CTRL_VBUS_VCU4_St_DISCHARGE_STA + 1)
 
 //远控周期+远控结果+远控事件
 #define FT_CTRL_PEPS_HAND_RESP_RESULT         0x01   //握手状态反馈 VDCU_0x18254A27	Intel Standard	10	82-2
@@ -765,7 +812,7 @@
 
 
 #define FT_CANDATA_REPORT_MSGID  0x8103  //CAN数据采集上报 --上行
-#define  CTRL_CHANGE_BITMAP_INFO_COUNT 10
+#define  CTRL_CHANGE_BITMAP_INFO_COUNT 15
 #define  CTRL_CYCLE_BITMAP_INFO_COUNT  2
 
 typedef enum
