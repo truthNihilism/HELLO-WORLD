@@ -55,8 +55,8 @@ extern ft_info_t *ft_inf;
 
 #define FT_BITMAP_EXTRA_OFFSET          1
 
-#define FT_GEN_INFO_BITMAP_MAX          22   //bitmap length
-#define FT_GEN_INFO_BIT_NUM_TOTAL       172  //protocol bitmap vaild number
+#define FT_GEN_INFO_BITMAP_MAX          23   //bitmap length
+#define FT_GEN_INFO_BIT_NUM_TOTAL       183  //protocol bitmap vaild number
 
 #define FT_GEN_INFOR_SETBIT(bitmap,index)   \
             ((bitmap)[(index) / 8] |= (1U << ((index) % 8)))
@@ -4191,6 +4191,23 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
     ex_pos = slen;
     slen += 2;
 
+
+    if( FT_GEN_INFOR_SIGN_TIMECHECK( ft_inf->vehi.info[FT_VINF_VBUS_VCU4_N_AverageConsumedPower] , FT_INFOCOLLECT_TMOUT ) )
+    {
+        FT_GEN_INFOR_SETBIT( bitmap , 5 );
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_VBUS_VCU4_N_AverageConsumedPower],10,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+        log_i(LOG_FOTON," bit 5 %d",Word_t);
+    }
+
+    if( FT_GEN_INFOR_SIGN_TIMECHECK( ft_inf->vehi.info[FT_VINF_LIBMS_VOL] , FT_INFOCOLLECT_TMOUT ) )
+    {
+        FT_GEN_INFOR_SETBIT( bitmap , 39 );
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_VOL],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        log_i(LOG_FOTON," bit 39 %d",Byte_t);
+    }
+
     // if( FT_GEN_INFOR_SIGN_TIMECHECK( ft_inf->vehi.info[FT_VINF_BATY_THERMAL_WARN_STM] , FT_INFOCOLLECT_TMOUT ) )//调整到数变
     // {
     //     FT_GEN_INFOR_SETBIT( bitmap , 161 );
@@ -4356,6 +4373,35 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_AlarmLowSOC],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+    }
+
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_Vehicle_Power_consumption] , FT_INFOCOLLECT_TMOUT))
+    {
+        FT_GEN_INFOR_SETBIT( bitmap , 182 );
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_Vehicle_Power_consumption], 10, 0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+        log_i(LOG_FOTON," bit 182 1 %d",Word_t);
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_EngRecovery_Power_accumulation],10,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+        log_i(LOG_FOTON," bit 182 2 %u %f",Word_t, (dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_EngRecovery_Power_accumulation])));
+    }
+
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_Driving_Power_consumption] , FT_INFOCOLLECT_TMOUT))
+    {
+        FT_GEN_INFOR_SETBIT( bitmap , 183 );
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_Driving_Power_consumption], 10, 0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+        log_i(LOG_FOTON," bit 183 1 %d",Word_t);
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_Appliance_Power_consumption],10,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+        log_i(LOG_FOTON," bit 183 2 %d",Word_t);
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_TM_Power_consumption],10,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+        log_i(LOG_FOTON," bit 183 3 %d %f",Word_t, (dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_TM_Power_consumption])));
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_V2X_Power_consumption],10,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+        log_i(LOG_FOTON," bit 183 4 %d",Word_t);
+        log_i(LOG_FOTON," bit bitmap[22] %x",bitmap[22]);
     }
 
     if( !foton_dm1_sa_pack( 0x33 ,sdata+slen , 28) )//0x18FECA33   sa = 0x33

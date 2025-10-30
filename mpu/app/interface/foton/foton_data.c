@@ -2049,7 +2049,7 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
 	pInfo->block_id = 0x5;//数据块id=变化上报
     buf[len++] = pInfo->block_id;
 
-    pInfo->bitmap_sig_bit =0x75;// --位图十进制117
+    pInfo->bitmap_sig_bit =0x76;// --位图十进制118
     pInfo->bitmap_sig_bit = Reverse16(pInfo->bitmap_sig_bit);
     memcpy(buf+len, &pInfo->bitmap_sig_bit, 2);
     len += 2;
@@ -2136,6 +2136,14 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     if(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr],FT_INFOCOLLECT_TMOUT*10))) 
     {
         bit = 27;
+        STBIT(bitmap_info[bit/8], bit%8);
+        pInfo->candata_info_len++;
+    }
+
+    //门锁 包含主副驾
+    if(ft_inf->trigger_info[FT_CTRL_VBUS_VCU4_St_DISCHARGE_STA] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VBUS_VCU4_St_DISCHARGE_STA],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        bit = 28;
         STBIT(bitmap_info[bit/8], bit%8);
         pInfo->candata_info_len++;
     }
@@ -2237,6 +2245,18 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
         STBIT(bitmap_info[bit / 8], bit % 8);
         pInfo->candata_info_len++;
     }
+
+    for (int i = FT_CTRL_EHB_St_FluidLevel; i <= FT_CTRL_FrontOperatorWiperSwt; i++) 
+    {
+        if (ft_inf->trigger_info[i] && !ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[i], FT_INFOCOLLECT_TMOUT * 10)) 
+        {
+            bit = i+31;
+            STBIT(bitmap_info[bit / 8], bit % 8);
+            pInfo->candata_info_len++;
+            log_o( LOG_FOTON , "i:%d bit:%d info_len:%d",i,bit,pInfo->candata_info_len );
+        }
+    }    
+
     //位图0x38 协议要求位图采用小端
     for (int i = 0; i < CTRL_CHANGE_BITMAP_INFO_COUNT; i++) {
         buf[len++] = bitmap_info[i];
@@ -2312,6 +2332,12 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
         buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr]);
         buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Pass]);
     }
+    bit = 28;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    { 
+        log_i( LOG_FOTON , "** value:(%f)",dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_VCU4_St_DISCHARGE_STA]));  
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_VCU4_St_DISCHARGE_STA]);
+    }
     bit = 38;
     if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {   
@@ -2386,6 +2412,25 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     {   
         buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_StopDCChargingSwtFb]);
     }  
+    bit = 78;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_EHB_St_FluidLevel]);
+    }  
+    bit = 79;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_AdvancedemergencybrakingsystemstateAEBS1]);
+    }     
+
+    for (int i = FT_CTRL_EHB_St_FluidLevel; i <= FT_CTRL_FrontOperatorWiperSwt; i++) {
+        bit = i+31;
+
+        if (ISBITSET(bitmap_info[bit / 8], bit % 8)) {
+            buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[i]);
+            log_i( LOG_FOTON , "** i:%d bit:%d value:(%f) %d",i,bit,dbc_get_signal_curr_value(ftinf->trigger_info[i]), buf[len]);
+        }
+    }
 
     bit = 115;//动力电池热失控预警
     if (ISBITSET(bitmap_info[bit / 8], bit % 8))
@@ -2396,7 +2441,7 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {   
         buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_SLIPPERY_ROAD_WARN_STM]);
-    }  
+    }
     log_e( LOG_FOTON ," change data report \n");
 
     ft_lcctrl_do_send( FT_EXTEND_UP ,(unsigned char*)buf , len, FT_CANDATA_REPORT_MSGID , FT_EXTEND_UP_COMMAND );
