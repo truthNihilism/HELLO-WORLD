@@ -97,6 +97,7 @@ include_directories(
   mpu/mid/aes
   mpu/app/base/minizip
   mpu/app/base/qhsm
+  gb
 )
 
 link_directories(
@@ -134,6 +135,7 @@ AUX_SOURCE_DIRECTORY(mpu/app/interface/full_data_acquire/  DIR_SRCS26)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/pki          DIR_SRCS27)
 AUX_SOURCE_DIRECTORY(mpu/app/base/uds/J1939                DIR_SRCS28)
 AUX_SOURCE_DIRECTORY(mpu/app/interface/conf_can_sample/    DIR_SRCS29)
+AUX_SOURCE_DIRECTORY(gb/                                   DIR_SRCS30)
 
 SET(SRC
 ${DIR_SRCS0}
@@ -166,6 +168,7 @@ ${DIR_SRCS26}
 ${DIR_SRCS27}
 ${DIR_SRCS28}
 ${DIR_SRCS29}
+${DIR_SRCS30}
 )
 
 ADD_EXECUTABLE(${PROJECT_NAME}  ${SRC})
@@ -181,6 +184,7 @@ target_compile_options(${PROJECT_NAME} PUBLIC
     -DFOTON_FULLDATA_ACQ
     -DFOTON_ZONED_DATA
     -DFOTON_DM1
+    #-DFOTON_GB32960_INSPECTION #新国标过检链路
     -DFOTON_CCS
 )
 
@@ -205,6 +209,9 @@ target_link_libraries(${PROJECT_NAME} ModulePMClientIf)
 target_link_libraries(${PROJECT_NAME} ModuleIDPSServiceIf)
 target_link_libraries(${PROJECT_NAME} ModuleSyncTimeClientIf)
 target_link_libraries(${PROJECT_NAME} rds)
+target_link_libraries(${PROJECT_NAME} inst_se)
+target_link_libraries(${PROJECT_NAME} xdjakey)
+target_link_libraries(${PROJECT_NAME} ciu98_se_sdk)
 
 #target_link_libraries(${PROJECT_NAME} gmssl gmcrypto ioTSecuSrv nts_se_sdk espi)
 target_link_libraries(${PROJECT_NAME} gmssl gmcrypto ioTSecuSrv)

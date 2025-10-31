@@ -213,7 +213,7 @@ static void gb_data_periodic(gb_info_t *gbinf, int intv, uint32_t uptime);
 #define ERR_UNLOCK()        pthread_mutex_unlock(&gb_errmtx)
 #define DAT_LOCK()          pthread_mutex_lock(&gb_datmtx)
 #define DAT_UNLOCK()        pthread_mutex_unlock(&gb_datmtx)
-#define GROUP_SIZE(inf)     RDUP_DIV((inf)->batt.cell_cnt, 200)
+#define GROUP_SIZE(inf)     RDUP_DIV((inf)->batt.batt_pack[0].cell_cnt, 200)
 
 
 
@@ -1814,7 +1814,7 @@ static int shcmd_dumpgb(unsigned argc, const char **argv)
     }
     else
     {
-        shellprintf(" [³µÁ¾ÐÅÏ¢]\r\n");
+        shellprintf(" [ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢]\r\n");
         gb_disp_vinf(&gb_inf->vehi);
 
         if (gb_inf->vehi.vehi_type == GB_VEHITYPE_ELECT ||
@@ -1824,31 +1824,31 @@ static int shcmd_dumpgb(unsigned argc, const char **argv)
 
             for (i = 0; i < gb_inf->motor_cnt; i++)
             {
-                shellprintf(" [µç»úÐÅÏ¢-%d]\r\n", i + 1);
+                shellprintf(" [ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢-%d]\r\n", i + 1);
                 gb_disp_minf(&gb_inf->motor[i]);
             }
             
-            shellprintf(" [È¼ÁÏµç³ØÐÅÏ¢]\r\n");
+            shellprintf(" [È¼ï¿½Ïµï¿½ï¿½ï¿½ï¿½Ï¢]\r\n");
             gb_disp_finf(&gb_inf->fuelcell);
 
-            shellprintf(" [µç³ØÐÅÏ¢]\r\n");
-            gb_disp_binf(&gb_inf->batt);
-            shellprintf(" [¼«ÖµÐÅÏ¢]  (Èç¹ûÈ«²¿Î´¶¨Òå£¬ÔòÓÉÖÕ¶Ë¼ÆËã)\r\n");
+            // shellprintf(" [ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢]\r\n");
+            // gb_disp_binf(&gb_inf->batt);
+            shellprintf(" [ï¿½ï¿½Öµï¿½ï¿½Ï¢]  (ï¿½ï¿½ï¿½È«ï¿½ï¿½Î´ï¿½ï¿½ï¿½å£¬ï¿½ï¿½ï¿½ï¿½ï¿½Õ¶Ë¼ï¿½ï¿½ï¿½)\r\n");
             gb_disp_xinf(gb_inf->extr);
         }
 
         if (gb_inf->vehi.vehi_type == GB_VEHITYPE_GASFUEL ||
             gb_inf->vehi.vehi_type == GB_VEHITYPE_HYBIRD)
         {
-            shellprintf(" [·¢¶¯»úÐÅÏ¢]\r\n");
+            shellprintf(" [ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢]\r\n");
             gb_disp_einf(&gb_inf->engin);
         }
 
-        shellprintf(" [±¨¾¯ÐÅÏ¢-1¼¶]\r\n");
+        shellprintf(" [ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢-1ï¿½ï¿½]\r\n");
         gb_disp_winf(gb_inf->warn[0]);
-        shellprintf(" [±¨¾¯ÐÅÏ¢-2¼¶]\r\n");
+        shellprintf(" [ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢-2ï¿½ï¿½]\r\n");
         gb_disp_winf(gb_inf->warn[1]);
-        shellprintf(" [±¨¾¯ÐÅÏ¢-3¼¶]\r\n");
+        shellprintf(" [ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢-3ï¿½ï¿½]\r\n");
         gb_disp_winf(gb_inf->warn[2]);
     }
 

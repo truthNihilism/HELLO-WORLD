@@ -1,5 +1,6 @@
 #include "shell.h"
 #include "task.h"
+ 
 
 EX_DECLARE_SHCMD(version);
 EX_DECLARE_SHCMD(dbcsig);
@@ -93,11 +94,14 @@ EX_DECLARE_SHCMD(fotacmac);
 EX_DECLARE_SHCMD(ctrl_cmd_test);
 EX_DECLARE_SHCMD(ft_shell_setvin);
 EX_DECLARE_SHCMD(rdstest);
+
+EX_DECLARE_SHCMD(ftsuspend);
 EX_DECLARE_SHCMD(gbsuspend);
 EX_DECLARE_SHCMD(ftlogset);
 EX_DECLARE_SHCMD(drb);
 EX_DECLARE_SHCMD(fda);
 EX_DECLARE_SHCMD(dm1);
+EX_DECLARE_SHCMD(showbatt);
 EX_DECLARE_SHCMD(ccs);
 
 
@@ -110,8 +114,28 @@ EX_DECLARE_SHCMD(ftemlocktest);
 EX_DECLARE_SHCMD(ftemsetbrake);
 EX_DECLARE_SHCMD(ftemsetacc);
 /* carlock function shell end*/
-
-EX_DECLARE_SHCMD(ftsetaddr);
+#if G6_INSPECTION_CERT
+EX_DECLARE_SHCMD(sm2sign);
+#endif
+// EX_DECLARE_SHCMD(adaptshow);
+#ifdef FOTON_GB32960_INSPECTION
+EX_DECLARE_SHCMD(errtrig);
+EX_DECLARE_SHCMD(clrcache);
+EX_DECLARE_SHCMD(dumpcache);
+EX_DECLARE_SHCMD(gbsetintv);
+EX_DECLARE_SHCMD(gbdatasave);
+EX_DECLARE_SHCMD(gbdump);
+EX_DECLARE_SHCMD(gbst);
+EX_DECLARE_SHCMD(gbsetvin);
+EX_DECLARE_SHCMD(gbsetaddr);
+EX_DECLARE_SHCMD(gbsetbatcode);
+EX_DECLARE_SHCMD(gbsuspend);
+EX_DECLARE_SHCMD(gbresume);
+EX_DECLARE_SHCMD(gbsetversion);
+EX_DECLARE_SHCMD(gbcanact);
+EX_DECLARE_SHCMD(cachesize);
+EX_DECLARE_SHCMD(gbcachesize);
+#endif 
 
 static int init_shcmd(void)
 {
@@ -133,13 +157,17 @@ static int init_shcmd(void)
     sh_regcmd((shcmd_t *)SHCMD_NODE(socklist),1);   
     sh_regcmd((shcmd_t *)SHCMD_NODE(testcert),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(showtime),1);
-    sh_regcmd((shcmd_t *)SHCMD_NODE(gbsuspend),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(ftsuspend),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(ftlogset),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(showbatt),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(ctrl_cmd_test),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(rmtctl_xpc_test),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(ft_shell_setvin),1);
 #ifdef FOTON_DM1
     sh_regcmd((shcmd_t *)SHCMD_NODE(dm1),1);
+#endif
+#if G6_INSPECTION_CERT
+    sh_regcmd((shcmd_t *)SHCMD_NODE(sm2sign),1);
 #endif
  
     /* test */
@@ -168,9 +196,25 @@ static int init_shcmd(void)
     sh_regcmd((shcmd_t *)SHCMD_NODE(ftemsetbrake),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(ftemsetacc),1);
     /* carlock function shell end*/
-
-    sh_regcmd((shcmd_t *)SHCMD_NODE(ftsetaddr),1);
-
+#ifdef FOTON_GB32960_INSPECTION
+    sh_regcmd((shcmd_t *)SHCMD_NODE(errtrig),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(clrcache),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(dumpcache),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gbsetintv),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gbdatasave),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gbdump),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gbst),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gbsetvin),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gbsetaddr),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gbsetbatcode),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gbsuspend),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gbresume),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gbsetversion),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gbcanact),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(cachesize),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gbcachesize),1);
+#endif 
+    // sh_regcmd((shcmd_t *)SHCMD_NODE(adaptshow),1);
 #ifdef FOTON_DRIVE_BEHAVIOR
     sh_regcmd((shcmd_t *)SHCMD_NODE(drb),1);
 #endif

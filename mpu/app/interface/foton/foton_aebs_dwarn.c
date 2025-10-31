@@ -35,6 +35,7 @@
 #include "bcd.h"
 #include "internal_signals.h"
 #include "poweron_ecu_diag.h"
+#include "inst_se.h"
 
 extern ft_info_t *ft_inf;
 
@@ -4642,15 +4643,19 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     rpt->data[len++] = 0x14;
     len+=tsp_get_data_bluetooth( (rpt->data)+len,BT_KEY_BLEMACADDRESS);
     data_len = 2 + len; 
+
+    //安全芯片 ID
     param_count++;
     rpt->data[len++] = 0xF0;
     rpt->data[len++] = 0x15;
-    len+=tsp_get_data_bluetooth( (rpt->data)+len,BT_KEY_DKSECUNITLD);
+    len+=inst_se_get_seid( (rpt->data)+len );
     data_len = 2 + len; 
+
+    //公钥
     param_count++;
     rpt->data[len++] = 0xF0;
     rpt->data[len++] = 0x16;
-    len+=tsp_get_data_bluetooth( (rpt->data)+len,BT_KEY_PUBKEY);
+    len+=inst_se_get_pubkey( (rpt->data)+len);
     data_len = 2 + len; 
 
     //0xF017

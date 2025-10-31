@@ -1915,11 +1915,11 @@ static int gb_data_parse_surfix(gb_info_t *gbinf, int sigid, const char *sfx)
             break;
 
         case GB_DATA_MOTORINFO:
-            if ((gbindex >> 8) >= GB_MAX_MOTOR)
-            {
-                log_e(LOG_GB32960, "motor ID over %d! ", gbindex >> 8);
-                break;
-            }
+            // if ((gbindex >> 8) >= GB_MAX_MOTOR)
+            // {
+            //     log_e(LOG_GB32960, "motor ID over %d! ", gbindex >> 8);
+            //     break;
+            // }
 
             if ((gbindex & 0xff) >= GB_MAX_MOTOR_INFO)
             {
@@ -1929,6 +1929,10 @@ static int gb_data_parse_surfix(gb_info_t *gbinf, int sigid, const char *sfx)
 
             gbinf->motor[gbindex >> 8].info[gbindex & 0xff] = sigid;
 
+            if ((gbindex >> 8) > GB_MAX_MOTOR)//ç»„åˆåˆ¤æ–­ä¿¡å·
+            {
+                break;
+            }
             if ((gbindex >> 8) + 1 > gbinf->motor_cnt)
             {
                 gbinf->motor_cnt = (gbindex >> 8) + 1;
@@ -2185,9 +2189,9 @@ static int dbccb_gb_data_dbc_cb(int event, long arg1, long arg2)
             {
                 sig = dbc_getsig((int)arg1);
                 if ((sig->last_val == 0) && (sig->curr_val != 0))
-            {
+                {
                     ERROR(" GB warnning triggered (%lf)(%lf)",sig->last_val,sig->curr_val);
-                gb_inf->warntrig = 1;
+                    gb_inf->warntrig = 1;
                 }
             }
 
@@ -2250,7 +2254,7 @@ static void gb_zk_data_save_error(gb_info_t *gbinf,uint8_t* buf,uint32_t length,
     ERR_UNLOCK();
 }
 
-//intvÎªÉÏ±¨ÖÜÆÚ
+//intvÎªï¿½Ï±ï¿½ï¿½ï¿½ï¿½ï¿½
 static void gb_zk_data_periodic(gb_info_t *gbinf, int intv,uint8_t* buf,uint32_t length,uint32_t seq)
 {
     int period;
@@ -2286,12 +2290,12 @@ static void gb_zk_data_periodic(gb_info_t *gbinf, int intv,uint8_t* buf,uint32_t
               //uptime, time.year, time.mon, time.mday, time.hour, time.min, time.sec);
     }
 
-    //ÓÃÓÚ¶à°üÉÏ±¨Çé¿ö
+    //ï¿½ï¿½ï¿½Ú¶ï¿½ï¿½ï¿½Ï±ï¿½ï¿½ï¿½ï¿½
     if(seq != 1)
     {
         if( gb_get_enable_st() )
         {
-            if(last_status)//¨¦?¨°?¡ã¨¹D¨¨¨°a¨¦?¡À¡§
+            if(last_status)//ï¿½ï¿½?ï¿½ï¿½?ï¿½ã¨¹Dï¿½ï¿½ï¿½ï¿½aï¿½ï¿½?ï¿½ï¿½ï¿½ï¿½
             {
                 gb_zk_data_save_realtm( gbinf , buf, length , seq);
                 last_status = 0;
@@ -2538,7 +2542,7 @@ static int gb_shell_dumpgb(int argc, const char **argv)
     }
     else
     {
-        shellprintf(" [³µÁ¾ÐÅÏ¢]\r\n");
+        shellprintf(" [ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢]\r\n");
         gb_disp_vinf(&gb_inf->vehi);
 
         if (gb_inf->vehi.vehi_type == GB_VEHITYPE_ELECT ||
@@ -2548,31 +2552,31 @@ static int gb_shell_dumpgb(int argc, const char **argv)
 
             for (i = 0; i < gb_inf->motor_cnt; i++)
             {
-                shellprintf(" [µç»úÐÅÏ¢-%d]\r\n", i + 1);
+                shellprintf(" [ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢-%d]\r\n", i + 1);
                 gb_disp_minf(&gb_inf->motor[i]);
             }
             
-            shellprintf(" [È¼ÁÏµç³ØÐÅÏ¢]\r\n");
+            shellprintf(" [È¼ï¿½Ïµï¿½ï¿½ï¿½ï¿½Ï¢]\r\n");
             gb_disp_finf(&gb_inf->fuelcell);
 
-            shellprintf(" [µç³ØÐÅÏ¢]\r\n");
-            gb_disp_binf(&gb_inf->batt);
-            shellprintf(" [¼«ÖµÐÅÏ¢]  (Èç¹ûÈ«²¿Î´¶¨Òå£¬ÔòÓÉÖÕ¶Ë¼ÆËã)\r\n");
+            // shellprintf(" [ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢]\r\n");
+            // gb_disp_binf(&gb_inf->batt);
+            shellprintf(" [ï¿½ï¿½Öµï¿½ï¿½Ï¢]  (ï¿½ï¿½ï¿½È«ï¿½ï¿½Î´ï¿½ï¿½ï¿½å£¬ï¿½ï¿½ï¿½ï¿½ï¿½Õ¶Ë¼ï¿½ï¿½ï¿½)\r\n");
             gb_disp_xinf(gb_inf->extr);
         }
 
         if (gb_inf->vehi.vehi_type == GB_VEHITYPE_GASFUEL ||
             gb_inf->vehi.vehi_type == GB_VEHITYPE_HYBIRD)
         {
-            shellprintf(" [·¢¶¯»úÐÅÏ¢]\r\n");
+            shellprintf(" [ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢]\r\n");
             gb_disp_einf(&gb_inf->engin);
         }
 
-        shellprintf(" [±¨¾¯ÐÅÏ¢-1¼¶]\r\n");
+        shellprintf(" [ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢-1ï¿½ï¿½]\r\n");
         gb_disp_winf(gb_inf->warn[0]);
-        shellprintf(" [±¨¾¯ÐÅÏ¢-2¼¶]\r\n");
+        shellprintf(" [ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢-2ï¿½ï¿½]\r\n");
         gb_disp_winf(gb_inf->warn[1]);
-        shellprintf(" [±¨¾¯ÐÅÏ¢-3¼¶]\r\n");
+        shellprintf(" [ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ï¢-3ï¿½ï¿½]\r\n");
         gb_disp_winf(gb_inf->warn[2]);
     }
 

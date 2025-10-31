@@ -4,6 +4,7 @@
 #include "sock.h"
 #include "param.h"
 #include "stdio.h"
+ 
 EX_DECLARE_PARAMCB(FOTA_GETPARM);
 void paramcb_init(void)
 {
@@ -29,6 +30,10 @@ EX_DECLARE_INIT(lifetime);
 EX_DECLARE_INIT(PWDG);
 EX_DECLARE_INIT(tasktable);
 EX_DECLARE_INIT(ft_init);
+#ifdef FOTON_GB32960_INSPECTION
+EX_DECLARE_INIT(GB_DATA);
+EX_DECLARE_INIT(GB);
+#endif   
 
 void sys_init(void)
 {
@@ -47,6 +52,10 @@ void sys_init(void)
     //initcb_resigster((init_t *)INIT_NODE(REMOTE_DAIG),1);
     initcb_resigster((init_t *)INIT_NODE(cantp),1);
     //initcb_resigster((init_t *)INIT_NODE(lifetime),1);
+#ifdef FOTON_GB32960_INSPECTION
+    initcb_resigster((init_t *)INIT_NODE(GB_DATA),1);
+    initcb_resigster((init_t *)INIT_NODE(GB),1);
+#endif  
     /* 下面顺序不可改变 */
     initcb_resigster((init_t *)INIT_NODE(tasktable),1);
     initcb_resigster((init_t *)INIT_NODE(task),1);

@@ -13,37 +13,38 @@ author        liuzhongwen
 #include <time.h>
 #include <errno.h>
 #include "mid_def.h"
+#include "systime.h"
 
 /* RTCTIME structure */
-typedef struct
-{
-    unsigned short    msec;   /* micro second value - [0,999] */
-    unsigned char     sec;    /* second value - [0,59] */
-    unsigned char     min;    /* minute value - [0,59] */
-    unsigned char     hour;   /* hour value - [0,23] */
-    unsigned char     mday;   /* day of the month value - [1,31] */
-    unsigned char     mon;    /* month value - [1,12] */
-    unsigned char     week;  /* unsed */
-    unsigned short    year;  /* year value - [0,4095] */
-} RTCTIME;
+// typedef struct
+// {
+//     unsigned short    msec;   /* micro second value - [0,999] */
+//     unsigned char     sec;    /* second value - [0,59] */
+//     unsigned char     min;    /* minute value - [0,59] */
+//     unsigned char     hour;   /* hour value - [0,23] */
+//     unsigned char     mday;   /* day of the month value - [1,31] */
+//     unsigned char     mon;    /* month value - [1,12] */
+//     unsigned char     week;  /* unsed */
+//     unsigned short    year;  /* year value - [0,4095] */
+// } RTCTIME;
 
-/* time is formated as bytes */
-typedef struct
-{
-    unsigned int  sec: 6;
-    unsigned int  min: 6;
-    unsigned int  hour: 5;
-    unsigned int  mday: 5;
-    unsigned int  mon: 4;
-    unsigned int  year: 6;
-    unsigned char msec: 8;
-} BYTESTIME;
+// /* time is formated as bytes */
+// typedef struct
+// {
+//     unsigned int  sec: 6;
+//     unsigned int  min: 6;
+//     unsigned int  hour: 5;
+//     unsigned int  mday: 5;
+//     unsigned int  mon: 4;
+//     unsigned int  year: 6;
+//     unsigned char msec: 8;
+// } BYTESTIME;
 
 typedef enum TIMER_TYPE
 {
     TIMER_REL,     /* relative timer */
     TIMER_ABS,      /* absolute timer */
-    TIMER_RTC = 8,  /* rtc timer£¬ defined by quectel sdk */
+    TIMER_RTC = 8,  /* rtc timerï¿½ï¿½ defined by quectel sdk */
 } TIMER_TYPE;
 
 typedef enum TIMER_ERROR_CODE

@@ -113,6 +113,11 @@ static int ft_ext_data_cache_save_info(int index_r, int index_w);
 extern int ft_checksum(uint8_t *data, int len);
 extern uint32_t ft_data_gpsconv(double dddmm);
 
+char get_ft_self_check_status(void)
+{
+    return ft_self_check_status;
+}
+
 int ft_ext_data_nosending(void)
 {
     int ret;

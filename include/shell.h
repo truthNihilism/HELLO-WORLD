@@ -59,5 +59,8 @@ extern int  sh_regcmd(shcmd_t *cmdl, unsigned cmdn);
 
 extern const init_t init_shcmdtbl[];
 
+
+#define G6_INSPECTION_CERT 1
+
 #endif
 

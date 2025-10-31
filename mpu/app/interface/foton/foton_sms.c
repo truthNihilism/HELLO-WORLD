@@ -93,7 +93,7 @@ static int ft_sms_encode(uint8_t *inbuf, uint8_t inlen,
        outlen += 4;
    }
 
-   // ??3?¡Ñ??P?¡¬??????????P?
+   // ??3?ï¿½ï¿½??P?ï¿½ï¿½??????????P?
    *pos = '\0';
    
    return outlen;
@@ -254,7 +254,7 @@ static int ft_handle_sms(uint8_t *cmd, uint8_t len, uint8_t *ack)
             else if (FRESET == ft_sms_cmd_tab[cmd_index].id)
             {
                 log_o(LOG_FOTON,"cmd: terminal ressart");
-                pm_send_evt(MPU_MID_FOTON, PM_EVT_RESTART_4G_REQ);
+                // pm_send_evt(MPU_MID_FOTON, PM_EVT_RESTART_4G_REQ);
             }
 			else if(FTWAKEUP == ft_sms_cmd_tab[cmd_index].id)
 			{
@@ -265,9 +265,9 @@ static int ft_handle_sms(uint8_t *cmd, uint8_t len, uint8_t *ack)
                 tm_stop(ft_messagewake_timer);
 				tm_start(ft_messagewake_timer, 180*1000, TIMER_TIMEOUT_REL_ONCE);
                 log_o(LOG_FOTON,"recv message wakeup reset timer");
-                char re[12] = {"set success"};  //"?¸m¦¨?\"
+                char re[12] = {"set success"};  //"?ï¿½mï¿½ï¿½?\"
                 ack_len = strlen(re);
-                memcpy(ack, re, ack_len + 1);  // ÚÌ«OÎ`?î¤Fnull?¤î²Å
+                memcpy(ack, re, ack_len + 1);  // ï¿½Ì«Oï¿½`?ï¿½Fnull?ï¿½ï¿½ï¿½
 			}
             else   /*paramiter refer*/
             {
@@ -334,6 +334,7 @@ static int ft_handle_sms(uint8_t *cmd, uint8_t len, uint8_t *ack)
 }
 #endif
 
+#ifdef DEBUG_BUILD
 static void ft_weak_clys_parse_values(const uint8_t *buf, int *value1, int *value2, int *value3) 
 {
     const char *equal_pos = strchr((const char*)buf, '=');
@@ -348,55 +349,56 @@ static void ft_weak_clys_parse_values(const uint8_t *buf, int *value1, int *valu
     strncpy(values, values_part, values_length);
     values[values_length] = '\0';
  
-     // ·Ö¸îÊýÖµ
-    // Ñ¡Ôñ·Ö¸ô·û£¬Ö§³Ö'*'»ò','
+     // ï¿½Ö¸ï¿½ï¿½ï¿½Öµ
+    // Ñ¡ï¿½ï¿½Ö¸ï¿½ï¿½ï¿½ï¿½ï¿½Ö§ï¿½ï¿½'*'ï¿½ï¿½','
     if (strchr(values, '*'))
     {
         char *token = strtok(values, "*");
         if (token != NULL) {
-            *value1 = atoi(token); // ½«µÚÒ»¸öÊýÖµ¸³¸ø value1
+            *value1 = atoi(token); // ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½Öµï¿½ï¿½ï¿½ï¿½ value1
             token = strtok(NULL, "*");
         }
         if (token != NULL) {
-            *value2 = atoi(token); // ½«µÚ¶þ¸öÊýÖµ¸³¸ø value2
+            *value2 = atoi(token); // ï¿½ï¿½ï¿½Ú¶ï¿½ï¿½ï¿½ï¿½ï¿½Öµï¿½ï¿½ï¿½ï¿½ value2
             token = strtok(NULL, "#");
         }
         if (token != NULL) {
-            *value3 = atoi(token); // ½«µÚÈý¸öÊýÖµ¸³¸ø value3
+            *value3 = atoi(token); // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Öµï¿½ï¿½ï¿½ï¿½ value3
         }
     }
     else if (strchr(values, ','))
     {
         char *token = strtok(values, ",");
         if (token != NULL) {
-            *value1 = atoi(token); // ½«µÚÒ»¸öÊýÖµ¸³¸ø value1
+            *value1 = atoi(token); // ï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½Öµï¿½ï¿½ï¿½ï¿½ value1
             token = strtok(NULL, ",");
         }
         if (token != NULL) {
-            *value2 = atoi(token); // ½«µÚ¶þ¸öÊýÖµ¸³¸ø value2
+            *value2 = atoi(token); // ï¿½ï¿½ï¿½Ú¶ï¿½ï¿½ï¿½ï¿½ï¿½Öµï¿½ï¿½ï¿½ï¿½ value2
             token = strtok(NULL, "#");
         }
         if (token != NULL) {
-            *value3 = atoi(token); // ½«µÚÈý¸öÊýÖµ¸³¸ø value3
+            *value3 = atoi(token); // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Öµï¿½ï¿½ï¿½ï¿½ value3
         }
     }
     return;
 }
+#endif // DEBUG
 static int ft_weak_clys_parse_check(int value1, int value2, int value3) 
 {
     if (value1 < 3 || value1 > 20) {
         log_e(LOG_FOTON,"value1 (%d) Out of valid range (3~20)\n", value1); 
-        return 0; // ?ð¦^0?í¥????
+        return 0; // ?ï¿½^0?ï¿½ï¿½????
     }
-    if (value2 < 2 || value2 > 24) { //?¿ô©P´Á¤£?à¤p?_2?p?
+    if (value2 < 2 || value2 > 24) { //?ï¿½ï¿½ï¿½Pï¿½ï¿½ï¿½ï¿½?ï¿½p?_2?p?
         log_e(LOG_FOTON,"value2 (%d) Out of valid range (2~24)\n", value2);
-        return 0; // ?ð¦^0?í¥????
+        return 0; // ?ï¿½^0?ï¿½ï¿½????
     }
     if (value3 < 1 || value3 > 15) {
         log_e(LOG_FOTON,"value3 (%d) Out of valid range (1~15)\n", value3);
-        return 0; // ?ð¦^0?í¥????
+        return 0; // ?ï¿½^0?ï¿½ï¿½????
     }
-    return 1; // ?ð¦^1?í¥Ü¦³®?
+    return 1; // ?ï¿½^1?ï¿½ï¿½Ü¦ï¿½ï¿½?
 }
 
 int ft_do_sms(uint8_t *inbuf, int inlen)

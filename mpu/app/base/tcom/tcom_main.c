@@ -192,7 +192,7 @@ static int tcom_forward(const TCOM_MSG_HEADER *msghdr, unsigned short receiver,
     int ret;
     unsigned char *buf;
 
-    log_i(LOG_TCOM, "tcom_forward, reciver:0x%04x", receiver);
+    // log_i(LOG_TCOM, "tcom_forward, reciver:0x%04x", receiver);
 
     index = MID_TO_INDEX(receiver);
 
@@ -267,8 +267,8 @@ static int tcom_proc_msg(void)
 
     if (MPU_MID_TCOM != (msghdr.receiver & CPUID_MAIN_MID_MASK))
     {
-        log_i(LOG_TCOM, "forwardmsg, sender:0x%04x, receiver:0x%04x, msgid:0x%08x, msglen:0x%08x",
-              msghdr.sender, msghdr.receiver, msghdr.msgid, msghdr.msglen);
+        // log_i(LOG_TCOM, "forwardmsg, sender:0x%04x, receiver:0x%04x, msgid:0x%08x, msglen:0x%08x",
+        //       msghdr.sender, msghdr.receiver, msghdr.msgid, msghdr.msglen);
         /* forward it*/
         ret = tcom_forward(&msghdr, msghdr.receiver, tcom_msgbuf);
 

@@ -103,12 +103,14 @@ extern char     srv_evt_enable;
 extern uint32_t ft_forbid_sleep_set(int flag, int who);
 extern int      ft_is_allow_login;
 extern int      ft_self_check_allow_login;
+extern uint8_t  logout_flag;
 
 void ft_init_self_check(void);
 int ft_extend_init(INIT_PHASE phase);
 int ft_do_ext_data_send(ft_stat_t *state);
 int ft_extend_do_timeout_chk(ft_stat_t *state);
 void ft_do_self_check(ft_stat_t *state);
+char get_ft_self_check_status(void);
 uint32_t ft_power_diag_data_do_pkg(char* buf,int length);
 extern uint32_t ft_lc_event_pack_report(unsigned char* buf,int length);
 
