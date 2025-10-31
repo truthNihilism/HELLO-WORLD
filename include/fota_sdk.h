@@ -113,6 +113,12 @@ typedef enum
 
 typedef enum
 {
+    VEHI_UNLOCK = 0, // 解锁
+    VEHI_LOCK,       // 锁车
+} FOTA_VEHI_LOCK_STATE_E;
+
+typedef enum
+{
     CAR_SIGNAL_GET_VOID = 0,            // void
     CAR_SIGNAL_GET_POWER_STATE = 1,     // 车辆电源状态
     CAR_SIGNAL_GET_SPEED = 2,           // 车速
@@ -219,8 +225,8 @@ typedef struct
     FOTA_ECODE_E (*fota_tbox_self_upg)(FOTA_TBOX_PKG_PATH_T *file_path);                         // TBOX自升级触发
     FOTA_ECODE_E (*fota_tbox_get_power_state)(FOTA_POWER_STATE_E *state);                        // 获取车辆电源状态
     FOTA_ECODE_E (*fota_tbox_set_power_state)(FOTA_POWER_STATE_E state);                         // 设置车辆电源状态
-    FOTA_ECODE_E (*fota_tbox_get_car_state_by_singal)(FOTA_CAR_SIG_GET_T *signal, uint8_t nums); // 车辆总线信号获取
-    FOTA_ECODE_E (*fota_tbox_set_car_state_by_singal)(FOTA_CAR_SIG_SET_T *signal, uint8_t nums); // 车辆总线信号设置
+    FOTA_ECODE_E (*fota_tbox_get_car_state_by_signal)(FOTA_CAR_SIG_GET_T *signal, uint8_t nums); // 车辆总线信号获取
+    FOTA_ECODE_E (*fota_tbox_set_car_state_by_signal)(FOTA_CAR_SIG_SET_T *signal, uint8_t nums); // 车辆总线信号设置
     FOTA_ECODE_E (*fota_tbox_send_can_message)(FOTA_CAN_MESSAGE_T *can_msg, uint32_t nums);      // 车辆总线原始报文发送
     FOTA_ECODE_E (*fota_tbox_set_timer)(uint64_t unix_time);                                     // 设置预约时间
     FOTA_ECODE_E (*fota_tbox_set_wake_car)(FOTA_WAKE_CAR_CMD_E mode);                            // 唤醒整车
