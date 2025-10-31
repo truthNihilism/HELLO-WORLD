@@ -451,12 +451,14 @@ void ft_set_sms_allow_login(int stat)
     {
         //st_clean_vir_on(VIRON_MESSAGE_WAKEUP);
         tm_stop(ft_messagewake_timer);
+        ft_forbid_sleep_set(FORBID_CLR,FT_FORBID_SLEEP_ID_SMS_WAKE);
     }
     else if(stat == 1)
     {
         //st_set_vir_on(VIRON_MESSAGE_WAKEUP);
         tm_stop(ft_messagewake_timer);
         tm_start(ft_messagewake_timer, 180*1000, TIMER_TIMEOUT_REL_ONCE);
+        ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_SMS_WAKE);
     }
 }
 
@@ -7954,12 +7956,11 @@ static void *ft_main(void)
             case FT_CAN_SAMPLE_TASK2:
                 can_sample_timeout(msg.msgid);
                 break;
-			case FT_MESSAGE_WAKEUP:
-                tm_stop(ft_messagewake_timer);
+            case FT_MESSAGE_WAKEUP:
+                //tm_stop(ft_messagewake_timer);
                 ft_sms_do_logout(&state);
-                ft_message_allow_login = 0;
+                ft_set_sms_allow_login(0);
                 ft_register = 0;
-
                 log_i(LOG_FOTON,"ft_message_timer timeout");
                 break;
             case AT_MSG_WAKETIMER_RESET:
