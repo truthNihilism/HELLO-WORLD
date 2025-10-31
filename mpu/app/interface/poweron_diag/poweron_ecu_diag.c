@@ -256,7 +256,7 @@ char poweron_get_diag_state()
     return poweron_diag_state;
 }
 
-#define BLUETOOTH_OVER_TIME        60          //超时时间秒:60
+#define BLUETOOTH_OVER_TIME        50          //超时时间秒:60s
 extern char ft_platform_get_bluetooth_key();
 void poweron_diag_check_ign(void)
 {
