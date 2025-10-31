@@ -4696,6 +4696,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                 uint64_t cur_time;
                 uint8_t  oneSec = 0;
                 uint8_t onvalue = internal_sig_get_by_id(INTERN_SIG_ON);
+                int pmst = internal_sig_get_wakesrc();
                 int i;
             #ifdef FOTON_EMC_CHECK
                 static uint64_t s_time_back = 0;
@@ -4748,6 +4749,26 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                     fda_candata_stoplogic('T');
                 }
 #endif
+                if ((cur_time - s_time) >= 1000)
+                {
+                    static uint64_t charge_wake = 0; 
+                    // INFOR("wake pmst %d" ,pmst);
+                    if (pmst & 0x300)//有硬线信号时无CAN也登入
+                    {
+                        ft_is_allow_login = 1;
+                        get_ft_state_st()->network = 1;
+                        ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_CHARGE_STATUS);
+                        charge_wake = tm_get_time();
+                    } 
+                    
+                    if ((charge_wake) && ((pmst & 0x300) == 0))//关闭登入源
+                    {
+                        ERROR("charge wakesrc off 0x%x",pmst);
+                        charge_wake = 0;
+                        ft_is_allow_login = 0;
+                        ft_forbid_sleep_set(FORBID_CLR,FT_FORBID_SLEEP_ID_CHARGE_STATUS);
+                    }
+                }
 
                 if (L5_cancat && ft_inf && ((cur_time - s_time) >= 1000)) //1S
                 {
@@ -4807,7 +4828,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         && (((int)dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE]) & 0x1) == 1))  //充电报文信号值为1或3
                         || (0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_SOC]))       //0x230未停发
                         || (0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CURRENT]))   //0x231未停发
-                        || onvalue ) && L5_cancat) || ft_warn_exist)                            //IGNON 或 3级报警未完全发送
+                        || onvalue || (pmst & 0x300)) && L5_cancat) || ft_warn_exist)          //IGNON 或 3级报警未完全发送 或 存在硬线信号
                     {
                         ft_is_allow_login = 1;
                         //ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_DATA_PERRIOD);   //20251027

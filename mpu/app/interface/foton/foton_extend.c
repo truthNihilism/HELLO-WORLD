@@ -1134,10 +1134,6 @@ void ft_do_self_check(ft_stat_t *state)
                 //log_i(LOG_FOTON, "set virtual-line on");
                 ft_self_check_status = SELF_CHECK_GPS_STATUS;
             }
-            else if ((wakesrc == FTEX_WAKE_F_CHARGE ) || (wakesrc == FTEX_WAKE_S_CHARGE ))//快慢充唤醒
-            {
-                ft_self_check_status = SELF_CHECK_CHARGE_STATUS;
-            }
             else
             {
                 log_o(LOG_FOTON,"wake source is not RTC %d",wakesrc);
@@ -1199,33 +1195,6 @@ void ft_do_self_check(ft_stat_t *state)
             {
                 ft_self_check_allow_login = 1;
                 log_o(LOG_FOTON,"power vollow(%d),set allow-login 0",power_voltage);
-            }
-            break;
-        }
-        case SELF_CHECK_CHARGE_STATUS:
-        {
-            int pmst = 0;
-            pmst = internal_sig_get_wakesrc();
-            
-            if ((pmst & 0x006) == 0 && ( time >= 10 ) )//判断on和usb状态
-            {
-                log_o(LOG_FOTON,"no wakesrc,set sleep");
-                //ft_forbid_sleep_set(FORBID_CLR,FT_FORBID_SLEEP_ID_ON_USB);
-                ft_self_check_allow_login = 1;
-                ft_self_check_status = SELF_CHECK_IGNON;
-                time = 0;
-            }
-            else if ((pmst & 0x300) == 0 && ( time >= 6 ) )
-            {
-                log_o(LOG_FOTON,"SF charge down,set allow-login 0");
-                ft_self_check_allow_login = 0;
-            }
-            else if ((pmst & 0x300) && ( time >= 3 ) )
-            {
-                time = 0;
-                //ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_CHARGE_STATUS);
-                state->network = 1;
-                ft_self_check_allow_login = 1;
             }
             break;
         }

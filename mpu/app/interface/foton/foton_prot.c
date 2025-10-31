@@ -271,11 +271,13 @@ static int ft_forbid_sleep_tick[FT_FORBID_SLEEP_ID_MAX] = {
     FT_FORBID_SLEEP_TIMEOUT_CAN,
     FT_FORBID_SLEEP_TIMEOUT_GPS_STATUS,
     FT_FORBID_SLEEP_TIMEOUT_SMS_WAKE,
+    FT_FORBID_SLEEP_TIMEOUT_CHARGE_STATUS,
 };  
 static const int   ft_forbid_sleep_tick_const[FT_FORBID_SLEEP_ID_MAX] = {
     FT_FORBID_SLEEP_TIMEOUT_CAN,
     FT_FORBID_SLEEP_TIMEOUT_GPS_STATUS,
     FT_FORBID_SLEEP_TIMEOUT_SMS_WAKE,
+    FT_FORBID_SLEEP_TIMEOUT_CHARGE_STATUS,
 }; 
 static int L5_canact = 0;
 uint8_t    ft_data_save_doing = 0;
@@ -4554,10 +4556,25 @@ static int ft_check_ioTsecuSrv(void)
 
 static int ft_do_checksock(ft_stat_t *state)
 {
+    if (!ft_addr.port || !ft_addr.url[0])
+    {
+        return -1;
+    }
+    
     int res = 0;
     res = check_gmssl_sync_pare();
-    //log_i(LOG_FOTON, "start to connect cond=%d-%d-%d-%d-%d",!state->network,!ft_addr.port,!ft_addr.url[0],ft_forbid_sleep_mask,res);
-    if (!state->network || !ft_addr.port || !ft_addr.url[0] || (ft_forbid_sleep_mask == 0) || res)
+    if (res)
+    {
+        return -1;
+    }
+
+    if ((ft_forbid_sleep_mask == 0) && (!state->online))
+    {
+        return -1;
+    }
+    
+    //log_o(LOG_FOTON, "start to connect cond=%d-%d-%d-%d-%d",!state->network,!ft_addr.port,!ft_addr.url[0],ft_forbid_sleep_mask,res);
+    if (!state->network)
     {
         if (get_gb_report_version() == GB_VERSION_2025)
         {
@@ -5829,6 +5846,7 @@ static int ft_do_receive(ft_stat_t *state)
                 ft_reset(state);
                 state->login = 0;
                 ft_login_stat = 0;
+                state->online = 0;
                 //ft_forbid_sleep_set(FORBID_CLR,FT_FORBID_SLEEP_ID_DATA_PERRIOD);
                 ret = -1;
                 break;
@@ -7664,16 +7682,16 @@ static int ft_sleep_monitor_On1Hz(void)
 {
     uint16_t i = 0;
     uint32_t mask = 1;
-    static int canst = 2;
-    if(canst != L5_canact){
-        log_o(LOG_FOTON,"L5_canact from %d to %d",canst,L5_canact);
-        if(L5_canact){
-            ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_CAN);
-        }else{
-            ft_forbid_sleep_set(FORBID_CLR,FT_FORBID_SLEEP_ID_CAN);
-        }
-        canst = L5_canact;
-    }
+    // static int canst = 2;
+    // if(canst != L5_canact){
+    //     log_o(LOG_FOTON,"L5_canact from %d to %d",canst,L5_canact);
+    //     if(L5_canact){
+    //         ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_CAN);
+    //     }else{
+    //         ft_forbid_sleep_set(FORBID_CLR,FT_FORBID_SLEEP_ID_CAN);
+    //     }
+    //     canst = L5_canact;
+    // }
     for(i = 0; i < FT_FORBID_SLEEP_ID_MAX; i++){
         if((ft_forbid_sleep_tick[i] >= 0) && (ft_forbid_sleep_mask & (mask << i))){
             if(ft_forbid_sleep_tick[i]){
@@ -7869,20 +7887,22 @@ static void *ft_main(void)
                 break;
 
             case FT_MSG_CANON:
-                log_o(LOG_FOTON, "get CANON message");
+                log_o(LOG_FOTON, "ft_forbid_sleep_set CANON");
                 state.can = 1;
                 L5_canact = 1;
+                ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_CAN);
 #ifdef FOTON_CCS
                 ccs_wakeup();
 #endif
                 break;
 
             case FT_MSG_CANOFF:
-                log_i(LOG_FOTON, "get CANOFF message");
+                log_o(LOG_FOTON, "ft_forbid_sleep_set CANOFF");
                 state.can = 0;
                 state.caltime = tm_get_time();
                 L5_canact = 0;
                 ft_is_allow_login = 0;
+                ft_forbid_sleep_set(FORBID_CLR,FT_FORBID_SLEEP_ID_CAN);
                 //st_clean_vir_on(VIRON_MESSAGE_WAKEUP);
 #ifdef FOTON_CCS
                 ccs_sleep();
@@ -8063,12 +8083,6 @@ static void *ft_main(void)
         #endif
         
         ft_peripheral_state_chk();
-        if (state.login) {
-            // if(ft_do_logout_check()) {//下电一小时监控登出条件检测
-            //     ft_is_allow_login = 0;
-            //     ft_self_check_allow_login = 0;
-            // }
-        }
 
         res = ft_do_checksock(&state) ||
               ft_do_receive(&state) ||
