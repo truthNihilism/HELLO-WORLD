@@ -1778,8 +1778,8 @@ static void task_FOTA(void)
         fota_func.fota_tbox_self_upg = fota_tbox_self_upg;
         fota_func.fota_tbox_get_power_state = fota_tbox_get_power_state;
         fota_func.fota_tbox_set_power_state = fota_tbox_set_power_state;
-        fota_func.fota_tbox_get_car_state_by_singal = fota_tbox_get_car_state_by_singal;
-        fota_func.fota_tbox_set_car_state_by_singal = fota_tbox_set_car_state_by_singal;
+        fota_func.fota_tbox_get_car_state_by_signal = fota_tbox_get_car_state_by_singal;
+        fota_func.fota_tbox_set_car_state_by_signal = fota_tbox_set_car_state_by_singal;
         fota_func.fota_tbox_send_can_message = fota_tbox_send_can_message;
         fota_func.fota_tbox_set_timer = fota_tbox_set_timer;
         fota_func.fota_tbox_set_wake_car = fota_tbox_set_wake_car;
@@ -2239,7 +2239,7 @@ static int shcmd_fotasetsigst(unsigned argc, const char** argv)
                 signal[i-1].signal_value = 1;
             }
         }
-        fota_func.fota_tbox_set_car_state_by_singal(signal,CAR_SIGNAL_SET_MAX_NUM -1);
+        fota_func.fota_tbox_set_car_state_by_signal(signal,CAR_SIGNAL_SET_MAX_NUM -1);
     }
     shellprintf("cmd execute completed\r\n");
 
