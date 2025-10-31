@@ -98,6 +98,7 @@ static int        ft_triggerflag;  //新增远控变化上报标识
 static int        ft_isallow_triggerflag = 0;  //远控数据变化上报标识
 int 	          ft_is_allow_login = 0;
 extern uint32_t ft_forbid_sleep_set(int flag, int who);
+extern uint32_t g_hardtype;
 
 DECLARE_DBCFLAG(ft_warn);
 //DECLARE_DBCFLAG(ft_triggerflag);
@@ -256,11 +257,16 @@ uint64_t ft_get_tm_time()
     return ft_can_tag;
 }
 
-// 读取蓝牙钥匙状态（Byte9，Bit6）
-char ft_platform_get_bluetooth_key()
+//L5 读取蓝牙钥匙状态（Byte9，Bit6）
+//P4 读取蓝牙钥匙状态（Byte16，Bit3）
+char ft_platform_get_bluetooth_key(void)
 {
     char ret = 0;
-    ret = ft_platform[FT_PTF_CONFIG_WORD_BT_BYTE_OFFSET] & FT_PTF_CONFIG_WORD_BT_BITMASK ? 1 : 0;
+    if(g_hardtype == HARDWARE_TYPE_L5){
+        ret = ft_platform[FT_PTF_CONFIG_WORD_L5_BT_BYTE_OFFSET] & FT_PTF_CONFIG_WORD_L5_BT_BITMASK ? 1 : 0;
+    }else if(g_hardtype == HARDWARE_TYPE_P4) {
+        ret = ft_platform[FT_PTF_CONFIG_WORD_P4_BT_BYTE_OFFSET] & FT_PTF_CONFIG_WORD_P4_BT_BITMASK ? 1 : 0;
+    }
     return ret;
 }
 
@@ -315,7 +321,7 @@ int ft_platform_init()
     cfg_get_eol_para(EOL_CFG_ITEM_PLATFORM_CAHR,bufstr,&len);
     str2hex(bufstr,sizeof(bufstr),bufhex,sizeof(bufhex));
     memcpy(ft_platform,bufhex,FT_PTF_CONFIG_WORD_LENGTH);
-    log_o ( LOG_FOTON , "get bt func:%d byte=%X",ft_platform_get_bluetooth_key(),ft_platform[FT_PTF_CONFIG_WORD_BT_BYTE_OFFSET]);
+    log_o ( LOG_FOTON , "get bt func:%d L5BT=%X,P4BT=%X",ft_platform_get_bluetooth_key(),ft_platform[FT_PTF_CONFIG_WORD_L5_BT_BYTE_OFFSET],ft_platform[FT_PTF_CONFIG_WORD_P4_BT_BYTE_OFFSET]);
 #endif
     return 0;
 }
