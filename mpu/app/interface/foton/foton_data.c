@@ -4818,9 +4818,9 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         ignon_time = 0;
                     }
 
-                    if(ft_get_sms_allow_login() && (onvalue ))//delete canact condition
+                    if(ft_get_sms_allow_login() && (onvalue || (internal_sig_get_wakesrc() & 0x300) ))//delete canact condition
                     {
-                        log_i(LOG_FOTON,"ft sms clean");
+                        log_o(LOG_FOTON,"ft sms clean %d 0x%x",onvalue,(internal_sig_get_wakesrc() & 0x300));
                         ft_set_sms_allow_login(0);
                     }
 

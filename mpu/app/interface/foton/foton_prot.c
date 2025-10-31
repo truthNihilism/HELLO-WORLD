@@ -451,12 +451,14 @@ void ft_set_sms_allow_login(int stat)
     {
         //st_clean_vir_on(VIRON_MESSAGE_WAKEUP);
         tm_stop(ft_messagewake_timer);
+        ft_forbid_sleep_set(FORBID_CLR,FT_FORBID_SLEEP_ID_SMS_WAKE);
     }
     else if(stat == 1)
     {
         //st_set_vir_on(VIRON_MESSAGE_WAKEUP);
         tm_stop(ft_messagewake_timer);
         tm_start(ft_messagewake_timer, 180*1000, TIMER_TIMEOUT_REL_ONCE);
+        ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_SMS_WAKE);
     }
 }
 
