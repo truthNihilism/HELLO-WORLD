@@ -62,6 +62,9 @@ typedef enum LOG_ID
     LOG_FDA,
 	#endif
 	LOG_POWERON_DIAG,
+	#ifdef FOTON_CCS
+    LOG_CCS,
+	#endif
     LOG_MAX,
 } LOG_ID;
 

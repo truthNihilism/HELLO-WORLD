@@ -100,7 +100,7 @@ typedef struct
 }SELF_CHECK_DATA_STRUCT;
 
 extern char     srv_evt_enable;
-extern int      ft_allow_sleep;
+extern uint32_t ft_forbid_sleep_set(int flag, int who);
 extern int      ft_is_allow_login;
 extern int      ft_self_check_allow_login;
 extern uint8_t  logout_flag;

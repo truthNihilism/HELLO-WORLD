@@ -1321,6 +1321,11 @@ int httpuploader_allow_sleep_handler(PM_EVT_ID id)
 #endif
 }
 
+int httpuploader_allow_sleep_get(void)
+{
+    return http_uploader_allow_sleep;
+}
+
 static int httpuploader_shell_status(int argc, const const char **argv)
 {
     TCOM_MSG_HEADER msg;

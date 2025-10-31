@@ -41,6 +41,10 @@
 #include "internal_signals.h"
 #include "../zoneddata/zd.h"
 #include "inst_se.h"
+#if FOTON_CCS
+#include "ccs.h"
+#include "J1939tp.h"
+#endif
 
 /* vehicle type */
 /* vehicle information index */
@@ -94,7 +98,7 @@ static int        ft_pendflag;
 static int        ft_triggerflag;  //新增远控变化上报标识
 static int        ft_isallow_triggerflag = 0;  //远控数据变化上报标识
 int 	          ft_is_allow_login = 0;
-extern int 	      ft_allow_sleep;
+extern uint32_t ft_forbid_sleep_set(int flag, int who);
 
 DECLARE_DBCFLAG(ft_warn);
 DECLARE_DBCFLAG(ft_adapt);
@@ -4631,7 +4635,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                     if(++s_time_10Hz >= 10){
                         s_time_10Hz = 0;
 						ft_is_allow_login = 1;
-						ft_allow_sleep = 0;
+						//ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_CAN);
 						ft_data_periodic(ft_inf, ft_datintv, s_time);
                     }
                 }
@@ -4733,7 +4737,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         || onvalue ) && L5_cancat) || ft_warn_exist)                            //IGNON 或 3级报警未完全发送
                     {
                         ft_is_allow_login = 1;
-                        ft_allow_sleep = 0;
+                        //ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_DATA_PERRIOD);   //20251027
                         get_ft_state_st()->network = 1;
                         ft_data_periodic(ft_inf, ft_datintv, s_time);
                     }
@@ -4742,7 +4746,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         if( internal_sig_NM_LogStCheck() )
                         {
                             ft_is_allow_login = 1;
-                            ft_allow_sleep = 0;
+                            //ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_NM);
                             get_ft_state_st()->network = 1;
                         }
                         else
@@ -4990,6 +4994,40 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
                     uint8_t onvalue; 
                     unsigned int len = 1;
 
+#ifdef FOTON_CCS
+                    #include "ccs.h"
+                    #include "J1939tp.h"
+                    extern uint32_t g_ccsNewTbl, g_ccsTblLen, g_ccsOnOff, g_ccsTblClr;
+                    extern uint8_t  g_ccsTbl[];
+
+                    if(g_ccsOnOff)
+                    {
+                        ccs_tsp_func_onoff(g_ccsOnOff);
+                        g_ccsOnOff = 0;
+                    }
+
+                    if(g_ccsTblClr)
+                    {
+                        ccs_tsp_tbl_clear();
+                        g_ccsTblClr = 0;
+                    }
+                    
+                    if(g_ccsNewTbl)
+                    {
+                        ccs_tbl_parse(g_ccsTbl, g_ccsTblLen);
+                        g_ccsNewTbl = 0;
+                    }
+
+                    if(ccs_tbl_get_pending())
+                    {
+                        ccs_tsp_tbl_renew();
+                    }
+
+                    j1939tp_inject_tick();
+                    
+                    ccs_sample_tick();
+#endif
+
                     st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
 
                     if(onvalue)
@@ -5038,8 +5076,30 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
                     }
                     //}
 #endif
+
+#ifdef FOTON_CCS
+                    if(pdu->ide && pdu->size == 8){
+                        CAN_MSG msg;
+                        
+                        msg.MsgID = pdu->msid;
+                        msg.dlc = pdu->size;
+                        msg.port = pdu->port + 1;
+                        memcpy(msg.Data, pdu->da08, pdu->size);
+                        
+                        j1939tp_inject_canframe(&msg);
+                    }
+                    
+                    ccs_sample_inject(pdu);
+#endif
                 }
 
+                if(faultState)
+                    dumpAllData(arg1, arg2);
+                
+                while ( ft_inf && arg2--)
+                {
+
+                }
                 break;
             }
 
