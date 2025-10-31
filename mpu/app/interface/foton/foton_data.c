@@ -4768,6 +4768,13 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         ft_is_allow_login = 0;
                         ft_forbid_sleep_set(FORBID_CLR,FT_FORBID_SLEEP_ID_CHARGE_STATUS);
                     }
+
+                    //当短信唤醒时，检测到on和充电硬线，退出短信唤醒
+                    if(ft_get_sms_allow_login() && (onvalue || (internal_sig_get_wakesrc() & 0x300) ))//delete canact condition
+                    {
+                        log_o(LOG_FOTON,"ft sms clean %d 0x%x",onvalue,(internal_sig_get_wakesrc() & 0x300));
+                        ft_set_sms_allow_login(0);
+                    }
                 }
 
                 if (L5_cancat && ft_inf && ((cur_time - s_time) >= 1000)) //1S
@@ -4816,12 +4823,6 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         }
                     } else {
                         ignon_time = 0;
-                    }
-
-                    if(ft_get_sms_allow_login() && (onvalue || (internal_sig_get_wakesrc() & 0x300) ))//delete canact condition
-                    {
-                        log_o(LOG_FOTON,"ft sms clean %d 0x%x",onvalue,(internal_sig_get_wakesrc() & 0x300));
-                        ft_set_sms_allow_login(0);
                     }
 
                     if(((((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE]))

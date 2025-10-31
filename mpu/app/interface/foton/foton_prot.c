@@ -7956,12 +7956,11 @@ static void *ft_main(void)
             case FT_CAN_SAMPLE_TASK2:
                 can_sample_timeout(msg.msgid);
                 break;
-			case FT_MESSAGE_WAKEUP:
-                tm_stop(ft_messagewake_timer);
+            case FT_MESSAGE_WAKEUP:
+                //tm_stop(ft_messagewake_timer);
                 ft_sms_do_logout(&state);
-                ft_message_allow_login = 0;
+                ft_set_sms_allow_login(0);
                 ft_register = 0;
-
                 log_i(LOG_FOTON,"ft_message_timer timeout");
                 break;
             case AT_MSG_WAKETIMER_RESET:
