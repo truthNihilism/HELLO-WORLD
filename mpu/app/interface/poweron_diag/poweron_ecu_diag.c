@@ -394,7 +394,7 @@ int poweron_diag_execute_1902(DIAG_ECU *ecu_info, char *response_data, int *resp
 	return ret;
 }
 #else
-#define DIAG_TRY_TIEMS  5
+#define DIAG_TRY_MORE_TIEMS  2
 int poweron_diag_execute_1902(DIAG_ECU *ecu_info, char *response_data, int *response_len,int* uds_use_result)
 {
     int ret = 0;
@@ -413,15 +413,16 @@ int poweron_diag_execute_1902(DIAG_ECU *ecu_info, char *response_data, int *resp
     ret = diag_doip_request_open_client("net3",ecu_name[id]);
     if(ret)
     {
-        if(ecu_info->try_times <= DIAG_TRY_TIEMS){
+        if(ecu_info->try_times < DIAG_TRY_MORE_TIEMS){
             *uds_use_result = 1;
             ecu_info->try_times++;
         }else{
             memcpy(response_data,deny,3);
             *response_len = 3;
             ecu_info->try_times = 0;
+            ret = 0;
         }
-        log_e(LOG_POWERON_DIAG,"doip 1902 fail ret:%d res=%d try=%d",ret,*uds_use_result,ecu_info->try_times);
+        log_e(LOG_POWERON_DIAG,"doip 1902 fail id=%d ret:%d res=%d try=%d",id,ret,*uds_use_result,ecu_info->try_times);
         return ret;
     }
     memset(rxbuf,0,sizeof(rxbuf));
@@ -429,7 +430,7 @@ int poweron_diag_execute_1902(DIAG_ECU *ecu_info, char *response_data, int *resp
     ret = diag_doip_send_recv(UDS_DIAG_MODE_PHY, "net3",ecu_name[id], ecu_info->ecu_para.uds_tx_canid, data, sizeof(data),rxbuf, &rxlen,1000);
     if((ret == DOIP_OK)||(ret == DOIP_NEGATIVE_RESPONSE))
     {   //ack ok
-        log_o(LOG_POWERON_DIAG,"doip 1902 ok ret:%d len=%d Data=%02X %02X %02X %02X\n",ret,rxlen,rxbuf[0],rxbuf[1],rxbuf[2],rxbuf[3]);
+        log_o(LOG_POWERON_DIAG,"doip 1902 ok id=%d ret:%d len=%d Data=%02X %02X %02X %02X\n",id,ret,rxlen,rxbuf[0],rxbuf[1],rxbuf[2],rxbuf[3]);
         poweron_diag_code = 0;  //TODO
         if(rxlen > *response_len){
             memcpy(response_data,deny,3);
@@ -440,23 +441,31 @@ int poweron_diag_execute_1902(DIAG_ECU *ecu_info, char *response_data, int *resp
             if(rxlen > 7){
                 chklen = (rxlen - 3) % 4;
                 if(chklen){
-                    log_o(LOG_POWERON_DIAG,"doip 1902 dtc len adjust from %d to %d last data=0x%X",rxlen,rxlen-chklen,rxbuf[rxlen-1]);
+                    log_o(LOG_POWERON_DIAG,"doip 1902 dtc id=%d len adjust from %d to %d last data=0x%X",id,rxlen,rxlen-chklen,rxbuf[rxlen-1]);
                     rxlen = rxlen - chklen; 
                 }
             }
             memcpy(response_data,rxbuf,rxlen);
             *response_len = rxlen;
         }
+        ret = 0;
     }
     else
     {   //ack error
-        memcpy(response_data,deny,3);
-        *response_len = 3;
-        log_o(LOG_POWERON_DIAG,"doip 1902 err ret:%d len=%d Data=%02X %02X %02X",ret,rxlen,rxbuf[0],rxbuf[1],rxbuf[2]);
+        if(ecu_info->try_times < DIAG_TRY_MORE_TIEMS){
+            *uds_use_result = 1;
+            ecu_info->try_times++;
+        }else{
+            memcpy(response_data,deny,3);
+            *response_len = 3;
+            ecu_info->try_times = 0;
+            ret = 0;
+        }
+        log_o(LOG_POWERON_DIAG,"doip 1902 err id=%d ret:%d try=%d len=%d Data=%02X %02X %02X",id,ret,ecu_info->try_times,rxlen,rxbuf[0],rxbuf[1],rxbuf[2]);
     }
     diag_doip_request_close_client("net3",ecu_name[id]);
     protocol_dump(LOG_POWERON_DIAG, "DOIP_1902_DATA", (const unsigned char*)rxbuf, rxlen, 1);
-    return 0;
+    return (ret);
 }
 #endif
 
