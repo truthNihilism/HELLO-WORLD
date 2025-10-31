@@ -271,11 +271,13 @@ static int ft_forbid_sleep_tick[FT_FORBID_SLEEP_ID_MAX] = {
     FT_FORBID_SLEEP_TIMEOUT_CAN,
     FT_FORBID_SLEEP_TIMEOUT_GPS_STATUS,
     FT_FORBID_SLEEP_TIMEOUT_SMS_WAKE,
+    FT_FORBID_SLEEP_TIMEOUT_CHARGE_STATUS,
 };  
 static const int   ft_forbid_sleep_tick_const[FT_FORBID_SLEEP_ID_MAX] = {
     FT_FORBID_SLEEP_TIMEOUT_CAN,
     FT_FORBID_SLEEP_TIMEOUT_GPS_STATUS,
     FT_FORBID_SLEEP_TIMEOUT_SMS_WAKE,
+    FT_FORBID_SLEEP_TIMEOUT_CHARGE_STATUS,
 }; 
 static int L5_canact = 0;
 uint8_t    ft_data_save_doing = 0;
@@ -4556,7 +4558,7 @@ static int ft_do_checksock(ft_stat_t *state)
 {
     int res = 0;
     res = check_gmssl_sync_pare();
-    //log_i(LOG_FOTON, "start to connect cond=%d-%d-%d-%d-%d",!state->network,!ft_addr.port,!ft_addr.url[0],ft_forbid_sleep_mask,res);
+    log_o(LOG_FOTON, "start to connect cond=%d-%d-%d-%d-%d",!state->network,!ft_addr.port,!ft_addr.url[0],ft_forbid_sleep_mask,res);
     if (!state->network || !ft_addr.port || !ft_addr.url[0] || (ft_forbid_sleep_mask == 0) || res)
     {
         if (get_gb_report_version() == GB_VERSION_2025)
@@ -8063,12 +8065,6 @@ static void *ft_main(void)
         #endif
         
         ft_peripheral_state_chk();
-        if (state.login) {
-            // if(ft_do_logout_check()) {//下电一小时监控登出条件检测
-            //     ft_is_allow_login = 0;
-            //     ft_self_check_allow_login = 0;
-            // }
-        }
 
         res = ft_do_checksock(&state) ||
               ft_do_receive(&state) ||
