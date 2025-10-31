@@ -16,8 +16,8 @@
 
 
 #define MEM_CHECK_INTV (30 * 1000)                 // 30S
-#define APP_MEM_SIZE_GRADE_1 (unsigned int)(20 * 1024) // 20MB
-#define APP_MEM_SIZE_GRADE_2 (unsigned int)(30 * 1024) // 30MB
+#define APP_MEM_SIZE_GRADE_1 (unsigned int)(38 * 1024) // 38MB
+#define APP_MEM_SIZE_GRADE_2 (unsigned int)(46 * 1024) // 46MB
 
 #define APP_MEM_CHECK_ERROR_TIMER (10 * 60 * 1000)     
 
