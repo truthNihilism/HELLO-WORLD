@@ -91,6 +91,7 @@ EX_DECLARE_SHCMD(fotasettmout);
 EX_DECLARE_SHCMD(fotagetsigst);
 EX_DECLARE_SHCMD(fotagetiface);
 EX_DECLARE_SHCMD(fotacmac);
+EX_DECLARE_SHCMD(fotasetsigst);
 EX_DECLARE_SHCMD(ctrl_cmd_test);
 EX_DECLARE_SHCMD(ft_shell_setvin);
 EX_DECLARE_SHCMD(rdstest);
@@ -185,6 +186,7 @@ static int init_shcmd(void)
     sh_regcmd((shcmd_t *)SHCMD_NODE(fotagetsigst),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(fotagetiface),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(fotacmac),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(fotasetsigst),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(rdstest),1);
     
     /* carlock function shell list*/

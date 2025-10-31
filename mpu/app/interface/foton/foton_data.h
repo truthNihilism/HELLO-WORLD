@@ -169,7 +169,6 @@
 #define FT_VINF_VBUS_VCU5_N_SOC                    0x8F //动力电池剩余电量
 #define FT_VINF_VBUS_VCU5_N_DCVoltage              0x90 //动力电池总电压
 /* 远程诊断sdk end */
-
 //add for V7.4
 #define FT_VINF_VBUS_VCU4_N_AverageConsumedPower   0x91 //平均电耗
 #define FT_VINF_Vehicle_Power_consumption          0x92 //整车耗电量 
@@ -178,8 +177,12 @@
 #define FT_VINF_Appliance_Power_consumption        0x95 //电器用电量 
 #define FT_VINF_TM_Power_consumption               0x96 //热管理系统用电量 
 #define FT_VINF_V2X_Power_consumption              0x97 //对外放电用电量 
+/* OTA-25.10.16 start */
+#define FT_VINF_CabAntitheftSts                     0x98 //车身防盗状态（周期发送）
+#define FT_VINF_AmbAirT                             0x99 //Temperature of air surrounding vehicle.
+/* OTA-25.10.16 end */
 
-#define FT_VINF_MAX      FT_VINF_V2X_Power_consumption + 1
+#define FT_VINF_MAX      FT_VINF_AmbAirT + 1
 
 /* motor information index */
 #define FT_MINF_STATE       0x00

@@ -6552,6 +6552,36 @@ double get_OTA_ParkingBrake(void)//手刹状态
     return dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_OTA_ParkingBrakeSwitch]);
 }
 
+double get_OTA_CabAntitheftSts(void)//车身防盗状态
+{
+    if (!ft_inf->vehi.info[FT_VINF_CabAntitheftSts])
+    {
+        return 0xffffffff;
+    }
+
+    return dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CabAntitheftSts]);
+}
+
+double get_OTA_AmbAirT(void)//环境温度
+{
+    if (!ft_inf->vehi.info[FT_VINF_AmbAirT])
+    {
+        return 0xffffffff;
+    }
+
+    return dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_AmbAirT]);
+}
+
+double get_OTA_SOC(void)//动力电池soc
+{
+    if (!ft_inf->vehi.info[FT_VINF_SOC])
+    {
+        return 0xffffffff;
+    }
+
+    return dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_SOC]);
+}
+
 double get_RDS_sdk_Gears(void)//档位状态
 {
     if (!ft_inf->vehi.info[FT_VINF_VBUS_VCU4_St_Gears])
