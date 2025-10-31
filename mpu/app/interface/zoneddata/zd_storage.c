@@ -106,9 +106,10 @@ static void bubble_sort_fileblobs(FILE_BLOB fblobs[], unsigned int fcnt)
     return;
 }
 
+#define ZD_STATISTIC_PATH "/mnt/sdcard/zd/statistic/"
 static void delete_all_files(void)
 {
-    system("rm -rf "ZD_STATISTIC_PATH"*");
+    system("rm -rf "ZD_STATISTIC_PATH);
     system("rm -rf "ZD_EVENT_PATH"*");
     
     fbsUsed = 0;
