@@ -11,12 +11,7 @@
 #include <pthread.h>
 #include <stdbool.h>
 #include "error.h"
-
-typedef enum
-{   
-    FUNC_VEHTYPE_L5 = 0x32,
-    FUNC_VEHTYPE_P4 = 0x33
-}VehType_enum;
+#include "../../../include/gl_fun_config.h"
 
 #ifdef DOIP_SYN_REQ
 /* 所有doip通道相关参数信息 */
@@ -77,7 +72,7 @@ extern uint32_t g_hardtype;
 void moduleUDSClient_Response(const uint8_t *res, uint32_t *res_len)
 {
     //#ifdef DOIP_SYN_REQ
-    if(g_hardtype != FUNC_VEHTYPE_P4){
+    if(g_hardtype != HARDWARE_TYPE_P4){
         if(!res || !(*res_len))
         {
             log_e(LOG_FOTON, "ota uds some para is error. res=%p, reslen=%d\n", res, *res_len);
@@ -141,7 +136,7 @@ void moduleUDSClient_Response(const uint8_t *res, uint32_t *res_len)
         __Exit:
             return;
     }
-    else if(g_hardtype == FUNC_VEHTYPE_P4)
+    else if(g_hardtype == HARDWARE_TYPE_P4)
     {
         ERROR_CHECK(res && res_len, return, "Invaild param");
         memset(&Response, 0, sizeof(UDSClient_request_t));
@@ -1228,6 +1223,14 @@ __ReWait:
         goto __Exit;
     }
 
+    if (rsp.dat[0] == 0x7F)
+    {
+        //WDUMP("nrc dat", rsp.dat, rsp.dlc <= 20 ? rsp.dlc : 20);
+        log_o(LOG_FOTON, "diag doip negative response code:%02X\n", rsp.dat[2]);
+        ret = DOIP_NEGATIVE_RESPONSE;
+        goto __SaveExit;
+    }
+    
     if ((rsp.dat[0] != (txbuf[0] + 0x40)))
     {
         //WDUMP("ota_doip_tda", txbuf, txlen);
@@ -1235,14 +1238,6 @@ __ReWait:
         log_e(LOG_FOTON, "diag doip req&rsp not match,[%02X:%02X]\n", txbuf[0], rsp.dat[0]);
         ret = DOIP_RESPONSE_ERROR;
         goto __Exit;
-    }
-
-    if (rsp.dat[0] == 0x7F)
-    {
-        //WDUMP("nrc dat", rsp.dat, rsp.dlc <= 20 ? rsp.dlc : 20);
-        log_o(LOG_FOTON, "diag doip negative response code:%02X\n", rsp.dat[2]);
-        ret = DOIP_NEGATIVE_RESPONSE;
-        goto __SaveExit;
     }
 
     

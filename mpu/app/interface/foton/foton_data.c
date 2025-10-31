@@ -40,6 +40,10 @@
 #include "foton_disp.h"
 #include "internal_signals.h"
 #include "../zoneddata/zd.h"
+#if FOTON_CCS
+#include "ccs.h"
+#include "J1939tp.h"
+#endif
 
 /* vehicle type */
 /* vehicle information index */
@@ -93,7 +97,8 @@ static int        ft_pendflag;
 static int        ft_triggerflag;  //新增远控变化上报标识
 static int        ft_isallow_triggerflag = 0;  //远控数据变化上报标识
 int 	          ft_is_allow_login = 0;
-extern int 	      ft_allow_sleep;
+extern uint32_t ft_forbid_sleep_set(int flag, int who);
+extern uint32_t g_hardtype;
 
 DECLARE_DBCFLAG(ft_warn);
 //DECLARE_DBCFLAG(ft_triggerflag);
@@ -252,11 +257,16 @@ uint64_t ft_get_tm_time()
     return ft_can_tag;
 }
 
-// 读取蓝牙钥匙状态（Byte9，Bit6）
-char ft_platform_get_bluetooth_key()
+//L5 读取蓝牙钥匙状态（Byte9，Bit6）
+//P4 读取蓝牙钥匙状态（Byte16，Bit3）
+char ft_platform_get_bluetooth_key(void)
 {
     char ret = 0;
-    ret = ft_platform[FT_PTF_CONFIG_WORD_BT_BYTE_OFFSET] & FT_PTF_CONFIG_WORD_BT_BITMASK ? 1 : 0;
+    if(g_hardtype == HARDWARE_TYPE_L5){
+        ret = ft_platform[FT_PTF_CONFIG_WORD_L5_BT_BYTE_OFFSET] & FT_PTF_CONFIG_WORD_L5_BT_BITMASK ? 1 : 0;
+    }else if(g_hardtype == HARDWARE_TYPE_P4) {
+        ret = ft_platform[FT_PTF_CONFIG_WORD_P4_BT_BYTE_OFFSET] & FT_PTF_CONFIG_WORD_P4_BT_BITMASK ? 1 : 0;
+    }
     return ret;
 }
 
@@ -311,7 +321,7 @@ int ft_platform_init()
     cfg_get_eol_para(EOL_CFG_ITEM_PLATFORM_CAHR,bufstr,&len);
     str2hex(bufstr,sizeof(bufstr),bufhex,sizeof(bufhex));
     memcpy(ft_platform,bufhex,FT_PTF_CONFIG_WORD_LENGTH);
-    log_o ( LOG_FOTON , "get bt func:%d byte=%X",ft_platform_get_bluetooth_key(),ft_platform[FT_PTF_CONFIG_WORD_BT_BYTE_OFFSET]);
+    log_o ( LOG_FOTON , "get bt func:%d L5BT=%X,P4BT=%X",ft_platform_get_bluetooth_key(),ft_platform[FT_PTF_CONFIG_WORD_L5_BT_BYTE_OFFSET],ft_platform[FT_PTF_CONFIG_WORD_P4_BT_BYTE_OFFSET]);
 #endif
     return 0;
 }
@@ -398,12 +408,10 @@ int ft_poweron_diag_ready_check()
 {
     const dbc_sig_t *sig = NULL;
     int sign_value = 0;
-    unsigned long long change = 0;
 
     if ((ft_inf != NULL) && (sig = dbc_get_signal_from_id(ft_inf->vehi.info[FT_VINF_READY_2])) != NULL)
     {
         sign_value = sig->curr_val;
-        change = SIG_LAST_UPTIME(sig);
     }
     else
     {
@@ -411,9 +419,9 @@ int ft_poweron_diag_ready_check()
         return 0;
     }
 
-    log_i(LOG_POWERON_DIAG,"ready 0x13: %d %lld ",sign_value,change);
+    log_i(LOG_POWERON_DIAG,"ready value: %d",sign_value);
 
-    if (sign_value && ((tm_get_time() -change) <= FT_CANDAT_TMOUT))
+    if (sign_value && ((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_READY_2])) <= FT_CANDAT_TMOUT))
     {
         return 1;
     }
@@ -2045,7 +2053,7 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
 	pInfo->block_id = 0x5;//数据块id=变化上报
     buf[len++] = pInfo->block_id;
 
-    pInfo->bitmap_sig_bit =0x4a;// --位图十进制74
+    pInfo->bitmap_sig_bit =0x76;// --位图十进制118
     pInfo->bitmap_sig_bit = Reverse16(pInfo->bitmap_sig_bit);
     memcpy(buf+len, &pInfo->bitmap_sig_bit, 2);
     len += 2;
@@ -2132,6 +2140,14 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     if(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr],FT_INFOCOLLECT_TMOUT*10))) 
     {
         bit = 27;
+        STBIT(bitmap_info[bit/8], bit%8);
+        pInfo->candata_info_len++;
+    }
+
+    //门锁 包含主副驾
+    if(ft_inf->trigger_info[FT_CTRL_VBUS_VCU4_St_DISCHARGE_STA] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VBUS_VCU4_St_DISCHARGE_STA],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        bit = 28;
         STBIT(bitmap_info[bit/8], bit%8);
         pInfo->candata_info_len++;
     }
@@ -2233,6 +2249,31 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
         STBIT(bitmap_info[bit / 8], bit % 8);
         pInfo->candata_info_len++;
     }
+
+    for (int i = FT_CTRL_EHB_St_FluidLevel; i <= FT_CTRL_FrontOperatorWiperSwt; i++) 
+    {
+        if (ft_inf->trigger_info[i] && !ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[i], FT_INFOCOLLECT_TMOUT * 10)) 
+        {
+            bit = i+31;
+            STBIT(bitmap_info[bit / 8], bit % 8);
+            pInfo->candata_info_len++;
+            log_o( LOG_FOTON , "i:%d bit:%d info_len:%d",i,bit,pInfo->candata_info_len );
+        }
+    }    
+
+    if(ft_inf->trigger_info[FT_CTRL_BATY_THERMAL_WARN_STM] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_BATY_THERMAL_WARN_STM],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        bit = 115;
+        STBIT(bitmap_info[bit / 8], bit % 8);
+        pInfo->candata_info_len++;
+    }
+
+    if(ft_inf->trigger_info[FT_CTRL_SLIPPERY_ROAD_WARN_STM] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_SLIPPERY_ROAD_WARN_STM],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        bit = 116;
+        STBIT(bitmap_info[bit / 8], bit % 8);
+        pInfo->candata_info_len++;
+    }
     //位图0x38 协议要求位图采用小端
     for (int i = 0; i < CTRL_CHANGE_BITMAP_INFO_COUNT; i++) {
         buf[len++] = bitmap_info[i];
@@ -2293,6 +2334,12 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     {   
         buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr]);
         buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Pass]);
+    }
+    bit = 28;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    { 
+        log_i( LOG_FOTON , "** value:(%f)",dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_VCU4_St_DISCHARGE_STA]));  
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_VCU4_St_DISCHARGE_STA]);
     }
     bit = 38;
     if (ISBITSET(bitmap_info[bit / 8], bit % 8))
@@ -2368,6 +2415,36 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     {   
         buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_StopDCChargingSwtFb]);
     }  
+    bit = 78;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_EHB_St_FluidLevel]);
+    }  
+    bit = 79;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_AdvancedemergencybrakingsystemstateAEBS1]);
+    }     
+
+    for (int i = FT_CTRL_EHB_St_FluidLevel; i <= FT_CTRL_FrontOperatorWiperSwt; i++) {
+        bit = i+31;
+
+        if (ISBITSET(bitmap_info[bit / 8], bit % 8)) {
+            buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[i]);
+            log_i( LOG_FOTON , "** i:%d bit:%d value:(%f) %d",i,bit,dbc_get_signal_curr_value(ftinf->trigger_info[i]), buf[len]);
+        }
+    }
+
+    bit = 115;//动力电池热失控预警
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_BATY_THERMAL_WARN_STM]);
+    }  
+    bit = 116;//车辆溜坡报警信号
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_SLIPPERY_ROAD_WARN_STM]);
+    }
     log_e( LOG_FOTON ," change data report \n");
 
     ft_lcctrl_do_send( FT_EXTEND_UP ,(unsigned char*)buf , len, FT_CANDATA_REPORT_MSGID , FT_EXTEND_UP_COMMAND );
@@ -4606,7 +4683,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                     if(++s_time_10Hz >= 10){
                         s_time_10Hz = 0;
 						ft_is_allow_login = 1;
-						ft_allow_sleep = 0;
+						//ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_CAN);
 						ft_data_periodic(ft_inf, ft_datintv, s_time);
                     }
                 }
@@ -4701,7 +4778,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         || onvalue ) && L5_cancat)
                     {
                         ft_is_allow_login = 1;
-                        ft_allow_sleep = 0;
+                        //ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_DATA_PERRIOD);   //20251027
                         get_ft_state_st()->network = 1;
                         ft_data_periodic(ft_inf, ft_datintv, s_time);
                     }
@@ -4710,7 +4787,7 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         if( internal_sig_NM_LogStCheck() )
                         {
                             ft_is_allow_login = 1;
-                            ft_allow_sleep = 0;
+                            //ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_NM);
                             get_ft_state_st()->network = 1;
                         }
                         else
@@ -4957,6 +5034,40 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
                     uint8_t onvalue; 
                     unsigned int len = 1;
 
+#ifdef FOTON_CCS
+                    #include "ccs.h"
+                    #include "J1939tp.h"
+                    extern uint32_t g_ccsNewTbl, g_ccsTblLen, g_ccsOnOff, g_ccsTblClr;
+                    extern uint8_t  g_ccsTbl[];
+
+                    if(g_ccsOnOff)
+                    {
+                        ccs_tsp_func_onoff(g_ccsOnOff);
+                        g_ccsOnOff = 0;
+                    }
+
+                    if(g_ccsTblClr)
+                    {
+                        ccs_tsp_tbl_clear();
+                        g_ccsTblClr = 0;
+                    }
+                    
+                    if(g_ccsNewTbl)
+                    {
+                        ccs_tbl_parse(g_ccsTbl, g_ccsTblLen);
+                        g_ccsNewTbl = 0;
+                    }
+
+                    if(ccs_tbl_get_pending())
+                    {
+                        ccs_tsp_tbl_renew();
+                    }
+
+                    j1939tp_inject_tick();
+                    
+                    ccs_sample_tick();
+#endif
+
                     st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
 
                     if(onvalue)
@@ -5022,6 +5133,21 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
                         }
                     }
 #endif
+
+#ifdef FOTON_CCS
+                    if(pdu->ide && pdu->size == 8){
+                        CAN_MSG msg;
+                        
+                        msg.MsgID = pdu->msid;
+                        msg.dlc = pdu->size;
+                        msg.port = pdu->port + 1;
+                        memcpy(msg.Data, pdu->da08, pdu->size);
+                        
+                        j1939tp_inject_canframe(&msg);
+                    }
+                    
+                    ccs_sample_inject(pdu);
+#endif
                 }
 
                 if(faultState)
@@ -5068,7 +5194,7 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
                             || onvalue )&& L5_cancat )
 						{
 							ft_is_allow_login = 1;
-							ft_allow_sleep = 0;
+							//ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_DATA_PERRIOD);
 							ft_data_periodic(ft_inf, ft_datintv, msg->uptime);
 						}
 						else

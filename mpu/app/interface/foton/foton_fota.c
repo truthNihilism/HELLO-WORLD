@@ -694,7 +694,8 @@ typedef struct
     uint64_t rpttime;
     uint64_t tick; //reget the upgst data time after the time is valid
     int (*ack_proc)(int);
-    fota_upgst_t data;
+    // fota_upgst_t data;
+    uint8_t data[4096];
     int len;
 } fota_upgst_rpt_t;
 
@@ -832,7 +833,7 @@ static int fota_upgst_rpt(ft_stat_t *state)
         if (fota_upgst_list[upgst_get_idx].flowid <= FOTA_CUST_FLOWID_MAX)
         {
             rpt = fota_upgst_list + upgst_get_idx;
-            pdata = (uint8_t *)&fota_upgst_list[upgst_get_idx].data;
+            pdata = fota_upgst_list[upgst_get_idx].data;
             int data_len = fota_upgst_list[upgst_get_idx].len;
             memset(data, 0, sizeof(data));
             log_o(LOG_FOTA, "upgst_get_idx:%d, upgst_put_idx:%d", upgst_get_idx, upgst_put_idx);
@@ -870,8 +871,18 @@ static int fota_upgst_rpt(ft_stat_t *state)
             len += data_len;
 
             // uint8_t taskno_len = pdata[7];
-            fota_upgst_t *otast_ptr = (fota_upgst_t *)pdata;
-            log_o(LOG_FOTA, "8788 reporting, otast(0x%02X), data len(%d)", otast_ptr->otast, data_len);
+            uint16_t otast = 0;
+            if (data_len >= 10) {  // 至少需要10字节才能包含otast
+                // otast位置 = 8 + 任务编号长度
+                uint8_t taskno_len = pdata[7];  // 任务编号长度在位置7
+                int otast_offset = 8 + taskno_len;  // otast开始位置
+                
+                if (otast_offset + 2 <= data_len) {
+                    otast = (pdata[otast_offset] << 8) | pdata[otast_offset + 1];
+                }
+            }
+            
+            log_o(LOG_FOTA, "8788 reporting, otast(0x%04X), data len(%d)", otast, data_len);
             // data[len++] = pdata->filetype;
             // data[len++] = pdata->time[0];
             // data[len++] = pdata->time[1];
@@ -1094,7 +1105,6 @@ int fota_upgst_dtime_valid_chk(void)
 
     memset(&time, 0, sizeof(RTCTIME));
     tm_get_abstime(&time);
-    //if ((time.year < 2001) || (dev_syn_time_src() == UNSET_TIME))
     if (time.year < 2001)
     {
         return 1;
@@ -1104,17 +1114,18 @@ int fota_upgst_dtime_valid_chk(void)
     {
         if (fota_upgst_list[upgst_get_idx].flowid <= FOTA_CUST_FLOWID_MAX)
         {
-            if(!fota_upgst_list[upgst_get_idx].data.time[0])
+            // 修复：直接访问数据数组中的时间字段（位置1-6）
+            uint8_t *buf = fota_upgst_list[upgst_get_idx].data;
+            if (buf != NULL && fota_upgst_list[upgst_get_idx].len >= 7 && buf[1] == 0)
             {
-                uint8_t *buf = fota_upgst_list[upgst_get_idx].data.time;
                 memset(&time, 0, sizeof(RTCTIME));
                 fota_get_monitor_time(fota_upgst_list[upgst_get_idx].tick, &time);
-                buf[0] = dec_to_bcd(time.year - 2000);
-                buf[1] = dec_to_bcd(time.mon);
-                buf[2] = dec_to_bcd(time.mday);
-                buf[3] = dec_to_bcd(time.hour);
-                buf[4] = dec_to_bcd(time.min);
-                buf[5] = dec_to_bcd(time.sec);
+                buf[1] = dec_to_bcd(time.year - 2000);  // 位置1
+                buf[2] = dec_to_bcd(time.mon);          // 位置2
+                buf[3] = dec_to_bcd(time.mday);         // 位置3
+                buf[4] = dec_to_bcd(time.hour);         // 位置4
+                buf[5] = dec_to_bcd(time.min);          // 位置5
+                buf[6] = dec_to_bcd(time.sec);          // 位置6
                 log_e(LOG_FOTA, "fota_upgst_list[%d] data time is invalid, re-calibrate", upgst_get_idx);
             }
         }
@@ -1130,7 +1141,7 @@ int fota_upgst_general_ack(int ack)
     return 0;
 }
 
-int fota_upgst_data_put(fota_upgst_t *data, int (*ack_proc)(int), int len)
+int fota_upgst_data_put(uint8_t *data, int (*ack_proc)(int), int len)
 {
     int ret = 0;
     int cnt = 0;
@@ -1145,20 +1156,132 @@ int fota_upgst_data_put(fota_upgst_t *data, int (*ack_proc)(int), int len)
     memcpy(&fota_upgst_list[upgst_put_idx].data, data, len);
     fota_upgst_list[upgst_put_idx].len = len;
 
-    log_e(LOG_FOTA, "name     : %s",data->ecuname);
-    log_e(LOG_FOTA, "otast    : %02X",data->otast);
-    log_e(LOG_FOTA, "ecust    : %02X",data->ecust);
-    log_e(LOG_FOTA, "errcnt   : %02X",data->errcnt);
-    log_e(LOG_FOTA, "ecucnt[0]: %02X",data->ecucnt[0]);
-    log_e(LOG_FOTA, "ecucnt[1]: %02X",data->ecucnt[1]);
-    log_e(LOG_FOTA, "ecuprog  : %d",data->ecuprog);
-    log_e(LOG_FOTA, "totalprog: %d",data->totalprog);
+    // 优化打印 - 解析数据包内容进行打印
+    if (fota_upgst_list[upgst_put_idx].len > 0) {
+        uint8_t *pdata = fota_upgst_list[upgst_put_idx].data;
+        int data_len = fota_upgst_list[upgst_put_idx].len;
+        int offset = 0;
+        
+        // 1. 文件类别
+        if (offset < data_len) {
+            log_e(LOG_FOTA, "filetype : 0x%02X", pdata[offset]);
+            offset++;
+        }
+        
+        // 2. 时间 (6字节BCD)
+        if (offset + 6 <= data_len) {
+            log_e(LOG_FOTA, "time     : %02X%02X%02X%02X%02X%02X", 
+                  pdata[offset], pdata[offset+1], pdata[offset+2],
+                  pdata[offset+3], pdata[offset+4], pdata[offset+5]);
+            offset += 6;
+        }
+        
+        // 3. 任务编号长度
+        uint8_t taskno_len = 0;
+        if (offset < data_len) {
+            taskno_len = pdata[offset];
+            log_e(LOG_FOTA, "tasknolen: %d", taskno_len);
+            offset++;
+        }
+        
+        // 4. 任务编号
+        if (offset + taskno_len <= data_len) {
+            char taskno[64] = {0};
+            if (taskno_len > 0 && taskno_len < sizeof(taskno)) {
+                memcpy(taskno, &pdata[offset], taskno_len);
+                log_e(LOG_FOTA, "taskno   : %s", taskno);
+            }
+            offset += taskno_len;
+        }
+        
+        // 5. OTA状态
+        if (offset + 2 <= data_len) {
+            uint16_t otast = (pdata[offset] << 8) | pdata[offset+1];
+            log_e(LOG_FOTA, "otast    : 0x%04X", otast);
+            offset += 2;
+        }
+        
+        // 6. 总进度
+        if (offset < data_len) {
+            log_e(LOG_FOTA, "totalprog: %d%%", pdata[offset]);
+            offset++;
+        }
+        
+        // 7. ECU数量
+        if (offset + 2 <= data_len) {
+            log_e(LOG_FOTA, "ecucnt   : %d/%d", pdata[offset], pdata[offset+1]);
+            offset += 2;
+        }
+        
+        // 8. ECU名称长度
+        uint8_t ecuname_len = 0;
+        if (offset < data_len) {
+            ecuname_len = pdata[offset];
+            log_e(LOG_FOTA, "ecunamelen: %d", ecuname_len);
+            offset++;
+        }
+        
+        // 9. ECU名称
+        if (offset + ecuname_len <= data_len) {
+            char ecuname[128] = {0};
+            if (ecuname_len > 0 && ecuname_len < sizeof(ecuname)) {
+                memcpy(ecuname, &pdata[offset], ecuname_len);
+                log_e(LOG_FOTA, "ecuname  : %s", ecuname);
+            }
+            offset += ecuname_len;
+        }
+        
+        // 10. ECU状态
+        if (offset < data_len) {
+            log_e(LOG_FOTA, "ecust    : 0x%02X", pdata[offset]);
+            offset++;
+        }
+        
+        // 11. ECU进度
+        if (offset < data_len) {
+            log_e(LOG_FOTA, "ecuprog  : %d%%", pdata[offset]);
+            offset++;
+        }
+        
+        // 12. 错误码数量
+        uint8_t errcnt = 0;
+        if (offset < data_len) {
+            errcnt = pdata[offset];
+            log_e(LOG_FOTA, "errcnt   : %d", errcnt);
+            offset++;
+        }
+        
+        // 13. 错误码详情
+        if (offset + errcnt * 7 <= data_len) {
+            for (int i = 0; i < errcnt; i++) {
+                uint8_t *err = &pdata[offset + i * 7];
+                log_e(LOG_FOTA, "  err[%d]: %02X %02X%02X %02X%02X%02X%02X", 
+                      i, err[0], err[1], err[2], err[3], err[4], err[5], err[6]);
+            }
+            offset += errcnt * 7;
+        }
+        
+        // 14. 附加参数个数
+        if (offset < data_len) {
+            log_e(LOG_FOTA, "add_param_cnt: %d", pdata[offset]);
+            offset++;
+        }
+        
+        log_e(LOG_FOTA, "data total len: %d, parsed len: %d", data_len, offset);
+    } else {
+        log_e(LOG_FOTA, "empty upgst data");
+    }
+    
     fota_upgst_list[upgst_put_idx].used = 1;
     fota_upgst_list[upgst_put_idx].ack_proc = ack_proc ? ack_proc : fota_upgst_general_ack;
-    if (!data->time[0])
-    {
-        log_o(LOG_FOTA, "fota upgst list[%d] time is 0", upgst_put_idx);
-        fota_upgst_list[upgst_put_idx].tick = tm_get_systick();
+    // 修复时间检查：检查数据中的时间字段（位置1-6）是否为0
+    if (fota_upgst_list[upgst_put_idx].len >= 7) {
+        uint8_t *time_field = &fota_upgst_list[upgst_put_idx].data[1]; // 跳过filetype（位置0）
+        if (time_field[0] == 0 && time_field[1] == 0 && time_field[2] == 0 && 
+            time_field[3] == 0 && time_field[4] == 0 && time_field[5] == 0) {
+            log_o(LOG_FOTA, "fota upgst list[%d] time is 0", upgst_put_idx);
+            fota_upgst_list[upgst_put_idx].tick = tm_get_systick();
+        }
     }
     log_o(LOG_FOTA, "put upgst data to list[%d] succeed", upgst_put_idx);
     //fota_upgst_put_show(&fota_upgst_list[upgst_put_idx].data);
@@ -1216,28 +1339,72 @@ void fota_upgst_put_show(fota_upgst_t *pdata)
 
 int fota_xmlst_pack_gen_put(fota_ftp_param_t *ftpst, const char *func)
 {   //[CARXML_STEP5.3:ack_ftp_result pack]
-    fota_upgst_t upgst;
+    uint8_t upgst_data[4096] = {0};
+    int len = 0;
+
     if(ftpst == NULL)
     {
         log_o(LOG_FOTA, "ftpst error");
         return -1;
     }
     log_o(LOG_FOTA, "put ftpxml data by %s, len=%d", func,ftpst->tasknolen);
-    memset(&upgst, 0, sizeof(upgst));
-    upgst.filetype = ftpst->filetype;
-    fota_get_bcd_time(upgst.time);
-    upgst.tasknolen = ftpst->tasknolen;
-    if(upgst.tasknolen)
+
+    // 1. 文件类别
+    upgst_data[len++] = ftpst->filetype;  // 2：车辆模块版本信息XML文件
+    
+    // 2. 上报时间 (BCD[6])
+    fota_get_bcd_time(&upgst_data[len]);
+    len += 6;
+    
+    // 3. OTA任务编号长度
+    upgst_data[len++] = ftpst->tasknolen;
+
+    // 4. OTA任务编号
+    if(ftpst->tasknolen > 0 && ftpst->tasknolen <= sizeof(ftpst->taskno))
     {
-        memcpy(upgst.taskno,ftpst->taskno,sizeof(upgst.taskno));
+        memcpy(&upgst_data[len], ftpst->taskno, ftpst->tasknolen);
+        len += ftpst->tasknolen;
     }
-    upgst.otast = ftpst->otast;
-    upgst.totalprog = ftpst->totalprog;
-    upgst.ecust = 0xFF;
-    upgst.ecuprog = 0xFF;
-    upgst.ecucnt[0] = 0xFF;
-    upgst.ecucnt[1] = 0xFF;
-    return fota_upgst_data_put(&upgst, NULL, sizeof(fota_upgst_t));
+    
+    // 5. OTA_STATUS
+    upgst_data[len++] = ftpst->otast >> 8;
+    upgst_data[len++] = ftpst->otast & 0xFF;
+    // 6. 下载/升级整体进度
+    upgst_data[len++] = ftpst->totalprog;
+
+    // 7. 刷写ECU数 (Byte[0]已完成数，byte[1]总数)
+    // 对于XML文件升级，这里可以设置为无效值
+    upgst_data[len++] = 0xFF;  // 已完成数
+    upgst_data[len++] = 0xFF;  // 总数
+
+    // 8. ECU名称长度
+    uint8_t ecunamelen = 0;
+    upgst_data[len++] = ecunamelen;
+    
+    // 9. ECU名称
+    
+    // 10. ECU_STATUS
+    upgst_data[len++] = 0xFF;
+    
+    // 11. 当前ECU升级进度
+    upgst_data[len++] = 0xFF;
+    
+    // 12. 错误码数量
+    uint8_t errcnt = 0;
+    uint8_t errcode[UPGST_ERRCODE_SIZE] = {0};
+    upgst_data[len++] = errcnt;
+    
+    // 13. ERR_CODE (BYTE[7*N])
+    if(errcnt > 0 && errcode != NULL)
+    {
+        memcpy(&upgst_data[len], errcode, errcnt * 7);
+        len += errcnt * 7;
+    }
+
+    // 14. 附加参数信息个数 (V7.3)
+    upgst_data[len++] = 0;  // 暂时不包含附加参数
+
+    return fota_upgst_data_put(upgst_data, NULL, len);
 }
 
 void fota_upgst_tsp_ack(uint32_t flowid)

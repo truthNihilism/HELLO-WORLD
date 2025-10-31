@@ -38,7 +38,7 @@ enum
 };
 extern uint32_t g_hardtype;
 #ifdef FUNC_CAR_38_POWERON
-#define TBOX_RX_CANID         0x78A //can response
+#define TBOX_RESPONSE_CANID         0x78A //can response
 static ECU_DIAG_PARA poweron_diag_ecu[ECU_DIAG_MAX] =
 {
 //	uds_ecuid  attr    can      tx(pid)     rx(rid)     fn
@@ -54,13 +54,13 @@ static ECU_DIAG_PARA poweron_diag_ecu_92[ECU_DIAG_MAX] =
     {ECU_MCU, 	0,      1,      0x724,      0x7A4,      0x7DF}
 };
 #else
-#define TBOX_RX_CANID         0x0F00 //tbox doip
+#define TBOX_RESPONSE_CANID         0x004A //tbox doip
 static ECU_DIAG_PARA poweron_diag_ecu[ECU_DIAG_MAX] =
 {
 //	uds_ecuid  attr  doip（def）tx(doip)     rx(docan)    fn(doip)
-    {ECU_VCU, 	0,      0,      0x1025,      0x18DAF927, 0xE400},   //0x0027
-    {ECU_BMS, 	0,      0,      0x00F3,      0x7E9,      0xE400},
-    {ECU_MCU, 	0,      0,      0x00F0,      0x7A4,      0xE400}
+    {ECU_VCU, 	0,      0,      0x1025,      0x1025,    0xE400},
+    {ECU_BMS, 	0,      0,      0x07E1,      0x07E1,    0xE400},
+    {ECU_MCU, 	0,      0,      0x0724,      0x0724,     0xE400}
 };
 static char ecu_name[ECU_DIAG_MAX][8] = {
     {"VDCU"}, //VDCU
@@ -77,8 +77,9 @@ static POWERON_DIAG_PACK_INFO poweron_diag_pack_iteam;      //组包相关信息
 char poweron_logout = 0;
 
 int poweron_diag_code = 0;
+#ifdef FUNC_CAR_38_POWERON
 unsigned char poweron_rsp_sid = 0;
-
+#endif
 
 /*    DTC fault upload    */
 //#define DTC_DATA_LENGTH       26
@@ -163,7 +164,7 @@ void Dtc_upload_do_pkg()
     unsigned char data[1024];
     unsigned char dtc[1000];
     unsigned int length = 0,dtc_len = 0;
-    unsigned int can_id = TBOX_RX_CANID;
+    unsigned int can_id = TBOX_RESPONSE_CANID;
     dtc_len = Uds_Get_Dtc_data(dtc);
 
 	data[length++] = 0x01;      //开机上报
@@ -402,9 +403,9 @@ int poweron_diag_execute_1902(DIAG_ECU *ecu_info, char *response_data, int *resp
     unsigned char deny[3]={0x7F,0x19,0x00}; //0:noAck 1:DtcOver 2:over 3:unExec 4:unCond 0x12:subfuncNoSupport
     unsigned char rxbuf[1024];
     uint32_t rxlen = sizeof(rxbuf);
+    uint32_t chklen = 0;
     poweron_diag_code = 0;
-	poweron_rsp_sid = 0;
-    if(g_hardtype == FUNC_VEHTYPE_P4){  //20250930
+    if(g_hardtype == HARDWARE_TYPE_P4){  //20250930
         log_i(LOG_POWERON_DIAG, "execute_1902 exist by p4");
         return -1;
     }
@@ -426,17 +427,23 @@ int poweron_diag_execute_1902(DIAG_ECU *ecu_info, char *response_data, int *resp
     memset(rxbuf,0,sizeof(rxbuf));
     rxlen = sizeof(rxbuf);
     ret = diag_doip_send_recv(UDS_DIAG_MODE_PHY, "net3",ecu_name[id], ecu_info->ecu_para.uds_tx_canid, data, sizeof(data),rxbuf, &rxlen,1000);
-    if(ret == 0)
+    if((ret == DOIP_OK)||(ret == DOIP_NEGATIVE_RESPONSE))
     {   //ack ok
         log_o(LOG_POWERON_DIAG,"doip 1902 ok ret:%d len=%d Data=%02X %02X %02X %02X\n",ret,rxlen,rxbuf[0],rxbuf[1],rxbuf[2],rxbuf[3]);
         poweron_diag_code = 0;  //TODO
-        poweron_rsp_sid = rxbuf[1];
         if(rxlen > *response_len){
             memcpy(response_data,deny,3);
             response_data[2] = 1;
             *response_len = 3;
             log_e(LOG_POWERON_DIAG,"doip 1902 over %d > %d",rxlen,*response_len);
         }else{
+            if(rxlen > 7){
+                chklen = (rxlen - 3) % 4;
+                if(chklen){
+                    log_o(LOG_POWERON_DIAG,"doip 1902 dtc len adjust from %d to %d last data=0x%X",rxlen,rxlen-chklen,rxbuf[rxlen-1]);
+                    rxlen = rxlen - chklen; 
+                }
+            }
             memcpy(response_data,rxbuf,rxlen);
             *response_len = rxlen;
         }
@@ -508,7 +515,7 @@ int poweron_diag_execute(POWERON_DIAG_PACK_INFO *pack, DIAG_ECU *ecu_info)
     int pbuf_len = sizeof(pbuf);
     int id = 0;
     int occupy = 0;
-    if(g_hardtype == FUNC_VEHTYPE_P4){  //20250930
+    if(g_hardtype == HARDWARE_TYPE_P4){  //20250930
         log_i(LOG_POWERON_DIAG, "parameter exist by p4");
         return -1;
     }
@@ -787,7 +794,7 @@ void poweron_diag_timechk_handle(void)
 		return;
     }
     if (((int)time_tick) % 2 == 0)
-        log_i(LOG_POWERON_DIAG, "poweron diag time seconds %d ", time_tick/2);
+        log_i(LOG_POWERON_DIAG, "poweron diag time seconds %d", time_tick/2);
 
     if ((time_tick < 12) && (ft_poweron_diag_ready_check() == 1 ))
     {

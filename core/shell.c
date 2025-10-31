@@ -99,6 +99,8 @@ EX_DECLARE_SHCMD(ftlogset);
 EX_DECLARE_SHCMD(drb);
 EX_DECLARE_SHCMD(fda);
 EX_DECLARE_SHCMD(dm1);
+EX_DECLARE_SHCMD(ccs);
+
 
 /* carlock function shell list*/
 EX_DECLARE_SHCMD(ftsetlockstate);
@@ -177,6 +179,10 @@ static int init_shcmd(void)
 
 #ifdef FOTON_FULLDATA_ACQ
     sh_regcmd((shcmd_t *)SHCMD_NODE(fda),1);
+#endif
+
+#ifdef FOTON_CCS
+    sh_regcmd((shcmd_t *)SHCMD_NODE(ccs),1);
 #endif
 
 #ifdef FOTON_POWERON_DIAG    

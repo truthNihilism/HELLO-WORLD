@@ -1144,7 +1144,7 @@ void ft_do_self_check(ft_stat_t *state)
         {
             if ((time >= 60) || (gps_get_fix_status() == GPS_FIX))
             {
-                ft_allow_sleep = 0;
+                ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_GPS_STATUS);
                 ft_self_check_allow_login = 1;
                 state->network = 1;
                 memset(&self_check_data, 0, sizeof(SELF_CHECK_DATA_STRUCT));
@@ -1205,7 +1205,7 @@ void ft_do_self_check(ft_stat_t *state)
             if ((pmst & 0x006) == 0 && ( time >= 10 ) )//判断on和usb状态
             {
                 log_o(LOG_FOTON,"no wakesrc,set sleep");
-                ft_allow_sleep = 1;
+                //ft_forbid_sleep_set(FORBID_CLR,FT_FORBID_SLEEP_ID_ON_USB);
                 ft_self_check_allow_login = 1;
                 ft_self_check_status = SELF_CHECK_IGNON;
                 time = 0;
@@ -1218,7 +1218,7 @@ void ft_do_self_check(ft_stat_t *state)
             else if ((pmst & 0x300) && ( time >= 3 ) )
             {
                 time = 0;
-                ft_allow_sleep = 0;
+                //ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_CHARGE_STATUS);
                 state->network = 1;
                 ft_self_check_allow_login = 1;
             }
