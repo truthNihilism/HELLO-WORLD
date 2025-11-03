@@ -30,9 +30,9 @@ typedef enum
 //see param.h  (such as:PARA_CFG_ID_VIN)
 #define EOL_CFG_PARA_ITEM_ID                uint32_t
 #define EOL_CFG_ITEM_PART_NUM               PARA_CFG_PART_NUMBER
-#define EOL_CFG_ITEM_FT_TID                 PARA_CFG_ID_FT_TID
+#define EOL_CFG_ITEM_FT_TID                 PARA_CFG_ID_FT_TID  //PARA_CFG_ID_FT_TID[7] => PARA_CFG_SN[8]
 #define EOL_CFG_ITEM_FT_SIM                 PARA_CFG_ID_FT_SIM
-#define EOL_CFG_ITEM_FT_DTN                 PARA_CFG_ID_FT_DTN
+#define EOL_CFG_ITEM_FT_DTN                 PARA_CFG_BARCODE    //PARA_CFG_ID_FT_DTN[29] => PARA_CFG_BARCODE[26]
 #define EOL_CFG_ITEM_FT_DEV_TYPE            PARA_CFG_ID_FT_DEV_TYPE
 #define EOL_CFG_ITEM_FT_DEV_SN              PARA_CFG_ID_FT_DEV_SN
 #define EOL_CFG_ITEM_FT_TYPE                PARA_CFG_ID_FT_TYPE
