@@ -3168,7 +3168,7 @@ static int ft_handle_setup(ft_stat_t *state, uint8_t *data, int len)
                     clen = 18;
                     break;
                 }
-                case 0x81:
+                case FT_TID:
                 {
                     memcpy(tmpstr,data + 1,7);
                     tmpstr[7] = 0;
@@ -3184,7 +3184,7 @@ static int ft_handle_setup(ft_stat_t *state, uint8_t *data, int len)
                     clen = 8;
                     break;
                 }
-                case 0x82:
+                case FT_SIM:
                 {
                     unsigned char bcd[7] = {0};
                     unsigned int param_len;
@@ -3205,41 +3205,41 @@ static int ft_handle_setup(ft_stat_t *state, uint8_t *data, int len)
                     clen = 8;
                     break;
                 }
-                case 0x83:
+                case FT_DTN:
                 {
                     memcpy(sdata + slen, data + 1, 30);
                     slen += 30;
                     clen = 31;
                     break;
                 }
-                case 0x84:
+                case FT_ST:
                 {
                     memcpy(sdata + slen, data + 1, 2);
                     slen += 2;
                     clen = 3;
                     break;
                 }
-                case 0x85:
+                case FT_DEV_TYPE:
                 {
                     memcpy(sdata + slen, data + 1, 6);
                     slen += 6;
                     clen = 7;
                     break;
                 }
-                case 0x86:
+                case FT_DEV_SN:
                 {
                     memcpy(sdata + slen, data + 1, 13);
                     slen += 13;
                     clen = 14;
                     break;
                 }
-                case 0x87:
+                case FT_TYPE:
                 {
                     sdata[slen++] = data[1];
                     clen = 2;
                     break;
                 }
-                case 0x88:
+                case FT_FN:
                 {
                     unsigned int param_len;
                     memcpy(tmpstr,data + 1,13);
@@ -3255,14 +3255,14 @@ static int ft_handle_setup(ft_stat_t *state, uint8_t *data, int len)
                     clen = 14;
                     break;
                 }
-                case 0x89:
+                case FT_ICCID:
                 {
                     memcpy(sdata + slen, data + 1, 10);
                     slen += 10;
                     clen = 11;
                     break;
                 }
-                case 0x8A:
+                case FT_PORT:
                 {
                     unsigned int param_len;
                     unsigned char tmp_uchar;
@@ -3277,18 +3277,18 @@ static int ft_handle_setup(ft_stat_t *state, uint8_t *data, int len)
                     clen = 2;
                     break;
                 }
-                case 0x8B:
+                case GB1_TSP_STS:
                     gbswitch =  data[1];
                     gb_set_enable(gbswitch);
                     sdata[slen++] = gbswitch;
                     clen = 2;
                     break;
-                case 0x8C:
+                case GB1_TSP_URLLEN:
                     gburllen = data[1];
                     sdata[slen++] = gburllen;
                     clen = 2;
                     break;
-                case 0x8D:
+                case GB1_TSP_URL:
                     memset(tmpstr ,0,sizeof(tmpstr) );
                     memcpy(tmpstr, data+1, gburllen);
                     cfg_set_para(CFG_ITEM_GB32960_URL, tmpstr, sizeof(tmpstr));
@@ -3298,7 +3298,7 @@ static int ft_handle_setup(ft_stat_t *state, uint8_t *data, int len)
                     slen += gburllen;
 					clen = gburllen + 1;
 					break;
-				case 0x8E:
+				case GB1_PORT:
 					port = (data[1]<<8) + data[2];
                     memset(tmpstr ,0,sizeof(tmpstr));
                     cfg_set_para(CFG_ITEM_GB32960_PORT, &port, sizeof(port)); 
@@ -3310,18 +3310,18 @@ static int ft_handle_setup(ft_stat_t *state, uint8_t *data, int len)
 					break;
 
 				/* nevlink0 setup as per "the second extended tsp link" requirement */
-				case 0x90:
+				case GB2_TSP_STS:
                     gbswitch0 =  data[1];
                     nevlink0_set_enable(gbswitch0);
                     sdata[slen++] = gbswitch0;
                     clen = 2;
 					break;
-				case 0x91:
+				case GB2_TSP_URLLEN:
                     gburllen0 = data[1];
                     sdata[slen++] = gburllen0;
                     clen = 2;
 					break;
-				case 0x92:
+				case GB2_TSP_URL:
                     memset(tmpstr0 ,0,sizeof(tmpstr0) );
                     memcpy(tmpstr0, data+1, gburllen0);
                     cfg_set_para(CFG_ITEM_GB32960_0_URL, tmpstr0, sizeof(tmpstr0));
@@ -3331,7 +3331,7 @@ static int ft_handle_setup(ft_stat_t *state, uint8_t *data, int len)
                     slen += gburllen0;
 					clen = gburllen0 + 1;
 					break;
-				case 0x93:
+				case GB2_PORT:
 					port0 = (data[1]<<8) + data[2];
                     memset(tmpstr0 ,0,sizeof(tmpstr0));
                     cfg_set_para(CFG_ITEM_GB32960_0_PORT, &port0, sizeof(port0)); 
@@ -3343,18 +3343,18 @@ static int ft_handle_setup(ft_stat_t *state, uint8_t *data, int len)
 					break;
 
 			    /* nevlink1 setup as per "the third extended tsp link" requirement */
-				case 0x94:
+				case GB3_TSP_STS:
                     gbswitch1 =  data[1];
                     nevlink1_set_enable(gbswitch1);
                     sdata[slen++] = gbswitch1;
                     clen = 2;
 					break;
-				case 0x95:
+				case GB3_TSP_URLLEN:
 					gburllen1 = data[1];
                     sdata[slen++] = gburllen1;
 					clen = 2;
 					break;
-				case 0x96:
+				case GB3_TSP_URL:
                     memset(tmpstr1 ,0,sizeof(tmpstr1) );
                     memcpy(tmpstr1, data+1, gburllen1);
                     cfg_set_para(CFG_ITEM_GB32960_1_URL, tmpstr1, sizeof(tmpstr1));
@@ -3364,7 +3364,7 @@ static int ft_handle_setup(ft_stat_t *state, uint8_t *data, int len)
                     slen += gburllen1;
 					clen = gburllen1 + 1;
 					break;
-				case 0x97:
+				case GB3_PORT:
 					port1 = (data[1]<<8) + data[2];
                     memset(tmpstr1 ,0,sizeof(tmpstr1));
                     cfg_set_para(CFG_ITEM_GB32960_1_PORT, &port1, sizeof(port1)); 
@@ -3745,7 +3745,8 @@ int ft_ftp_request(fota_ftp_param_t* ftpparam)
     return(ret);
 }
 
-
+extern char ftp_server_url[];
+extern int ftp_compress_log_file_handler(void);
 static int ft_handle_control(ft_stat_t *state, uint8_t *data, int len)
 {
     int slen, res;
@@ -3780,7 +3781,7 @@ static int ft_handle_control(ft_stat_t *state, uint8_t *data, int len)
                     tmp++;
                 }
                 *tmp = 0;
-                log_i(LOG_FOTON, "get upgrade command, url=%s", url);
+                log_o(LOG_FOTON, "get upgrade command, url=%s", url);
 
                 if (tm_get_time() - state->ftpuptime >= (60 * 1000)/* 60 seconds */)
                 {
@@ -3817,6 +3818,14 @@ static int ft_handle_control(ft_stat_t *state, uint8_t *data, int len)
                         log_e(LOG_FOTON, " ftp request failed (due to previous work in progress)\n");
                         sdata[3] = 0x02;
                     }
+                }
+                else if((len > 14) && (url[0] == 'g') && (url[1] == 'e') && (url[2] == 't') && (url[3] == 'l') && (url[4] == 'o') && (url[5] == 'g') && (url[6] == ':'))
+                {   //getlog:ftp://intestzr:fwU1y3PqPjsq@ftp.intestcar.com:21/FOTON/nzj/tbox_log
+                    strcpy(ftp_server_url,&url[7]);
+                    log_o("ftp start to transfer log , url=%s\r\n", ftp_server_url);
+                    ftp_compress_log_file_handler();
+                    state->ftptrans  = 0x01;
+                    state->ftpuptime = tm_get_time();
                 }
                 else
                 {
@@ -9103,6 +9112,10 @@ int init_ft_init(void)
     gb_init(INIT_PHASE_RESTORE);
     gb_init(INIT_PHASE_OUTSIDE);
 #endif
+
+    ftp_init(INIT_PHASE_INSIDE);
+    ftp_init(INIT_PHASE_RESTORE);
+    ftp_init(INIT_PHASE_OUTSIDE);
 
     nevlink0_init(INIT_PHASE_INSIDE);
     nevlink0_init(INIT_PHASE_RESTORE);

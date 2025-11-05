@@ -126,7 +126,7 @@ author        liuzhongwen
 
 #define COM_SDCARD_DIR             "/mnt/sdcard"
 
-#define COM_LOG_DIR               COM_SDCARD_DIR"/log/"
+#define COM_LOG_DIR               COM_SDCARD_DIR"/tbox_log/"
 
 #ifdef FOTON_AUTO_REG 
 #define COM_BAK_CFG_DIR           COM_SDCARD_DIR"/cfg/"
@@ -146,7 +146,7 @@ void L5_check_version(void);
 #define UPG_FW_FPATH   "/usrdata/"COM_FW_UPDATE
 #endif
 
-#define COM_LOG_DIR                COM_SDCARD_DIR"/log/"
+#define COM_LOG_DIR                COM_SDCARD_DIR"/tbox_log/"
 #define COM_LOG_GZ_DIR             COM_SDCARD_DIR"/logupload"
 
 #endif
