@@ -721,7 +721,7 @@ int fota_NM_status_send_handle(uint8_t ctrl_type)
     int retv = 0;
     unsigned code = 0;
     //unsigned ackcnt = 0;
-    ctrl_rmt_cmd_type command_dat = {0};
+    RVT_SCOM_SYNC_ST command_dat = {0};
 
     code = MPU_CMD_RMT;
     command_dat.ctrl_type = ctrl_type; 

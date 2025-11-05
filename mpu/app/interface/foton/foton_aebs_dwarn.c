@@ -36,6 +36,7 @@
 #include "internal_signals.h"
 #include "poweron_ecu_diag.h"
 #include "../lcctrl/lcctrl_req.h"
+#include "inst_se.h"
 
 extern ft_info_t *ft_inf;
 
