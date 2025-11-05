@@ -865,7 +865,8 @@
 #define FT_CTRL_VBUS_VCU20_V2GDischargeCut_offSOC    0x13//对外放电截止SOC设置反馈 0x14250027
 #define FT_CTRL_VBUS_VCU20_V2GExpectedSOCForVehicleUse 0x14 //用车时期望SOC设置反馈 0x14250027
 #define FT_CTRL_VBUS_VCU22_N_DischgPower 0x15//对外放电功率 0x102500EF
-#define FT_CTRL_CYCLE_MAX         (FT_CTRL_VBUS_VCU22_N_DischgPower + 1)
+#define FT_CTRL_VBUS_VCU21_V2GAppointmentSwtFb  0x16//V2G预计用车设置开关反馈 0x14250027
+#define FT_CTRL_CYCLE_MAX         (FT_CTRL_VBUS_VCU21_V2GAppointmentSwtFb + 1)
 
 /* battery information index */
 #define FT_BINF_BATTSIGUNBALANCE     0x3fe
@@ -906,7 +907,7 @@
 
 #define FT_CANDATA_REPORT_MSGID  0x8103  //CAN数据采集上报 --上行
 #define  CTRL_CHANGE_BITMAP_INFO_COUNT 15
-#define  CTRL_CYCLE_BITMAP_INFO_COUNT  2
+#define  CTRL_CYCLE_BITMAP_INFO_COUNT  3
 
 
 #define FT_INFO_TYPE_WARNNING    0x06	//G7

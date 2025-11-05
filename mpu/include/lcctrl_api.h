@@ -46,6 +46,11 @@ typedef enum
     CTRL_CLOSE_COLD_MACHINE,//关闭冷机
     CTRL_MANUAL_DEFROST,    //除霜
     CTRL_TEMPERATURE_SET,   //调温
+    CTRL_OPEN_V2G,       //V2G
+    CTRL_CLOSE_V2G,
+    CTRL_OPEN_SCHEDULED_V2G, //预约用车开启
+    CTRL_CLOSE_SCHEDULEDE_V2G,
+    CTRL_CLOSE_DISCHARGE,    //关闭对外放电
     CTRL_VIN_CHANGE_VERTIFY_ID,//IN更改验证ID
     CTRL_NULL,              //代表空操作
     CTRL_MAX,
@@ -69,6 +74,7 @@ typedef enum
     CTRL_CLEAN_DEFROST,        //除霜
     CTRL_BATTERY_HEAT1,         //电池加热
     CTRL_BATTERY_HEAT2,
+    CTRL_V2G,
     // CTRL_NEW_CMD_VIN_CHANGE_VERTIFY_ID,//IN更改验证ID
     // CTRL_NEW_CMD_NULL,              //代表空操作
     CTRL_NEW_CMD_MAX,
@@ -113,6 +119,11 @@ typedef enum
     FT_CTRL_MANUAL_DEFROST              = 0x94, //除霜
     FT_CTRL_TEMPERATURE_SET             = 0x95, //调温
 
+    FT_CTRL_OPEN_V2G                    = 0xA5, //远程开启V2G
+    FT_CTRL_CLOSE_V2G                   = 0xA6, //远程关闭V2G
+    FT_CTRL_OPEN_SCHEDULED_V2G          = 0xA7, //预约用车开启
+    FT_CTRL_CLOSE_SCHEDULEDE_V2G        = 0xA8, //预约用车关闭
+    FT_CTRL_CLOSE_DISCHARGE             = 0xEF,//关闭对外放电
     FT_CTRL_OPEN_BATTERY_HEAT          = 0xF0, //开启电池加热
     FT_CTRL_CLOSE_BATTERY_HEAT         = 0xF1, //关闭电池加热
     // FT_CTRL_CLOSE_TIMING_HEART           = 0xF3, //定时加热关闭
@@ -139,12 +150,14 @@ typedef struct
     uint8_t ctrlpara;           //cmd parameter
     uint8_t ctrlopt;            //cmd subfunction
     uint8_t ordertime[2];       //预约时间
+    uint8_t endtime[2];         //预约结束时间
     uint8_t orderRes;           //预约重复标识 
     uint16_t holdtime;          //打冷持续时间 单位:s
     int8_t temp;                //打冷设定温度 
     uint8_t airmode;             //空调模式
     uint8_t defrost;             //除霜开关 1：开，2：关
     uint8_t gear;                //加热档位 1：1挡，2：2挡，3：3挡
+    uint8_t v2g_soc;            //soc
 }ctrl_asy_para_t;//Accessory parameter
 
 //used to TSP communication with LCCTRL

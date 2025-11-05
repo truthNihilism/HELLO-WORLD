@@ -2492,7 +2492,7 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
 	pInfo->block_id = 0x6;//数据块id=变化上报
     buf[len++] = pInfo->block_id;
 
-    pInfo->bitmap_sig_bit = 0x10; //十进制16
+    pInfo->bitmap_sig_bit = 0x12; //十进制18
     pInfo->bitmap_sig_bit = Reverse16(pInfo->bitmap_sig_bit);
     memcpy(buf+len, &pInfo->bitmap_sig_bit, 2);
     len += 2;
@@ -2548,8 +2548,14 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
     STBIT(bitmap_info[1], 7);
     pInfo->candata_info_len += 5;
 
+    if(ft_inf->cycle_info[FT_CTRL_VBUS_VCU21_V2GAppointmentSwtFb] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->cycle_info[FT_CTRL_VBUS_VCU21_V2GAppointmentSwtFb],FT_INFOCOLLECT_TMOUT*10)))
+    {
+        STBIT(bitmap_info[2], 1);
+        pInfo->candata_info_len += 1;
+    }
     buf[len++] = bitmap_info[0];    //位图0x38 实际0x1C
     buf[len++] = bitmap_info[1];
+    buf[len++] = bitmap_info[2];
 
     pInfo->candata_info_len = Reverse16(pInfo->candata_info_len); //can数据信息长度
     memcpy(buf+len, &pInfo->candata_info_len, 2);
@@ -2593,7 +2599,8 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
         buf[len++] = tmp;
     }
     //动力电池预约加热功能设置状态反馈 --待定
-    buf[len++] = 0;
+    buf[len++] = re_cmd_heart ? 0x02: 0x01;
+
 
     if (ISBITSET(bitmap_info[1], 2))
     {
@@ -2607,11 +2614,11 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
     FT_LCCTRLNEW_ST *re_cmd_charg = ft_lcctrl_get_ctrlcmd(FT_CTRL_OPEN_SCHEDULED_CHARGING);
     if (re_cmd_charg != NULL)
     {
-        buf[len++] = re_cmd_charg->ctrl_parameter.ordertime[1]; //分钟
-        buf[len++] = re_cmd_charg->ctrl_parameter.ordertime[0];//小时
         buf[len++] = re_cmd_charg->ctrl_parameter.orderheat_reset;
-        buf[len++] = 0x00;
-        buf[len++] = 0x00;
+        buf[len++] = re_cmd_charg->ctrl_parameter.ordertime[0];//小时
+        buf[len++] = re_cmd_charg->ctrl_parameter.ordertime[1]; //分钟
+        buf[len++] = re_cmd_charg->ctrl_parameter.endtime[0]; //小时
+        buf[len++] = re_cmd_charg->ctrl_parameter.endtime[1]; //分钟
     }else
     {
         buf[len++] = 0x00;
@@ -2620,6 +2627,11 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
         buf[len++] = 0x1F;
         buf[len++] = 0x3F;
     }
+    if (ISBITSET(bitmap_info[2], 1))
+    {
+        buf[len++] = ftinf->cycle_info[FT_CTRL_VBUS_VCU21_V2GAppointmentSwtFb] ? (dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VBUS_VCU21_V2GAppointmentSwtFb]) +40) : 0xff;
+    }
+
     ft_lcctrl_do_send( FT_EXTEND_UP ,(unsigned char*)buf , len, FT_CANDATA_REPORT_MSGID , FT_EXTEND_UP_COMMAND );
     return 0;
 }
