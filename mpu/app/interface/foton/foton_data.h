@@ -766,6 +766,7 @@
 #define FT_CTRL_VCU_COLD_FAULT_STA         0x07   //冷机故障状态
 #define FT_CTRL_VCU_MODE_STA               0x08   //模式状态 0x18FFCF63 end
 #define FT_CTRL_PEPS_POWERMODE             0x09   //低压电源状态 VDCU_0x102500EF
+#define FT_CTRL_VBUS_VCU21_ImmediatStartChargngFb   0x0a   //立即充电反馈状态 0x14250027 
 #define FT_CTRL_VBUS_CHARGE_KEEPWARM_STA   0x0b   //充电保温功能开关状态 tsp发起，vbus反馈
 #define FT_CTRL_IC_TIMEHEAT_SW             0x0c   //定时加热功能设置开关 IC发起
 #define FT_CTRL_DoorSt_FL                  0x0d   //左前门状态

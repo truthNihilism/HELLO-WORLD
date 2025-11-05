@@ -147,6 +147,7 @@ int lcctrl_v2g(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                 sm->state = STATUS_NM_OFF;
                 lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS, FT_CTRL_ERROR_NONE, &ask_tsp_msg);
                 ERROR( "ctrl cmd finished~ ^_^");
+                INFOR( "sm->state = %d", sm->state);
             //    lcctrl_freq_cmd_set(0xff);
             }else if(ret == CHECK_NG_TIMEOUT || ret == CHECK_FAIL )
             {
@@ -154,6 +155,10 @@ int lcctrl_v2g(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                 ERROR( "waiting ctrl result fail! ret : %d",ret);
                 INFOR( "sm->state = %d", sm->state);
             //    lcctrl_freq_cmd_set(0xff);
+            }
+            else
+            {
+                INFOR( "waiting ctrl result...");
             }
             break;
 

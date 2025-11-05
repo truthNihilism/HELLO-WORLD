@@ -2711,7 +2711,7 @@ static uint32_t ft_data_save_gps(ft_info_t *ftinf, uint8_t *buf)
 
     return len;
 }
-
+#if 0
 //高频周期上报 1s
 uint32_t ft_hfdata_ctrl_cycle_report(ft_info_t *ftinf)
 {
@@ -3194,6 +3194,7 @@ uint32_t ft_hfdata_ctrl_cycle_report(ft_info_t *ftinf)
     ft_hfdata_do_send( FT_EXTEND_UP ,(unsigned char*)buf , len, FT_CANDATA_REPORT_MSGID , FT_EXTEND_UP_COMMAND );
     return 0;
 }
+#endif
 static uint32_t ft_data_fuelcell_data(ft_info_t *ftinf, uint8_t *buf)
 {
     unsigned int full_Cartype = 0;
@@ -6051,14 +6052,21 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
     }
 
  //   int car_type = lcctrl_vehicle_check();// 1: L5   0:other
-    unsigned char lock_vehi_result = *target_result;
+    unsigned char vehi_result = *target_result;
 
     if ( !(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr])      ||
          !(ft_inf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq]) ||
          !(ft_inf->trigger_info[FT_CTRL_VBUS_SearchVehLiCtrlSts]) ||
          !(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl]) ||
          !(ft_inf->trigger_info[FT_CTRL_VDCU_ACTempLevelDisp]) ||
-         !(ft_inf->cycle_info[FT_CTRL_VCU_WinPsn_Drvr]) ) 
+         !(ft_inf->cycle_info[FT_CTRL_VCU_WinPsn_Drvr]) ||
+         !(ft_inf->trigger_info[FT_CTRL_VBUS_DCChgByApSwtFb]) ||
+         !(ft_inf->trigger_info[FT_CTRL_VBUS_VCU21_ImmediatStartChargngFb]) ||
+         !(ft_inf->trigger_info[FT_CTRL_VBUS_StopDCChargingSwtFb]) ||
+         !(ft_inf->trigger_info[FT_CTRL_VBUS_CHARGING_KEEPWARM_SWITCH_STA]) ||
+         !(ft_inf->cycle_info[FT_CTRL_VBUS_VCU20_V2GSwtFb]) ||
+         !(ft_inf->cycle_info[FT_CTRL_VBUS_VCU21_V2GAppointmentSwtFb]) ||
+         !(ft_inf->trigger_info[FT_CTRL_VBUS_VCU21_StopACDcDischargingSwtFb]) )
     {
         log_e(LOG_FOTON,"index not included in the dbc");
         return CHECK_ERROR;
@@ -6074,12 +6082,12 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
                 0x0:off;0x1:lock;0x2:unlock;0x3:not used
             */
             if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr]) <= 500) \
-                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr]) == lock_vehi_result)))
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr]) == vehi_result)))
             {
                 return CHECK_OK;
             }
             else if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr]) <= 500) \
-                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr]) != lock_vehi_result)))
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr]) != vehi_result)))
             {
                 return CHECK_FAIL;
             }
@@ -6096,12 +6104,12 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
 
         case CTRL_SEEK_VEHI_HORN:
             if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq]) <= 500) \
-                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq]) == lock_vehi_result)))
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq]) == vehi_result)))
                     {
                         return CHECK_OK;
                     }
             else if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq]) <= 500) \
-                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq]) != lock_vehi_result)))
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq]) != vehi_result)))
             {
                 return CHECK_FAIL;
             }
@@ -6113,12 +6121,12 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
         
         case CTRL_SEEK_VEHI_LIGHT:
             if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VBUS_SearchVehLiCtrlSts]) <= 500) \
-                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VBUS_SearchVehLiCtrlSts]) == lock_vehi_result)))
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VBUS_SearchVehLiCtrlSts]) == vehi_result)))
             {
                 return CHECK_OK;
             }
             else if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VBUS_SearchVehLiCtrlSts]) <= 500) \
-                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VBUS_SearchVehLiCtrlSts]) != lock_vehi_result)))
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VBUS_SearchVehLiCtrlSts]) != vehi_result)))
             {
                 return CHECK_FAIL;
             }
@@ -6129,12 +6137,12 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
             break;
         case CTRL_SEEK_VEHI_LIGHTCHK:
             if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl]) <= 500) \
-                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl]) == lock_vehi_result)))
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl]) == vehi_result)))
             {
                 return CHECK_OK;
             }
             else if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl]) <= 500) \
-                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl]) != lock_vehi_result)))
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl]) != vehi_result)))
             {
                 return CHECK_FAIL;
             }
@@ -6147,7 +6155,7 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
         case CTRL_OPEN_AIR_CONDITIIONER:
         {
             if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_ACTempLevelDisp]) <= 500) \
-                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_ACTempLevelDisp]) == lock_vehi_result)))
+	                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_ACTempLevelDisp]) == vehi_result)))
             {
                 return CHECK_OK;
             }
@@ -6160,7 +6168,7 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
         case CTRL_CLOSE_AIR_CONDITIONER:
         {
             if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_ACOnOffDisp]) <= 500) \
-                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_ACOnOffDisp]) == lock_vehi_result)))
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_ACOnOffDisp]) == vehi_result)))
             {
                 return CHECK_OK;
             }
@@ -6174,7 +6182,7 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
         case CTRL_CLOSE_SEAT_HEATING:
         {
             if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_DrSeatHeatSts]) <= 500) \
-                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_DrSeatHeatSts]) == lock_vehi_result)))
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_DrSeatHeatSts]) == vehi_result)))
             {
                 return CHECK_OK;
             }
@@ -6189,7 +6197,7 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
         case CTRL_CLOSE_STEERING_WHEEL_HEATING:
         {
             if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_SWH_St_Heat]) <= 500) \
-                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_SWH_St_Heat]) == lock_vehi_result)))
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_SWH_St_Heat]) == vehi_result)))
             {
                 return CHECK_OK;
             }
@@ -6204,7 +6212,7 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
         case CTRL_CLOSE_MIRROR_HEATING:
         {
             if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_RearviewHeatSts]) <= 500) \
-                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_RearviewHeatSts]) == lock_vehi_result)))
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_RearviewHeatSts]) == vehi_result)))
             {
                 return CHECK_OK;
             }
@@ -6214,7 +6222,88 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
             }
             break;
         }
+        case CTRL_OPEN_SCHEDULED_CHARGING:   //预约充电 当前进判断设置状态
+        case CTRL_CLOSE_SCHEDULED_CHARGING:
+            if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VBUS_DCChgByApSwtFb]) <= 500) \
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VBUS_DCChgByApSwtFb]) == vehi_result)))
+            {
+                return CHECK_OK;
+            }
+            else
+            {
+                return CHECK_NG_NOT_TIMEOUT;
+            }
+            break;
+        case CTRL_OPEN_INSTANT_CHARGING:      //立即充电
+            if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VBUS_VCU21_ImmediatStartChargngFb]) <= 500) \
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VBUS_VCU21_ImmediatStartChargngFb]) == vehi_result)))
+            {
+                return CHECK_OK;
+            }
+            else
+            {
+                return CHECK_NG_NOT_TIMEOUT;
+            }
+            break;
+        case CTRL_CLOSE_INSTANT_CHARGING: //此处进判断是否为0x1,  总线值：0x1：充电已停止 0x2：已接收充电停止请求
+            if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VBUS_StopDCChargingSwtFb]) <= 500) \
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VBUS_StopDCChargingSwtFb]) == vehi_result)))
+            {
+                return CHECK_OK;
+            }
+            else
+            {
+                return CHECK_NG_NOT_TIMEOUT;
+            }
+            break;
+        case CTRL_OPEN_CHARGE_KEEPWARM:     //充电保温开启
+        case CTRL_CLOSE_CHARGE_KEEPWARM:
+           if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VBUS_CHARGING_KEEPWARM_SWITCH_STA]) <= 500) \
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VBUS_CHARGING_KEEPWARM_SWITCH_STA]) == vehi_result)))
+            {
+                return CHECK_OK;
+            }
+            else
+            {
+                return CHECK_NG_NOT_TIMEOUT;
+            }
+            break;
         
+        case CTRL_OPEN_V2G:      //V2G
+        case CTRL_CLOSE_V2G:
+            if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->cycle_info[FT_CTRL_VBUS_VCU20_V2GSwtFb]) <= 500) \
+                && ((int)(dbc_get_signal_curr_value(ft_inf->cycle_info[FT_CTRL_VBUS_VCU20_V2GSwtFb]) == vehi_result)))
+            {
+                return CHECK_OK;
+            }
+            else
+            {
+                return CHECK_NG_NOT_TIMEOUT;
+            }
+            break;
+        case CTRL_OPEN_SCHEDULED_V2G: //预约用车开启
+        case CTRL_CLOSE_SCHEDULEDE_V2G:
+           if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->cycle_info[FT_CTRL_VBUS_VCU21_V2GAppointmentSwtFb]) <= 500) \
+                && ((int)(dbc_get_signal_curr_value(ft_inf->cycle_info[FT_CTRL_VBUS_VCU21_V2GAppointmentSwtFb]) == vehi_result)))
+            {
+                return CHECK_OK;
+            }
+            else
+            {
+                return CHECK_NG_NOT_TIMEOUT;
+            }
+            break;
+        case CTRL_CLOSE_DISCHARGE:    //关闭对外放电 此处进判断是否为0x1,  总线值： 0x1：放电已停止 0x2：已接收放电停止请求
+           if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VBUS_VCU21_StopACDcDischargingSwtFb]) <= 500) \
+                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VBUS_VCU21_StopACDcDischargingSwtFb]) == vehi_result)))
+            {
+                return CHECK_OK;
+            }
+            else
+            {
+                return CHECK_NG_NOT_TIMEOUT;
+            }
+            break;
         default:
             break;
     }
