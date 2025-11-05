@@ -5,7 +5,8 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <stdlib.h>
-
+#include "log.h"
+#include "shell.h"
 #include "ftplib.h"
 
 #include "com_app_def.h"
@@ -573,29 +574,31 @@ int ftp_upload_logfile(FILE_PROC_TYPE fileType,char *filePath)
     return 0;
 }
 
-static int ftp_get_log(int argc, const char **argv)
+static int shcmd_ftpgetlog(unsigned argc, const char **argv)
 {
     if (argc != 1)
     {
-        shellprintf(" para error, usage: ftpgetlog <url>\r\n");
+        sh_print(" para error, usage: ftpgetlog <url>\r\n");
         return -1;
     }
-    
     /*�ر�log��ӡ*/
     // int en = 0;
     // if (cfg_set_para(CFG_ITEM_LOG_ENABLE, &en, 1) != 0)
     // {
-    //     shellprintf(" save configuration failed!\r\n");
+    //     sh_print(" save configuration failed!\r\n");
     //     return -1;
     // }
-    // shellprintf(" close log enanle!\r\n");
+    // sh_print(" close log enanle!\r\n");
     
     strcpy(ftp_server_url,argv[0]);
-    shellprintf(" start to transfer log , url=%s\r\n", ftp_server_url);
+    sh_print(" start to transfer log , url=%s\r\n", ftp_server_url);
     ftp_compress_log_file_handler();
- 
+    sh_leave(0);
     return 0;
 }
+DECLARE_SHCMD(ftpgetlog,
+    "ftpgetlog",
+    "Usage: ftpgetlog <ftp_server_url>\n");
 
 int ftp_init(int phase)
 {
@@ -611,7 +614,7 @@ int ftp_init(int phase)
 
         case INIT_PHASE_OUTSIDE:
             // ret |= shell_cmd_register("ftptst", ftp_test, "test FTP functions");
-            // ret |= shell_cmd_register("ftpgetlog", ftp_get_log, "Transfer logs to the specified FTP server address");
+            // ret |= shell_cmd_register("ftpgetlog", ftpgetlog, "Transfer logs to the specified FTP server address");//ftp_get_log
             FtpInit();
 
         default:

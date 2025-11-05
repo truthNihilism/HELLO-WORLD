@@ -577,7 +577,7 @@ GLOBALDEF int FtpConnect(const char *host, netbuf **nControl)
 
     if (pnum == NULL)
     {
-        pnum = "ftp";
+        pnum = "21";
     }
     else
     {

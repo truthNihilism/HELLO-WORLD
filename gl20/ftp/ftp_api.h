@@ -36,7 +36,7 @@ enum
 
 // extern int ftp_request(enum ftp_direction_t dir, const char *url, const char *fpath, void (*callback)(int, int));
 extern int ftp_request(int req, int cmode, const char *url, const char *fpath, void (*callback)(int, int));
-//extern void ftp_init();
+extern int ftp_init(int phase);
 extern const char *ftp_errstr(int err);
 
 #endif
