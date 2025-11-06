@@ -138,6 +138,7 @@ EX_DECLARE_SHCMD(gbcanact);
 EX_DECLARE_SHCMD(cachesize);
 EX_DECLARE_SHCMD(gbcachesize);
 #endif 
+EX_DECLARE_SHCMD(dumpse);
 
 static int init_shcmd(void)
 {
@@ -198,6 +199,7 @@ static int init_shcmd(void)
     sh_regcmd((shcmd_t *)SHCMD_NODE(ftemlocktest),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(ftemsetbrake),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(ftemsetacc),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(dumpse),1);
     /* carlock function shell end*/
 #ifdef FOTON_GB32960_INSPECTION
     sh_regcmd((shcmd_t *)SHCMD_NODE(errtrig),1);

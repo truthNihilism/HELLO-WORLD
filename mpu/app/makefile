@@ -9,7 +9,7 @@ TARGETNAME := tbox_app.bin
 CCXXFLAGS = -DDEBUG -g
 
 # app module 
-OFLAGS = -L $(TARGET_PATH_R) -ltsphu -lassist -lfoton -lgb32960 -lprotocol -lfota -lhttp_uploader -lpoweron_diag -llcctrl
+OFLAGS = -L $(TARGET_PATH_R) -ltsphu -lassist -lfoton -lgb32960 -lprotocol -lfota -lhttp_uploader -lpoweron_diag -llcctrl -lg6se
 
 ifeq ($(FULLDATA_ACQ), yes)
 OFLAGS +=  -lfda
