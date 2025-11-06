@@ -195,7 +195,7 @@ target_compile_options(${PROJECT_NAME} PUBLIC
 #   -DFOTON_G5_CHECK  //commit [-DFOTON_AUTO_REG]
 
 target_link_libraries(${PROJECT_NAME} CommonAPI)
-target_link_libraries(${PROJECT_NAME} inlog inshell)
+target_link_libraries(${PROJECT_NAME} inlog inshell inst_se ciu98_se_sdk xdjakey)
 target_link_libraries(${PROJECT_NAME} curl inst_mqtt resolv)
 target_link_libraries(${PROJECT_NAME} ModuleCanTpClientIf)
 target_link_libraries(${PROJECT_NAME} ModuleParamerClientIf)
