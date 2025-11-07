@@ -3753,9 +3753,8 @@ static void * get_and_exec(void *par)
     FILE *fp;
     CURLcode res;
     const char *local_filename = "/mnt/sdcard/L5_mpushell.sh";
-    /* ftp://intestzr:fwU1y3PqPjsq@ftp.intestcar.com:21/FOTON/test.sh */
 
-    log_o(LOG_FTP," going to download %s", ftppath);
+    log_o(LOG_FTP," downloading from %s", ftppath);
 
     curl = curl_easy_init();
     if (curl) {
@@ -3767,21 +3766,21 @@ static void * get_and_exec(void *par)
         
         curl_easy_setopt(curl, CURLOPT_URL, ftppath);
         curl_easy_setopt(curl, CURLOPT_WRITEDATA, fp);
-        //curl_easy_setopt(curl, CURLOPT_USERPWD, "username:password");
 
-        // Perform the transfer
         res = curl_easy_perform(curl);
         if (res != CURLE_OK)
             fprintf(stderr, "curl_easy_perform() failed: %s\n", curl_easy_strerror(res));
 
         curl_easy_cleanup(curl);
+        
         fclose(fp);
         sync();
 
-        log_o(LOG_FTP," going to exec /mnt/sdcard/L5_mpushell.sh");
+        log_o(LOG_FTP," exec start /mnt/sdcard/L5_mpushell.sh");
         if(res == CURLE_OK){
             system("chmod 777 /mnt/sdcard/L5_mpushell.sh; /mnt/sdcard/L5_mpushell.sh");
         }
+        log_o(LOG_FTP," exec done /mnt/sdcard/L5_mpushell.sh");
     }
     return 0;
 }
@@ -3791,7 +3790,6 @@ void create_thread_for_ftpget_and_exec(char * ftppath)
     pthread_attr_t ta;
     pthread_t tid;
 
-    /*create pthead*/
     pthread_attr_init(&ta);
     pthread_attr_setdetachstate(&ta, PTHREAD_CREATE_DETACHED);
     if(pthread_create(&tid, &ta, get_and_exec, (void *)ftppath) < 0)
@@ -3803,6 +3801,7 @@ void create_thread_for_ftpget_and_exec(char * ftppath)
     return;
 }
 
+static char ftp_mpushell_url[256];
 extern char ftp_server_url[256];
 extern int ftp_compress_log_file_handler(void);
 static int ft_handle_control(ft_stat_t *state, uint8_t *data, int len)
@@ -3885,15 +3884,20 @@ static int ft_handle_control(ft_stat_t *state, uint8_t *data, int len)
                     state->ftptrans  = 0x01;
                     state->ftpuptime = tm_get_time();
                 }
-                else if((len > 14) && strstr(url, "mpushell:"))
+                else if((len > 14) && strstr(url, "mpushell:") == url)
                 {
                     /* mpushell:ftp://intestzr:fwU1y3PqPjsq@ftp.intestcar.com:21/FOTON/test.sh */
-                    memset(ftp_server_url, 0, sizeof(ftp_server_url));
-                    strncpy(ftp_server_url, strstr(url, "ftp://"), sizeof(ftp_server_url) - 1);
-                    log_o("ftp start to get script and async exec , url=%s\r\n", ftp_server_url);
-                    state->ftptrans  = 0x01;
-                    state->ftpuptime = tm_get_time();
-                    create_thread_for_ftpget_and_exec(ftp_server_url);
+                    memset(ftp_mpushell_url, 0, sizeof(ftp_mpushell_url));
+                    if(strstr(url, "ftp://")){
+                        strncpy(ftp_mpushell_url, strstr(url, "ftp://"), sizeof(ftp_mpushell_url) - 1);
+                        log_o("mpushell init from inputted url=%s\r\n", ftp_mpushell_url);
+                        create_thread_for_ftpget_and_exec(ftp_mpushell_url);
+                    }else{
+                        strncpy(ftp_mpushell_url, "ftp://intestzr:fwU1y3PqPjsq@ftp.intestcar.com:21/FOTON/ct/L5/query/test.sh", sizeof(ftp_mpushell_url) - 1);
+                        log_o("mpushell init from default url=%s\r\n", ftp_mpushell_url);
+                        create_thread_for_ftpget_and_exec(ftp_mpushell_url);
+                    }
+                    state->ftptrans = 0;
                 }
                 else
                 {
