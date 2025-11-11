@@ -9777,39 +9777,6 @@ static int shcmd_ftptest(unsigned argc, const char** argv)
 }
 DECLARE_SHCMD(ftptest, "ftptest", "Usage:ftptest <url>\n");
 
-static int shcmd_ftsetaddr(unsigned argc, const char** argv)
-{
-    uint16_t port;
-    
-    if (argc != 2) {
-        sh_leave(-1, "usage: gbsetaddr <server url> <server port>\r\n");
-    }
-
-    if (strlen(argv[0]) > 63)
-    {
-        sh_print(" error: url length can't over 63 charactores\r\n");
-        return -1;
-    }
-
-    if (sscanf(argv[1], "%hu", &port) != 1)
-    {
-        sh_print(" error: \"%s\" is a invalid port\r\n", argv[1]);
-        return -1;
-    }
-
-    if (ft_set_addr(argv[0], port))
-    {
-        sh_print(" error: call FOTON API failed\r\n");
-        return -2;
-    }
-
-    sh_print("FOTON_URL    : %s\n", argv[0]);
-    sh_print("FOTON_PORT   : %hu\n", port);
-    
-    return 0;
-}
-DECLARE_SHCMD(ftsetaddr, "ftsetaddr", "usage: gbsetaddr <server url> <server port>\n");
-
 static int shcmd_dumpcfg(unsigned argc, const char **argv)
 {
     sh_print("FOTON_VIN    : %s\n", ft_vin);
@@ -9819,12 +9786,11 @@ static int shcmd_dumpcfg(unsigned argc, const char **argv)
     sh_print("FT_TIMEOUT   : %hu\n", ft_timeout);
     sh_print("FT_REGSTAT   : %hhu\n", ft_register);
     sh_print("GNSSDATA_LEN : %d\n", sizeof(GNSS_DATA));
-	sh_leave(0);
+    sh_leave(0);
 
     return 0; 
 }
 DECLARE_SHCMD(dumpcfg, "get foton cfg", "Usage: dumpcfg\n");
-
 
 void foton_check_pki_cert_backups(ft_stat_t *state)
 {
@@ -9990,6 +9956,36 @@ static int shcmd_showtime(unsigned argc, const char **argv)
     sh_leave(0);
 }
 DECLARE_SHCMD(showtime, "ft show time", "Usage: showtime \n");
+
+static int shcmd_ftsetaddr(unsigned argc, const char **argv)
+{
+    uint32_t cfglen;
+    char     url[256] = {0};
+    uint16_t port;
+
+    cfglen = sizeof(url);
+    cfg_get_para(CFG_ITEM_FOTON_URL, url, &cfglen);
+    
+    cfglen = sizeof(port);
+    cfg_get_para(CFG_ITEM_FOTON_PORT, &port, &cfglen);
+
+    sh_print(" old url and port: %s, %d\n", url, port);
+    sh_print(" new url and port: %s, %s\n", argv[0], argv[1]);
+
+    port = atoi(argv[1]);
+    if (cfg_set_para(CFG_ITEM_FOTON_URL, (void *)argv[0], sizeof(url)) ||
+        cfg_set_para(CFG_ITEM_FOTON_PORT, &port, sizeof(port)))
+    {
+        sh_print(" set failed\n");
+        return -1;
+    }
+            
+    sh_print(" set success, taking effect ...\n");
+    ft_set_addr(argv[0], port);
+    
+    sh_leave(0);
+}
+DECLARE_SHCMD(ftsetaddr, "ftsetaddr", "Usage: ftsetaddr \n");
 
 static int shcmd_ftsuspend(unsigned argc, const char **argv)
 {
