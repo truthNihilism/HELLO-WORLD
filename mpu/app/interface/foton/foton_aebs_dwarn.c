@@ -128,6 +128,7 @@ extern int ft_checksum(uint8_t *data, int len);
 extern unsigned int bigdata_adapted_cartype(void);
 extern int szitrus_check_self_result(void);
 extern int get_pki_enable();
+extern int ft_aeb_confirm_wait(int cust_msgid, int flowid);
 
 static pthread_mutex_t ft_aebs_dwarnmtx;
 
@@ -541,8 +542,8 @@ int ft_aebs_dwarn_datafinish =1;
 
 ft_aebs_content_cache_t  ft_aebs_content_cache;
 
-static int evt_end_flag = 0;
-static int triger_time = 0;
+//static int evt_end_flag = 0;
+//static int triger_time = 0;
 
 typedef struct
 {
@@ -1487,7 +1488,6 @@ static uint32_t ft_aebs_dwarn_8301(ft_aebs_dwarn_data_t *ft_aebs_dwarn_data, uin
 	return len;
 }
 
-
 int ft_handle_custcom_cmd(ft_stat_t *state, uint8_t *data, int len)
 {    
     uint16_t cust_id = 0;
@@ -1506,7 +1506,8 @@ int ft_handle_custcom_cmd(ft_stat_t *state, uint8_t *data, int len)
     log_e(LOG_FOTON,"cust_id = %x",cust_id);
     
     ft_aebs_dwarn_confirm_wait(cust_id, flow_id);
-
+    ft_aeb_confirm_wait(cust_id, flow_id);
+    
     switch (cust_id)
     {
         case 0x0302:
@@ -2223,6 +2224,7 @@ void ft_aebs_dwarn_flush_realtm(void)
 
 int ft_aebs_dwarn_trigger(int * isTimeOut)
 {
+#if 0
     static unsigned long long lastUptime;
     
     uint8_t aebs_status = 0;
@@ -2286,6 +2288,9 @@ int ft_aebs_dwarn_trigger(int * isTimeOut)
         
         return 1;
     }
+#else
+    return 0;
+#endif
 }
 
 int ft_aebs_dwarn_trigger_end()
@@ -2293,6 +2298,7 @@ int ft_aebs_dwarn_trigger_end()
     return ft_aebs_dwarn_trigger(NULL);
 }
 
+#if 0
 int ft_aebs_dwarn_can_cb(void)
 {
     static ft_aebs_dwarn_data_t ft_aebs_dwarn_data;
@@ -3874,6 +3880,7 @@ increment:
 	}
 	return 0;
 }
+#endif
 
 int ft_aebs_dwarn_init(INIT_PHASE phase)
 {
@@ -3928,13 +3935,13 @@ int ft_aebs_dwarn_init(INIT_PHASE phase)
 
                 printf(" loaded: aebs flow id (0x%hhx) (0x%llx)\n", aebs_lastday, ft_aebs_flowid );
                 
-				//ret |= can_register_callback(ft_aebs_dwarn_can_cb);
+                //ret |= can_register_callback(ft_aebs_dwarn_can_cb);
                 ret |= shell_cmd_register("ftsetevtable", ft_shell_setevtable, "set FOTON evt able");
                 ret |= shell_cmd_register("ftaebslistcnt", ft_aebs_dwarn_shell_list_node_cnt, "ftaebs show list node counter");
-               
-				cfglen = sizeof(evt_report_enable);
-				cfg_get_para(CFG_ITEM_EVENT_REPOTR_ENABLE, &evt_report_enable, &cfglen);
-                
+
+                cfglen = sizeof(evt_report_enable);
+                cfg_get_para(CFG_ITEM_EVENT_REPOTR_ENABLE, &evt_report_enable, &cfglen);
+
                 break;
             }
     }
