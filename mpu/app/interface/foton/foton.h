@@ -366,6 +366,39 @@ typedef struct
     list_t  link;
 } ft_dm1_pack_t;
 
+typedef struct
+{
+    uint32_t latitude;
+    uint32_t longitude;
+    uint8_t  curCondition;
+    uint8_t  dataItemCnt;    /* total count of data items */
+    uint8_t  data[1024 * 8]; /* buf used to hold offset data of data items */
+    uint32_t dataLen;
+    uint8_t  year;
+    uint8_t  mon;
+    uint8_t  day;
+    uint8_t  hour;
+    uint8_t  min;
+    uint8_t  sec;
+    uint8_t  trigger;        /* triggered or not */
+} __attribute__ ((packed)) ft_aeb_data_t;
+
+typedef struct
+{
+    uint8_t  data[sizeof(ft_aeb_data_t)];
+    uint32_t len;
+    int      cust_msgid;
+    uint32_t seq;
+    uint32_t type;
+    int      ack;
+    int      dir;
+    uint64_t time;
+    uint8_t  trys;
+    int      flowid; 
+    list_t * list;
+    list_t   link;
+} ft_aeb_pack_t;
+
 //used to configuration word resolution//配置字格式化读取
 #define FT_PTF_CONFIG_WORD_LENGTH       80
 
@@ -421,6 +454,19 @@ extern ft_aebs_dwarn_pack_t *ft_aebs_dwarn_get_first_pack(list_t * list);
 extern int ft_handle_custcom_cmd(ft_stat_t *state, uint8_t *data, int len);
 extern int ft_aebs_dwarn_trigger(int *);
 extern int ft_aebs_dwarn_trigger_end();
+
+extern void ft_aeb_put_back(ft_aeb_pack_t *rpt);
+extern void ft_aeb_put_send(ft_aeb_pack_t *rpt);
+extern void ft_aeb_ack_pack(list_t *node);
+extern void ft_aeb_flush_sending(void);
+extern void ft_aeb_flush_realtm(void);
+extern int ft_aeb_init(INIT_PHASE phase);
+extern ft_aeb_pack_t *ft_aeb_get_pack(void);
+extern int ft_aeb_no_pending_frames(void);
+extern int ft_aeb_cache_save_all(void);
+extern void ft_aeb_put_free(ft_aeb_pack_t *rpt);
+extern ft_aeb_pack_t *ft_aeb_get_first_pack(list_t * list);
+extern ft_aeb_pack_t *ft_aeb_get_first_pack_of_t(void);
 
 extern int ft_handle_lock(ft_stat_t *state, uint8_t *data, int len);
 extern int ft_handle_remotediag(ft_stat_t *state, uint8_t *data, int len);

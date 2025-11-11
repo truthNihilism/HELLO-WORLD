@@ -1136,6 +1136,24 @@ static int ft_aebs_dwarn_pack_report(uint8_t *buf, ft_aebs_dwarn_pack_t *rpt)
     buf[len] = ft_checksum(buf + 2, len - 2);
     return len + 1;
 }
+
+static int ft_aeb_pack_report(uint8_t *buf, ft_aeb_pack_t *rpt)
+{
+    if(rpt == NULL)
+    {
+        log_e(LOG_FOTON,"input rpt is NULL");
+        return 0;
+    }
+    int len;
+    len = ft_pack_head(rpt->type, rpt->dir, buf);
+    
+    buf[len++] = rpt->len >> 8;
+    buf[len++] = rpt->len;
+    memcpy(buf + len, rpt->data, rpt->len);
+    len += rpt->len;
+    buf[len] = ft_checksum(buf + 2, len - 2);
+    return len + 1;
+}
 #endif
 
 #ifdef FOTON_DM1
@@ -5078,7 +5096,8 @@ static int ft_do_suspend(ft_stat_t *state)
 	#endif 
     {
         #ifdef FOTON_AEBS_DWARN
-        if (ft_aebs_dwarn_nosending())
+        //if (ft_aebs_dwarn_nosending())
+        if(ft_aeb_no_pending_frames())
         #endif
         {
         log_e(LOG_FOTON, "communication is suspended");
@@ -5186,7 +5205,8 @@ static int ft_do_logout(ft_stat_t *state)
     #endif   
     {
     #ifdef FOTON_AEBS_DWARN
-        if (ft_aebs_dwarn_nosending())
+        //if (ft_aebs_dwarn_nosending())
+        if (ft_aeb_no_pending_frames())
     #endif   
         {
             uint8_t buf[256];
@@ -5356,7 +5376,84 @@ static int ft_do_aebs_dwarn_send(ft_stat_t *state)
     }
     return res;
 }
+
+static uint8_t sndbuf[10 * 1024];
+int ft_aeb_do_send(ft_stat_t *state, ft_aeb_pack_t *rpt)
+{
+    int len = 0;
+    int out_len = 0;
+    
+    len = ft_aeb_pack_report(sndbuf, rpt);
+    out_len = sock_send_ext(state->socket, sndbuf, len, NULL);
+    protocol_dump(LOG_FOTON, (len > 1024) ? "FOTON_AEB(partial)" : "FOTON_AEB", sndbuf, (len > 1024) ? 1024 : len, 1);
+    if (out_len < 0)
+    {
+        log_e(LOG_FOTON, " [ft_aeb] socket send error, reset protocol");
+        if(NULL != rpt)
+        {
+            ft_aeb_put_back(rpt);
+        }
+        ft_reset(state);  
+        return out_len;
+    }
+    else if (rpt->ack)
+    {
+        rpt->time = tm_get_time() + FT_SERVR_TIMEOUT*1000;
+        ft_aeb_put_send(rpt);
+    }
+    else 
+    {
+        ft_aeb_put_free(rpt);
+    }
+
+    return out_len;
+}
+
+static int ft_aeb_check_wait(ft_stat_t *state)
+{
+    int ret = 0;
+    ft_aeb_pack_t * rpt;
+    
+    if ((rpt = ft_aeb_get_first_pack_of_t()) != NULL)
+    {
+        if (tm_get_time() > rpt->time )
+        {
+            log_e(LOG_FOTON," [ft_aeb] communication timeout");
+            if (++rpt->trys > 3)
+            {
+                log_e(LOG_FOTON, " [ft_aeb] max retry reached, reset protocol");
+                rpt->trys = 0;
+            }
+            else
+            {
+                log_e(LOG_FOTON, " [ft_aeb] retry [%d]", rpt->trys);
+                ret = ft_aeb_do_send(state, rpt);
+            }
+        }
+        else 
+        {
+            ft_aeb_put_send(rpt); /* potential bug here */
+        }
+    }
+    return ret;
+}
+
+static int ft_do_aeb_send(ft_stat_t *state)
+{
+    ft_aeb_pack_t * rpt;
+    int res = 0;
+    
+    if ((rpt = ft_aeb_get_pack()) != NULL)
+    {
+        state->waittime = tm_get_time();
+        log_o(LOG_FOTON," [ft_aeb] send pack");
+        rpt->trys = 0;
+        res = ft_aeb_do_send(state, rpt);
+    }
+    return res;
+}
 #endif
+
 #ifdef FOTON_BIGDATA
 static int ft_do_bigdata_report(ft_stat_t *state)
 {
@@ -5622,8 +5719,10 @@ static int ft_do_receive_shell (ft_stat_t *state,unsigned char * buf,int len)
                 ft_bigdata_flush_realtm();
 				#endif
                 #ifdef FOTON_AEBS_DWARN
-				ft_aebs_dwarn_flush_sending();
+                ft_aebs_dwarn_flush_sending();
                 ft_aebs_dwarn_flush_realtm();
+                ft_aeb_flush_sending();
+                ft_aeb_flush_realtm();
                 #endif
 				#ifdef FOTON_DM1
 				ft_dm1_flush_sending();
@@ -5889,8 +5988,10 @@ static int ft_do_receive(ft_stat_t *state)
                 ft_bigdata_flush_realtm();
 				#endif
                 #ifdef FOTON_AEBS_DWARN
-				ft_aebs_dwarn_flush_sending();
+                ft_aebs_dwarn_flush_sending();
                 ft_aebs_dwarn_flush_realtm();
+                ft_aeb_flush_sending();
+                ft_aeb_flush_realtm();
                 #endif
 				#ifdef FOTON_DM1
 				ft_dm1_flush_sending();
@@ -7720,6 +7821,7 @@ void ft_data_do_save()
 {
     ft_data_save_doing = 1;
     ft_cache_save_all();
+    ft_aeb_cache_save_all();
 #if 0
     ft_bigdata_cache_save_all();
     ft_aebs_dwarn_cache_save_all();
@@ -7821,7 +7923,6 @@ static void tsp_status_task(void)
         ft_sleep_monitor_On1Hz();
     }
 }
-
 
 static void *ft_main(void)
 {
@@ -8195,6 +8296,8 @@ static void *ft_main(void)
               #ifdef FOTON_AEBS_DWARN
               ft_aebs_dwarn_check_wait(&state) ||
               ft_do_aebs_dwarn_send(&state) ||
+              ft_aeb_check_wait(&state) ||
+              ft_do_aeb_send(&state) ||
 			  #endif
               #ifdef FOTON_DM1
               ft_dm1_check_wait(&state) ||
@@ -8850,7 +8953,8 @@ int ft_init(INIT_PHASE phase)
 	ret |= ft_bigdata_init(phase);
 	#endif
     #ifdef FOTON_AEBS_DWARN
-	ret |= ft_aebs_dwarn_init(phase);
+    ret |= ft_aebs_dwarn_init(phase);
+    ret |= ft_aeb_init(phase);
 	#endif
 	#ifdef FOTON_DM1
 	ret |= ft_dm1_init(phase);
@@ -9673,39 +9777,6 @@ static int shcmd_ftptest(unsigned argc, const char** argv)
 }
 DECLARE_SHCMD(ftptest, "ftptest", "Usage:ftptest <url>\n");
 
-static int shcmd_ftsetaddr(unsigned argc, const char** argv)
-{
-    uint16_t port;
-    
-    if (argc != 2) {
-        sh_leave(-1, "usage: gbsetaddr <server url> <server port>\r\n");
-    }
-
-    if (strlen(argv[0]) > 63)
-    {
-        sh_print(" error: url length can't over 63 charactores\r\n");
-        return -1;
-    }
-
-    if (sscanf(argv[1], "%hu", &port) != 1)
-    {
-        sh_print(" error: \"%s\" is a invalid port\r\n", argv[1]);
-        return -1;
-    }
-
-    if (ft_set_addr(argv[0], port))
-    {
-        sh_print(" error: call FOTON API failed\r\n");
-        return -2;
-    }
-
-    sh_print("FOTON_URL    : %s\n", argv[0]);
-    sh_print("FOTON_PORT   : %hu\n", port);
-    
-    return 0;
-}
-DECLARE_SHCMD(ftsetaddr, "ftsetaddr", "usage: gbsetaddr <server url> <server port>\n");
-
 static int shcmd_dumpcfg(unsigned argc, const char **argv)
 {
     sh_print("FOTON_VIN    : %s\n", ft_vin);
@@ -9715,12 +9786,11 @@ static int shcmd_dumpcfg(unsigned argc, const char **argv)
     sh_print("FT_TIMEOUT   : %hu\n", ft_timeout);
     sh_print("FT_REGSTAT   : %hhu\n", ft_register);
     sh_print("GNSSDATA_LEN : %d\n", sizeof(GNSS_DATA));
-	sh_leave(0);
+    sh_leave(0);
 
     return 0; 
 }
 DECLARE_SHCMD(dumpcfg, "get foton cfg", "Usage: dumpcfg\n");
-
 
 void foton_check_pki_cert_backups(ft_stat_t *state)
 {
@@ -9886,6 +9956,36 @@ static int shcmd_showtime(unsigned argc, const char **argv)
     sh_leave(0);
 }
 DECLARE_SHCMD(showtime, "ft show time", "Usage: showtime \n");
+
+static int shcmd_ftsetaddr(unsigned argc, const char **argv)
+{
+    uint32_t cfglen;
+    char     url[256] = {0};
+    uint16_t port;
+
+    cfglen = sizeof(url);
+    cfg_get_para(CFG_ITEM_FOTON_URL, url, &cfglen);
+    
+    cfglen = sizeof(port);
+    cfg_get_para(CFG_ITEM_FOTON_PORT, &port, &cfglen);
+
+    sh_print(" old url and port: %s, %d\n", url, port);
+    sh_print(" new url and port: %s, %s\n", argv[0], argv[1]);
+
+    port = atoi(argv[1]);
+    if (cfg_set_para(CFG_ITEM_FOTON_URL, (void *)argv[0], sizeof(url)) ||
+        cfg_set_para(CFG_ITEM_FOTON_PORT, &port, sizeof(port)))
+    {
+        sh_print(" set failed\n");
+        return -1;
+    }
+            
+    sh_print(" set success, taking effect ...\n");
+    ft_set_addr(argv[0], port);
+    
+    sh_leave(0);
+}
+DECLARE_SHCMD(ftsetaddr, "ftsetaddr", "Usage: ftsetaddr \n");
 
 static int shcmd_ftsuspend(unsigned argc, const char **argv)
 {

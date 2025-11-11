@@ -209,6 +209,9 @@ void XPCCALL_Thread_Create(void *(*func)(void *))
 
 int gl20_can_fitter(uint32_t id)
 {
+#ifdef FOTON_AEBS_DWARN
+    return 0;
+#endif
 #ifdef FOTON_CCS
     extern uint8_t ccs_tbl_get_validity(void);
     if(ccs_tbl_get_validity()) return 0;

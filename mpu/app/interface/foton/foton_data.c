@@ -133,7 +133,8 @@ static uint64_t g_drb_uptime;
 #endif
 
 #ifdef FOTON_AEBS_DWARN
-int ft_aebs_dwarn_can_cb(void);
+extern int  ft_aeb_can_cb(void);
+extern void ft_aeb_canfd_inject(canpdu_t * pdu);
 #endif
 
 #ifdef FOTON_DM1
@@ -4731,7 +4732,8 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
 #endif        
 
 #ifdef FOTON_AEBS_DWARN
-                ft_aebs_dwarn_can_cb();
+                //ft_aebs_dwarn_can_cb();
+                ft_aeb_can_cb();
 #endif
 
 #ifdef FOTON_DRIVE_BEHAVIOR
@@ -5156,6 +5158,13 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
                     }
                     ft_ext_tire_canmsg_analysis( (pdu->msid)&CAN_DEFINE_FLAG ,pdu->da08 );
                     lcctrl_vin_change_can_cb((pdu->msid)&CAN_DEFINE_FLAG ,pdu->da08, pdu->size); // 请求车辆id和密钥的响应处理，记录到lcctrl_res_data
+
+#ifdef FOTON_AEBS_DWARN
+                    if(pdu->ide){
+                        ft_aeb_canfd_inject(pdu);
+                    }
+#endif
+
 #ifdef FOTON_DM1                
                     J1939_can_callback(pdu);
 #endif
