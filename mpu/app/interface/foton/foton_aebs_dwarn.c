@@ -4650,22 +4650,32 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     rpt->data[len++] = 0x14;
     len+=tsp_get_data_bluetooth( (rpt->data)+len,BT_KEY_BLEMACADDRESS);
     data_len = 2 + len; 
-
-    //安全芯片 ID
     param_count++;
     rpt->data[len++] = 0xF0;
     rpt->data[len++] = 0x15;
-    rpt->data[len++] = inst_se_get_seid_len();
-    len+=inst_se_get_seid( (rpt->data)+len );
+    len+=tsp_get_data_bluetooth( (rpt->data)+len,BT_KEY_DKSECUNITLD);
     data_len = 2 + len; 
-
-    //公钥
     param_count++;
     rpt->data[len++] = 0xF0;
     rpt->data[len++] = 0x16;
-    rpt->data[len++] = inst_se_get_pubkey_len();
-    len+=inst_se_get_pubkey( (rpt->data)+len);
+    len+=tsp_get_data_bluetooth( (rpt->data)+len,BT_KEY_PUBKEY);
     data_len = 2 + len; 
+
+    // //安全芯片 ID
+    // param_count++;
+    // rpt->data[len++] = 0xF0;
+    // rpt->data[len++] = 0x15;
+    // rpt->data[len++] = inst_se_get_seid_len();
+    // len+=inst_se_get_seid( (rpt->data)+len );
+    // data_len = 2 + len; 
+
+    // //公钥
+    // param_count++;
+    // rpt->data[len++] = 0xF0;
+    // rpt->data[len++] = 0x16;
+    // rpt->data[len++] = inst_se_get_pubkey_len();
+    // len+=inst_se_get_pubkey( (rpt->data)+len);
+    // data_len = 2 + len; 
 
     //0xF017
     param_count++;
