@@ -97,7 +97,8 @@ static int        ft_warnflag;
 static int        ft_pendflag;
 static int        ft_triggerflag;  //新增远控变化上报标识
 static int        ft_isallow_triggerflag = 0;  //远控数据变化上报标识
-int 	          ft_is_allow_login = 0;
+int 	          ft_is_allow_login = 0;//ft链路主要控制登出的标志，设置0表示允许登出平台
+extern int 	      ft_allow_sleep;
 extern uint32_t ft_forbid_sleep_set(int flag, int who);
 extern uint32_t g_hardtype;
 
@@ -4761,13 +4762,21 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                 if ((cur_time - s_time) >= 1000)
                 {
                     static uint64_t charge_wake = 0; 
-                    // INFOR("wake pmst %d" ,pmst);
                     if (pmst & 0x300)//有硬线信号时无CAN也登入
                     {
-                        ft_is_allow_login = 1;
-                        get_ft_state_st()->network = 1;
-                        ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_CHARGE_STATUS);
-                        charge_wake = tm_get_time();
+                        if (charge_wake == 0)
+                        {
+                            charge_wake = tm_get_time();
+                        }
+                        if (tm_get_time() - charge_wake >= 3000)//防止mcu引脚抖动
+                        {
+                            charge_wake = tm_get_time();
+                            INFOR("charge wakesrc on %d" ,pmst);
+                            ft_is_allow_login = 1;
+                            SET_FT_ALLOW_SLEEP(0);
+                            // get_ft_state_st()->network = 1;
+                            ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_CHARGE_STATUS);
+                        }
                     } 
                     
                     if ((charge_wake) && ((pmst & 0x300) == 0))//关闭登入源
@@ -4841,8 +4850,9 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         || onvalue || (pmst & 0x300)) && L5_cancat) || ft_warn_exist)          //IGNON 或 3级报警未完全发送 或 存在硬线信号
                     {
                         ft_is_allow_login = 1;
+                        SET_FT_ALLOW_SLEEP(0);
                         //ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_DATA_PERRIOD);   //20251027
-                        get_ft_state_st()->network = 1;
+                        // get_ft_state_st()->network = 1;
                         ft_data_periodic(ft_inf, ft_datintv, s_time);
                     }
                     else
@@ -4851,7 +4861,8 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         {
                             ft_is_allow_login = 1;
                             //ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_NM);
-                            get_ft_state_st()->network = 1;
+                            // get_ft_state_st()->network = 1;
+                            SET_FT_ALLOW_SLEEP(0);
                         }
                         else
                         {

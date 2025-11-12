@@ -267,6 +267,7 @@ timer_t      ft_messagewake_timer;
 int ft_message_allow_login = 0;
 
 uint8_t    ft_register;
+int 	   ft_allow_sleep = 1;//置0表示允许与福田平台交互
 static uint32_t   ft_forbid_sleep_mask = 0;
 static int ft_forbid_sleep_tick[FT_FORBID_SLEEP_ID_MAX] = {
     FT_FORBID_SLEEP_TIMEOUT_CAN,
@@ -318,6 +319,31 @@ void foton_check_pki_cert_backups(ft_stat_t *state);
 extern fota_ftp_param_t fota_upg_xml;
 
 extern unsigned char ecu_upgrade_finish_report_ecu_info_flag;
+
+uint8_t login_debug = 1;
+void set_ft_allow_sleep_ext(const char* caller_func, int caller_line, int value)
+{
+    static char last_caller_func[32] = {0};
+    static int last_value = -1;
+    
+    // 检查是否与上一次相同
+    if (last_caller_func[0] && !strncmp(caller_func, last_caller_func, sizeof(last_caller_func)) && value == last_value)
+    {
+        ft_allow_sleep = value;
+        return;
+    }
+    
+    memcpy(last_caller_func, caller_func, sizeof(last_caller_func));// 更新
+    last_value = value;
+
+    if (login_debug)
+    {
+        log_o(LOG_FOTON, "ft_allow_sleep set %d by: %s (Line: %d)", 
+            value, caller_func, caller_line);
+    }
+    
+    ft_allow_sleep = value;
+}
 
 uint32_t ft_forbid_sleep_set(int flag, int who)
 {
@@ -4692,13 +4718,14 @@ static int ft_do_checksock(ft_stat_t *state)
         return -1;
     }
 
-    if ((ft_forbid_sleep_mask == 0) && (!state->online))
+    if ((ft_forbid_sleep_mask == 0) && (!state->online))//无唤醒源，且平台连接已断开
     {
         return -1;
     }
     
     //log_o(LOG_FOTON, "start to connect cond=%d-%d-%d-%d-%d",!state->network,!ft_addr.port,!ft_addr.url[0],ft_forbid_sleep_mask,res);
-    if (!state->network)
+    // if (!state->network || ft_allow_sleep) //network在n72表示驻网状态，旧版使用错误 屏蔽
+    if (ft_allow_sleep)
     {
         if (get_gb_report_version() == GB_VERSION_2025)
         {
@@ -4789,6 +4816,7 @@ static int ft_do_wait(ft_stat_t *state)
             {
                 state->login = 0;
                 ft_login_stat = 0;
+                SET_FT_ALLOW_SLEEP(1);
                 //ft_forbid_sleep_set(FORBID_CLR,FT_FORBID_SLEEP_ID_DATA_PERRIOD);
             }
 
@@ -4841,7 +4869,7 @@ static int ft_do_caltime(ft_stat_t *state)
         uint8_t buf[256];
         int len, res;
 
-        log_o(LOG_FOTON, "start calibration time");
+        log_o(LOG_FOTON, "start calibration time(%d)",ft_allow_sleep);
         
         len = ft_pack_caltime(buf);
         pthread_mutex_lock(&send_mutex);
@@ -5168,61 +5196,71 @@ static int ft_do_logout(ft_stat_t *state)
 {
     uint8_t onvalue; 
     unsigned int len = 1;
+    uint8_t second_flag = 0;;
+    static uint64_t tick64_back = 0;
+    static uint64_t tick64_cur = 0;
+    tick64_cur = tm_get_time()/1000;
+    if(tick64_back != tick64_cur)
+    {
+        tick64_back = tick64_cur;
+        second_flag = 1;
+    }
     st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
-    
+    if((second_flag)&&(!onvalue)) ERROR(" logout_000 = %d",onvalue);
     if (logout_time != 0)
     {
         if (logout_time - login_time < 10*1000)
         {
             logout_time = tm_get_time();
+            if(second_flag) ERROR(" logout_001= %lld", logout_time);
             return 0;
         }
         else{
             logout_time = 0;
+            SET_FT_ALLOW_SLEEP(1);
             //ft_forbid_sleep_set(FORBID_CLR,FT_FORBID_SLEEP_ID_DATA_PERRIOD);
             ft_allow_logout = 0;
         }
 
     }
-#ifdef FUNC_CAR_38
-    if(poweron_logout == 1 || ft_get_doorlock_rep_st() || (ft_allow_logout == 1) || get_cold_allow_logout())
-#else
+
     if(ft_get_doorlock_rep_st() || (ft_allow_logout == 1))
-#endif
     {
+        if(second_flag) ERROR(" logout_002= %d %d", ft_get_doorlock_rep_st(),ft_allow_logout);
         return 0;
     }
 
-#ifdef FOTON_BIGDATA
-    if (!onvalue && (!ft_bigdata_igoff_datafinish||!ft_bigdata_readyoff_datafinish))
-    {
-        return 0;
-    }
-    if (ft_bigdata_charge_evt_flag)
-    {
-        if (ft_bigdata_chargeoff_datafinish == 0)
-            return 0;
-        else      
-            ft_bigdata_charge_evt_flag = 0;
-    }
-#endif
+// #ifdef FOTON_BIGDATA
+//     if (!onvalue && (!ft_bigdata_igoff_datafinish||!ft_bigdata_readyoff_datafinish))
+//     {
+//         if(second_flag) ERROR(" logout_003= %d %d %d", !onvalue,!ft_bigdata_igoff_datafinish,!ft_bigdata_readyoff_datafinish);
+//         return 0;
+//     }
+//     if (ft_bigdata_charge_evt_flag)
+//     {
+//         if (ft_bigdata_chargeoff_datafinish == 0){
+//             if(second_flag) ERROR(" logout_004");
+//             return 0;
+//         }
+//         else      
+//             ft_bigdata_charge_evt_flag = 0;
+//     }
+// #endif
 
 #ifdef FOTON_AEBS_DWARN
     if (!onvalue && !ft_aebs_dwarn_datafinish)
     {
+        if(second_flag) ERROR(" logout_005=%d %d",!onvalue,!ft_aebs_dwarn_datafinish);
         return 0;
     }
 #endif
 
     //printf(" logout: %u,%u,%u,%u,%u,%u,%u,%u,%u\n", can_sample_st(), !ft_is_allow_login, ft_data_nosending(), state->login, !ft_message_allow_login, (tm_get_time() - state->caltime) > 5000, ft_ext_data_nosending(), !ft_self_check_allow_login, ft_aebs_dwarn_nosending());
- 	#ifdef FOTON_BIGDATA
+
 	if ((can_sample_st() == 0)&&!ft_is_allow_login && ft_data_nosending() && ft_bigdata_nosending()&& state->login
         &&!ft_message_allow_login&& (tm_get_time() - state->caltime) > 5000 && ft_ext_data_nosending()&& !ft_self_check_allow_login && !ft_remove_powerBattery_allow_login) 
-    #else
-	if (/*(can_sample_st() == 0) &&*/ !ft_is_allow_login && ft_data_nosending() && state->login
-        &&!ft_message_allow_login&& (tm_get_time() - state->caltime) > 5000 && /*ft_ext_data_nosending()&&*/ !ft_self_check_allow_login) 
-    #endif   
     {
+        if(second_flag) ERROR(" logout_006=%d %d %d %d %d %d %d %d %d",can_sample_st() == 0,!ft_is_allow_login,ft_data_nosending() ,ft_bigdata_nosending(),state->login,!ft_message_allow_login,(tm_get_time() - state->caltime) > 5000,ft_ext_data_nosending(),!ft_self_check_allow_login,!ft_remove_powerBattery_allow_login);
     #ifdef FOTON_AEBS_DWARN
         //if (ft_aebs_dwarn_nosending())
         if (ft_aeb_no_pending_frames())
@@ -5230,8 +5268,8 @@ static int ft_do_logout(ft_stat_t *state)
         {
             uint8_t buf[256];
             int len, res;
-
-            log_i(LOG_FOTON, "start to log out from server");
+            if(second_flag) ERROR(" logout_007");
+            log_e(LOG_FOTON, "start to log out from server");
 
             len = ft_pack_logout(buf);
             pthread_mutex_lock(&send_mutex);
@@ -6053,7 +6091,8 @@ static int ft_do_receive(ft_stat_t *state)
                 ft_reset(state);
                 state->login = 0;
                 ft_login_stat = 0;
-                state->online = 0;
+                SET_FT_ALLOW_SLEEP(1);
+                // state->online = 0;
                 //ft_forbid_sleep_set(FORBID_CLR,FT_FORBID_SLEEP_ID_DATA_PERRIOD);
                 ret = -1;
                 break;
@@ -7697,6 +7736,7 @@ static void ft_show_status(ft_stat_t *state)
     shellprintf("  fix iccid   : %s\r\n", ft_iccid);
     // shellprintf("  batt code   : %s\r\n", ft_battcode);
     shellprintf("  batt code   : %s\r\n", ft_battcode);
+    shellprintf("  sleep       : %s\r\n", ft_allow_sleep?"allow":"no allow");
     shellprintf("  sleep mask  : %X\r\n", ft_forbid_sleep_get());
     shellprintf("  logout allow: %s\r\n", ft_is_allow_login?"not allow":"allow");
     memset(version, 0, sizeof(version));
@@ -7877,7 +7917,8 @@ void ft_diag_on( ft_stat_t *state )
     if (ft_data_removal_powerrBattery_check())
     {
         //ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_DIAG_ON); //20251027 close
-        state->network = 1;
+        // state->network = 1;
+        SET_FT_ALLOW_SLEEP(0);
         ft_remove_powerBattery_allow_login = 1;
         removal_power_time = tm_get_time();
     }
@@ -8110,6 +8151,7 @@ static void *ft_main(void)
                 state.can = 0;
                 state.caltime = tm_get_time();
                 L5_canact = 0;
+                SET_FT_ALLOW_SLEEP(!state.online);
                 ft_is_allow_login = 0;
                 ft_forbid_sleep_set(FORBID_CLR,FT_FORBID_SLEEP_ID_CAN);
                 //st_clean_vir_on(VIRON_MESSAGE_WAKEUP);
@@ -8222,6 +8264,7 @@ static void *ft_main(void)
                 if (msgdata.ctrl_t.result.ctrl_cmd_result == FT_CTRL_EXECUTION_TERM_LOGIN)//终端登入
                 {
                     //ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_LCCTRL_BATTHEAT);
+                    SET_FT_ALLOW_SLEEP(0);
                     ft_allow_logout = 1;
                     login_time = tm_get_time();
                 }
@@ -8240,6 +8283,7 @@ static void *ft_main(void)
                     {
                         logout_time = 0;
                         //ft_forbid_sleep_set(FORBID_CLR,FT_FORBID_SLEEP_ID_LCCTRL_BATTHEAT);
+                        // SET_FT_ALLOW_SLEEP(1);
                         ft_allow_logout = 0;
                     }
                 }
@@ -8946,7 +8990,8 @@ void modulePM_Pm_state_subscribe_cb_func(const uint8_t *data,uint32_t *data_len)
     {
         ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_SMS_WAKE);         //sms wake up
         ft_set_sms_allow_login(1);
-        get_ft_state_st()->network = 1;
+        // get_ft_state_st()->network = 1;
+        SET_FT_ALLOW_SLEEP(0);
         sms_wake = 2 ;
         param_set_by_id_u64( PARA_CFG_ID_NET_SMS_WAKEUP , sms_wake , 1 );
     }
@@ -10057,6 +10102,10 @@ static int shcmd_ftlogset(unsigned argc, const char **argv)
             set_dbg_level(LOGLV_INFOR);
         }else if(strstr(argv[0], "dd")){
             set_dbg_level(LOGLV_DEBUG);
+        }else if(strstr(argv[0], "login-0")){
+            login_debug = 0;
+        }else if(strstr(argv[0], "login-1")){
+            login_debug = 1;
         }else{
             set_dbg_level(LOGLV_INFOR);
         }
