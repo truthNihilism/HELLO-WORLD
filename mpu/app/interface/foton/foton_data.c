@@ -1034,8 +1034,8 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
 
     if ( ftinf->vehi.info[car_odo_suffix] != 0 )
     {
-        val = (dbc_get_signal_from_id(ftinf->vehi.info[car_speed_suffix])->invalid) ? 
-            0xfffffffe : dbc_get_signal_curr_value(ftinf->vehi.info[car_speed_suffix]);
+        val = (dbc_get_signal_from_id(ftinf->vehi.info[car_odo_suffix])->invalid) ? 
+            0xfffffffe : dbc_get_signal_curr_value(ftinf->vehi.info[car_odo_suffix]);
         // val = dbc_get_signal_curr_value(ftinf->vehi.info[car_odo_suffix]);
         tmp = val;
     }
@@ -2454,16 +2454,29 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
 int ft_data_removal_powerrBattery_check()
 {
     static unsigned char last_status = 0xff;
+    static uint64_t status_time = 0;//信号变化时间
     unsigned char current_status = (internal_sig_get_by_id(INTERN_SIG_WAKESRC) & INTERN_WAKESRC_PW_BIT)? 1:0;
     int ret = 0;
 
-    if( last_status != current_status && last_status != 0xff)
-    {
-        log_e( LOG_FOTON , "PowerBattery remooval change check %d last %d" , current_status ,last_status);
-        ft_data_ctrl_change_report(ft_inf, 0, 0);
-        ret = 1;
+    if (last_status != current_status) {
+        if (status_time == 0)
+        {
+            status_time = tm_get_time();
+        }
+        if (tm_get_time() - status_time >= 1500)//防止信号抖动
+        {
+            status_time = 0;
+            if (last_status != 0xff)
+            {
+                log_e(LOG_FOTON, "PowerBattery removal change check %d last %d", current_status, last_status);
+                ft_data_ctrl_change_report(ft_inf, 0, 0);
+                ret = 1;
+            }
+            last_status = current_status;
+        }
+    } else {
+        status_time = 0;
     }
-    last_status = current_status;
 
     return ret;
 }
