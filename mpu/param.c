@@ -314,6 +314,7 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_GB32960_INSPECTION_DATAINTV,
     PARA_GB32960_INSPECTION_REGSEQ,
     PARA_GB32960_INSPECTION_CACHSIZE,
+    PARA_FT_SOC_VALUE_BACKUP,
 };
 /*********************************************
 function:     param_set_by_id_u64

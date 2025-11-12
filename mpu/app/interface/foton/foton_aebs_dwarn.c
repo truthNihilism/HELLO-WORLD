@@ -4655,6 +4655,7 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     param_count++;
     rpt->data[len++] = 0xF0;
     rpt->data[len++] = 0x15;
+    rpt->data[len++] = inst_se_get_seid_len();
     len+=inst_se_get_seid( (rpt->data)+len );
     data_len = 2 + len; 
 
@@ -4662,6 +4663,7 @@ static uint32_t ft_aebs_dwarn_8401(int flowid)
     param_count++;
     rpt->data[len++] = 0xF0;
     rpt->data[len++] = 0x16;
+    rpt->data[len++] = inst_se_get_pubkey_len();
     len+=inst_se_get_pubkey( (rpt->data)+len);
     data_len = 2 + len; 
 

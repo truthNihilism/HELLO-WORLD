@@ -566,4 +566,23 @@ extern gl20_prot_t *gl20_get_prot_ptr(void);
 uint64_t ft_get_cantag_uptime_by_mcu(void);
 
 extern ft_stat_t* get_ft_state_st();
+
+extern unsigned char ft_get_soc_back_value();
+extern void ft_set_soc_back_value(unsigned char value);
+extern void ft_soc_back_value_sync(int st);
+
+void set_ft_allow_sleep_ext(const char* caller_func, int caller_line, int value);
+
+/**
+ * @brief 设置福田平台交互使能状态
+ * 
+ * @param value 平台交互使能标志
+ *   - 0: 允许与福田平台交互（设置后走平台连接-登入流程）
+ *   - 1: 停止与福田平台交互（登出已完成时设置）
+ * 
+ * @note 禁止直接设置此标志为1，应通过平台登出流程自动设置
+ *          设置后会打印设置值以及设置的函数
+ */
+#define SET_FT_ALLOW_SLEEP(value) set_ft_allow_sleep_ext(__func__, __LINE__, value) 
+
 #endif

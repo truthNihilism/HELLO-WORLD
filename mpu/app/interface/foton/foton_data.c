@@ -97,7 +97,8 @@ static int        ft_warnflag;
 static int        ft_pendflag;
 static int        ft_triggerflag;  //新增远控变化上报标识
 static int        ft_isallow_triggerflag = 0;  //远控数据变化上报标识
-int 	          ft_is_allow_login = 0;
+int 	          ft_is_allow_login = 0;//ft链路主要控制登出的标志，设置0表示允许登出平台
+extern int 	      ft_allow_sleep;
 extern uint32_t ft_forbid_sleep_set(int flag, int who);
 extern uint32_t g_hardtype;
 
@@ -935,9 +936,9 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     if (ftinf->vehi.info[FT_VINF_STATE])
     {
         tmp = dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_STATE]);
-		if (ftinf->vehi.info[FT_VINF_VCU_FAULT_LEVEL] && dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_VCU_FAULT_LEVEL]) == 3)
-			buf[len++] = 0xfe;
-		else
+		// if (ftinf->vehi.info[FT_VINF_VCU_FAULT_LEVEL] && dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_VCU_FAULT_LEVEL]) == 3)
+		// 	buf[len++] = 0xfe;
+		// else
         buf[len++] = ftinf->vehi.state_tbl[tmp] ? ftinf->vehi.state_tbl[tmp] : 0xfe;
     }
     else
@@ -996,7 +997,7 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     // }
 
     tmp = (ftinf->vehi.info[car_speed_suffix])?\
-            ((dbc_get_signal_from_id(ftinf->vehi.info[car_speed_suffix])->invalid)? 0xFFFFE: dbc_get_signal_curr_value(ftinf->vehi.info[car_speed_suffix]) * 10):0xfffffffe;
+            ((dbc_get_signal_from_id(ftinf->vehi.info[car_speed_suffix])->invalid)? 0xFFFE: dbc_get_signal_curr_value(ftinf->vehi.info[car_speed_suffix]) * 10):0xfffffffe;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
@@ -1033,16 +1034,10 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
 
     if ( ftinf->vehi.info[car_odo_suffix] != 0 )
     {
-        //remove timeout judgement 
-        //if(ft_fuelcell_get_dbc_data_tm_diff(ftinf->vehi.info[car_odo_suffix], 3000) == 0xfffffffe)
-        //{
-        //    tmp = 0xfffffffe;
-        //}
-        //else
-        {
-            val = dbc_get_signal_curr_value(ftinf->vehi.info[car_odo_suffix]);
-            tmp = val;
-        }
+        val = (dbc_get_signal_from_id(ftinf->vehi.info[car_speed_suffix])->invalid) ? 
+            0xfffffffe : dbc_get_signal_curr_value(ftinf->vehi.info[car_speed_suffix]);
+        // val = dbc_get_signal_curr_value(ftinf->vehi.info[car_odo_suffix]);
+        tmp = val;
     }
     else
     {
@@ -1167,6 +1162,10 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     tmp = ftinf->vehi.info[FT_VINF_SOC] ?
     ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_SOC])->invalid) ? \
          0xfe : dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_SOC])) : 0xff;
+    if( tmp == 0)
+        tmp = ft_get_soc_back_value();
+    else if( tmp != 0 && tmp != 0xff && tmp != 0xfe )
+        ft_set_soc_back_value( tmp );
     buf[len++] = tmp;
 
     /* DCDC state */
@@ -1252,6 +1251,13 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     tmp = ftinf->vehi.info[FT_VINF_INSULAT] ?
     ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_INSULAT])->invalid) ? \
          0xfffe : dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_INSULAT])) : 0xffff;
+    uint32_t tmp2 = ftinf->vehi.info[FT_VINF_BAT_NEG_RESIST] ?
+        ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_BAT_NEG_RESIST])->invalid) ? \
+            0xfffe : dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_BAT_NEG_RESIST])) : 0xffff;
+    if (tmp2 < tmp)//取正极对地和负极对地绝缘电阻较小值
+    {
+        tmp = tmp2;
+    }
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
@@ -1337,6 +1343,8 @@ uint32_t ft_sign_data_save(uint8_t* buf,uint32_t buf_len,uint8_t* inbuf)
 
     //签名类型
     buf[len++] = 0x01;//SM2
+
+    // log_e(LOG_FOTON, "len %d",len);
 
     if((0 == inst_se_get_sm2_sign_with_za(inbuf, buf_len, signature, &sig_len)) && (64 == sig_len))
     {
@@ -1449,12 +1457,12 @@ static uint32_t ft_data_save_cell(ft_info_t *ftinf, uint8_t *buf)
         buf[len++] = tmp;
 
         /* packet voltage, scale 0.1V */
-        tmp = ftinf->batt.batt_pack[i].voltage *10;
+        tmp = ftinf->batt.batt_pack[i].voltage;
         buf[len++] = tmp >> 8;
         buf[len++] = tmp;
 
         /* packet current, scale 0.1A, offset -1000A */
-        tmp = ftinf->batt.batt_pack[i].current * 10 + 30000;
+        tmp = ftinf->batt.batt_pack[i].current;
         buf[len++] = tmp >> 8;
         buf[len++] = tmp;
 
@@ -1593,7 +1601,7 @@ static uint32_t ft_data_save_motor(ft_info_t *ftinf, uint8_t *buf)
             buf[len++] = 0xff;
         }
 
-        if (ftinf->motor[i].info[FT_MINF_SPEED])
+        if (ftinf->motor[i].info[FT_MINF_SPEED])//驱动电机转速
         {
             /* motor speed, offset -20000rpm */
             tmp = ftinf->motor[i].info[FT_MINF_SPEED] ?
@@ -3370,7 +3378,7 @@ static uint32_t ft_data_save_all(ft_info_t *ftinf, uint8_t *buf, uint32_t uptime
     }
     if (ftinf->vehi.vehi_type == FT_VEHITYPE_GASFUEL || ftinf->vehi.vehi_type == FT_VEHITYPE_HYBIRD)
     {
-        len += ft_data_save_engin(ftinf, buf + len);//04
+        //len += ft_data_save_engin(ftinf, buf + len);//04
     }
     len += ft_data_save_gps(ftinf, buf + len);//05
 
@@ -3429,7 +3437,7 @@ static void ft_data_save_realtm(ft_info_t *ftinf, uint32_t uptime)
 {
     int i;
 
-    uint8_t link_data[1024];
+    uint8_t link_data[3072];
     uint32_t link_length = 0;
 
     DAT_LOCK();
@@ -3479,7 +3487,7 @@ static void ft_data_save_realtm(ft_info_t *ftinf, uint32_t uptime)
 static void ft_data_save_error(ft_info_t *ftinf, uint32_t uptime)
 {
     int i;
-    uint8_t link_data[1024];
+    uint8_t link_data[3072];
     uint32_t link_length = 0;
 
     ERR_LOCK();
@@ -4754,13 +4762,21 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                 if ((cur_time - s_time) >= 1000)
                 {
                     static uint64_t charge_wake = 0; 
-                    // INFOR("wake pmst %d" ,pmst);
                     if (pmst & 0x300)//有硬线信号时无CAN也登入
                     {
-                        ft_is_allow_login = 1;
-                        get_ft_state_st()->network = 1;
-                        ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_CHARGE_STATUS);
-                        charge_wake = tm_get_time();
+                        if (charge_wake == 0)
+                        {
+                            charge_wake = tm_get_time();
+                        }
+                        if (tm_get_time() - charge_wake >= 3000)//防止mcu引脚抖动
+                        {
+                            charge_wake = tm_get_time();
+                            INFOR("charge wakesrc on %d" ,pmst);
+                            ft_is_allow_login = 1;
+                            SET_FT_ALLOW_SLEEP(0);
+                            // get_ft_state_st()->network = 1;
+                            ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_CHARGE_STATUS);
+                        }
                     } 
                     
                     if ((charge_wake) && ((pmst & 0x300) == 0))//关闭登入源
@@ -4834,8 +4850,9 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         || onvalue || (pmst & 0x300)) && L5_cancat) || ft_warn_exist)          //IGNON 或 3级报警未完全发送 或 存在硬线信号
                     {
                         ft_is_allow_login = 1;
+                        SET_FT_ALLOW_SLEEP(0);
                         //ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_DATA_PERRIOD);   //20251027
-                        get_ft_state_st()->network = 1;
+                        // get_ft_state_st()->network = 1;
                         ft_data_periodic(ft_inf, ft_datintv, s_time);
                     }
                     else
@@ -4844,7 +4861,8 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         {
                             ft_is_allow_login = 1;
                             //ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_NM);
-                            get_ft_state_st()->network = 1;
+                            // get_ft_state_st()->network = 1;
+                            SET_FT_ALLOW_SLEEP(0);
                         }
                         else
                         {

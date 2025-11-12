@@ -147,6 +147,7 @@ typedef struct {
 #define  PARA_CFG_ITEM_ZD_CRITICAL_CNT                  {"customer:zd/zoneddata_critical_cnt="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_FDA_HTTP_SERVER                  {"customer:zd/fda_http_server="C_STRING,.val_s={"http://gate.itink.com.cn:8280/v1/gate/uploadfile"}}
 #define  PARA_CFG_ITEM_ODO_DATA_SAVE                    {"customer:config/ODO_DATA_BACK_SAVE="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_FT_SOC_VALUE_BACKUP                       {"customer:config/SOC_VALUE_BACKUP ="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_FDA_FUNCCONTROL                  {"customer:config/FT_FDA_funccontrol="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_PKI_ENABLE                       {"customer:pki/FOTON_pki_enable="C_LONGLONG_UINT, .val_u= 1}
 #define  PARA_CFG_ITEM_PKI_FOTON_PORT                   {"customer:pki/FOTON_PKI_port="C_LONGLONG_UINT, .val_u= 10033}

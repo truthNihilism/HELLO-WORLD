@@ -1095,6 +1095,7 @@ int ft_self_check_wakesrc_report_det() //å®šæ—¶å”¤é†’é™åˆ
     }
 }
 
+extern int 	      ft_allow_sleep;
 void ft_do_self_check(ft_stat_t *state)
 {
     static char time = 0;
@@ -1147,7 +1148,8 @@ void ft_do_self_check(ft_stat_t *state)
             {
                 ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_GPS_STATUS);
                 ft_self_check_allow_login = 1;
-                state->network = 1;
+                // state->network = 1;
+                SET_FT_ALLOW_SLEEP(0);
                 memset(&self_check_data, 0, sizeof(SELF_CHECK_DATA_STRUCT));
                 self_check_data.length = ft_self_check_data_get(&self_check_data.buff[0]);
                 log_o(LOG_FOTON,"time: %d,  gps status: %d", time, gps_get_fix_status());

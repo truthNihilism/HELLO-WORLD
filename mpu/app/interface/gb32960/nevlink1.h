@@ -18,7 +18,7 @@ typedef enum
 
 typedef struct
 {
-    uint8_t  data[1024];
+    uint8_t  data[3072];
     uint32_t len;
     uint32_t seq;
     uint32_t type;

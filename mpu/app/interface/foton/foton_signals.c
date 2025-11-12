@@ -267,8 +267,14 @@ double foton_dynainfo_getval(ft_info_t *ftinf, int mcuIdx, int id)
                     return 0;
                 }
             }
-
-            return sig_value(ftinf, mcuIdx, id); 
+            else
+            {
+                if ((ftinf->motor[mcuIdx].info[id]) && dbc_get_signal_from_id(ftinf->motor[mcuIdx].info[id])->invalid)
+                {
+                    return 0xfffffffe;
+                }
+                return sig_value(ftinf, mcuIdx, id); 
+            }
         }
         break;
 
@@ -493,8 +499,12 @@ void ft_check_batt_signal(ft_info_t *ftinf, uint32_t msid)
             return;
         }
         ftinf->batt.batt_pack[pack_no -1].batt_packno = pack_no;
-        ftinf->batt.batt_pack[pack_no -1].voltage = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_570_BattPackVolt]);
-        ftinf->batt.batt_pack[pack_no -1].current = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_570_BattPackCur]);
+        ftinf->batt.batt_pack[pack_no -1].voltage = ftinf->batt.info[FT_BATT_BMS_570_BattPackVolt] ?
+            ((dbc_get_signal_from_id(ftinf->batt.info[FT_BATT_BMS_570_BattPackVolt])->invalid) ? \
+            0xfffe : dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_570_BattPackVolt]) * 10 ): 0xffff;
+        ftinf->batt.batt_pack[pack_no -1].current = ftinf->batt.info[FT_BATT_BMS_570_BattPackCur] ?
+            ((dbc_get_signal_from_id(ftinf->batt.info[FT_BATT_BMS_570_BattPackCur])->invalid) ? \
+            0xfffe : dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_570_BattPackCur]) * 10 + 30000): 0xffff;
         ftinf->batt.batt_pack[pack_no -1].cell_cnt = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_570_MiniParallelUnit_SUM]);
         ftinf->batt.batt_pack[pack_no -1].temp_cnt = dbc_get_signal_curr_value(ftinf->batt.info[FT_BATT_BMS_570_TempSamplingPoint_SUM]);
     } else if (msid == 0x575) { //0x575 单体电压
