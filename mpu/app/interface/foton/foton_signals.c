@@ -267,8 +267,14 @@ double foton_dynainfo_getval(ft_info_t *ftinf, int mcuIdx, int id)
                     return 0;
                 }
             }
-
-            return sig_value(ftinf, mcuIdx, id); 
+            else
+            {
+                if ((ftinf->motor[mcuIdx].info[id]) && dbc_get_signal_from_id(ftinf->motor[mcuIdx].info[id])->invalid)
+                {
+                    return 0xfffffffe;
+                }
+                return sig_value(ftinf, mcuIdx, id); 
+            }
         }
         break;
 

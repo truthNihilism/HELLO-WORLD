@@ -1599,7 +1599,7 @@ static uint32_t ft_data_save_motor(ft_info_t *ftinf, uint8_t *buf)
             buf[len++] = 0xff;
         }
 
-        if (ftinf->motor[i].info[FT_MINF_SPEED])
+        if (ftinf->motor[i].info[FT_MINF_SPEED])//驱动电机转速
         {
             /* motor speed, offset -20000rpm */
             tmp = ftinf->motor[i].info[FT_MINF_SPEED] ?
