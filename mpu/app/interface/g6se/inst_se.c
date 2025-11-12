@@ -5,10 +5,11 @@
 #include <sys/time.h>
 #include <pthread.h>
 #include "log.h"
-#include "inst_se_api.h"
+#include "./include/inst_se_api.h"
 #include "shell.h"
 #include "gl_fun_config.h"
 #include "param.h"
+#include "inst_se.h"
 
 G6_SE_INFO g6_se_info;
 static pthread_mutex_t g6_se_data = PTHREAD_MUTEX_INITIALIZER;
@@ -19,22 +20,22 @@ static pthread_mutex_t g6_se_data = PTHREAD_MUTEX_INITIALIZER;
 int make_se_soft_id(void)
 {
     unsigned char sn[17] = {0};
-    unsigned int len = 8;
+    unsigned int len = 13;
     unsigned int i = 0;
-    unsigned char seid_sfx[4] = {"QBA"};
-    get_config_veh_func_info(VEH_FUNC_INFO_SE_SFX,seid_sfx,strlen((const char *)seid_sfx));
+    unsigned char seid_sfx[4] = {"GDC"};
+    // get_config_veh_func_info(VEH_FUNC_INFO_SE_SFX,seid_sfx,strlen((const char *)seid_sfx));
     param_set_by_id_string(PARAM_CFG_G6_SEID_SFR, (char *)seid_sfx, 1);
     g6_se_info.seid[i++] = seid_sfx[0];
     g6_se_info.seid[i++] = seid_sfx[1];
     g6_se_info.seid[i++] = seid_sfx[2];
-    param_get_by_id_string(PARAM_CFG_SN_NUM, (char *)sn, len);
+    param_get_by_id_string(PARA_CFG_ID_FT_DEV_SN, (char *)sn, len);
     if(sn!=NULL)
     {
-        g6_se_info.seid[i++] = '0';
-        g6_se_info.seid[i++] = '0';
-        g6_se_info.seid[i++] = '0';
-        g6_se_info.seid[i++] = '0';
-        g6_se_info.seid[i++] = '0';
+        // g6_se_info.seid[i++] = '0';
+        // g6_se_info.seid[i++] = '0';
+        // g6_se_info.seid[i++] = '0';
+        // g6_se_info.seid[i++] = '0';
+        // g6_se_info.seid[i++] = '0';
         memcpy(g6_se_info.seid+i,sn,len);
         if(strlen((const char *)g6_se_info.seid) != 16)
         {
@@ -64,6 +65,8 @@ int g6_se_init(void)
     g6_se_info.sm2_pubkey_len = sizeof(g6_se_info.sm2_pubkey);
     g6_se_info.sm2_za_len = sizeof(g6_se_info.sm2_za);
     g6_se_info.status = SE_INIT_ERROR;
+
+    INFOR("init se cfg");
 
     if(param_get_by_id_u8(PARA_CFG_G6_SE_ADAPTIVE, &g6_se_info.se_code ))
     {
@@ -145,6 +148,16 @@ int inst_se_get_seid(unsigned char *buf)
     SE_DAT_UNLOCK();
     
     return g6_se_info.seid_len;
+}
+
+int inst_se_get_seid_len(void)
+{ 
+    return g6_se_info.seid_len;
+}
+
+int inst_se_get_pubkey_len(void)
+{
+    return g6_se_info.sm2_pubkey_len;
 }
 
 int g6_se_set_seid_prifix(unsigned char *buf)
@@ -241,12 +254,12 @@ int g6_se_sign_and_verify(void)
     unsigned int out_buf_len = 0;
     int ret = -1;
     
-	const char digits[] = "0123456789"; // ¿ÉÑ¡µÄ×Ö·û¼¯£¬ÕâÀïÖ»°üÀ¨Êý×Ö
+	const char digits[] = "0123456789"; // ï¿½ï¿½Ñ¡ï¿½ï¿½ï¿½Ö·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
     srand((unsigned int)time(NULL)); 
 	int i;
     
     for (i = 0; i < in_buf_len; i++) {  
-        // Éú³ÉËæ»úÊý×Ö·û '0' µ½ '9'  
+        // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö·ï¿½ '0' ï¿½ï¿½ '9'  
         in_buf[i] = digits[rand() % 10]; 
     }
     in_buf[in_buf_len] = '\0';
@@ -284,7 +297,7 @@ int g6_se_sign_and_verify(void)
 static int 
 shcmd_sm2sign(unsigned argc, const char **argv)
 {
-    char in_buf[1024];
+    char in_buf[2000];
     unsigned int in_buf_len = 0;    
     unsigned char out_buf[64];
     unsigned int out_buf_len = 0;
@@ -295,16 +308,15 @@ shcmd_sm2sign(unsigned argc, const char **argv)
         sh_leave(0);
     }
 
-    if(strlen(argv[0]) > 1024)
+    in_buf_len = strlen(argv[0]);
+    if(in_buf_len >= sizeof(in_buf))
     {
         sh_print("input signature data len is to long!\n");
         sh_leave(0);
     }
-    else
-    {
-        in_buf_len = strlen(argv[0]);
-        strncpy(in_buf,argv[0],strlen(argv[0]));
-    }
+
+    memcpy(in_buf, argv[0], in_buf_len);
+    in_buf[in_buf_len] = '\0';  // æ‰‹åŠ¨æ·»åŠ ç»ˆæ­¢ç¬¦
     
     memset(out_buf, 0, out_buf_len);
     
