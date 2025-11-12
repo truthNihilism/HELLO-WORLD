@@ -1450,7 +1450,7 @@ static void check_kl15_trigger(uint8_t kl15_st) //检查KL15变化,通知OTA状�
 }
 
 // static uint32_t FOTA_msgid[] = {0x3A5, 0x3A2, 0x5A5, 0x18FF3197, 0x3A7, 0x18FFDF97, 0x5A7, 0x18FF0917, 0x18FFDE4A, 0x18FFDF17};
-static uint32_t FOTA_msgid[] = {0x98FF1BEE,0x98FFDE4A};//原扩展ID第31位置1即为代码中ID
+static uint32_t FOTA_msgid[] = {0x98FF1BEE,0x98FFDE4A,0x98FFDF97};//原扩展ID第31位置1即为代码中ID
 
 int fota_can_fitter(uint32_t id)
 {
