@@ -1250,6 +1250,13 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     tmp = ftinf->vehi.info[FT_VINF_INSULAT] ?
     ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_INSULAT])->invalid) ? \
          0xfffe : dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_INSULAT])) : 0xffff;
+    uint32_t tmp2 = ftinf->vehi.info[FT_VINF_BAT_NEG_RESIST] ?
+        ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_BAT_NEG_RESIST])->invalid) ? \
+            0xfffe : dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_BAT_NEG_RESIST])) : 0xffff;
+    if (tmp2 < tmp)//取正极对地和负极对地绝缘电阻较小值
+    {
+        tmp = tmp2;
+    }
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
@@ -3370,7 +3377,7 @@ static uint32_t ft_data_save_all(ft_info_t *ftinf, uint8_t *buf, uint32_t uptime
     }
     if (ftinf->vehi.vehi_type == FT_VEHITYPE_GASFUEL || ftinf->vehi.vehi_type == FT_VEHITYPE_HYBIRD)
     {
-        len += ft_data_save_engin(ftinf, buf + len);//04
+        //len += ft_data_save_engin(ftinf, buf + len);//04
     }
     len += ft_data_save_gps(ftinf, buf + len);//05
 
