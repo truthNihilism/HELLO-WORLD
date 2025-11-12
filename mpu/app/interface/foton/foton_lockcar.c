@@ -1764,8 +1764,7 @@ void ft_lock_car_para_sync_form_mcu()
 void ft_lock_car_report(ft_stat_t *state)
 {
     lc_state = state;
-    if(ft_forbid_sleep_get())
-    {
+    if(ft_forbid_sleep_get() == 0){
         return ;
     }
     if ((state->online == 1) && (state->login == 1))  //连接平台成功

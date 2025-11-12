@@ -5206,13 +5206,17 @@ static int ft_do_logout(ft_stat_t *state)
         second_flag = 1;
     }
     st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
-    if((second_flag)&&(!onvalue)) ERROR(" logout_000 = %d",onvalue);
+    if((second_flag)&&(!onvalue)){
+        log_o(LOG_FOTON, "logout_0 = %d",onvalue);
+    }
     if (logout_time != 0)
     {
         if (logout_time - login_time < 10*1000)
         {
             logout_time = tm_get_time();
-            if(second_flag) ERROR(" logout_001= %lld", logout_time);
+            if(second_flag){
+                log_o(LOG_FOTON, "logout_1= %lld", logout_time);
+            }
             return 0;
         }
         else{
@@ -5226,20 +5230,26 @@ static int ft_do_logout(ft_stat_t *state)
 
     if(ft_get_doorlock_rep_st() || (ft_allow_logout == 1))
     {
-        if(second_flag) ERROR(" logout_002= %d %d", ft_get_doorlock_rep_st(),ft_allow_logout);
+        if(second_flag){
+            log_o(LOG_FOTON, "logout_2= %d %d", ft_get_doorlock_rep_st(),ft_allow_logout);
+        }
         return 0;
     }
 
 // #ifdef FOTON_BIGDATA
 //     if (!onvalue && (!ft_bigdata_igoff_datafinish||!ft_bigdata_readyoff_datafinish))
 //     {
-//         if(second_flag) ERROR(" logout_003= %d %d %d", !onvalue,!ft_bigdata_igoff_datafinish,!ft_bigdata_readyoff_datafinish);
+//         if(second_flag){
+//            log_o(LOG_FOTON, "logout_3= %d %d %d", !onvalue,!ft_bigdata_igoff_datafinish,!ft_bigdata_readyoff_datafinish);
+//          }
 //         return 0;
 //     }
 //     if (ft_bigdata_charge_evt_flag)
 //     {
 //         if (ft_bigdata_chargeoff_datafinish == 0){
-//             if(second_flag) ERROR(" logout_004");
+//             if(second_flag){
+//                    log_o(LOG_FOTON, "logout_4");
+//              }
 //             return 0;
 //         }
 //         else      
@@ -5250,7 +5260,9 @@ static int ft_do_logout(ft_stat_t *state)
 #ifdef FOTON_AEBS_DWARN
     if (!onvalue && !ft_aebs_dwarn_datafinish)
     {
-        if(second_flag) ERROR(" logout_005=%d %d",!onvalue,!ft_aebs_dwarn_datafinish);
+        if(second_flag){
+            log_o(LOG_FOTON, "logout_5=%d %d",!onvalue,!ft_aebs_dwarn_datafinish);
+        }
         return 0;
     }
 #endif
@@ -5260,7 +5272,9 @@ static int ft_do_logout(ft_stat_t *state)
 	if ((can_sample_st() == 0)&&!ft_is_allow_login && ft_data_nosending() && ft_bigdata_nosending()&& state->login
         &&!ft_message_allow_login&& (tm_get_time() - state->caltime) > 5000 && ft_ext_data_nosending()&& !ft_self_check_allow_login && !ft_remove_powerBattery_allow_login) 
     {
-        if(second_flag) ERROR(" logout_006=%d %d %d %d %d %d %d %d %d",can_sample_st() == 0,!ft_is_allow_login,ft_data_nosending() ,ft_bigdata_nosending(),state->login,!ft_message_allow_login,(tm_get_time() - state->caltime) > 5000,ft_ext_data_nosending(),!ft_self_check_allow_login,!ft_remove_powerBattery_allow_login);
+        if(second_flag){
+            log_o(LOG_FOTON, "logout_6=%d %d %d %d %d %d %d %d %d",can_sample_st() == 0,!ft_is_allow_login,ft_data_nosending() ,ft_bigdata_nosending(),state->login,!ft_message_allow_login,(tm_get_time() - state->caltime) > 5000,ft_ext_data_nosending(),!ft_self_check_allow_login,!ft_remove_powerBattery_allow_login);
+        }
     #ifdef FOTON_AEBS_DWARN
         //if (ft_aebs_dwarn_nosending())
         if (ft_aeb_no_pending_frames())
@@ -5268,8 +5282,7 @@ static int ft_do_logout(ft_stat_t *state)
         {
             uint8_t buf[256];
             int len, res;
-            if(second_flag) ERROR(" logout_007");
-            log_e(LOG_FOTON, "start to log out from server");
+            log_o(LOG_FOTON, "start to logout_7 from server");
 
             len = ft_pack_logout(buf);
             pthread_mutex_lock(&send_mutex);
@@ -5850,7 +5863,7 @@ static int ft_do_receive_shell (ft_stat_t *state,unsigned char * buf,int len)
                                     
 						log_o(LOG_FOTON, "regist is succeed");
 						/*
-						if(ft_forbid_sleep_get())
+						if(ft_forbid_sleep_get() == 0)
 				     	{
 							sock_close_ext(state->socket);
 						}
@@ -6129,7 +6142,7 @@ static int ft_do_receive(ft_stat_t *state)
                                     
 						log_o(LOG_FOTON, "regist is succeed");
 						/*
-						if(ft_forbid_sleep_get())
+						if(ft_forbid_sleep_get() == 0)
 				     	{
 							sock_close_ext(state->socket);
 						}
