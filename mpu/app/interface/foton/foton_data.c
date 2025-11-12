@@ -1034,8 +1034,8 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
 
     if ( ftinf->vehi.info[car_odo_suffix] != 0 )
     {
-        val = (dbc_get_signal_from_id(ftinf->vehi.info[car_speed_suffix])->invalid) ? 
-            0xfffffffe : dbc_get_signal_curr_value(ftinf->vehi.info[car_speed_suffix]);
+        val = (dbc_get_signal_from_id(ftinf->vehi.info[car_odo_suffix])->invalid) ? 
+            0xfffffffe : dbc_get_signal_curr_value(ftinf->vehi.info[car_odo_suffix]);
         // val = dbc_get_signal_curr_value(ftinf->vehi.info[car_odo_suffix]);
         tmp = val;
     }
@@ -2463,7 +2463,7 @@ int ft_data_removal_powerrBattery_check()
         {
             status_time = tm_get_time();
         }
-        if (tm_get_time() - status_time >= 3000)//防止信号抖动
+        if (tm_get_time() - status_time >= 1500)//防止信号抖动
         {
             status_time = 0;
             if (last_status != 0xff)
