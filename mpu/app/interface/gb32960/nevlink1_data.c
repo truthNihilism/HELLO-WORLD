@@ -137,7 +137,7 @@
 #define GB_RPTTYPE_DELAY    0x03
 
 /* report packets parameter */
-#define GB_MAX_REPORT       500
+#define GB_MAX_REPORT       100
 
 /* battery information structure */
 typedef struct

@@ -1342,6 +1342,8 @@ uint32_t ft_sign_data_save(uint8_t* buf,uint32_t buf_len,uint8_t* inbuf)
     //签名类型
     buf[len++] = 0x01;//SM2
 
+    // log_e(LOG_FOTON, "len %d",len);
+
     if((0 == inst_se_get_sm2_sign_with_za(inbuf, buf_len, signature, &sig_len)) && (64 == sig_len))
     {
         memcpy(r_value, signature, 32);      // 前32字节是R值
@@ -3433,7 +3435,7 @@ static void ft_data_save_realtm(ft_info_t *ftinf, uint32_t uptime)
 {
     int i;
 
-    uint8_t link_data[1024];
+    uint8_t link_data[3072];
     uint32_t link_length = 0;
 
     DAT_LOCK();
@@ -3483,7 +3485,7 @@ static void ft_data_save_realtm(ft_info_t *ftinf, uint32_t uptime)
 static void ft_data_save_error(ft_info_t *ftinf, uint32_t uptime)
 {
     int i;
-    uint8_t link_data[1024];
+    uint8_t link_data[3072];
     uint32_t link_length = 0;
 
     ERR_LOCK();
