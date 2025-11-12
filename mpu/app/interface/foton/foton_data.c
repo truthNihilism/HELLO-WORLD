@@ -1167,6 +1167,10 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     tmp = ftinf->vehi.info[FT_VINF_SOC] ?
     ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_SOC])->invalid) ? \
          0xfe : dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_SOC])) : 0xff;
+    if( tmp == 0)
+        tmp = ft_get_soc_back_value();
+    else if( tmp != 0 && tmp != 0xff && tmp != 0xfe )
+        ft_set_soc_back_value( tmp );
     buf[len++] = tmp;
 
     /* DCDC state */

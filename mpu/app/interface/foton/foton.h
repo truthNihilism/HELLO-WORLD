@@ -566,4 +566,8 @@ extern gl20_prot_t *gl20_get_prot_ptr(void);
 uint64_t ft_get_cantag_uptime_by_mcu(void);
 
 extern ft_stat_t* get_ft_state_st();
+
+extern unsigned char ft_get_soc_back_value();
+extern void ft_set_soc_back_value(unsigned char value);
+extern void ft_soc_back_value_sync(int st);
 #endif

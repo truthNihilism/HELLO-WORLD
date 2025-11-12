@@ -525,6 +525,24 @@ int cfg_set_by_id(CFG_PARA_ITEM_ID id, void *data, unsigned int len, unsigned ch
     return 0;
 }
 
+unsigned char soc_back_value;
+unsigned char ft_get_soc_back_value()
+{
+    return soc_back_value;
+}
+void ft_set_soc_back_value(unsigned char value)
+{
+    soc_back_value = value;
+}
+void ft_soc_back_value_sync(int st)// 1 get    0 set
+{
+    unsigned int soc_len = 1;
+    if(st)
+        cfg_get_para(FT_SOC_VALUE_BACKUP, &soc_back_value, &soc_len);
+    else
+        cfg_set_para(FT_SOC_VALUE_BACKUP,&soc_back_value,soc_len);
+}
+
 int odo_first_flag = 0;//���ڼ�¼�����ϵ��Ƿ��иñ���
 unsigned int odo_back_value;
 int ft_get_odo_flag()
@@ -578,6 +596,7 @@ void ft_clean_odo_back(const unsigned char* buf)
     log_o(LOG_FOTON,"VIN have change clean back odo value");
     odo_back_value = 0;
     ft_odo_save();
+    ft_soc_back_value_sync(0);
 }
 
 unsigned char ft_get_cartype()
@@ -7644,6 +7663,7 @@ static int ft_can_callback(uint32_t event, uint32_t arg1, uint32_t arg2)
                 msg.msglen   = 0;
                 msg.msgid    = FT_MSG_CANOFF;
                 ret = tcom_send_msg(&msg, NULL);
+                ft_soc_back_value_sync(0);
                 break;
             }
 
@@ -7849,6 +7869,7 @@ void ft_diag_on( ft_stat_t *state )
     else if( ig_last_st == 1 && ig_st == 0 )//IG_ON to IG_OFF
     {
         log_o(LOG_FOTON,"KL15 ON->OFF");
+        ft_soc_back_value_sync(0);
     }
     ig_last_st = ig_st;
 
@@ -9227,6 +9248,7 @@ int ft_init(INIT_PHASE phase)
 
             param_get_by_id_u32(PARA_CFG_GB_VERSION, &gb_version);
             printf(" [L5_STARTUP] gb_version %d \n",gb_version);
+            ft_soc_back_value_sync(1);
             break;
     }
 
