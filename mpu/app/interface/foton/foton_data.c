@@ -935,9 +935,9 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     if (ftinf->vehi.info[FT_VINF_STATE])
     {
         tmp = dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_STATE]);
-		if (ftinf->vehi.info[FT_VINF_VCU_FAULT_LEVEL] && dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_VCU_FAULT_LEVEL]) == 3)
-			buf[len++] = 0xfe;
-		else
+		// if (ftinf->vehi.info[FT_VINF_VCU_FAULT_LEVEL] && dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_VCU_FAULT_LEVEL]) == 3)
+		// 	buf[len++] = 0xfe;
+		// else
         buf[len++] = ftinf->vehi.state_tbl[tmp] ? ftinf->vehi.state_tbl[tmp] : 0xfe;
     }
     else
@@ -996,7 +996,7 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     // }
 
     tmp = (ftinf->vehi.info[car_speed_suffix])?\
-            ((dbc_get_signal_from_id(ftinf->vehi.info[car_speed_suffix])->invalid)? 0xFFFFE: dbc_get_signal_curr_value(ftinf->vehi.info[car_speed_suffix]) * 10):0xfffffffe;
+            ((dbc_get_signal_from_id(ftinf->vehi.info[car_speed_suffix])->invalid)? 0xFFFE: dbc_get_signal_curr_value(ftinf->vehi.info[car_speed_suffix]) * 10):0xfffffffe;
     buf[len++] = tmp >> 8;
     buf[len++] = tmp;
 
@@ -1033,16 +1033,10 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
 
     if ( ftinf->vehi.info[car_odo_suffix] != 0 )
     {
-        //remove timeout judgement 
-        //if(ft_fuelcell_get_dbc_data_tm_diff(ftinf->vehi.info[car_odo_suffix], 3000) == 0xfffffffe)
-        //{
-        //    tmp = 0xfffffffe;
-        //}
-        //else
-        {
-            val = dbc_get_signal_curr_value(ftinf->vehi.info[car_odo_suffix]);
-            tmp = val;
-        }
+        val = (dbc_get_signal_from_id(ftinf->vehi.info[car_speed_suffix])->invalid) ? 
+            0xfffffffe : dbc_get_signal_curr_value(ftinf->vehi.info[car_speed_suffix]);
+        // val = dbc_get_signal_curr_value(ftinf->vehi.info[car_odo_suffix]);
+        tmp = val;
     }
     else
     {
