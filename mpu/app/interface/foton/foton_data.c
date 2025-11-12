@@ -1455,12 +1455,12 @@ static uint32_t ft_data_save_cell(ft_info_t *ftinf, uint8_t *buf)
         buf[len++] = tmp;
 
         /* packet voltage, scale 0.1V */
-        tmp = ftinf->batt.batt_pack[i].voltage *10;
+        tmp = ftinf->batt.batt_pack[i].voltage;
         buf[len++] = tmp >> 8;
         buf[len++] = tmp;
 
         /* packet current, scale 0.1A, offset -1000A */
-        tmp = ftinf->batt.batt_pack[i].current * 10 + 30000;
+        tmp = ftinf->batt.batt_pack[i].current;
         buf[len++] = tmp >> 8;
         buf[len++] = tmp;
 
