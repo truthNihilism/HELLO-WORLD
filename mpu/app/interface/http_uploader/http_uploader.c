@@ -1687,11 +1687,31 @@ static int shcmd_fda(unsigned argc, const char **argv)
         {
             uint8_t  fda_func_control;
             uint32_t len = 1;
-			cfg_get_para(CFG_ITEM_FDA_FUNCCONTROL, &fda_func_control, &len);
+            cfg_get_para(CFG_ITEM_FDA_FUNCCONTROL, &fda_func_control, &len);
             sh_print(" fda func switch is (%u) and its ram copy is (%u) \r\n", fda_func_control, srv_evt_enable & 0x08);
         }
         break;
-			
+
+        case 8:
+        {
+            extern unsigned char net_pause_snd;
+            
+            if (argc != 2){
+                sh_print(" usage: fda <type> <para>\r\n");
+                return -1;
+            }
+            
+            unsigned int pause = 0;
+            if (sscanf(argv[1], "%u", &pause) != 1){
+                sh_print(" usage: fda <type> <para>\r\n");
+                return -1;
+            }
+            
+            net_pause_snd = pause;
+            sh_print(" net_pause_snd %u\r\n", net_pause_snd);
+        }
+        break;
+        
         default:
         break;
     }

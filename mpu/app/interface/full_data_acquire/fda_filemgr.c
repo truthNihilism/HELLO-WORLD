@@ -332,8 +332,8 @@ static void save_progress(void)
     pItem = TAILQ_FIRST(&dataqueue);
     while(pItem)
     {
-		//TAILQ_REMOVE(&dataqueue, pItem, item);
-		
+        //TAILQ_REMOVE(&dataqueue, pItem, item);
+
         if(write(fd, (char *)pItem, sizeof(struct FILE_ITEM)) != sizeof(struct FILE_ITEM))
         {
             log_e(LOG_FDA, "[FDA] write item into %s fail", path);
@@ -342,11 +342,11 @@ static void save_progress(void)
             return;
         }
         
-		saved++;
+        saved++;
         //TAILQ_INSERT_TAIL(&freequeue, pItem, item);
         pItem = TAILQ_NEXT(pItem, item);
-	}
-	
+    }
+
     unlock_filemgr(&filemgr_mtx);
 
     close(fd);
