@@ -51,6 +51,11 @@ static unsigned short msgid0;
 static int g_report;
 static int g_reportOnZero;
 
+static int taskStateUpdated;
+static int fileStateUpdated;
+
+unsigned char net_pause_snd;
+
 typedef struct _HTTPUP_RESPONSE {
     int  len;
     char resp[MAX_RESP_SIZE];
@@ -682,6 +687,10 @@ static void start_task(unsigned short dataLen)
         {
             g_reportOnZero = 1;
         }
+        else
+        {
+            taskStateUpdated = 1;
+        }
     }
 
     iter = fda_filemgr_getIter();
@@ -815,11 +824,11 @@ void fda_net_confirmSync(void)
 void fda_net_handleCmd(unsigned char * data, int len)
 {
     uint8_t time[6] = {0};
-	unsigned int   seqNum = 0;
-	unsigned short cusMsgId, cusMsgLen = 0;
+    unsigned int   seqNum = 0;
+    unsigned short cusMsgId, cusMsgLen = 0;
     unsigned char * pData = data;
     
-	/* header of custom msg */
+    /* header of custom msg */
     memcpy(time, data, 6);
     seqNum = (*(data+6) <<16) + (*(data+7)<<8) + *(data+8);
 
@@ -939,6 +948,12 @@ void fda_net_scanSend(void)
         return;
     }
 
+    if(net_pause_snd)
+    {
+        pthread_mutex_unlock(&newwork_mtx);
+        return;
+    }
+    
     if(!fda_filemgr_getReady())
     {
         pthread_mutex_unlock(&newwork_mtx);
@@ -953,6 +968,15 @@ void fda_net_scanSend(void)
         {
             iter = 0;
         }
+
+        /* save progress in case reboot following */
+        if(taskStateUpdated)
+        {
+            log_o(LOG_FDA,"[FDA] save prog (due to new task)");
+            fda_filemgr_saveprog();
+            taskStateUpdated = 0;
+        }
+        
         if(!logcnt0 || ((logcnt0 + 1) % 60 == 0))
             log_o(LOG_FDA,"[FDA] fileCnt in upload task (%u)", taskFileCnt);
             
@@ -965,6 +989,13 @@ void fda_net_scanSend(void)
         {
             log_o(LOG_FDA,"[FDA] fileCnt(%u) pendingCnt(%u)", fda_filemgr_getCnt(iter), fda_filemgr_getPendingCnt());
             lastCnt = fda_filemgr_getPendingCnt();
+        }
+
+        if(fileStateUpdated)
+        {
+            log_o(LOG_FDA,"[FDA] save prog (due to file upload)");
+            fda_filemgr_saveprog();
+            fileStateUpdated = 0;
         }
     }
     
@@ -1254,7 +1285,7 @@ failout:
             upload_fd = 0;
         }
         fileSent = 1;
-
+        fileStateUpdated = 1;
         pthread_mutex_unlock(&newwork_mtx);
         return;
     }
