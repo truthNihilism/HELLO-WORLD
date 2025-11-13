@@ -210,7 +210,7 @@ typedef struct
     unsigned char DCChargingByApntmntMinuteEnd;     //预约直流充电设置结束时间-分
     unsigned char v2g_soc; //0x18FFED4A end
    //0x18FFED4A 
-    unsigned char SetTemp;        //设定温度
+    unsigned char SetTemp;        //设定自动温度
     unsigned char set;      //set type 周期类型，单次或周期
     unsigned char time[2];  //time
     unsigned char id_key[23];

@@ -15,6 +15,18 @@ lcc_cfg_param_t param_air[CMD_MAX];
 extern int ft_nm_check(double* result , unsigned int timeout);
 extern int ft_check_local_event_status(void);
 
+int get_air_type()
+{
+    INFOR( "ac type = %d", ft_platform_get_ac() );
+    if((ft_platform_get_ac() == 0) ||
+       (ft_platform_get_ac() == 0x03))
+    {
+        return EV_AIR;
+    }
+
+    return AUTO_AIR;
+}
+
 int Command_Correspondence_Table(int *id,int *cmd)
 {
     switch (*id)

@@ -933,9 +933,23 @@ int rmtctl_control_cmd_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg)
     {
         case FT_CTRL_OPEN_AIR_CONDITIIONER:
         {
+            INFOR( "mode(%d) Temp(%d)", msg->tsp_cmd.other_para.airmode,
+                                                          msg->tsp_cmd.other_para.temp,);
             command_dat.air_mode  = msg->tsp_cmd.other_para.airmode;
-            command_dat.SetTemp   = msg->tsp_cmd.other_para.temp;
-            if(command_dat.air_mode == 1)
+            if(msg->tsp_cmd.other_para.temp)//开启空调
+            {
+                command_dat.air_AcOnOffReq = 0x02;
+            }
+
+            if(get_air_type() == EV_AIR)//温度设定
+            {
+                command_dat.air_ElecACSetTempLvl  = msg->tsp_cmd.other_para.temp;
+            }
+            else{
+                command_dat.SetTemp   = msg->tsp_cmd.other_para.temp;
+            }
+            
+            if(command_dat.air_mode == 1)//空调模式设定
             {
                 command_dat.DefrostReq = 0x02;
             }
@@ -987,7 +1001,11 @@ int rmtctl_control_cmd_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg)
         default:
             break;
     }
-   INFOR( "mode(%d) SetTemp(%d) DrSeatHeatSw(%d)", command_dat.air_mode,command_dat.SetTemp,command_dat.DrSeatHeatSw);
+   INFOR( "mode(%d) AC(%d) SetTemp(%d) ElTemp(%d) DrSeatHeatSw(%d)", command_dat.air_mode,
+                                                          command_dat.air_AcOnOffReq,
+                                                          command_dat.SetTemp,
+                                                          command_dat.air_ElecACSetTempLvl,
+                                                          command_dat.DrSeatHeatSw);
    IDUMP("CMD SEND:",&command_dat,sizeof(command_dat));
    errno = xpc_call("MPU_CMD_MSG", &retv, "%u%*p%u", code, (unsigned)sizeof(command_dat), (void*)&command_dat, sizeof(command_dat));
    if(errno || retv)

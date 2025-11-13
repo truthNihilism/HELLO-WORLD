@@ -929,11 +929,12 @@ int Inst_ft_air_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
 {
 
     //车型配置字检查,检查车型是否开启空调功能
-    if (ft_platform_get_ac() != 0x0)
+    if (ft_platform_get_ac() > 0x03)
     {
         log_e(LOG_FOTON, "get air type %d",ft_platform_get_ac());
         return FT_CTRL_ERROR_INVALID_COMMAND;
     }
+    log_o(LOG_FOTON, "check get air type %d",ft_platform_get_ac());
     //控制命令和控制参数检查
     switch( new_cmd->ctrl_cmd )
     {
