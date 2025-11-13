@@ -55,7 +55,8 @@ typedef struct _gb_info_t
 static gb_info_t gb_infmem[2] = {{.next = &gb_infmem[1]}, {.next = &gb_infmem[0]}};
 static gb_info_t *gb_inf = NULL;
 static gb_pack_t gb_datamem[GB_MAX_REPORT];
-static gb_pack_t gb_errmem[(GB_MAX_PACK_CELL + 199) / 200 * 30];
+// static gb_pack_t gb_errmem[(GB_MAX_PACK_CELL + 199) / 200 * 30];
+static gb_pack_t gb_errmem[30];
 static list_t gb_free_lst;
 static list_t gb_realtm_lst;
 static list_t gb_delay_lst;
