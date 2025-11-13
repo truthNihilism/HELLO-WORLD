@@ -120,7 +120,7 @@ EX_DECLARE_SHCMD(ftemsetacc);
 #if G6_INSPECTION_CERT
 EX_DECLARE_SHCMD(sm2sign);
 #endif
-// EX_DECLARE_SHCMD(adaptshow);
+EX_DECLARE_SHCMD(adaptshow);
 #ifdef FOTON_GB32960_INSPECTION
 EX_DECLARE_SHCMD(errtrig);
 EX_DECLARE_SHCMD(clrcache);
@@ -221,7 +221,7 @@ static int init_shcmd(void)
     sh_regcmd((shcmd_t *)SHCMD_NODE(cachesize),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(gbcachesize),1);
 #endif 
-    // sh_regcmd((shcmd_t *)SHCMD_NODE(adaptshow),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(adaptshow),1);
 #ifdef FOTON_DRIVE_BEHAVIOR
     sh_regcmd((shcmd_t *)SHCMD_NODE(drb),1);
 #endif

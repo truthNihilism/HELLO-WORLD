@@ -134,7 +134,7 @@ typedef struct
 #define GB_RPTTYPE_DELAY 0x03
 
 /* report packets parameter */
-#define GB_MAX_REPORT 350
+#define GB_MAX_REPORT   320
 
 /* warn information index */
 #define GB_WARN_ERRLEVEL    0x1C

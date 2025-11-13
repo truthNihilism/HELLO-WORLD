@@ -81,6 +81,7 @@ typedef enum
     PARA_CFG_TBOX_DTC,
     PARA_CFG_ID_GPS_HW_VERINFO,
     PARA_CFG_ID_GPS_HW_SERIAL,
+    FT_RDS_ADAPTIVE_CFG,
     PARA_CFG_ID_FT_TYPE,        //------------------------------- C_LONGLONG_UINT
     PARA_CFG_ID_FT_PORT,
     PARA_CFG_ID_FOTON_REGSTAT,

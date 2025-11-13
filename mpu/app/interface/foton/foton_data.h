@@ -2,7 +2,7 @@
 #define __FOTON_DATA_H__
 
 #define FT_MAX_PACK_CELL    800
-// #define FT_MAX_PACK_TEMP    800
+#define FT_MAX_PACK_TEMP_2016    800
 #define FT_MAX_PACK_TEMP    9
 #define FT_MAX_FUEL_TEMP    200
 #define FT_MAX_FUEL_INFO    50
@@ -881,7 +881,7 @@
 #define FT_DATA_MOTORINFO   0x02
 #define FT_DATA_ENGINEINFO  0x04
 #define FT_DATA_LOCATION    0x05
-// #define FT_DATA_EXTREMA     0x06  //GBT+32960.3-2025删除
+#define FT_DATA_EXTREMA     0x06  //GBT+32960.3-2025删除
 // #define FT_DATA_WARNNING    0x07	//G7
 // #define FT_DATA_BATTVOLT    0x08
 // #define FT_DATA_BATTTEMP    0x09
@@ -928,8 +928,8 @@ enum
 {
     FT_ADAPT_CELLS = 0, //最小并联单元总数
     FT_ADAPT_TEMPS, //温度探针个数
-    FT_ADAPT_BATTSYS, //电池管理系统数量
-    FT_ADAPT_BATTPACK, //动力蓄电池包个数
+    // FT_ADAPT_BATTSYS, //电池管理系统数量
+    // FT_ADAPT_BATTPACK, //动力蓄电池包个数
     FT_ADAPT_MAX,
 };
 
@@ -948,10 +948,18 @@ typedef struct
 typedef struct
 {
     // int cell[FT_MAX_PACK_CELL];
-    int temp[FT_MAX_PACK_TEMP];
+    int temp_25[FT_MAX_PACK_TEMP];
     int info[FT_BATT_MAX];
     uint8_t    batt_packnum;//动力蓄电池包个数
     batt_pack_t  batt_pack[5];//动力蓄电池包信息
+
+    //16版本信息
+    int voltage;
+    int current;
+    int cell[FT_MAX_PACK_CELL];
+    int temp[FT_MAX_PACK_TEMP_2016];
+    uint32_t   cell_cnt;
+    uint32_t   temp_cnt;
 } ft_batt_t;
 
 /* motor information structure */
@@ -993,7 +1001,7 @@ typedef struct
 {
     FT_ADAPT_TYPE flg;
     int sig;
-    // uint32_t def_val;
+    uint32_t def_val;
     uint32_t cur_val;
     uint32_t cfg_val;
     uint32_t chg_cnt;

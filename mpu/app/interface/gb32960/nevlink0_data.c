@@ -18,6 +18,7 @@
 #include "rds.h"
 #include "dev_api.h"
 #include "foton_api.h"
+#include "foton_data.h"
 #include "can.h"
 #ifdef __GB32960_H__
     #error "include tainted"
@@ -137,7 +138,7 @@
 #define GB_RPTTYPE_DELAY    0x03
 
 /* report packets parameter */
-#define GB_MAX_REPORT       100//2000
+#define GB_MAX_REPORT       80//2000
 
 /* battery information structure */
 typedef struct
@@ -210,6 +211,7 @@ static gb_info_t  gb_infmem[2];
 static gb_info_t *gb_inf;
 static gb_pack_t  gb_datamem[GB_MAX_REPORT];
 static gb_pack_t  gb_errmem[(GB_MAX_PACK_CELL + 199) / 200 * 30];
+// static gb_pack_t gb_errmem[30];
 static list_t     gb_free_lst;
 static list_t     gb_realtm_lst;
 static list_t     gb_delay_lst;
@@ -238,7 +240,8 @@ static int link0_index_get_flag = 0;
 #define ERR_UNLOCK()        pthread_mutex_unlock(&gb_errmtx)
 #define DAT_LOCK()          pthread_mutex_lock(&gb_datmtx)
 #define DAT_UNLOCK()        pthread_mutex_unlock(&gb_datmtx)
-#define GROUP_SIZE(inf)     RDUP_DIV((inf)->batt.cell_cnt, 200)
+// #define GROUP_SIZE(inf)     RDUP_DIV((inf)->batt.cell_cnt, 200)
+#define GROUP_SIZE(inf) (get_gb_report_version() == GB_VERSION_2025 ? 1 : RDUP_DIV((inf)->batt.cell_cnt, 200))
 
 extern int foton_dynainfo_determined(void);
 extern uint32_t ft_data_save_motors(uint8_t *buf);

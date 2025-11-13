@@ -132,6 +132,7 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_TBOX_DTC,
     PARA_GPS_HW_VERINFO,
     PARA_GPS_HW_SERIAL,
+    PARA_FT_RDS_ADAPTIVE_CFG,
     PARA_DID_ENGINE_TYPE,   //------------------------------- C_LONGLONG_UINT start
     PARA_DID_BRAND_PORT,
     PARA_EOL_CFG_ITEM_FOTON_REGSTAT,
