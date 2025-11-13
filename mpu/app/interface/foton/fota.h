@@ -74,6 +74,7 @@ typedef struct
     uint32_t  timeout;//OTA超时时间(秒)
     uint64_t  ota_starttime;//开始升级时间戳(ms)
     uint16_t  reqfail_porg_num;//请求升级进度失败次数
+    uint64_t  ota_wake_unix_time;//预约唤醒时间
 } fota_status_t;
 
 // 模式位掩码

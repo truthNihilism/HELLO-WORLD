@@ -237,7 +237,8 @@ typedef enum
     PARA_CFG_ID_FOTON_ONLINE,
 	//FOTA FMS need    
     PARA_CFG_OTA_WAKE_TIMEOUT,   
-    PARA_CFG_OTA_START_TIME,                 
+    PARA_CFG_OTA_START_TIME,       
+    PARA_CFG_OTA_Scheduled_Wake_TIME,            
     //DTC                
     PARA_CFG_PKI_CER_APPLY_FAULT,                         
     PARA_CFG_PKI_CHECK_SELF_RESULT,                            

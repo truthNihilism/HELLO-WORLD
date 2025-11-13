@@ -288,7 +288,8 @@ static paramer_struct paramer_info[PARAM_ITEM_ID_MAX] =
     PARA_FOTON_ONLINE,
 	//FOTA FMS need  
     PARA_OTA_WAKE_TIMEOUT,  
-    PARA_OTA_START_TIME,       
+    PARA_OTA_START_TIME,   
+    PARA_OTA_Scheduled_Wake_TIME,    
     //DTC 
     PARA_DTC_PKI_CER_APPLY_FAULT,                         
     PARA_DTC_PKI_CHECK_SELF_RESULT,                            

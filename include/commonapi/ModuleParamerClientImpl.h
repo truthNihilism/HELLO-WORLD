@@ -469,6 +469,7 @@ typedef struct {
 #define PARA_OTA_MODE           {"cycle:upg/ota_mode="C_LONGLONG_UINT,                             .val_u=0} //OTA模式 0:空闲 1:刷写 2:读版本 3:远控 4:远程诊断
 #define PARA_OTA_WAKE_TIMEOUT   {"cycle:upg/ota_wake_timeout="C_LONGLONG_UINT,                             .val_u=0}
 #define PARA_OTA_START_TIME     {"cycle:upg/ota_start_time="C_LONGLONG_UINT,                             .val_u=0}
+#define PARA_OTA_Scheduled_Wake_TIME     {"cycle:upg/ota_sched_wake_time="C_LONGLONG_UINT,                             .val_u=0}
 #define PARA_TBOX_THEFT_ST   {"tmp:tbox/theft_st="C_LONGLONG_UINT,                           .val_u=0             }
 
 #define PARA_TBOX_MCU_WAKESRC   {"tmp:tbox/mcu_wakesrc="C_LONGLONG_UINT,                           .val_u=0             }
