@@ -384,8 +384,8 @@ typedef struct
 #define AC_MASK 0x1C  // 0b0001 1100 (bit4=16, bit3=8, bit2=4)
 
 // 远程打冷（Byte53，Bit7）
-#define REMOTE_COOL_BYTE_INDEX 53
-#define REMOTE_COOL_MASK 0x80  // 0b1000 0000
+#define REMOTE_COOL_BYTE_INDEX 17
+#define REMOTE_COOL_MASK 0x01   // 0b0000 0001
 
 // 主驾座椅加热（Byte11，Bit0）
 #define SEAT_HEAT_BYTE_INDEX 11

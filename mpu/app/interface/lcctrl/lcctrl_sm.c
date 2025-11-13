@@ -113,11 +113,11 @@ FT_CTRL_ACCOUNT_ST ctrl_cmd_type[ CTRL_MAX ] = {
     {CTRL_CLOSE_COLD_MACHINE,1, 0x93, {0x00, 0x00, 0x02, 0x00, 0x00}, 10},
     {CTRL_MANUAL_DEFROST, 2, 0x94, {0x00, 0x00, 0x00, 0x00, 0x00}, 10},  //除霜 0x2开 0x1关
     {CTRL_TEMPERATURE_SET,1, 0x95, {0x00, 0x00, 0x00, 0x00, 0x00}, 30},  //流程图没有判断条件
-    {CTRL_OPEN_V2G, 1, 0xA4, {0xA4, 0x00, 0x00, 0x00, 0x00}, 5},       //V2G
-    {CTRL_CLOSE_V2G, 0, 0xA5, {0xA5, 0x00, 0x00, 0x00, 0x00}, 5},
-    {CTRL_OPEN_SCHEDULED_V2G, 1, 0xA6, {0xA6, 0x00, 0x00, 0x00, 0x00}, 5},  //预约用车开启 0x0：V2G预约出行功能关闭 0x1：V2G预约出行功能开启
-    {CTRL_CLOSE_SCHEDULEDE_V2G,0, 0xA7, {0xA7, 0x00, 0x00, 0x00, 0x00},5},
-    {CTRL_CLOSE_DISCHARGE, 1,0xA8, {0xA8, 0x00, 0x00, 0x00, 0x00},5}, //关闭对外放电  总线值： 0x1：放电已停止 0x2：已接收放电停止请求
+    {CTRL_OPEN_V2G, 1, 0xA5, {0xA5, 0x00, 0x00, 0x00, 0x00}, 5},       //V2G
+    {CTRL_CLOSE_V2G, 0, 0xA6, {0xA6, 0x00, 0x00, 0x00, 0x00}, 5},
+    {CTRL_OPEN_SCHEDULED_V2G, 1, 0xA7, {0xA7, 0x00, 0x00, 0x00, 0x00}, 5},  //预约用车开启 0x0：V2G预约出行功能关闭 0x1：V2G预约出行功能开启
+    {CTRL_CLOSE_SCHEDULEDE_V2G,0, 0xA8, {0xA8, 0x00, 0x00, 0x00, 0x00},5},
+    {CTRL_CLOSE_DISCHARGE, 1,0xEF, {0xEF, 0x00, 0x00, 0x00, 0x00},5}, //关闭对外放电  总线值： 0x1：放电已停止 0x2：已接收放电停止请求
 };
 
 //control command name
@@ -983,6 +983,7 @@ int rmtctl_control_cmd_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg)
             command_dat.DCChargingByApntmnReplication_St = msg->tsp_cmd.other_para.orderRes;
             command_dat.DCChargngByApntmntHourEnd = msg->tsp_cmd.other_para.endtime[0];
             command_dat.DCChargingByApntmntMinuteEnd = msg->tsp_cmd.other_para.endtime[1];
+            command_dat.DCChargingByUntilfully = msg->tsp_cmd.other_para.FullCharge_Flag;
             break;
         case FT_CTRL_OPEN_V2G:
             command_dat.v2g_soc = msg->tsp_cmd.other_para.v2g_soc;

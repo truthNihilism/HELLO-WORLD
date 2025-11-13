@@ -724,8 +724,8 @@ int fota_NM_status_send_handle(uint8_t ctrl_type)
     RVT_SCOM_SYNC_ST command_dat = {0};
 
     code = MPU_CMD_RMT;
-    command_dat.ctrl_type = ctrl_type; 
-    command_dat.id = 0;
+    command_dat.ctrl_type = OTA_UPG_SET; 
+    command_dat.id = ctrl_type;
     command_dat.cmd = 0;
 
     IDUMP("CMD SEND:",&command_dat,sizeof(command_dat));
@@ -758,9 +758,9 @@ FOTA_ECODE_E fota_tbox_set_car_state_by_singal(FOTA_CAR_SIG_SET_T *signal, uint8
             case CAR_SIGNAL_SET_OTA_REMOTE:
             {
                 if (signal->signal_value == 0) {
-                    fota_NM_status_send_handle(CTRL_NM_CLEAN);
+                    fota_NM_status_send_handle(0);
                 } else if (signal->signal_value == 1) {
-                    fota_NM_status_send_handle(CTRL_NM_SET);
+                    fota_NM_status_send_handle(1);
                 } else {
                     return FOTA_ECODE_PARAERROR;
                 }

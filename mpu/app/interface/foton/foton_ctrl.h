@@ -51,7 +51,9 @@ typedef struct
     uint8_t parid07;  //控制参数ID
     uint8_t parid07len; //控制参数长度
     uint8_t v2g_soc;   //soc
-
+    uint8_t parid0C;  //控制参数ID
+    uint8_t parid0Clen; //控制参数长度
+    uint8_t FullCharge_Flag;//直至充满
     uint8_t holdparid01;    //参数ID 0x01
     uint8_t holdparid01len; //参数长度
     uint8_t holdparid02;    //参数ID 0x01
