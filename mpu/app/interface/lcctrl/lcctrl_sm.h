@@ -208,6 +208,7 @@ typedef struct
     unsigned char DCChargingByApntmnReplication_St; //预约直流充电功能频次设置
     unsigned char DCChargngByApntmntHourEnd;        //预约直流充电设置结束时间-时
     unsigned char DCChargingByApntmntMinuteEnd;     //预约直流充电设置结束时间-分
+    unsigned char DCChargingByUntilfully;           //直至充满
     unsigned char v2g_soc; //0x18FFED4A end
    //0x18FFED4A 
     unsigned char SetTemp;        //设定温度

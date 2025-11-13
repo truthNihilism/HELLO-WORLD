@@ -192,6 +192,7 @@ static int ft_tcom_send_lcctrl( FT_LCCTRLNEW_ST* re_cmd )
             memcpy(send.other_para.ordertime, re_cmd->ctrl_parameter.ordertime, sizeof(re_cmd->ctrl_parameter.ordertime));//预约出行时间
             memcpy(send.other_para.endtime, re_cmd->ctrl_parameter.endtime, sizeof(re_cmd->ctrl_parameter.endtime));//预约结束时间
             send.other_para.orderRes = re_cmd->ctrl_parameter.orderheat_reset;   //重复开关
+            send.other_para.FullCharge_Flag = re_cmd->ctrl_parameter.FullCharge_Flag;   //直至充满
             break;
         case FT_CTRL_OPEN_BATTERY_HEAT:
         case FT_CTRL_CLOSE_BATTERY_HEAT:
@@ -1325,6 +1326,14 @@ static void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
                     data += sizeof(st->ctrl_parameter.parid04len);
                     memcpy(&(st->ctrl_parameter.orderheat_reset), data, sizeof(st->ctrl_parameter.orderheat_reset));
                     data += sizeof(st->ctrl_parameter.orderheat_reset);
+                }
+                else if(parameter_id == 0x0C) //0x0C	BYTE 直至充满
+                {
+                    st->ctrl_parameter.parid0C = parameter_id;
+                    memcpy(&(st->ctrl_parameter.parid0Clen), data, sizeof(st->ctrl_parameter.parid0Clen));
+                    data += sizeof(st->ctrl_parameter.parid0Clen);
+                    memcpy(&(st->ctrl_parameter.FullCharge_Flag), data, sizeof(st->ctrl_parameter.FullCharge_Flag));
+                    data += sizeof(st->ctrl_parameter.FullCharge_Flag);
                 }
                 else
                 {

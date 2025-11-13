@@ -27,7 +27,7 @@ int lcctrl_charging(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
         {
             *sig = LCCTRL_SIG_TIMEOUT;
 
-            result = check_before_remote_operate_event();
+            //result = check_before_remote_operate_event();
             if(lcctrl_remote_op_before_event_action(sm, msg, &result,&sm->typ) != 0)
             {
                 return -1;

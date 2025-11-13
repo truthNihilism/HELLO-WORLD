@@ -6086,11 +6086,6 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
             {
                 return CHECK_OK;
             }
-            else if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr]) <= 500) \
-                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_LockStatusofDoor_Drvr]) != vehi_result)))
-            {
-                return CHECK_FAIL;
-            }
             else
             {
                 return CHECK_NG_NOT_TIMEOUT;
@@ -6108,11 +6103,6 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
                     {
                         return CHECK_OK;
                     }
-            else if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq]) <= 500) \
-                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VDCU_SearchingCarElectricHorReq]) != vehi_result)))
-            {
-                return CHECK_FAIL;
-            }
             else
             {
                 return CHECK_NG_CAN_TIMEOUT;
@@ -6125,11 +6115,6 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
             {
                 return CHECK_OK;
             }
-            else if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VBUS_SearchVehLiCtrlSts]) <= 500) \
-                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VBUS_SearchVehLiCtrlSts]) != vehi_result)))
-            {
-                return CHECK_FAIL;
-            }
                 else
                 {
                     return CHECK_NG_CAN_TIMEOUT;
@@ -6140,11 +6125,6 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
                 && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl]) == vehi_result)))
             {
                 return CHECK_OK;
-            }
-            else if((ft_get_tm_time() - dbc_get_signal_last_uptime(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl]) <= 500) \
-                && ((int)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VBUS_ExtLightInspectionCtrl]) != vehi_result)))
-            {
-                return CHECK_FAIL;
             }
             else
             {
