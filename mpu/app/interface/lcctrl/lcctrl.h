@@ -135,6 +135,7 @@ typedef enum
     CTRL_REQ_IDKEY,
     CTRL_SET_IDKEY,
     CTRL_SET_V2GSRC,
+    CTRL_SET_PREHEAT,   //?????
     OTA_UPG_SET,
     CTRL_MAX_IDKEY,
 }CTRL_CONTROL_TYPE;

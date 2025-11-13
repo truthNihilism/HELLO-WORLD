@@ -8,6 +8,7 @@
 #include "foton_api.h"
 #include "cfg_api.h"
 #include "lcctrl_air.h"
+#include "foton_data.h"
 
 
 lcc_cfg_param_t param_air[CMD_MAX];

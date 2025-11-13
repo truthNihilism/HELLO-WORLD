@@ -934,7 +934,7 @@ int rmtctl_control_cmd_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg)
         case FT_CTRL_OPEN_AIR_CONDITIIONER:
         {
             INFOR( "mode(%d) Temp(%d)", msg->tsp_cmd.other_para.airmode,
-                                                          msg->tsp_cmd.other_para.temp,);
+                                                          msg->tsp_cmd.other_para.temp);
             command_dat.air_mode  = msg->tsp_cmd.other_para.airmode;
             if(msg->tsp_cmd.other_para.temp)//开启空调
             {

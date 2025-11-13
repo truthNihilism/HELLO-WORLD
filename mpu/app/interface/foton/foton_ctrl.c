@@ -11,6 +11,7 @@
 #include "scom_msg_def.h"
 #include "foton_data.h"
 #include "shell_api.h"
+#include "../lcctrl/lcctrl_req.h"
 
 typedef struct
 {
@@ -258,6 +259,7 @@ static int ft_tcom_send_lcctrl_new( FT_LCCTRLNEW_ST* re_cmd )
     log_i(LOG_FOTON,"ctrl_cmd[%x],ctrl_cmd_ex[%x],ordertime[%d][%d]",re_cmd->ctrl_cmd,re_cmd->ctrl_cmd_ex,re_cmd->ctrl_parameter.ordertime[0],re_cmd->ctrl_parameter.ordertime[1]);
     log_i(LOG_FOTON,"orderheat_reset[%x],flowid[%x %x %x %x %x %x]",re_cmd->ctrl_parameter.orderheat_reset,re_cmd->flowid[0],re_cmd->flowid[1],re_cmd->flowid[2],re_cmd->flowid[3],re_cmd->flowid[4],re_cmd->flowid[5]);
     
+    rmtctl_set_preheat_send_handle(re_cmd->ctrl_cmd, &send);
 
     return 0;
 }
@@ -1744,6 +1746,7 @@ int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
             }
             else
             {
+                    ft_tcom_send_lcctrl_new(&new_cmd); //远控消息发送到mcu
                 if (new_cmd.ctrl_cmd == FT_CTRL_OPEN_BATTERY_HEAT)	
                 {   
                     //记录到参数表 预约加热格式：1预加热类型 + 1预约重复标识 + 2预约时间 + 6流水号
@@ -1759,7 +1762,7 @@ int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
                 }
             }
             cfg_set_para(CFG_ITEM_BATTERY_HEART, battheat_buf, FT_CFG_ITEM_BATTERY_LEN);
-                ft_tcom_send_lcctrl( &new_cmd );//发送到LCCTRL去处理
+                //ft_tcom_send_lcctrl( &new_cmd );//发送到LCCTRL去处理
                 break;
             default:
                 log_e(LOG_FOTON, "invalid command 0x%02x", new_cmd.ctrl_cmd);

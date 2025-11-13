@@ -152,6 +152,7 @@ typedef struct
     uint8_t ordertime[2];       //预约时间
     uint8_t endtime[2];         //预约结束时间
     uint8_t orderRes;           //预约重复标识 
+    uint8_t FullCharge_Flag;    //预约加热功能重复设置
     uint16_t holdtime;          //打冷持续时间 单位:s
     int8_t temp;                //打冷设定温度 
     uint8_t airmode;             //空调模式
