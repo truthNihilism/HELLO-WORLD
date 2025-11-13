@@ -4660,7 +4660,7 @@ static int ft_check_ioTsecuSrv(void)
     certStatus = ioTSecuSrv_certStatus();
     if (certStatus) //check cert file if ok  
     {
-        if( (certStatus == ERROR_CERT_GEN_CONFIG) )
+        if( (certStatus == ERROR_CERT_GEN_CONFIG) || (certStatus == ERRRO_CERT_DEVICE_CKECH))
         {
             cert_cnt = 0;
             log_e( LOG_FOTON , "ft_config_ioTSecuSrv");
