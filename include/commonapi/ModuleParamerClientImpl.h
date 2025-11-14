@@ -207,7 +207,7 @@ typedef struct {
 /**************************************************************************************************************************************/
 #define PARA_SN                 {"sys:dev/sn="C_STRING,                                       .val_s={"0"}              }
 #define PARA_APN1               {"sys:apn/tbox_apn1="C_STRING,                                .val_s={"CHMTMGXBWFT.GX"}     }  
-#define PARA_APN2               {"sys:apn/tbox_apn2="C_STRING,                                .val_s={"0CMIOT;UG"}          }
+#define PARA_APN2               {"sys:apn/tbox_apn2="C_STRING,                                .val_s={"CMIOT;UG"}          }
 #define PARA_APN3               {"sys:apn/tbox_apn3="C_STRING,                                .val_s={"0"} }
 #define PARA_APN4               {"sys:apn/tbox_apn4="C_STRING,                                .val_s={"0"} }
 #define PARA_VEHICLE_VER_NUM    {"sys:dev/vehicle_version_num="C_STRING,                      .val_s={"V001.000.0000[.001]"}}//车辆版本号编号
