@@ -748,7 +748,7 @@ static int get_config_tbox_cur_config(unsigned char *val, unsigned int *len)
 	char configbuf[64] = {0};
 	memset(configbuf , 0x0 ,sizeof(configbuf));
     
-    if (param_get_by_id_string(PARA_CFG_GL20_CONFIG_BYTE,configbuf, sizeof(configbuf) - 1))
+    if (param_get_by_id_string(PARA_CFG_ID_CONFIG_BYTE,configbuf, sizeof(configbuf) - 1))
     {
         ERROR("Fail to get config_byte configfile"); 
         return -1;
@@ -775,7 +775,7 @@ static int set_config_word_update(int32_t intval, char *stringval, int boolval)
 	memset(configstr, 0x0 ,sizeof(configstr));
 	strncpy(configbuf, stringval, FUNCTION_CONFIG_STR_LEN + 2);
 
-    if(configbuf[0] != 0x30 || configbuf[1] != 0x31)//指令第一个字节为01
+    if((configbuf[0] != 0x33) || ((configbuf[1] != 0x32)&&(configbuf[1] != 0x33)))//指令前2字节为32或33
     {
         ERROR("TBOX_CONFIG_WORD_UPDATE byte_0 != 01");
         return -1;

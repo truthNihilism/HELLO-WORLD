@@ -751,6 +751,7 @@ int json_param_init(void)
     return ret;
 }
 
+extern void configbyte_change_sync(void);
 void moduleParamer_ParamerChange_subscribe_cb(const uint8_t *data, uint32_t *data_len)
 {
     unsigned i = 0;
@@ -771,6 +772,11 @@ void moduleParamer_ParamerChange_subscribe_cb(const uint8_t *data, uint32_t *dat
                 strcpy((char*)paramer_info[i].val_s,(char*)_paramer->val_s);
                 call_back(i,&paramer_info[i], sizeof(&paramer_info[i]));
                 //strcpy((char*)paramer_info[i].val_s,(char*)_paramer->val_s);
+                switch(i){
+                    case PARA_CFG_ID_CONFIG_BYTE:
+                        configbyte_change_sync();
+                        break;
+                }
             }
         }   
     }
