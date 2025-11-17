@@ -4132,6 +4132,34 @@ int get_car_type(void)
     
     return -1;
 }
+/*written  by cbd begin*/
+static int ft_infocollect_get_dbc_data_tm_diff(int id,uint32_t time)
+{
+    if( id > 0)
+  	{
+		if (tm_get_time() <= time)
+		{
+			if (dbc_get_signal_from_id(id)->last_uptime > 0)
+				return 0;
+			else
+				return 1;
+		}
+		else
+		{
+			if ((tm_get_time() - dbc_get_signal_from_id(id)->last_uptime) > time)
+			{
+		        return 1;			//超时，没收到报文
+		    }
+		    else 
+		    {
+		        return 0;		    //有报�?
+		    }
+		}
+	}
+	else 
+		return 1;
+}
+/*written  by cbd end*/
 extern int foton_dm1_sa_pack( unsigned int ecu , unsigned char* buff , unsigned int buff_len);
 static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int charge)
 {
