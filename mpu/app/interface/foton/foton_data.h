@@ -184,7 +184,7 @@
 #define FT_VINF_CabAntitheftSts                     0x9A//车身防盗状态（周期发送）
 #define FT_VINF_AmbAirT                             0x9B//Temperature of air surrounding vehicle.
 /* OTA-25.10.16 end */
-#define FT_VINF_BAT_NEG_RESIST                      0x9A //动力电池负极对GND绝缘电阻
+#define FT_VINF_BAT_NEG_RESIST                      0x9C //动力电池负极对GND绝缘电阻
 
 #define FT_VINF_MAX      FT_VINF_BAT_NEG_RESIST + 1
 
