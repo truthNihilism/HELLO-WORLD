@@ -595,6 +595,31 @@ int ctrl_result_check(ctrl_sm_t *sm)
 
     return CHECK_NG_NOT_TIMEOUT;
 }
+extern uint8_t lcctrl_check_chargeorv2gstatus_after_cmd(int* typ, unsigned char* target_result, tsp_ctrl_msg* tsp_cmd);
+int ctrl_chargingorv2g_result_check(ctrl_sm_t *sm, lcctrl_msg_t *msg)
+{
+    unsigned int timeout_wait = (unsigned int)ctrl_cmd_type[sm->typ].timeout * 1000;
+
+    //INFOR( "timeout_wait %d result:%d",timeout_wait,ctrl_cmd_type[sm->typ].ctrl_rst);
+    
+    int check_ret = lcctrl_check_chargeorv2gstatus_after_cmd(&(sm->typ), &(ctrl_cmd_type[sm->typ].ctrl_rst),&(msg->tsp_cmd));
+    if( check_ret == CHECK_OK)
+    {
+        return CHECK_OK;
+    }
+    else if( check_ret == CHECK_FAIL )
+    {
+        return CHECK_FAIL;
+    }
+
+    if( tm_get_time() - sm->start_time >= timeout_wait )
+    {
+
+        return CHECK_NG_TIMEOUT;
+    }
+
+    return CHECK_NG_NOT_TIMEOUT;
+}
 
 int ctrl_power_result_check(int comid, ctrl_sm_t *sm ,lcctrl_msg_t* msg)
 {

@@ -253,5 +253,6 @@ int rmtctl_NM_status_send_handle(uint8_t id, uint8_t cmdid, uint8_t ctrl_type);
 int rmtctl_idkey_auth_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg);
 int rmtctl_control_cmd_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg);
 int ctrl_power_result_check(int comid, ctrl_sm_t *sm ,lcctrl_msg_t* msg);
+int ctrl_chargingorv2g_result_check(ctrl_sm_t *sm, lcctrl_msg_t* msg);
 #endif //__LCCTRL_SM_H__
 

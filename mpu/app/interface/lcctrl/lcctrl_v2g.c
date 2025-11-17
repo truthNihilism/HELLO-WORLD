@@ -141,7 +141,7 @@ int lcctrl_v2g(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             break;
 
         case STATUS_CMD_FINISH: //等待应答结果
-            ret = ctrl_result_check(sm);
+            ret = ctrl_chargingorv2g_result_check(sm, msg);
             if(ret == CHECK_OK)
             {
                 sm->state = STATUS_NM_OFF;
