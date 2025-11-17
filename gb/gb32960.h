@@ -236,6 +236,7 @@ extern int gb_rptflag_set(void);
 int get_gb_version(void);
 void gb32960_can_st(int act);
 void inspe_gb_data_ack_pack(void);
+void ft_set_insp_warnflag(void);
 
 int pwdg_food_check(unsigned int event);
 #endif //__GB32960_H__
