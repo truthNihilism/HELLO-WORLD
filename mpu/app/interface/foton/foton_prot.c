@@ -508,6 +508,14 @@ char * ft_getvin()
     return ft_vin;
 }
 
+void ft_update_vin(uint8_t * vin)
+{
+    if(vin){
+        strcpy(ft_vin,(char*)vin);
+    }
+}
+
+
 char * ft_geticcid()
 {
 #ifdef FUNC_CAR_38_AT

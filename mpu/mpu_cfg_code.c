@@ -30,6 +30,8 @@ static char chargevol_sync_success = 0;
 static char intechargvol_sync_success = 0;
 static char eskcode_sync_success = 0;
 static char msidn_sync_success = 0;
+static char configbyte_sync_count = 0;
+static char configbyte_sync_count_back = 0;
 
 #define VINCODE_STRING_LEN  17
 #define ESKCODE_STRING_LEN  16
@@ -225,6 +227,11 @@ static int funconfig_set_rechrvol_and_intechargvol(uint32_t *rechrvol, uint32_t 
     return 0;
 }
 
+void configbyte_change_sync(void)
+{
+    configbyte_sync_count++;
+    //INFOR("configbyte_sync_count=%d",configbyte_sync_count);
+}
 
 static int  configbyte_synconce_proc(gl20_prot_t *prot)
 {
@@ -277,15 +284,15 @@ static int  configbyte_synconce_proc(gl20_prot_t *prot)
     /*配置字配置生效接口*/
 	ConfigCode_Init(function_data_str); 	
 	
-	DEBUG("synctype: %d, function_data_str: %s",configbyte_sync_success, function_data_str);
+	ERROR("synctype: %d, function_data_str: %s",configbyte_sync_success, function_data_str);
 
     /*检查参数是否需要保存*/
 	if(saveflag) 
 	{
 		memset(prot->config_byte, 0,sizeof(prot->config_byte));
 		memcpy(prot->config_byte,function_data_str,FUNCTION_CONFIG_STR_LEN);
-		if(param_set_by_id_string(PARA_CFG_GL20_CONFIG_BYTE, function_data_str, 1)){
-			ERROR("Fail to set PARA_CFG_GL20_CONFIG_BYTE");
+		if(param_set_by_id_string(PARA_CFG_ID_CONFIG_BYTE, function_data_str, 1)){
+			ERROR("Fail to set PARA_CFG_ID_CONFIG_BYTE");
 		} 
 		else {
 			INFOR("set onfigbyte ok");
@@ -303,6 +310,7 @@ static int  configbyte_synconce_proc(gl20_prot_t *prot)
 static int Synchronize_configbyte_mcu(void )
 {
      int ret = 0;
+     char configbuf[64] = {0};
      uint8_t function_hex[FUNCTION_CONFIG_HEX_LEN+1] = {0};
 	 static uint8_t sysvol_type_last = 0;
 	 static uint8_t vehicl_type_last = 0;
@@ -310,6 +318,23 @@ static int Synchronize_configbyte_mcu(void )
 	 static uint8_t dbcset = 0;
      gl20_prot_t *prot_t = gl20_get_prot_ptr(); /*取出内容*/
 
+    if(configbyte_sync_count_back != configbyte_sync_count){
+        INFOR("configbyte_sync_count_back=%d to %d",configbyte_sync_count_back,configbyte_sync_count); 
+        configbyte_sync_count_back = configbyte_sync_count;
+        if (param_get_by_id_string(PARA_CFG_ID_CONFIG_BYTE,configbuf, sizeof(configbuf) - 1))
+        {
+            ERROR("syn Fail to get config_byte configfile"); 
+            return -1;
+        }
+        str2hex(configbuf,sizeof(configbuf),function_hex,FUNCTION_CONFIG_HEX_LEN);
+        IDUMP("funconfig_data_change",function_hex,FUNCTION_CONFIG_HEX_LEN);
+        ret = gl20_xpc_send_msg(MPU_CMD_CFG, function_hex, FUNCTION_CONFIG_HEX_LEN);
+        if(ret)
+        {
+            ERROR("configByte_sync_mcu error\n");
+            return -1;
+        }
+    }
      if(configbyte_sync_success == SYNC_OK)
      {
 	 	return 0;	//不需要同步
@@ -618,7 +643,7 @@ static int init_ConfigCode(void)
 {
     configbyte_sync_success = 0;
     memset(funconfig_str, 0x0, sizeof(funconfig_str));
-    if(param_get_by_id_string(PARA_CFG_GL20_CONFIG_BYTE,funconfig_str,sizeof(funconfig_str) - 1))
+    if(param_get_by_id_string(PARA_CFG_ID_CONFIG_BYTE,funconfig_str,sizeof(funconfig_str) - 1))
     {
         INIT_WARN("Fail to get config_byte from configfile");
         return -1;
