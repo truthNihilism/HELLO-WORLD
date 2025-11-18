@@ -9403,7 +9403,7 @@ int init_ft_init(void)
             //init_dbc("/usrdata/current/data/image/dbc/FOTON_M4_[0]_192_96_24_250_V1.5.15_X.dbc");
             printf(" [L5_STARTUP] init_dbc by %s\n", dbc);
         }else{
-            init_dbc("/oemapp/current/data/dbc/default.dbc");
+            init_dbc("/usrdata/current/data/dbc/default.dbc");
             printf(" [L5_STARTUP] init_dbc by default.dbc\n");
         }
     }
