@@ -45,6 +45,9 @@
 #include "ccs.h"
 #include "J1939tp.h"
 #endif
+#ifdef FOTON_GB32960_INSPECTION
+#include "../../../../gb/gb32960.h"
+#endif
 
 /* vehicle type */
 /* vehicle information index */
@@ -4962,6 +4965,9 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                     {
                         ERROR("warnning triggered (%lf)(%lf)",sig->last_val,sig->curr_val);
                         ft_inf->warntrig = 1;
+                        #ifdef FOTON_GB32960_INSPECTION
+                        ft_set_insp_warnflag();
+                        #endif
                     }
                 }
 
