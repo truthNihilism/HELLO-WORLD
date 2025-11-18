@@ -845,14 +845,18 @@ FOTA_ECODE_E fota_tbox_set_timer(uint64_t unix_time) // 设置预约时间
 {
     uint64_t cur_time = 0;
     tm_get_second(&cur_time);
-    if (unix_time < cur_time)
-    {
+
+    if (unix_time == 0) {//取消
+        INFOR("(unix_time:%lld),cancel appointment",unix_time);
+        ota_arrive_time = 0;
+    } else if (unix_time < cur_time) {//当前时间已超过设置时间
         INFOR("(cur:%lld) > (arrive_time:%lld)",cur_time,unix_time);
         return FOTA_ECODE_FAILED;
+    } else {//正常设置
+        INFOR("cur:%lld,arrive_time:%lld",cur_time,unix_time);
+        ota_arrive_time = (unix_time - cur_time);//秒
     }
 
-    INFOR("cur:%lld,arrive_time:%lld",cur_time,unix_time);
-    ota_arrive_time = (unix_time - cur_time);//秒
     if (tbox_set_scheduled_wake_timer(ota_arrive_time))
     {
         return FOTA_ECODE_FAILED;
