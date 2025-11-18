@@ -2176,11 +2176,24 @@ static int ft_handle_query(ft_stat_t *state, uint8_t *data, int len)
                 /* normal report period */
                 case 0x02:
                     tmpint = ft_data_get_intv();
-                    //sdata[slen++] = tmpint >> 8;
-                    sdata[slen++] = tmpint;
+                    if (state->rcvbuf[0] == '#')//23
+                    {
+                        sdata[slen++] = tmpint >> 8;
+                        sdata[slen++] = tmpint;
+                    } else {
+                        sdata[slen++] = tmpint;
+                    }    
+
                     break;
                 case 0x03://出现报警时,信息上报时间周期,有效值范围:0~1(表示0s~1s)
-                    sdata[slen++] = 1;
+                    tmpint = 1;
+                    if (state->rcvbuf[0] == '#')//23
+                    {
+                        sdata[slen++] = tmpint >> 8;
+                        sdata[slen++] = tmpint;
+                    } else {
+                        sdata[slen++] = tmpint;
+                    }
                     break;
 
                 /* server address length */
