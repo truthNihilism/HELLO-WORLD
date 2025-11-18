@@ -229,7 +229,7 @@ int diag_comm(UDSClient_request_hdr_t req_header,
     DIAG_MUTEX_LOCK();
     Response.hdr.res = 1;//每次申请前赋一个初始值
     DIAG_MUTEX_UNLOCK();
-    log_e(LOG_FOTON, "doip nodetype = %d type=%d",req_header.nodetype,req_header.type);
+    log_i(LOG_FOTON, "doip nodetype = %d type=%d",req_header.nodetype,req_header.type);
     if((req_header.nodetype == UDS_NODE_TYPE_IP) && (req_header.type == UDSCLIENT_REQ_DATA))
     {
         UDSClient_request_t uds_req;
@@ -706,6 +706,7 @@ DECLARE_SHCMD(rmtdiag,
 int diag_doip_request_open_client(char *net_name, char *ecu_name)
 {
     int ret = 0;
+    static char namefirst = 0X30;
     UDSClient_request_t res;
     UDSClient_request_hdr_t req_header;
     memset(&req_header,0,sizeof(req_header));
@@ -731,7 +732,10 @@ int diag_doip_request_open_client(char *net_name, char *ecu_name)
         if(!ret) doip_sys.linkst |= REMOTE_DIAG_CMD_OPENING;
         #endif
     }else{
-        log_e(LOG_FOTON, " req_header.ecu_name = %s open fail ret=%d",req_header.ecu_name,ret);
+        if(ecu_name && (namefirst != ecu_name[0])){
+            namefirst = ecu_name[0];
+            log_e(LOG_FOTON, " req_header.ecu_name = %s open fail ret=%d",req_header.ecu_name,ret);
+        }
     }
     #if !REQ_DATA_SIZE
     if(res.data != NULL)

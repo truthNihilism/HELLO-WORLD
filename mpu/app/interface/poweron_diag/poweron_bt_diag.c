@@ -56,7 +56,7 @@ static int poweron_bt_diag_open(void)
             bt_diag_open_flag = 1;
         }
     }
-    log_o(LOG_POWERON_DIAG,"doip bt open=%d ret=%d",bt_diag_open_flag,ret);
+    log_i(LOG_POWERON_DIAG,"doip bt open=%d ret=%d",bt_diag_open_flag,ret);
     return(!bt_diag_open_flag);
 }
 
@@ -374,7 +374,7 @@ int tsp_check_bluetooth_data()
                 }
                 else
                 {
-                    log_o(LOG_POWERON_DIAG,"diagnose bt open err=%d",ret);
+                    log_i(LOG_POWERON_DIAG,"diagnose bt open err=%d",ret);
                 }
             }  
         }
