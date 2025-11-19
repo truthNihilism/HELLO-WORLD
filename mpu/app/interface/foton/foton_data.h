@@ -1050,6 +1050,8 @@
 
 #define FT_DATA_CHAREPORT   0x01 //远控变化上报信号
 #define FT_DATA_CYCLEEPORT   0x02 //周期上报
+#define FT_DATA_COLDEPORT   0x03 //打冷信号
+#define FT_DATA_EXTERN      0x04 //拓展数据
 
 
 #define FT_CANDATA_REPORT_MSGID  0x8103  //CAN数据采集上报 --上行
