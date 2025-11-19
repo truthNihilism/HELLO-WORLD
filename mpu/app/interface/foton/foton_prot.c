@@ -4400,7 +4400,7 @@ static int shcmd_ccs(unsigned argc, const char **argv)
     }
 
     memset(subfunc,0,sizeof(subfunc));
-    if (sscanf(argv[0], "%s", subfunc) == 1)
+    if (sscanf(argv[0], "%255s", subfunc) == 1)
     {
         if(!strcmp(subfunc, "tbl"))
         {
@@ -7431,7 +7431,7 @@ static int shcmd_drb(unsigned argc, const char** argv)
     }
 
     memset(subfunc,0,sizeof(subfunc));
-    if (sscanf(argv[0], "%s", subfunc) == 1)
+    if (sscanf(argv[0], "%255s", subfunc) == 1)
     {
         if(!strcmp(subfunc, "tsp_read"))
         {
@@ -9326,7 +9326,7 @@ int ft_init(INIT_PHASE phase)
             ret |= ft_platform_init();
 
             param_get_by_id_u32(PARA_CFG_GB_VERSION, &gb_version);
-            printf(" [L5_STARTUP] gb_version %d \n",gb_version);
+            printf(" [L5_STARTUP] gb_version %u \n",gb_version);
             ft_soc_back_value_sync(1);
             break;
     }

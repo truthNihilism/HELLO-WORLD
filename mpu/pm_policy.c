@@ -89,7 +89,7 @@ static int task_against_sleep(void)
             against_sleep = 1;
         }
         
-        printf(" [POLICY] %u, %u, %u\n", ii, !(*pm_client_cbs[ii])(PM_MSG_SLEEP), against_sleep);
+        printf(" [POLICY] %d, %d, %d\n", ii, !(*pm_client_cbs[ii])(PM_MSG_SLEEP), against_sleep);
 
         ii++;
     }

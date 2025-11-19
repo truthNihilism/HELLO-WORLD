@@ -1775,12 +1775,12 @@ int ft_spe_set_statistics(unsigned int event_id, char* fileName, unsigned int fi
         velSpdtmp *= 256.0; //unit: 1/256
         velSpd = (uint32_t)velSpdtmp;
         log_i(LOG_FOTON,"spe record lng=%d,lati=%d,velSpd=%d",lng,lati,velSpd);
-        snprintf(alarmNum,sizeof(alarmNum),"%s_%d%02d%02d_%d",event_name,time.year,time.mon,time.mday,seq);
+        snprintf(alarmNum,sizeof(alarmNum),"%s_%d%02d%02d_%u",event_name,time.year,time.mon,time.mday,seq);
         log_i(LOG_FOTON,"set_atiststics 1");
         snprintf(alarmtime,sizeof(alarmtime),"%d-%02d-%02d %02d:%02d:%02d",time.year,time.mon,time.mday,time.hour,time.min,time.sec);
         log_i(LOG_FOTON,"set_atiststics 2");
         //snprintf(buf,sizeof(buf), "{\"alarmId \":\"%s\",\"alarmNum \":\"%s\",\"alarmTime \":\"%s\",\"lng\":%d,\"lati\":%d,\"velSpd\":%d,\"fileCount\":%u,\"items\":[{\"fileName\":\"%s\",\"fileSize\":%u}]}",
-        snprintf(buf,sizeof(buf), "[{ \"type\":\"S_ALARM\", \"trigTime\":\"%s\", \"alarmId\":\"%s\",\"alarmNum\":\"%s\",\"alarmTime\":\"%s\",\"lng\":%d,\"lati\":%d,\"velSpd\":%d,\"fileCount\":%u,\"items\":[{\"fileName\":\"%s\",\"fileSize\":%u}]}]",
+        snprintf(buf,sizeof(buf), "[{ \"type\":\"S_ALARM\", \"trigTime\":\"%s\", \"alarmId\":\"%s\",\"alarmNum\":\"%s\",\"alarmTime\":\"%s\",\"lng\":%d,\"lati\":%d,\"velSpd\":%u,\"fileCount\":%u,\"items\":[{\"fileName\":\"%s\",\"fileSize\":%u}]}]",
                 alarmtime,event_name,alarmNum,alarmtime,lng,lati,velSpd,fileCount,targetfilename,fileSize);
         len = strlen(buf);
         log_i(LOG_FOTON,"set_atiststics 3=%d data=%s",len,buf);
@@ -1895,7 +1895,7 @@ static size_t ft_spe_http_statis_cb ( void *data, size_t size, size_t nmemb, voi
   if(mem == NULL)  {
     return -1;
   }
-  if( mem && ( ( mem->len + this_size ) <= FT_SPE_MAX_STATIS_RES_SIZE ) ){
+  if( ( ( mem->len + this_size ) <= FT_SPE_MAX_STATIS_RES_SIZE ) ){
     memcpy ( & ( mem->resp[mem->len] ), data, this_size );
     mem->len += this_size;
   }
@@ -2047,7 +2047,7 @@ static int ft_spe_parse_StatisResp(void)
                     if(tmpJson->type == cJSON_String)
                     {
                         log_i(LOG_FOTON, "statis result(str): %s", tmpJson->valuestring);
-                        if(sscanf(tmpJson->valuestring, "%u", &resCode) != 1){
+                        if(sscanf(tmpJson->valuestring, "%d", &resCode) != 1){
                             log_i(LOG_FOTON, "statis result conversion failed");
                             break;
                         }
@@ -2461,7 +2461,7 @@ static size_t ft_spe_http_upzip_cb( void *data, size_t size, size_t nmemb, void 
   if(mem == NULL)  {
     return -1;
   }
-  if( mem && ( ( mem->len + this_size ) <= FT_SPE_MAX_UPZIP_RES_SIZE ) )  {
+  if( ( ( mem->len + this_size ) <= FT_SPE_MAX_UPZIP_RES_SIZE ) )  {
     memcpy ( & ( mem->resp[mem->len] ), data, this_size );
     mem->len += this_size;
   }
@@ -2840,7 +2840,7 @@ static int ft_upload_file(int path_out)
                 }
                 else
                 {
-                    if ( sscanf ( ( const char * ) ft_ziprespchunk.resp, "{\"result\":%u,\"uri\":\"%[^\"]\"}", &ft_zip.result, ft_zip.uri ) != 2 )
+                    if ( sscanf ( ( const char * ) ft_ziprespchunk.resp, "{\"result\":%u,\"uri\":\"%255[^\"]\"}", &ft_zip.result, ft_zip.uri ) != 2 )
                     {
                         log_e(LOG_FOTON, "get result para not 2" );
                         ft_zip.result = 2;

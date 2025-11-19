@@ -940,10 +940,15 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     if (ftinf->vehi.info[FT_VINF_STATE])
     {
         tmp = dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_STATE]);
-		// if (ftinf->vehi.info[FT_VINF_VCU_FAULT_LEVEL] && dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_VCU_FAULT_LEVEL]) == 3)
-		// 	buf[len++] = 0xfe;
-		// else
-        buf[len++] = ftinf->vehi.state_tbl[tmp] ? ftinf->vehi.state_tbl[tmp] : 0xfe;
+        if (get_gb_report_version() == GB_VERSION_2025)
+        {
+            buf[len++] = ftinf->vehi.state_tbl[tmp] ? ftinf->vehi.state_tbl[tmp] : 0xfe;
+        } else {
+            if (ftinf->vehi.info[FT_VINF_VCU_FAULT_LEVEL] && dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_VCU_FAULT_LEVEL]) == 3)
+                buf[len++] = 0xfe;
+            else
+            buf[len++] = ftinf->vehi.state_tbl[tmp] ? ftinf->vehi.state_tbl[tmp] : 0xfe;
+        }   
     }
     else
     {

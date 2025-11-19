@@ -137,7 +137,7 @@ static void xml_node_show(xml_node_t *node, int level)
     }
     if (!list_empty(&node->child))
     {
-        list_t *cld;
+        list_t *cld = NULL;
 
         list_for_each(cld, &node->child, next)
         {
@@ -489,7 +489,7 @@ char* xml_get_sub_value(xml_node_t *node, const char *name)
 
 int xml_get_sub_node_lst(xml_node_t *node, const char *name, xml_node_t **lst, int max)
 {
-    list_t *cld;
+    list_t *cld = NULL;
     int cnt = 0;
 
     list_for_each(cld, &node->child, next)
@@ -514,7 +514,7 @@ int xml_get_sub_node_lst(xml_node_t *node, const char *name, xml_node_t **lst, i
 
 int xml_get_sub_node_cnt(xml_node_t *node, const char *name)
 {
-    list_t *cld;
+    list_t *cld = NULL;
     int cnt = 0;
 
     list_for_each(cld, &node->child, next)

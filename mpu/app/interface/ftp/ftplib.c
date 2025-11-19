@@ -1506,7 +1506,7 @@ GLOBALDEF int FtpClose(netbuf *nData)
             if(ctrl != NULL)
             {
                 ctrl->data = NULL;
-                if (ctrl && ctrl->response[0] != '4' && ctrl->response[0] != '5')
+                if (ctrl->response[0] != '4' && ctrl->response[0] != '5')
                 {
                     return (readresp('2', ctrl));
                 }
