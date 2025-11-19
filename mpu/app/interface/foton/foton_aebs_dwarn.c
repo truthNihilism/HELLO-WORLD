@@ -4344,18 +4344,18 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
 
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_BAT_HEALTH_STATE],FT_INFOCOLLECT_TMOUT) )
     {
-        FT_GEN_INFOR_SETBIT( bitmap , 12 );
+        FT_GEN_INFOR_SETBIT( bitmap , 12 );//动力电池健康状态（SOH）对应0x531
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_BAT_HEALTH_STATE],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 12 %d",Byte_t);
+        log_o(LOG_FOTON," bit 12 (0x531) %d",Byte_t);
     }
     else if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->aebs_dwarn[FT_DATA_PWR_BAT_HEALTH_STATE],FT_INFOCOLLECT_TMOUT) )
    
     {
-        FT_GEN_INFOR_SETBIT( bitmap , 12 );
+        FT_GEN_INFOR_SETBIT( bitmap , 12 );//动力电池健康状态 SOH 对应0x534
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->aebs_dwarn[FT_DATA_PWR_BAT_HEALTH_STATE],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 12 %d",Byte_t);  
+        log_o(LOG_FOTON," bit 12 (0x534) %d",Byte_t);  
     }    
     
   // 制动能量回收挡位
@@ -4584,8 +4584,10 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 42 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_GUN_TMP_1], 1, 40);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        log_o(LOG_FOTON," bit 42 1号快充枪插座温度 %d",Byte_t);
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_GUN_TMP_2], 1, 40);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        log_o(LOG_FOTON," bit 42 2号快充枪插座温度%d",Byte_t);
     }
     
     // DCDC温度
@@ -4594,6 +4596,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 43 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_DCDCTMP], 1, 40);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        log_o(LOG_FOTON," bit 43 %d",Byte_t);
     }
 
     // 制动踏板开度
@@ -4602,6 +4605,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 48 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_BRAKE_PEDAL_POS], 2.5, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        log_o(LOG_FOTON," bit 48 %d",Byte_t);
     }
 
     // MCU使能命令
@@ -4610,10 +4614,13 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 51 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_MCU_ENABLE_COMMAND_210], 1, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        log_o(LOG_FOTON," bit 51 MCU使能命令210 %d",Byte_t);
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Active_DISCHARGE_COMMAND_210], 1, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        log_o(LOG_FOTON," bit 51 主动放电指令210 %d",Byte_t);
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_TMSOLL_COMMAND_210], 2, 1500);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+        log_o(LOG_FOTON," bit 51 驱动电机目标转矩指令210 %d",Word_t);
     }
 
     // MCU使能命令211
@@ -4622,10 +4629,13 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 52 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_MCU_ENABLE_COMMAND_211], 1, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        log_o(LOG_FOTON," bit 52 MCU使能命令211 %d",Byte_t);
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Active_DISCHARGE_COMMAND_211], 1, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        log_o(LOG_FOTON," bit 52 主动放电指令211 %d",Byte_t);
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_TMSOLL_COMMAND_211], 2, 10000);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+        log_o(LOG_FOTON," bit 52 驱动电机目标转矩指令211 %d",Byte_t);
     }
     
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_MOTOR_WORKMODE_COMMAND], FT_INFOCOLLECT_TMOUT ) )
@@ -4633,6 +4643,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 53 );//驱动电机工作模式命令
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_MOTOR_WORKMODE_COMMAND], 1, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        log_o(LOG_FOTON," bit 53 %d",Byte_t);
     }
     
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_CRUISE_FLAG], FT_INFOCOLLECT_TMOUT ) )
@@ -4640,6 +4651,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 54 );//巡航标志位
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_CRUISE_FLAG], 1, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        log_o(LOG_FOTON," bit 54 %d",Byte_t);
     }
 
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_HILLSTART_ASSIST_ENABLE], FT_INFOCOLLECT_TMOUT ) )

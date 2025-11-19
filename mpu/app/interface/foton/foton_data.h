@@ -19,6 +19,7 @@
 #define FT_MAX_CHAREPORT_INFO   FT_CTRL_MAX
 #define FT_MAX_CYCLE_INFO    FT_CTRL_CYCLE_MAX
 #define FT_POWERON_SELF_TIME          (12*1000)
+#define FT_MAX_COLD_INFO    16
 #define FT_MAX_EXTERN_INFO  FT_EXTERN_MAX
 
 /* vehicle type */
@@ -1174,6 +1175,7 @@ typedef struct _ft_info_t
     int aebs_dwarn[FT_MAX_AEBS_DWARN_INFO];
     int warn_custom[3 * 4][FT_CUSTOM_MAX_WARN_INFO];   /* custom warnings of rechargeable system OR electric motor OR power engine OR other subsystems */
     int trigger_info[FT_MAX_CHAREPORT_INFO]; //远控变化上报
+    int cold_info[FT_MAX_COLD_INFO];         //打冷
     int extern_info[FT_MAX_EXTERN_INFO];     //拓展数据
     int cycle_info[FT_MAX_CYCLE_INFO];         //周期上报
    struct _ft_info_t *next;
