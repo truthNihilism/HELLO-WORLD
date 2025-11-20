@@ -547,7 +547,7 @@ extern int poweron_uds_serv_19h2(int port,int ecu_pid,int ecu_rid,unsigned char 
 extern int remotediag_get_uds_code();
 extern unsigned char remotediag_get_rsp_sid();
 extern int ft_poweron_diag_ready_check();
-// extern int ft_set_battcode(CAN_MSG *msg);
+extern int ft_set_battcode(uint32_t msid, uint8_t* msg);
 
 extern void ft_set_odo_flag(int value);
 extern int ft_get_odo_flag();

@@ -753,33 +753,33 @@ int shell_set_pki_enable(int argc, const char **argv)
     return 0;
 }
 
-// int ft_set_battcode(CAN_MSG *msg)
-// {
-//     char tmp[24] = {0};
-//     memset(tmp, 0xff, sizeof(tmp));
+int ft_set_battcode(uint32_t msid, uint8_t* msg)
+{
+    char tmp[24] = {0};
+    memset(tmp, 0xff, sizeof(tmp));
     
-//     if(msg->msgid == 0x450)
-//     {
-//         memcpy(ft_battcode, msg->Data, 8);
-//     }
+    if(msid == 0x450)
+    {
+        memcpy(ft_battcode, msg, 8);
+    }
     
-//     if(msg->msgid == 0x451)
-//     {
-//         memcpy(ft_battcode + 8, msg->Data, 8);
-//     }
+    if(msid == 0x451)
+    {
+        memcpy(ft_battcode + 8, msg, 8);
+    }
     
-//     if(msg->msgid == 0x452)
-//     {
-//         memcpy(ft_battcode + 16, msg->Data, 8);
-//     }
+    if(msid == 0x452)
+    {
+        memcpy(ft_battcode + 16, msg, 8);
+    }
 
-//     if(memcmp(ft_battcode, tmp, 24) == 0)
-//     {
-//         memset(ft_battcode, 0, sizeof(ft_battcode));
-//     }
+    if(memcmp(ft_battcode, tmp, 24) == 0)
+    {
+        memset(ft_battcode, 0, sizeof(ft_battcode));
+    }
         
-//     return 0;
-// }
+    return 0;
+}
 
 int ft_get_tbox_ver(unsigned char *version, unsigned int size)
 {

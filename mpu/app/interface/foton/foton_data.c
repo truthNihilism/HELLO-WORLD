@@ -5496,6 +5496,10 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
                     if (pdu->port == 1 && ft_batt_can_fitter(pdu->msid)) {
                         ft_check_batt_signal(ft_inf,pdu->msid);
                     }
+                    if ((get_gb_report_version() != GB_VERSION_2025) && (pdu->port == 1))
+                    {
+                        ft_set_battcode(pdu->msid,pdu->da08);
+                    }
                     ft_ext_tire_canmsg_analysis( (pdu->msid)&CAN_DEFINE_FLAG ,pdu->da08 );
                     lcctrl_vin_change_can_cb((pdu->msid)&CAN_DEFINE_FLAG ,pdu->da08, pdu->size); // 请求车辆id和密钥的响应处理，记录到lcctrl_res_data
 
