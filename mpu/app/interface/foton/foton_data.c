@@ -940,10 +940,15 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     if (ftinf->vehi.info[FT_VINF_STATE])
     {
         tmp = dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_STATE]);
-		// if (ftinf->vehi.info[FT_VINF_VCU_FAULT_LEVEL] && dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_VCU_FAULT_LEVEL]) == 3)
-		// 	buf[len++] = 0xfe;
-		// else
-        buf[len++] = ftinf->vehi.state_tbl[tmp] ? ftinf->vehi.state_tbl[tmp] : 0xfe;
+        if (get_gb_report_version() == GB_VERSION_2025)
+        {
+            buf[len++] = ftinf->vehi.state_tbl[tmp] ? ftinf->vehi.state_tbl[tmp] : 0xfe;
+        } else {
+            if (ftinf->vehi.info[FT_VINF_VCU_FAULT_LEVEL] && dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_VCU_FAULT_LEVEL]) == 3)
+                buf[len++] = 0xfe;
+            else
+            buf[len++] = ftinf->vehi.state_tbl[tmp] ? ftinf->vehi.state_tbl[tmp] : 0xfe;
+        }   
     }
     else
     {
@@ -5503,6 +5508,10 @@ static void cancb_ft_data_can_cb(uint32_t event, long arg1, long arg2)
                 for(int i = 0; i < arg2; i++, pdu = CAN_NEXT_PDU(pdu)){
                     if (pdu->port == 1 && ft_batt_can_fitter(pdu->msid)) {
                         ft_check_batt_signal(ft_inf,pdu->msid);
+                    }
+                    if ((get_gb_report_version() != GB_VERSION_2025) && (pdu->port == 1))
+                    {
+                        ft_set_battcode(pdu->msid,pdu->da08);
                     }
                     ft_ext_tire_canmsg_analysis( (pdu->msid)&CAN_DEFINE_FLAG ,pdu->da08 );
                     lcctrl_vin_change_can_cb((pdu->msid)&CAN_DEFINE_FLAG ,pdu->da08, pdu->size); // 请求车辆id和密钥的响应处理，记录到lcctrl_res_data

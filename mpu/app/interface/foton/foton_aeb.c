@@ -1518,7 +1518,7 @@ int ft_aeb_init(INIT_PHASE phase)
                 cfglen = sizeof(evt_report_enable);
                 cfg_get_para(CFG_ITEM_EVENT_REPOTR_ENABLE, &evt_report_enable, &cfglen);
 
-                printf(" [ft_aeb_] evt_report_enable (%u)\n", evt_report_enable );
+                printf(" [ft_aeb_] evt_report_enable (%d)\n", evt_report_enable );
                 
                 ft_aeb_sample_init();
                 break;

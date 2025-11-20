@@ -294,7 +294,7 @@ static int mqtt_client_notify(mqtt_client_t *mqc, int evt, void *p1, void *p2)
 static int mqtt_client_handle_acknowledge(mqtt_client_t *mqc, int type)
 {
     uint16_t packid = mqc->buf[2] * 256 + mqc->buf[3];
-    list_t *node;
+    list_t *node = NULL;
 
     list_for_each(node, &mqc->sendlst, next)
     {

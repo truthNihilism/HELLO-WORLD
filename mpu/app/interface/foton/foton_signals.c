@@ -872,7 +872,7 @@ void ft_print_batt_basic_info(ft_info_t *ftinf)
     printf("BATT: packs=%u", ftinf->batt.batt_packnum);
     for (uint8_t i = 0; i < ftinf->batt.batt_packnum; i++) {
         batt_pack_t *pack = &ftinf->batt.batt_pack[i];
-        printf(" | P%d: %.1fV %dA %dcells", 
+        printf(" | P%d: %.1fV %dA %ucells", 
                pack->batt_packno,
                pack->voltage / 1000.0,
                pack->current,
