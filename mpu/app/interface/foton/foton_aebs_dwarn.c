@@ -4493,7 +4493,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
         log_o(LOG_FOTON," bit 29 %d",Word_t);
     }
-/*
+
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_EX_SOE2], FT_INFOCOLLECT_TMOUT ) )
     {
         FT_GEN_INFOR_SETBIT( bitmap , 30 );//动力电池可用能量（SOE2）
@@ -4501,8 +4501,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
         log_o(LOG_FOTON," bit 30 %d",Word_t);
     }
-*/
-
+// 添加调试
         if(ft_inf->extern_info[FT_DATA_EX_SOE2]== 0)
         {
           log_o(LOG_FOTON," bit 30,extern_info[FT_DATA_EX_SOE2] 值为零的出错的",Word_t);
@@ -4513,15 +4512,6 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
              log_o(LOG_FOTON,"bit 30, ft_infocollect_get_dbc_data_tm_diff 函数返回值不为0出错的",Word_t);
 
         }
-
-    {
-        FT_GEN_INFOR_SETBIT( bitmap , 30 );//动力电池可用能量（SOE2）
-        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_EX_SOE2], 100, 0);
-        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 30 %d",Word_t);
-    }
-
-
 
      if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_ACCM_CMPSROPVOL],FT_INFOCOLLECT_TMOUT) )
     {
