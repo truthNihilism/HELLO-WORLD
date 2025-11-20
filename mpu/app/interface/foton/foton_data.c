@@ -1527,10 +1527,28 @@ static uint32_t ft_data_save_cell(ft_info_t *ftinf, uint8_t *buf)
 
         for (i = start; i < start + cells; i++)
         {
-            tmp = ftinf->batt.cell[i]?
-                (dbc_get_signal_curr_value(ftinf->batt.cell[i]) == 65535 ? 0xffff :
-                (dbc_get_signal_from_id(ftinf->batt.cell[i])->invalid? 0xfffe:
-                dbc_get_signal_curr_value(ftinf->batt.cell[i]) * 1000) ): 0xffff ;
+            // tmp = ftinf->batt.cell[i]?
+            //     (dbc_get_signal_curr_value(ftinf->batt.cell[i]) == 65535 ? 0xffff :
+            //     (dbc_get_signal_from_id(ftinf->batt.cell[i])->invalid? 0xfffe:
+            //     ((foton_dynainfo_getaccuracy() == 2)?(dbc_get_signal_curr_value(ftinf->batt.cell[i]) * 100):
+            //     (dbc_get_signal_curr_value(ftinf->batt.cell[i]) * 1000))) ): 0xffff ;
+            if (ftinf->batt.cell[i] == 0) {
+                tmp = 0xffff;
+            } else {
+                uint16_t curr_value = dbc_get_signal_curr_value(ftinf->batt.cell[i]);
+                
+                if (curr_value == 65535) {
+                    tmp = 0xffff;
+                } else if (dbc_get_signal_from_id(ftinf->batt.cell[i])->invalid) {
+                    tmp = 0xfffe;
+                } else {
+                    if (foton_dynainfo_getaccuracy() == 2) {
+                        tmp = curr_value * 100;
+                    } else {
+                        tmp = curr_value * 1000;
+                    }
+                }
+            }
             buf[len++] = tmp >> 8;
             buf[len++] = tmp;
         }
