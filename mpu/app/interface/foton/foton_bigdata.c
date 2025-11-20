@@ -56,9 +56,9 @@ static int ft_bigdata_index_get_flag = 0;
 
 static ft_bigdata_pack_t  ft_bigdatamem[FT_MAX_BIGDATA_NODE];
 static list_t     ft_bigdata_free_lst;
-static list_t     ft_bigdata_realtm_lst;	//�մ����ʵʱ����(���ͱ���)
-static list_t     ft_bigdata_delay_lst;		//��������(��Ų�������)(���ͱ���)
-static list_t     ft_bigdata_trans_lst;		//�ȴ�ƽ̨Ӧ��ı���
+static list_t     ft_bigdata_realtm_lst;	//刚打包的实时数据(发送报文)
+static list_t     ft_bigdata_delay_lst;		//补发链表(存放补发数据)(发送报文)
+static list_t     ft_bigdata_trans_lst;		//等待平台应答的报文
 
 static pthread_mutex_t ft_bigdatamtx;
 
@@ -82,14 +82,14 @@ static int charge_heat_amb_calc_fail_flag = 0;
 static int trip_amb_flag = 0;
 static int trip_amb_calc_fail_flag = 0;
 
-static uint16_t tripintv = 0;	//�г����ݱ����ϱ����
+static uint16_t tripintv = 0;	//行程数据报文上报间隔
 
-static uint16_t no_report_data_time = 0;	//���ϱ�����ʱ��
+static uint16_t no_report_data_time = 0;	//不上报数据时间
 
 
-static uint16_t averambtemperintv = 0;	//ƽ�������¶Ȳɼ�ʱ����	
+static uint16_t averambtemperintv = 0;	//平均环境温度采集时间间隔	
 
-static uint16_t tripaverambtemperintv = 0;	//�����ϴ��г̽���ƽ�������¶Ȳɼ�ʱ����	
+static uint16_t tripaverambtemperintv = 0;	//距离上次行程结束平均环境温度采集时间间隔	
 
 int  ft_bigdata_igoff_datafinish = 1;
 int  ft_bigdata_readyoff_datafinish = 1;
@@ -106,46 +106,46 @@ typedef enum
 
 typedef enum
 {
-    FT_EVENT_DATA = 0x0001,	//�¼�������
-    FT_TRIP_DATA,			//�г�����
-    FT_CHARGE_DATA,			//�������	
-    FT_DIST_DATA,			//�ֲ�����
-    FT_FREQ_DATA,			//Ƶ��ͳ��
-    FT_FAULT_DATA,			//���ϲɼ�
+    FT_EVENT_DATA = 0x0001,	//事件型数据
+    FT_TRIP_DATA,			//行程数据
+    FT_CHARGE_DATA,			//充电特性	
+    FT_DIST_DATA,			//分布数据
+    FT_FREQ_DATA,			//频次统计
+    FT_FAULT_DATA,			//故障采集
 } FT_BIGDATA_EVENT_TYPE;
 
 typedef enum
 {
-    FT_GEAR_SPEED = 0x01,		//��λ/ת�ٷֲ�
-    FT_GEAR_TROQUE,				//��λ/Ť�طֲ�
-    FT_SPEED_TORQUE,			//ת��/Ť�طֲ���ʱ�䣩
-    FT_SPEED_POWER,				//ת��/���ʷֲ���ʱ�䣩
-    FT_SPEED_INSTPOWER,			//����/˲ʱ���ʷֲ���ʱ�䣩
-    FT_POWER_CTRL_TEMP,			//�������/��������������ֲ�
-    FT_POWER_MOTOR_TEMP,		//�������/��������ֲ�
-    FT_TROQUE_MOTOR_TEMP,		//���Ť��/��������ֲ�
-    FT_POWER_BATT_TEMP,			//������ع���/������������ֲ�
-    FT_POWER_DCDC_TEMP,			//DCDCģ�鹦��/DCDCģ�������ֲ�
-//  FT_CUR_CHARGESOCK_TEMP ,	//������/�����������ֲ�
-    FT_SPEED_DISTRB= 0x0c,		//���ٷֲ���ʱ��/��̣�
-    FT_ACCPAD_DISTRB,			//����̤�忪�ȷֲ���ʱ��/��̣�
-    FT_GEAR_DISTRB,				//��λ�ֲ���ʱ��/��̣�
-    FT_ALTITUBE_DISTRB,			//���ηֲ���ʱ��/��̣�
-} FT_BIGDATA_DISTB_TYPE;		//�ֲ�����
+    FT_GEAR_SPEED = 0x01,		//档位/转速分布
+    FT_GEAR_TROQUE,				//档位/扭矩分布
+    FT_SPEED_TORQUE,			//转速/扭矩分布（时间）
+    FT_SPEED_POWER,				//转速/功率分布（时间）
+    FT_SPEED_INSTPOWER,			//车速/瞬时功率分布（时间）
+    FT_POWER_CTRL_TEMP,			//电机功率/电机控制器温升分布
+    FT_POWER_MOTOR_TEMP,		//电机功率/电机温升分布
+    FT_TROQUE_MOTOR_TEMP,		//电机扭矩/电机温升分布
+    FT_POWER_BATT_TEMP,			//动力电池功率/动力电池温升分布
+    FT_POWER_DCDC_TEMP,			//DCDC模块功率/DCDC模块温升分布
+//  FT_CUR_CHARGESOCK_TEMP ,	//充电电流/充电插座温升分布
+    FT_SPEED_DISTRB= 0x0c,		//车速分布（时长/里程）
+    FT_ACCPAD_DISTRB,			//加速踏板开度分布（时长/里程）
+    FT_GEAR_DISTRB,				//档位分布（时长/里程）
+    FT_ALTITUBE_DISTRB,			//海拔分布（时长/里程）
+} FT_BIGDATA_DISTB_TYPE;		//分布数据
 
 typedef enum
 {
-	FT_ST_HIGH_BEAM = 0x01,	//Զ���״̬
-	FT_ST_LOW_BEAM,			//�����״̬
-	FT_ST_SEAT_BELT,		//��ȫ��״̬
-	FT_ST_BRAK,				//ɲ���ƶ�״̬
-	FT_ST_L_GLASS_LIFTER,	//��ಣ��������״̬
-	FT_ST_R_GLASS_LIFTER,	//�Ҳಣ��������״̬
-	FT_ST_DRV_SIDE_DOOR,	//��ʻ�೵��״̬
-	FT_ST_PASS_SIDE_DOOR,	//�˿Ͳ೵��״̬
-	FT_ST_SPEAK,			//����״̬
-	FT_ST_WIPER,			//���״̬
-	FT_ST_GEAR,				//ʵ�ʵ�λ
+	FT_ST_HIGH_BEAM = 0x01,	//远光灯状态
+	FT_ST_LOW_BEAM,			//近光灯状态
+	FT_ST_SEAT_BELT,		//安全带状态
+	FT_ST_BRAK,				//刹车制动状态
+	FT_ST_L_GLASS_LIFTER,	//左侧玻璃升降器状态
+	FT_ST_R_GLASS_LIFTER,	//右侧玻璃升降器状态
+	FT_ST_DRV_SIDE_DOOR,	//驾驶侧车门状态
+	FT_ST_PASS_SIDE_DOOR,	//乘客侧车门状态
+	FT_ST_SPEAK,			//喇叭状态
+	FT_ST_WIPER,			//雨刮状态
+	FT_ST_GEAR,				//实际档位
 }FT_BIGDATA_FREQUENCY_TYPE;
 
 #if 0
@@ -214,136 +214,136 @@ typedef struct
 
 
 
-/************************������************************/
-/* �ƶ����� */
+/************************大数据************************/
+/* 制动数据 */
 typedef struct
 {
-	BIGDATA_TIME start_time;		//��ʼʱ��
-	BIGDATA_TIME end_time;			//����ʱ��
-	int start_longitude;			//��ʼ����
-	int start_latitude;				//��ʼγ��
-	int end_longitude;				//��������
-	int end_latitude;				//����γ��
-	uint16_t odo;					//�������
-	uint16_t start_speed;			//��ʼ�ٶ�
-	uint16_t end_speed;				//�����ٶ�
-	uint8_t aver_deceleration;		//ƽ�����ٶ�
-	uint16_t altitude;				//���θ߶�
+	BIGDATA_TIME start_time;		//开始时间
+	BIGDATA_TIME end_time;			//结束时间
+	int start_longitude;			//开始经度
+	int start_latitude;				//开始纬度
+	int end_longitude;				//结束经度
+	int end_latitude;				//结束纬度
+	uint16_t odo;					//持续里程
+	uint16_t start_speed;			//初始速度
+	uint16_t end_speed;				//结束速度
+	uint8_t aver_deceleration;		//平均减速度
+	uint16_t altitude;				//海拔高度
 }__attribute__ ((packed)) ft_brak_t;
 
-/* ����/���� */
+/* 急加/减速 */
 typedef struct
 {
-	char evt;						//�¼�����
-	BIGDATA_TIME start_time;		//��ʼʱ��
-	BIGDATA_TIME end_time;			//����ʱ��
-	int start_longitude;			//��ʼ����
-	int start_latitude;				//��ʼγ��
-	int end_longitude;				//��������
-	int end_latitude;				//����γ��
-	uint16_t min_speed;				//����ٶ�
-	uint16_t max_speed;				//��С�ٶ�
-	uint16_t odo;					//�������
+	char evt;						//事件类型
+	BIGDATA_TIME start_time;		//开始时间
+	BIGDATA_TIME end_time;			//结束时间
+	int start_longitude;			//开始经度
+	int start_latitude;				//开始纬度
+	int end_longitude;				//结束经度
+	int end_latitude;				//结束纬度
+	uint16_t min_speed;				//最大速度
+	uint16_t max_speed;				//最小速度
+	uint16_t odo;					//持续里程
 }__attribute__ ((packed)) ft_acc_decele_t;
 
-/* ������� */
+/* 充电特性 */
 typedef struct
 {
-	char evt;								//��緽ʽ		0x0������   0x1�����  
-	BIGDATA_TIME heat_start_time;			//��ؼ��ȿ�ʼʱ��
-	BIGDATA_TIME heat_end_time;				//��ؼ��Ƚ���ʱ��
-	BIGDATA_TIME charge_start_time;			//��ʼ���ʱ��
-	BIGDATA_TIME charge_end_time;			//�������ʱ��
-	uint16_t init_remain_energy;			//��ʼʣ������
-	uint16_t term_remain_energy;			//��ֹʣ������
-	uint16_t actual_charge;					//ʵ�ʳ����
-	uint16_t input_power;					//�������
-	uint8_t charge_effic;					//���Ч��
-	uint8_t aver_amb_temp;					//ƽ�������¶�
-	uint16_t max_aver_charge_curr;			//���ƽ��������
-	uint8_t max_aver_charge_socket_temper;	//���������ƽ������
-	uint16_t aver_fast_charge_power;		//��䶯�����ƽ������
-	uint8_t aver_fast_charge_temper;		//��䶯���������
+	char evt;								//充电方式		0x0：慢充   0x1：快充  
+	BIGDATA_TIME heat_start_time;			//电池加热开始时间
+	BIGDATA_TIME heat_end_time;				//电池加热结束时间
+	BIGDATA_TIME charge_start_time;			//开始充电时间
+	BIGDATA_TIME charge_end_time;			//结束充电时间
+	uint16_t init_remain_energy;			//初始剩余能量
+	uint16_t term_remain_energy;			//终止剩余能量
+	uint16_t actual_charge;					//实际充电量
+	uint16_t input_power;					//输入电量
+	uint8_t charge_effic;					//充电效率
+	uint8_t aver_amb_temp;					//平均环境温度
+	uint16_t max_aver_charge_curr;			//最大平均充电电流
+	uint8_t max_aver_charge_socket_temper;	//充电插座最大平均温升
+	uint16_t aver_fast_charge_power;		//快充动力电池平均功率
+	uint8_t aver_fast_charge_temper;		//快充动力电池温升
 }__attribute__ ((packed)) ft_charge_t;
 
-/* �ٹ����ܺ� */
+/* 百公里能耗 */
 typedef struct
 {
-	BIGDATA_TIME start_time;				//��ʼʱ��
-	BIGDATA_TIME end_time;					//����ʱ��
-	uint16_t init_remain_energy;			//��ʼʣ������
-	uint16_t term_remain_energy;			//��ֹʣ������
-	uint32_t init_mile;						//��ʼ���
-	uint32_t term_mile;						//�������
-	uint16_t hundred_km_energy;				//�ۺϰٹ����ܺ�
-	uint16_t normal_time;					//������ʱ��
-	uint16_t normal_energy;					//�������ܺ�
-	uint16_t normal_mile;					//�����������
-	uint16_t normal_hundred_km_energy;		//�����°ٹ����ܺ�
-	uint16_t cold_time;						//������ʱ��
-	uint16_t cold_energy;					//�������ܺ�
-	uint16_t cold_mile;						//���������
-	uint16_t cold_hundred_km_energy;		//����ٹ����ܺ�
-	uint16_t heat_time;						//������ʱ��
-	uint16_t heat_energy;					//�������ܺ�
-	uint16_t heat_mile;						//���������
-	uint16_t heat_hundred_km_energy;		//���Ȱٹ����ܺ�
-	uint8_t aver_amb_temp;					//ƽ�������¶�
+	BIGDATA_TIME start_time;				//开始时间
+	BIGDATA_TIME end_time;					//结束时间
+	uint16_t init_remain_energy;			//初始剩余能量
+	uint16_t term_remain_energy;			//终止剩余能量
+	uint32_t init_mile;						//初始里程
+	uint32_t term_mile;						//结束里程
+	uint16_t hundred_km_energy;				//综合百公里能耗
+	uint16_t normal_time;					//不调温时长
+	uint16_t normal_energy;					//不调温能耗
+	uint16_t normal_mile;					//不调温总里程
+	uint16_t normal_hundred_km_energy;		//不调温百公里能耗
+	uint16_t cold_time;						//制冷总时长
+	uint16_t cold_energy;					//制冷总能耗
+	uint16_t cold_mile;						//制冷总里程
+	uint16_t cold_hundred_km_energy;		//制冷百公里能耗
+	uint16_t heat_time;						//制热总时长
+	uint16_t heat_energy;					//制热总能耗
+	uint16_t heat_mile;						//制热总里程
+	uint16_t heat_hundred_km_energy;		//制热百公里能耗
+	uint8_t aver_amb_temp;					//平均环境温度
 }__attribute__ ((packed)) ft_hundred_km_energy_t;
 
 typedef struct 
 {
-	int32_t motor_temper;	//����¶�
-	int32_t motor_ctrl_temper;//����������¶�
+	int32_t motor_temper;	//电机温度
+	int32_t motor_ctrl_temper;//电机控制器温度
 }ft_aver_amb_temper_t;
 
 typedef struct		
 {
-	uint16_t sec;				//��ʱ��
-	uint32_t mile:24;		//�����	24λ
+	uint16_t sec;				//总时长
+	uint32_t mile:24;		//总里程	24位
 	uint8_t tag1;
 	uint8_t tag2;
 	
-}__attribute__ ((packed))ft_time_mile_t;		//ʱ����̽ṹ��	
+}__attribute__ ((packed))ft_time_mile_t;		//时间里程结构体	
 
 typedef struct		
 {
-	uint16_t sec;				//��ʱ��
+	uint16_t sec;				//总时长
 	uint8_t tag1;
 	uint8_t tag2;
-}__attribute__ ((packed))ft_time_t;		//ʱ��ṹ��	
+}__attribute__ ((packed))ft_time_t;		//时间结构体	
 
 
 typedef struct		
 {
-	uint16_t power;		//����
-	uint8_t temper;		//�¶�
-}__attribute__ ((packed))ft_power_temper_t;		//�����¶Ƚṹ��	
+	uint16_t power;		//功率
+	uint8_t temper;		//温度
+}__attribute__ ((packed))ft_power_temper_t;		//功率温度结构体	
 
 typedef struct		
 {
-	uint16_t torque;		//Ť��
-	uint8_t temper;			//�¶�
-}__attribute__ ((packed))ft_power_torque_t;		//Ť���¶Ƚṹ��	
+	uint16_t torque;		//扭矩
+	uint8_t temper;			//温度
+}__attribute__ ((packed))ft_power_torque_t;		//扭矩温度结构体	
 
 typedef struct		
 {
-	uint16_t power;		//����
-	uint8_t temper;		//�¶�
-}__attribute__ ((packed))ft_dcdc_power_temper_t;		//dcdc�����¶Ƚṹ��	
+	uint16_t power;		//功率
+	uint8_t temper;		//温度
+}__attribute__ ((packed))ft_dcdc_power_temper_t;		//dcdc功率温度结构体	
 
 typedef struct		
 {
-	uint16_t curr;		//����
-	uint8_t temper;		//�¶�
-}__attribute__ ((packed))ft_charge_curr_temper_t;		//������/�����������ֲ�
+	uint16_t curr;		//电流
+	uint8_t temper;		//温度
+}__attribute__ ((packed))ft_charge_curr_temper_t;		//充电电流/充电插座温升分布
 
 typedef struct		
 {
-	uint16_t sec;				//��ʱ��
-	uint32_t mile:24;		//�����	24λ
+	uint16_t sec;				//总时长
+	uint32_t mile:24;		//总里程	24位
 	uint8_t tag1;	
-}__attribute__ ((packed))ft_time_mile_single_t;		//ʱ����̽ṹ��	
+}__attribute__ ((packed))ft_time_mile_single_t;		//时间里程结构体	
 
 
 typedef struct 
@@ -359,47 +359,47 @@ typedef struct
 
 typedef struct
 {
-	ft_time_mile_t gear_speed[9][18];			//��λת�ٷֲ�
-	ft_time_mile_t gear_troque[9][20];			//��λ/Ť�طֲ�
-	ft_time_t speed_troque[18][20];				//ת��/Ť�طֲ���ʱ�䣩
-	ft_time_t speed_power[18][14];				//ת��/���ʷֲ���ʱ�䣩
-	ft_time_t speed_instant_power[13][17];		//����/˲ʱ���ʷֲ���ʱ�䣩
-	ft_power_temper_t motor_power_ctrltemper;	//�������/��������������ֲ�
-	ft_power_temper_t motor_power_temper;		//�������/��������ֲ�
-	ft_power_torque_t motor_torque_temper;		//���Ť��/��������ֲ�
-	ft_power_temper_t batt_power_temper;		//������ع���/������������ֲ�
-	ft_dcdc_power_temper_t 	dcdc_power_temper;	//DCDCģ�鹦��/DCDCģ�������ֲ�
-//	ft_charge_curr_temper_t	charge_curr_temper;	//������/�����������ֲ�
-	ft_time_mile_single_t speed[14];				//���ٷֲ���ʱ��/��̣�
-	ft_time_mile_single_t accpad[11];				//����̤�忪�ȷֲ���ʱ��/��̣�
-	ft_time_mile_single_t gear[9];					//��λ�ֲ���ʱ��/��̣�
-	ft_time_mile_single_t altitudebak[9];			//���ηֲ���ʱ��/��̣�
-}__attribute__ ((packed))ft_distrib_data_t;		//�ֲ�����
+	ft_time_mile_t gear_speed[9][18];			//档位转速分布
+	ft_time_mile_t gear_troque[9][20];			//档位/扭矩分布
+	ft_time_t speed_troque[18][20];				//转速/扭矩分布（时间）
+	ft_time_t speed_power[18][14];				//转速/功率分布（时间）
+	ft_time_t speed_instant_power[13][17];		//车速/瞬时功率分布（时间）
+	ft_power_temper_t motor_power_ctrltemper;	//电机功率/电机控制器温升分布
+	ft_power_temper_t motor_power_temper;		//电机功率/电机温升分布
+	ft_power_torque_t motor_torque_temper;		//电机扭矩/电机温升分布
+	ft_power_temper_t batt_power_temper;		//动力电池功率/动力电池温升分布
+	ft_dcdc_power_temper_t 	dcdc_power_temper;	//DCDC模块功率/DCDC模块温升分布
+//	ft_charge_curr_temper_t	charge_curr_temper;	//充电电流/充电插座温升分布
+	ft_time_mile_single_t speed[14];				//车速分布（时长/里程）
+	ft_time_mile_single_t accpad[11];				//加速踏板开度分布（时长/里程）
+	ft_time_mile_single_t gear[9];					//档位分布（时长/里程）
+	ft_time_mile_single_t altitudebak[9];			//海拔分布（时长/里程）
+}__attribute__ ((packed))ft_distrib_data_t;		//分布数据
 
 typedef struct
 {
-	float gear_speed_mile[9][18];			//��λת�ٷ����
-	float gear_troque_mile[9][20];			//��λ/Ť�طֲ�
-	float speed_mile[13];				//���ٷֲ���ʱ��/��̣�
-	float accpad_mile[11];				//����̤�忪�ȷֲ���ʱ��/��̣�
-	float gear_mile[9];					//��λ�ֲ���ʱ��/��̣�
-	float altitudebak_mile[9];			//���ηֲ���ʱ��/��̣�
-}__attribute__ ((packed))ft_distrib_mile_t;		//�ֲ��������
+	float gear_speed_mile[9][18];			//档位转速分里程
+	float gear_troque_mile[9][20];			//档位/扭矩分布
+	float speed_mile[13];				//车速分布（时长/里程）
+	float accpad_mile[11];				//加速踏板开度分布（时长/里程）
+	float gear_mile[9];					//档位分布（时长/里程）
+	float altitudebak_mile[9];			//海拔分布（时长/里程）
+}__attribute__ ((packed))ft_distrib_mile_t;		//分布里程数据
 
 
 typedef struct 
 {
-	float motor_output_power;		//�������
-	uint32_t motor_ctrl_temper;		//�������������
-	float motor_output_power_2;		//�����������ĵ������
-	uint32_t motor_temper;			//�������
-	float motor_torque;				//���Ť��
-	float batt_power;				//������ع���
-	uint32_t single_cell_temper;	//�����оƽ���¶�
-	float dcdc_power;				//DCDCģ�鹦��
-	uint32_t dcdc_temper;			//DCDCģ�������ֲ�
-//	uint32_t charge_curr;			//������
-//	uint32_t charge_sock_temper;	//�������¶�
+	float motor_output_power;		//电机功率
+	uint32_t motor_ctrl_temper;		//电机控制器温升
+	float motor_output_power_2;		//电机温升里面的电机功率
+	uint32_t motor_temper;			//电机温升
+	float motor_torque;				//电机扭矩
+	float batt_power;				//动力电池功率
+	uint32_t single_cell_temper;	//单体电芯平均温度
+	float dcdc_power;				//DCDC模块功率
+	uint32_t dcdc_temper;			//DCDC模块温升分布
+//	uint32_t charge_curr;			//充电电流
+//	uint32_t charge_sock_temper;	//充电插座温度
 }ft_temperup_t;
 
 typedef struct 
@@ -411,8 +411,8 @@ typedef struct
 
 typedef struct 
 {
-	float charge_curr;				//������
-	uint32_t charge_sock_temper;	//�������¶�
+	float charge_curr;				//充电电流
+	uint32_t charge_sock_temper;	//充电插座温度
 }ft_chargetemper_t;
 
 
@@ -421,7 +421,7 @@ typedef struct
 	uint8_t id;
 	BIGDATA_TIME start_time;
 	uint8_t data;
-}__attribute__ ((packed))ft_frequency_data_t;		//Ƶ������ͳ��
+}__attribute__ ((packed))ft_frequency_data_t;		//频次数据统计
 
 typedef struct		
 {
@@ -429,7 +429,7 @@ typedef struct
 	uint8_t seq;
 	uint8_t time_offset;
 	uint8_t state;
-}__attribute__ ((packed))ft_errcode_data_t;		//���ϱ���
+}__attribute__ ((packed))ft_errcode_data_t;		//故障报警
 
 
 
@@ -541,11 +541,11 @@ static int ft_bigdata_get_dbc_data_tm_diff(int id,uint32_t time)
 		{
 			if (ft_get_cantag_uptime_by_mcu() > dbc_get_signal_last_uptime(id) + time)
 			{
-		        return 1;			//��ʱ��û�յ�����
+		        return 1;			//超时，没收到报文
 		    }
 		    else 
 		    {
-		        return 0;		    //�б���
+		        return 0;		    //有报文
 		    }
 		}
 	}
@@ -1053,13 +1053,13 @@ int ft_bigdata_cache_save_all(void)
 }
 
 
-//������ģ�͵����ݸ�ʽ��ͷ
+//大数据模型的数据格式包头
 static int  ft_bigdata_pack_head(uint8_t *buf,uint32_t uptime)
 {
 	RTCTIME time;
 	uint32_t len = 0;
 
-	//�����ϱ�ʱ��
+	//数据上报时间
     can_get_time(uptime, &time);
 
     buf[len++] = time.year - 2000;
@@ -1069,19 +1069,19 @@ static int  ft_bigdata_pack_head(uint8_t *buf,uint32_t uptime)
     buf[len++] = time.min;
     buf[len++] = time.sec;
 	
-	buf[len++] = FT_BIGDATA_VERSION;	//Э��汾��
+	buf[len++] = FT_BIGDATA_VERSION;	//协议版本号
 
 	return len;
 
 }
 
-//������ģ�͵����ݸ�ʽ��ͷ
+//大数据模型的数据格式包头
 static int  ft_bigdata_pack_head_abstime(uint8_t *buf)
 {
 	RTCTIME time;
 	uint32_t len = 0;
 
-	//�����ϱ�ʱ��
+	//数据上报时间
 //    can_get_time(uptime, &time);
 	tm_get_abstime(&time);
 
@@ -1092,7 +1092,7 @@ static int  ft_bigdata_pack_head_abstime(uint8_t *buf)
     buf[len++] = time.min;
     buf[len++] = time.sec;
 	
-	buf[len++] = FT_BIGDATA_VERSION;	//Э��汾��
+	buf[len++] = FT_BIGDATA_VERSION;	//协议版本号
 
 	return len;
 
@@ -1115,11 +1115,11 @@ static uint32_t ft_bigdata_save_brake(ft_brak_t *ft_brak_info, uint32_t uptime)
 		rpt->data[len++] = FT_EVENT_DATA>>8;
 		rpt->data[len++] = FT_EVENT_DATA;
 		rpt->data[len++] = (4 + sizeof(ft_brak_t)) >> 8;
-		rpt->data[len++] = 4 + sizeof(ft_brak_t);	//���������������峤��
+		rpt->data[len++] = 4 + sizeof(ft_brak_t);	//编码类型中数据体长度
 
-		//��������������	
-		rpt->data[len++] = 1;				//����ID����
-		rpt->data[len++] = 0x1;				//����ID
+		//编码类型数据体	
+		rpt->data[len++] = 1;				//数据ID个数
+		rpt->data[len++] = 0x1;				//数据ID
 		rpt->data[len++] = sizeof(ft_brak_t) >> 8;
 		rpt->data[len++] = sizeof(ft_brak_t);
 
@@ -1156,11 +1156,11 @@ static uint32_t ft_bigdata_save_acc_decele(ft_acc_decele_t *ft_acc_decele_info, 
 		rpt->data[len++] = FT_EVENT_DATA >>8;
 		rpt->data[len++] = FT_EVENT_DATA;
 		rpt->data[len++] = (4 + sizeof(ft_acc_decele_t)) >> 8;
-		rpt->data[len++] = 4 + sizeof(ft_acc_decele_t);	//���������������峤��
+		rpt->data[len++] = 4 + sizeof(ft_acc_decele_t);	//编码类型中数据体长度
 
-		//��������������	
-		rpt->data[len++] = 1;				//����ID����
-		rpt->data[len++] = 0x2;				//����ID
+		//编码类型数据体	
+		rpt->data[len++] = 1;				//数据ID个数
+		rpt->data[len++] = 0x2;				//数据ID
 		rpt->data[len++] = sizeof(ft_acc_decele_t) >> 8;
 		rpt->data[len++] = sizeof(ft_acc_decele_t);
 
@@ -1191,18 +1191,18 @@ static uint32_t ft_bigdata_save_charge(ft_charge_t *ft_charge_info, uint32_t upt
 
 
 		len = ft_bigdata_pack_head(rpt->data,uptime);
-		rpt->data[len++] = 1;				//���ͱ������
+		rpt->data[len++] = 1;				//类型编码个数
 		rpt->data[len++] = FT_CHARGE_DATA >> 8;
-		rpt->data[len++] = FT_CHARGE_DATA;	//���ͱ���
-		rpt->data[len++] = (4 + sizeof(ft_charge_t)) >> 8;	//���������������峤��
+		rpt->data[len++] = FT_CHARGE_DATA;	//类型编码
+		rpt->data[len++] = (4 + sizeof(ft_charge_t)) >> 8;	//编码类型中数据体长度
 		rpt->data[len++] = 4 + sizeof(ft_charge_t);
 
 
-		//��������������	
-		rpt->data[len++] = 1;				//����ID����
-		rpt->data[len++] = 0x1;				//����ID
+		//编码类型数据体	
+		rpt->data[len++] = 1;				//数据ID个数
+		rpt->data[len++] = 0x1;				//数据ID
 		rpt->data[len++] = sizeof(ft_charge_t) >> 8;
-		rpt->data[len++] = sizeof(ft_charge_t);		//����ID�������峤��
+		rpt->data[len++] = sizeof(ft_charge_t);		//数据ID中数据体长度
 
 		rpt->len = len + sizeof(ft_charge_t);
 		
@@ -1212,7 +1212,7 @@ static uint32_t ft_bigdata_save_charge(ft_charge_t *ft_charge_info, uint32_t upt
 		ft_charge_info->input_power = Reverse16(ft_charge_info->input_power);
 		ft_charge_info->max_aver_charge_curr = Reverse16(ft_charge_info->max_aver_charge_curr);
 		ft_charge_info->aver_fast_charge_power = Reverse16(ft_charge_info->aver_fast_charge_power);
-		memcpy((rpt->data)+len ,ft_charge_info,sizeof(ft_charge_t));				//�������������
+		memcpy((rpt->data)+len ,ft_charge_info,sizeof(ft_charge_t));				//充电数据数据体
 			}
 	return len;
 }
@@ -1230,26 +1230,26 @@ static uint32_t ft_bigdata_save_trip(ft_hundred_km_energy_t *ft_trip_info, uint3
 
 		len = ft_bigdata_pack_head(rpt->data,uptime);
 		
-		rpt->data[len++] = 1;				//���ͱ������
-		rpt->data[len++] = FT_TRIP_DATA >> 8;	//���ͱ���
-		rpt->data[len++] = FT_TRIP_DATA;	//���ͱ���
-		rpt->data[len++] = (9 + sizeof(ft_hundred_km_energy_t)) >> 8;	//���������������峤��
+		rpt->data[len++] = 1;				//类型编码个数
+		rpt->data[len++] = FT_TRIP_DATA >> 8;	//类型编码
+		rpt->data[len++] = FT_TRIP_DATA;	//类型编码
+		rpt->data[len++] = (9 + sizeof(ft_hundred_km_energy_t)) >> 8;	//编码类型中数据体长度
 		rpt->data[len++] = 9 + sizeof(ft_hundred_km_energy_t);
 
-		//�г̱��
+		//行程编号
 		rpt->data[len++] = bdctriptourno[0];
 		rpt->data[len++] = bdctriptourno[1];
 		rpt->data[len++] = bdctriptourno[2];
 		rpt->data[len++] = triptourno;
-		//�г������
+		//行程内序号
 		rpt->data[len++] = tourserino;
 
 
-		//�������������� 
-		rpt->data[len++] = 1;				//����ID����
-		rpt->data[len++] = 0x1; 			//����ID
+		//编码类型数据体 
+		rpt->data[len++] = 1;				//数据ID个数
+		rpt->data[len++] = 0x1; 			//数据ID
 		rpt->data[len++] = sizeof(ft_hundred_km_energy_t) >> 8;
-		rpt->data[len++] = sizeof(ft_hundred_km_energy_t); 	//����ID�������峤��
+		rpt->data[len++] = sizeof(ft_hundred_km_energy_t); 	//数据ID中数据体长度
 
 		rpt->len = len + sizeof(ft_hundred_km_energy_t);
 
@@ -1272,7 +1272,7 @@ static uint32_t ft_bigdata_save_trip(ft_hundred_km_energy_t *ft_trip_info, uint3
 		ft_trip_info->heat_hundred_km_energy = Reverse16(ft_trip_info->heat_hundred_km_energy);
 		
 		
-		memcpy((rpt->data)+len ,ft_trip_info,sizeof(ft_hundred_km_energy_t));				//�������������
+		memcpy((rpt->data)+len ,ft_trip_info,sizeof(ft_hundred_km_energy_t));				//充电数据数据体
 
 	    ft_trip_info->init_remain_energy = Reverse16(ft_trip_info->init_remain_energy);
 		ft_trip_info->term_remain_energy = Reverse16(ft_trip_info->term_remain_energy);
@@ -1389,31 +1389,31 @@ static uint32_t ft_bigdata_save_gear_speed(ft_distrib_data_t *ft_distrib_info,ui
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//���ͱ������
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//���ͱ���
-	rpt->data[len++] = FT_DIST_DATA;	//���ͱ���
+	rpt->data[len++] = 1;				//类型编码个数
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//类型编码
+	rpt->data[len++] = FT_DIST_DATA;	//类型编码
 	code_len_pos = len;
-//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->gear_speed)) >> 8;	//���������������峤��
+//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->gear_speed)) >> 8;	//编码类型中数据体长度
 //	rpt->data[len++] = (9 + sizeof(ft_distrib_info->gear_speed))&0xFF;
 	len +=2;
-	//�г̱��
+	//行程编号
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//�г������
+	//行程内序号
 	rpt->data[len++] = tourserino;
 
 
-	//�������������� 
-	rpt->data[len++] = 0x1;				//����ID����
+	//编码类型数据体 
+	rpt->data[len++] = 0x1;				//数据ID个数
 	
 
-	rpt->data[len++] = FT_GEAR_SPEED; 			//����ID
+	rpt->data[len++] = FT_GEAR_SPEED; 			//数据ID
 	data_len_pos = len;
 	len +=2;
 //	rpt->data[len++] = sizeof(ft_distrib_info->gear_speed) >> 8;
-//	rpt->data[len++] = sizeof(ft_distrib_info->gear_speed)&0xff;	//����ID�������峤��
+//	rpt->data[len++] = sizeof(ft_distrib_info->gear_speed)&0xff;	//数据ID中数据体长度
 
 //	rpt->len = len + sizeof(ft_distrib_info->gear_speed);
 
@@ -1451,33 +1451,33 @@ static uint32_t ft_bigdata_save_gear_torque(ft_distrib_data_t *ft_distrib_info,u
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//���ͱ������
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//���ͱ���
-	rpt->data[len++] = FT_DIST_DATA;	//���ͱ���
+	rpt->data[len++] = 1;				//类型编码个数
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//类型编码
+	rpt->data[len++] = FT_DIST_DATA;	//类型编码
 	code_len_pos = len;
-//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->gear_troque)) >> 8;	//���������������峤��
+//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->gear_troque)) >> 8;	//编码类型中数据体长度
 //	rpt->data[len++] = (9 + sizeof(ft_distrib_info->gear_troque))&0xFF;
 	len +=2;
 
 
-	//�г̱��
+	//行程编号
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//�г������
+	//行程内序号
 	rpt->data[len++] = tourserino;
 
 
-	//�������������� 
-	rpt->data[len++] = 0x1;				//����ID����
+	//编码类型数据体 
+	rpt->data[len++] = 0x1;				//数据ID个数
 	
 
-	rpt->data[len++] = FT_GEAR_TROQUE; 			//����ID
+	rpt->data[len++] = FT_GEAR_TROQUE; 			//数据ID
 	data_len_pos = len;
 	len +=2;
 //	rpt->data[len++] = sizeof(ft_distrib_info->gear_troque) >> 8;
-//	rpt->data[len++] = sizeof(ft_distrib_info->gear_troque)&0xff;	//����ID�������峤��
+//	rpt->data[len++] = sizeof(ft_distrib_info->gear_troque)&0xff;	//数据ID中数据体长度
 //	rpt->len = len + sizeof(ft_distrib_info->gear_troque);
 
 	for (i = 0;i <9; i++)
@@ -1515,32 +1515,32 @@ static uint32_t ft_bigdata_save_speed_torque(ft_distrib_data_t *ft_distrib_info,
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//���ͱ������
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//���ͱ���
-	rpt->data[len++] = FT_DIST_DATA;	//���ͱ���
+	rpt->data[len++] = 1;				//类型编码个数
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//类型编码
+	rpt->data[len++] = FT_DIST_DATA;	//类型编码
 	code_len_pos = len;
 	len +=2;
-//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed_troque)) >> 8;	//���������������峤��
+//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed_troque)) >> 8;	//编码类型中数据体长度
 //	rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed_troque))&0xFF;
 
-	//�г̱��
+	//行程编号
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//�г������
+	//行程内序号
 	rpt->data[len++] = tourserino;
 
 
-	//�������������� 
-	rpt->data[len++] = 0x1;				//����ID����
+	//编码类型数据体 
+	rpt->data[len++] = 0x1;				//数据ID个数
 	
 
-	rpt->data[len++] = FT_SPEED_TORQUE; 			//����ID
+	rpt->data[len++] = FT_SPEED_TORQUE; 			//数据ID
 	data_len_pos = len;
 	len +=2;
 	//rpt->data[len++] = sizeof(ft_distrib_info->speed_troque) >> 8;
-	//rpt->data[len++] = sizeof(ft_distrib_info->speed_troque)&0xff;	//����ID�������峤��
+	//rpt->data[len++] = sizeof(ft_distrib_info->speed_troque)&0xff;	//数据ID中数据体长度
 
 	//rpt->len = len + sizeof(ft_distrib_info->speed_troque);
 	
@@ -1578,32 +1578,32 @@ static uint32_t ft_bigdata_save_speed_power(ft_distrib_data_t *ft_distrib_info,u
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//���ͱ������
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//���ͱ���
-	rpt->data[len++] = FT_DIST_DATA;	//���ͱ���
+	rpt->data[len++] = 1;				//类型编码个数
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//类型编码
+	rpt->data[len++] = FT_DIST_DATA;	//类型编码
 	code_len_pos = len;
 	len +=2;
-	//rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed_power)) >> 8;	//���������������峤��
+	//rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed_power)) >> 8;	//编码类型中数据体长度
 	//rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed_power))&0xFF;
 
-	//�г̱��
+	//行程编号
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//�г������
+	//行程内序号
 	rpt->data[len++] = tourserino;
 
 
-	//�������������� 
-	rpt->data[len++] = 0x1;				//����ID����
+	//编码类型数据体 
+	rpt->data[len++] = 0x1;				//数据ID个数
 	
 
-	rpt->data[len++] = FT_SPEED_POWER; 			//����ID
+	rpt->data[len++] = FT_SPEED_POWER; 			//数据ID
 	data_len_pos = len;
 	len +=2;
 	//rpt->data[len++] = sizeof(ft_distrib_info->speed_power) >> 8;
-	//rpt->data[len++] = sizeof(ft_distrib_info->speed_power)&0xff;	//����ID�������峤��
+	//rpt->data[len++] = sizeof(ft_distrib_info->speed_power)&0xff;	//数据ID中数据体长度
 	//rpt->len = len + sizeof(ft_distrib_info->speed_power);
 	//memcpy((rpt->data)+len ,ft_distrib_info->speed_power,sizeof(ft_distrib_info->speed_power));		
 
@@ -1642,34 +1642,34 @@ static uint32_t ft_bigdata_save_speed_instpower(ft_distrib_data_t *ft_distrib_in
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//���ͱ������
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//���ͱ���
-	rpt->data[len++] = FT_DIST_DATA;	//���ͱ���
+	rpt->data[len++] = 1;				//类型编码个数
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//类型编码
+	rpt->data[len++] = FT_DIST_DATA;	//类型编码
 	code_len_pos = len;
 	len +=2;
 	
-//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed_instant_power)) >> 8;	//���������������峤��
+//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed_instant_power)) >> 8;	//编码类型中数据体长度
 //	rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed_instant_power))&0xFF;
 
-	//�г̱��
+	//行程编号
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//�г������
+	//行程内序号
 	rpt->data[len++] = tourserino;
 
 
-	//�������������� 
-	rpt->data[len++] = 0x1;				//����ID����
+	//编码类型数据体 
+	rpt->data[len++] = 0x1;				//数据ID个数
 	
 
-	rpt->data[len++] = FT_SPEED_INSTPOWER; 			//����ID
+	rpt->data[len++] = FT_SPEED_INSTPOWER; 			//数据ID
 	data_len_pos = len;
 	len +=2;
 	
 /*	rpt->data[len++] = sizeof(ft_distrib_info->speed_instant_power) >> 8;
-	rpt->data[len++] = sizeof(ft_distrib_info->speed_instant_power)&0xff;	//����ID�������峤��
+	rpt->data[len++] = sizeof(ft_distrib_info->speed_instant_power)&0xff;	//数据ID中数据体长度
 
 	rpt->len = len + sizeof(ft_distrib_info->speed_instant_power);
 	
@@ -1709,28 +1709,28 @@ static uint32_t ft_bigdata_save_power_ctrltemp(ft_distrib_data_t *ft_distrib_inf
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//���ͱ������
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//���ͱ���
-	rpt->data[len++] = FT_DIST_DATA;	//���ͱ���
-	rpt->data[len++] = (9 + sizeof(ft_distrib_info->motor_power_ctrltemper)) >> 8;	//���������������峤��
+	rpt->data[len++] = 1;				//类型编码个数
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//类型编码
+	rpt->data[len++] = FT_DIST_DATA;	//类型编码
+	rpt->data[len++] = (9 + sizeof(ft_distrib_info->motor_power_ctrltemper)) >> 8;	//编码类型中数据体长度
 	rpt->data[len++] = (9 + sizeof(ft_distrib_info->motor_power_ctrltemper))&0xFF;
 
-	//�г̱��
+	//行程编号
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//�г������
+	//行程内序号
 	rpt->data[len++] = tourserino;
 
 
-	//�������������� 
-	rpt->data[len++] = 0x1;				//����ID����
+	//编码类型数据体 
+	rpt->data[len++] = 0x1;				//数据ID个数
 	
 
-	rpt->data[len++] = FT_POWER_CTRL_TEMP; 			//����ID
+	rpt->data[len++] = FT_POWER_CTRL_TEMP; 			//数据ID
 	rpt->data[len++] = sizeof(ft_distrib_info->motor_power_ctrltemper) >> 8;
-	rpt->data[len++] = sizeof(ft_distrib_info->motor_power_ctrltemper)&0xff;	//����ID�������峤��
+	rpt->data[len++] = sizeof(ft_distrib_info->motor_power_ctrltemper)&0xff;	//数据ID中数据体长度
 
 	rpt->len = len + sizeof(ft_distrib_info->motor_power_ctrltemper);
 	
@@ -1751,28 +1751,28 @@ static uint32_t ft_bigdata_save_power_motortemp(ft_distrib_data_t *ft_distrib_in
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//���ͱ������
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//���ͱ���
-	rpt->data[len++] = FT_DIST_DATA;	//���ͱ���
-	rpt->data[len++] = (9 + sizeof(ft_distrib_info->motor_power_temper)) >> 8;	//���������������峤��
+	rpt->data[len++] = 1;				//类型编码个数
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//类型编码
+	rpt->data[len++] = FT_DIST_DATA;	//类型编码
+	rpt->data[len++] = (9 + sizeof(ft_distrib_info->motor_power_temper)) >> 8;	//编码类型中数据体长度
 	rpt->data[len++] = (9 + sizeof(ft_distrib_info->motor_power_temper))&0xFF;
 
-	//�г̱��
+	//行程编号
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//�г������
+	//行程内序号
 	rpt->data[len++] = tourserino;
 
 
-	//�������������� 
-	rpt->data[len++] = 0x1;				//����ID����
+	//编码类型数据体 
+	rpt->data[len++] = 0x1;				//数据ID个数
 	
 
-	rpt->data[len++] = FT_POWER_MOTOR_TEMP; 			//����ID
+	rpt->data[len++] = FT_POWER_MOTOR_TEMP; 			//数据ID
 	rpt->data[len++] = sizeof(ft_distrib_info->motor_power_temper) >> 8;
-	rpt->data[len++] = sizeof(ft_distrib_info->motor_power_temper)&0xff;	//����ID�������峤��
+	rpt->data[len++] = sizeof(ft_distrib_info->motor_power_temper)&0xff;	//数据ID中数据体长度
 
 	rpt->len = len + sizeof(ft_distrib_info->motor_power_temper);
 	
@@ -1793,28 +1793,28 @@ static uint32_t ft_bigdata_save_torque_motortemp(ft_distrib_data_t *ft_distrib_i
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//���ͱ������
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//���ͱ���
-	rpt->data[len++] = FT_DIST_DATA;	//���ͱ���
-	rpt->data[len++] = (9 + sizeof(ft_distrib_info->motor_torque_temper)) >> 8;	//���������������峤��
+	rpt->data[len++] = 1;				//类型编码个数
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//类型编码
+	rpt->data[len++] = FT_DIST_DATA;	//类型编码
+	rpt->data[len++] = (9 + sizeof(ft_distrib_info->motor_torque_temper)) >> 8;	//编码类型中数据体长度
 	rpt->data[len++] = (9 + sizeof(ft_distrib_info->motor_torque_temper))&0xFF;
 
-	//�г̱��
+	//行程编号
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//�г������
+	//行程内序号
 	rpt->data[len++] = tourserino;
 
 
-	//�������������� 
-	rpt->data[len++] = 0x1;								//����ID����
+	//编码类型数据体 
+	rpt->data[len++] = 0x1;								//数据ID个数
 	
 
-	rpt->data[len++] = FT_TROQUE_MOTOR_TEMP; 			//����ID
+	rpt->data[len++] = FT_TROQUE_MOTOR_TEMP; 			//数据ID
 	rpt->data[len++] = sizeof(ft_distrib_info->motor_torque_temper) >> 8;
-	rpt->data[len++] = sizeof(ft_distrib_info->motor_torque_temper)&0xff;	//����ID�������峤��
+	rpt->data[len++] = sizeof(ft_distrib_info->motor_torque_temper)&0xff;	//数据ID中数据体长度
 
 	rpt->len = len + sizeof(ft_distrib_info->motor_torque_temper);
 	
@@ -1835,28 +1835,28 @@ static uint32_t ft_bigdata_save_power_batttemp(ft_distrib_data_t *ft_distrib_inf
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//���ͱ������
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//���ͱ���
-	rpt->data[len++] = FT_DIST_DATA;	//���ͱ���
-	rpt->data[len++] = (9 + sizeof(ft_distrib_info->batt_power_temper)) >> 8;	//���������������峤��
+	rpt->data[len++] = 1;				//类型编码个数
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//类型编码
+	rpt->data[len++] = FT_DIST_DATA;	//类型编码
+	rpt->data[len++] = (9 + sizeof(ft_distrib_info->batt_power_temper)) >> 8;	//编码类型中数据体长度
 	rpt->data[len++] = (9 + sizeof(ft_distrib_info->batt_power_temper))&0xFF;
 
-	//�г̱��
+	//行程编号
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//�г������
+	//行程内序号
 	rpt->data[len++] = tourserino;
 
 
-	//�������������� 
-	rpt->data[len++] = 0x1;				//����ID����
+	//编码类型数据体 
+	rpt->data[len++] = 0x1;				//数据ID个数
 	
 
-	rpt->data[len++] = FT_POWER_BATT_TEMP; 			//����ID
+	rpt->data[len++] = FT_POWER_BATT_TEMP; 			//数据ID
 	rpt->data[len++] = sizeof(ft_distrib_info->batt_power_temper) >> 8;
-	rpt->data[len++] = sizeof(ft_distrib_info->batt_power_temper)&0xff;	//����ID�������峤��
+	rpt->data[len++] = sizeof(ft_distrib_info->batt_power_temper)&0xff;	//数据ID中数据体长度
 
 	rpt->len = len + sizeof(ft_distrib_info->batt_power_temper);
 	
@@ -1877,28 +1877,28 @@ static uint32_t ft_bigdata_save_power_dcdctemp(ft_distrib_data_t *ft_distrib_inf
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//���ͱ������
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//���ͱ���
-	rpt->data[len++] = FT_DIST_DATA;	//���ͱ���
-	rpt->data[len++] = (9 + sizeof(ft_distrib_info->dcdc_power_temper)) >> 8;	//���������������峤��
+	rpt->data[len++] = 1;				//类型编码个数
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//类型编码
+	rpt->data[len++] = FT_DIST_DATA;	//类型编码
+	rpt->data[len++] = (9 + sizeof(ft_distrib_info->dcdc_power_temper)) >> 8;	//编码类型中数据体长度
 	rpt->data[len++] = (9 + sizeof(ft_distrib_info->dcdc_power_temper))&0xFF;
 
-	//�г̱��
+	//行程编号
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//�г������
+	//行程内序号
 	rpt->data[len++] = tourserino;
 
 
-	//�������������� 
-	rpt->data[len++] = 0x1;				//����ID����
+	//编码类型数据体 
+	rpt->data[len++] = 0x1;				//数据ID个数
 	
 
-	rpt->data[len++] = FT_POWER_DCDC_TEMP; 			//����ID
+	rpt->data[len++] = FT_POWER_DCDC_TEMP; 			//数据ID
 	rpt->data[len++] = sizeof(ft_distrib_info->dcdc_power_temper) >> 8;
-	rpt->data[len++] = sizeof(ft_distrib_info->dcdc_power_temper)&0xff;	//����ID�������峤��
+	rpt->data[len++] = sizeof(ft_distrib_info->dcdc_power_temper)&0xff;	//数据ID中数据体长度
 
 	rpt->len = len + sizeof(ft_distrib_info->dcdc_power_temper);
 	
@@ -1921,34 +1921,34 @@ static uint32_t ft_bigdata_save_speed_distrb(ft_distrib_data_t *ft_distrib_info,
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//���ͱ������
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//���ͱ���
-	rpt->data[len++] = FT_DIST_DATA;	//���ͱ���
+	rpt->data[len++] = 1;				//类型编码个数
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//类型编码
+	rpt->data[len++] = FT_DIST_DATA;	//类型编码
 	code_len_pos = len;
 	len +=2;
-	//rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed)) >> 8;	//���������������峤��
+	//rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed)) >> 8;	//编码类型中数据体长度
 	//rpt->data[len++] = (9 + sizeof(ft_distrib_info->speed))&0xFF;
 
-	//�г̱��
+	//行程编号
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//�г������
+	//行程内序号
 	rpt->data[len++] = tourserino;
 
 
-	//�������������� 
-	rpt->data[len++] = 0x1;				//����ID����
+	//编码类型数据体 
+	rpt->data[len++] = 0x1;				//数据ID个数
 	
 
-	rpt->data[len++] = FT_SPEED_DISTRB; 			//����ID
+	rpt->data[len++] = FT_SPEED_DISTRB; 			//数据ID
 
 	data_len_pos = len;
 	len +=2;
 	
 /*	rpt->data[len++] = sizeof(ft_distrib_info->speed) >> 8;
-	rpt->data[len++] = sizeof(ft_distrib_info->speed)&0xff;	//����ID�������峤��
+	rpt->data[len++] = sizeof(ft_distrib_info->speed)&0xff;	//数据ID中数据体长度
 
 	rpt->len = len + sizeof(ft_distrib_info->speed);
 	
@@ -1989,32 +1989,32 @@ static uint32_t ft_bigdata_save_accpad_distrb(ft_distrib_data_t *ft_distrib_info
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//���ͱ������
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//���ͱ���
-	rpt->data[len++] = FT_DIST_DATA;	//���ͱ���
+	rpt->data[len++] = 1;				//类型编码个数
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//类型编码
+	rpt->data[len++] = FT_DIST_DATA;	//类型编码
 	code_len_pos = len;
 	len +=2;
-//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->accpad)) >> 8;	//���������������峤��
+//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->accpad)) >> 8;	//编码类型中数据体长度
 //	rpt->data[len++] = (9 + sizeof(ft_distrib_info->accpad))&0xFF;
 
-	//�г̱��
+	//行程编号
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//�г������
+	//行程内序号
 	rpt->data[len++] = tourserino;
 
 
-	//�������������� 
-	rpt->data[len++] = 0x1;				//����ID����
+	//编码类型数据体 
+	rpt->data[len++] = 0x1;				//数据ID个数
 	
 
-	rpt->data[len++] = FT_ACCPAD_DISTRB; 			//����ID
+	rpt->data[len++] = FT_ACCPAD_DISTRB; 			//数据ID
 	data_len_pos = len;
 	len +=2;
 /*	rpt->data[len++] = sizeof(ft_distrib_info->accpad) >> 8;
-	rpt->data[len++] = sizeof(ft_distrib_info->accpad)&0xff;	//����ID�������峤��
+	rpt->data[len++] = sizeof(ft_distrib_info->accpad)&0xff;	//数据ID中数据体长度
 
 	rpt->len = len + sizeof(ft_distrib_info->accpad);
 	
@@ -2055,32 +2055,32 @@ static uint32_t ft_bigdata_save_gear_distrb(ft_distrib_data_t *ft_distrib_info,u
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//���ͱ������
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//���ͱ���
-	rpt->data[len++] = FT_DIST_DATA;	//���ͱ���
+	rpt->data[len++] = 1;				//类型编码个数
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//类型编码
+	rpt->data[len++] = FT_DIST_DATA;	//类型编码
 	code_len_pos = len;
 	len +=2;
-//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->gear)) >> 8;	//���������������峤��
+//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->gear)) >> 8;	//编码类型中数据体长度
 //	rpt->data[len++] = (9 + sizeof(ft_distrib_info->gear))&0xFF;
 
-	//�г̱��
+	//行程编号
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//�г������
+	//行程内序号
 	rpt->data[len++] = tourserino;
 
 
-	//�������������� 
-	rpt->data[len++] = 0x1;				//����ID����
+	//编码类型数据体 
+	rpt->data[len++] = 0x1;				//数据ID个数
 	
 
-	rpt->data[len++] = FT_GEAR_DISTRB; 			//����ID
+	rpt->data[len++] = FT_GEAR_DISTRB; 			//数据ID
 	data_len_pos = len;
 	len +=2;
 /*	rpt->data[len++] = sizeof(ft_distrib_info->gear) >> 8;
-	rpt->data[len++] = sizeof(ft_distrib_info->gear)&0xff;	//����ID�������峤��
+	rpt->data[len++] = sizeof(ft_distrib_info->gear)&0xff;	//数据ID中数据体长度
 
 	rpt->len = len + sizeof(ft_distrib_info->gear);
 	
@@ -2121,32 +2121,32 @@ static uint32_t ft_bigdata_save_altitude_distrb(ft_distrib_data_t *ft_distrib_in
 
 	len = ft_bigdata_pack_head(rpt->data,uptime);
 
-	rpt->data[len++] = 1;				//���ͱ������
-	rpt->data[len++] = FT_DIST_DATA >> 8;	//���ͱ���
-	rpt->data[len++] = FT_DIST_DATA;	//���ͱ���
+	rpt->data[len++] = 1;				//类型编码个数
+	rpt->data[len++] = FT_DIST_DATA >> 8;	//类型编码
+	rpt->data[len++] = FT_DIST_DATA;	//类型编码
 	code_len_pos = len;
 	len +=2;
-//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->altitudebak)) >> 8;	//���������������峤��
+//	rpt->data[len++] = (9 + sizeof(ft_distrib_info->altitudebak)) >> 8;	//编码类型中数据体长度
 //	rpt->data[len++] = (9 + sizeof(ft_distrib_info->altitudebak))&0xFF;
 
-	//�г̱��
+	//行程编号
 	rpt->data[len++] = bdctriptourno[0];
 	rpt->data[len++] = bdctriptourno[1];
 	rpt->data[len++] = bdctriptourno[2];
 	rpt->data[len++] = triptourno;
-	//�г������
+	//行程内序号
 	rpt->data[len++] = tourserino;
 
 
-	//�������������� 
-	rpt->data[len++] = 0x1;				//����ID����
+	//编码类型数据体 
+	rpt->data[len++] = 0x1;				//数据ID个数
 	
 
-	rpt->data[len++] = FT_ALTITUBE_DISTRB; 			//����ID
+	rpt->data[len++] = FT_ALTITUBE_DISTRB; 			//数据ID
 	data_len_pos = len;
 	len +=2;
 /*	rpt->data[len++] = sizeof(ft_distrib_info->altitudebak) >> 8;
-	rpt->data[len++] = sizeof(ft_distrib_info->altitudebak)&0xff;	//����ID�������峤��
+	rpt->data[len++] = sizeof(ft_distrib_info->altitudebak)&0xff;	//数据ID中数据体长度
 
 	rpt->len = len + sizeof(ft_distrib_info->altitudebak);
 	
@@ -2244,19 +2244,19 @@ static uint32_t ft_bigdata_save_frequency(ft_frequency_data_t *ft_frequency_info
 
 
 		len = ft_bigdata_pack_head_abstime(rpt->data);
-		rpt->data[len++] = 1;				//���ͱ������
+		rpt->data[len++] = 1;				//类型编码个数
 		rpt->data[len++] = FT_FREQ_DATA >> 8;
-		rpt->data[len++] = FT_FREQ_DATA;	//���ͱ���
-		rpt->data[len++] = (1 + sizeof(ft_frequency_data_t)*sum) >> 8;	//���������������峤��
+		rpt->data[len++] = FT_FREQ_DATA;	//类型编码
+		rpt->data[len++] = (1 + sizeof(ft_frequency_data_t)*sum) >> 8;	//编码类型中数据体长度
 		rpt->data[len++] = 1 + sizeof(ft_frequency_data_t)*sum;
 
 
-		//��������������	
-		rpt->data[len++] = sum;				//����ID����
+		//编码类型数据体	
+		rpt->data[len++] = sum;				//数据ID个数
 
 		for (i=0; i<sum; i++)
 		{	
-			memcpy((rpt->data)+len ,&ft_frequency_info[i],sizeof(ft_frequency_data_t));				//Ƶ��������
+			memcpy((rpt->data)+len ,&ft_frequency_info[i],sizeof(ft_frequency_data_t));				//频次数据体
 			len += sizeof(ft_frequency_data_t);
 		}
 		
@@ -2278,20 +2278,20 @@ static uint32_t ft_bigdata_save_errcode(ft_errcode_data_t *ft_errcode_info, int 
 
 
 		len = ft_bigdata_pack_head_abstime(rpt->data);
-		rpt->data[len++] = 1;							//���ͱ������
+		rpt->data[len++] = 1;							//类型编码个数
 		rpt->data[len++] = FT_FAULT_DATA >> 8;
-		rpt->data[len++] = FT_FAULT_DATA;				//���ͱ���
-		rpt->data[len++] = (3 + sizeof(ft_errcode_data_t)*sum) >> 8;	//���������������峤��
+		rpt->data[len++] = FT_FAULT_DATA;				//类型编码
+		rpt->data[len++] = (3 + sizeof(ft_errcode_data_t)*sum) >> 8;	//编码类型中数据体长度
 		rpt->data[len++] = 3 + sizeof(ft_errcode_data_t)*sum;
 
-		//�������������� 
-		rpt->data[len++] = state; 			//�ϱ�״̬	
-		rpt->data[len++] = sum >> 8;		//���������
+		//编码类型数据体 
+		rpt->data[len++] = state; 			//上报状态	
+		rpt->data[len++] = sum >> 8;		//故障码个数
 		rpt->data[len++] = sum; 	
 
 		for (i=0; i<sum; i++)
 		{	
-			memcpy((rpt->data)+len ,&ft_errcode_info[i],sizeof(ft_errcode_data_t));				//Ƶ��������
+			memcpy((rpt->data)+len ,&ft_errcode_info[i],sizeof(ft_errcode_data_t));				//频次数据体
 			len += sizeof(ft_errcode_data_t);
 		}
 		
@@ -2358,7 +2358,7 @@ void ft_bigdata_flush_sending(void)
     BIGDAT_UNLOCK();
 }
 
-//��ʵʱ���ݴ��벹��������ȥ�������ʷ����;
+//将实时数据存入补发链表中去，变成历史数据;
 void ft_bigdata_flush_realtm(void)
 {
     list_t *node;
@@ -2377,19 +2377,19 @@ void ft_bigdata_flush_realtm(void)
 }
 
 
-//�������
+//充电特性
 static int ft_bigdata_charge()
 {
 	uint32_t  charge = 0;
-	float  realcurr = 0;		    //ʵʱ����
-	static float  charge_curr = 0;	//������
-	static float  charge_vol = 0;	//����ѹ
-	static float input_power = 0;   //�����ѹ
+	float  realcurr = 0;		    //实时电流
+	static float  charge_curr = 0;	//充电电流
+	static float  charge_vol = 0;	//充电电压
+	static float input_power = 0;   //输入电压
 	uint32_t  heat = 0;
-	static int chargeflag = 0;	    //��翪ʼ��־
+	static int chargeflag = 0;	    //充电开始标志
 	static int chargeheatcnt = 0;
 	
-	static int heatflag = 0;	    //���ȿ�ʼ��־
+	static int heatflag = 0;	    //加热开始标志
 
 	static uint32_t charge_temper_cnt = 0;
 	static uint32_t  chargetemper[8] = {0};	
@@ -2423,7 +2423,7 @@ static int ft_bigdata_charge()
 	
 	if (charge == 1)
 	{
-		//�жϳ�翪ʼ�������߼��ȿ�ʼ����
+		//判断充电开始条件或者加热开始条件
 		if (((realcurr < -3)&& (heat != 0x01))||((realcurr < -3)&&(heat == 0x01)))
 		{		
 			RTCTIME timep;
@@ -2469,7 +2469,7 @@ static int ft_bigdata_charge()
                                     
 				can_get_time(uptimep2, &timep);
                 
-				if ((realcurr < -3)&& (heat != 0x01))  //��翪ʼ
+				if ((realcurr < -3)&& (heat != 0x01))  //???'
                 {            
                     bigdata_get_time(&ft_bigdata_info.charge_info.charge_start_time,timep); 				
     				log_o(LOG_FOTON, "Charge start at %d-%d-%d,%d:%d:%d",ft_bigdata_info.charge_info.charge_start_time.year,ft_bigdata_info.charge_info.charge_start_time.mon,ft_bigdata_info.charge_info.charge_start_time.mday,\
@@ -2478,7 +2478,7 @@ static int ft_bigdata_charge()
                     chargeflag = 1;
                     ft_bigdata_charge_evt_flag =1;
                 }
-                else if((realcurr < -3)&&(heat == 0x01)) //���ȿ�ʼ
+                else if((realcurr < -3)&&(heat == 0x01)) //?????'
                 {
                     heatflag = 1;
                     ft_bigdata_charge_evt_flag =1;
@@ -2530,7 +2530,7 @@ static int ft_bigdata_charge()
 				
 			}	
 
-			if ((ft_bigdata_info.charge_info.evt == 0x1)&&((realcurr < -3)&& (heat != 0x01)))//��俪ʼ������
+			if ((ft_bigdata_info.charge_info.evt == 0x1)&&((realcurr < -3)&& (heat != 0x01)))//快充开始的条件
 			{
 				int32_t temp = 0;
 				
@@ -2579,7 +2579,7 @@ static int ft_bigdata_charge()
             }
             
 		
-			if ((charge_temper_cnt == 10)||(charge_temper_cnt == 0))	//ÿ��10s�ɼ�һ��
+			if ((charge_temper_cnt == 10)||(charge_temper_cnt == 0))	//??10s???h??
 			{
 				int id = 0;
 				id = charge_temper_id;
@@ -2587,7 +2587,7 @@ static int ft_bigdata_charge()
 				len = sizeof(uint32_t);
 				cfg_get_para(CFG_ITEM_FTBIGDATA_AVER_AMB_TEMPER_TIME, &flash_aver_amb_temp_time, &len);
 			
-				if ((nowtime.tv_sec - flash_aver_amb_temp_time) > (7*24*3600))	//��������¶ȴ���7����Ч�Ļ�������¼��֡����
+				if ((nowtime.tv_sec - flash_aver_amb_temp_time) > (7*24*3600))	//如果环境温度大于7天无效的话，不记录此帧数据
 				{
 					charge_temper_id--;
 				}
@@ -2629,7 +2629,7 @@ static int ft_bigdata_charge()
 				}
 				
 
-				if (charge_temper_start_calc_flag == 1)		//��ʼ����ƽ���²�
+				if (charge_temper_start_calc_flag == 1)		//开始计算平均温差
 				{
 					int i;
 					uint32_t sum_charge_sock_temper = 0,aver_charge_sock_temper_tmp = 0;
@@ -2658,7 +2658,7 @@ static int ft_bigdata_charge()
 					charge_curr_start_calc_flag = 1;
 				}
 				
-				if (charge_curr_start_calc_flag == 1)  //��ʼ�������ƽ��������
+				if (charge_curr_start_calc_flag == 1)  //开始计算最大平均充电电流
 				{
 					int i;
 					float sum_charge_curr = 0,aver_charge_curr_tmp = 0;
@@ -2684,7 +2684,7 @@ static int ft_bigdata_charge()
 		}
 	}
     
-    if (((chargeflag == 1)&&(charge == 0))||((heatflag == 1)&&(((charge == 1)&&(realcurr < -3)&&(heat != 0x01))||(charge == 0))))//���������߼��Ƚ����Ļ�   
+    if (((chargeflag == 1)&&(charge == 0))||((heatflag == 1)&&(((charge == 1)&&(realcurr < -3)&&(heat != 0x01))||(charge == 0))))//充电结束或者加热结束的话   
 	{
 		RTCTIME timep;
 		uint32_t uptimep;
@@ -2698,7 +2698,7 @@ static int ft_bigdata_charge()
         can_get_time(uptimep, &timep);
 
         
-        //�С���������ҳ���������ֵ����3A�����ޡ������ȡ�����  ,˵�����Ƚ�������������              
+        //??????????????????????????3A??????????????????  ,????????????????????              
         if ((charge == 1)&&(realcurr < -3)&&(heat != 0x01)&&(heatflag == 1))
         {
     		log_o(LOG_FOTON, "Heat end !!!,then start charge");
@@ -2717,14 +2717,14 @@ static int ft_bigdata_charge()
         else
         {
 
-            if ((charge == 0)&&(heatflag == 1))  //����ֱ�ӽ���,û�г��
+            if ((charge == 0)&&(heatflag == 1))  //??????????,????
             {
                 log_o(LOG_FOTON, "Heat end !!!,No charge");
                         
                 bigdata_get_time(&ft_bigdata_info.charge_info.heat_end_time,timep);
             }
 
-            if ((chargeflag == 1)&&(charge == 0))//������
+            if ((chargeflag == 1)&&(charge == 0))//??????
             {
                 bigdata_get_time(&ft_bigdata_info.charge_info.charge_end_time,timep);
             
@@ -2740,7 +2740,7 @@ static int ft_bigdata_charge()
     		ft_bigdata_info.charge_info.actual_charge =  (((ft_bigdata_info.charge_info.term_remain_energy - ft_bigdata_info.charge_info.init_remain_energy) >=0)&&(ft_bigdata_info.charge_info.term_remain_energy!=0xfffe)&&(ft_bigdata_info.charge_info.init_remain_energy!=0xfffe)) ?  \
     			(ft_bigdata_info.charge_info.term_remain_energy - ft_bigdata_info.charge_info.init_remain_energy) : 0xfffe;
    
-    		ft_bigdata_info.charge_info.input_power = abs((int)(input_power/36000.0)) ;  //1ǧ��?ʱ(kW?h)=3600000����(J)
+    		ft_bigdata_info.charge_info.input_power = abs((int)(input_power/36000.0)) ;  //1g????(kW?h)=3600000????(J)
 
             if (ft_bigdata_info.charge_info.input_power == 0)
             {
@@ -2935,12 +2935,12 @@ unsigned int bigdata_carodo_type(void)
 
 
 
-//�г�ͳ��
+//行程统计
 static int ft_bigdata_trip()
 {
 	static uint16_t tourno = 0;
-	static int tourserino = 0;  //�г̱��
-	static int tripflag = 0;	//�г̿�ʼ��־
+	static int tourserino = 0;  //行程编号
+	static int tripflag = 0;	//行程开始标志
 	unsigned int cartype;
     unsigned int odo_cartype;
 
@@ -2950,7 +2950,7 @@ static int ft_bigdata_trip()
 	static uint32_t tripcurstarttime  = 0;
 	static uint32_t triplastendtime  = 0;
 	static int tripcnt = 0;
-	static int crossdaytripflag = 0;	//����ʱ�Ƿ����г̱�־
+	static int crossdaytripflag = 0;	//跨天时是否有行程标志
 	
 	static char bdctriptourno[3] = {0};
     char strbdctriptournotmp[7] = {0};
@@ -2961,7 +2961,7 @@ static int ft_bigdata_trip()
     char flashbdctriptourno[4] = {0};
     char flashstrbdctriptourno[9] = {0};
 
-	static int temper = 0;	//���±�־  0Ϊ��������1Ϊ���䣬2Ϊ����
+	static int temper = 0;	//调温标志  0为不工作，1为制冷，2为制热
 
 	static uint32_t coldtime = 0;
 	static uint32_t coldstartmile= 0;
@@ -2993,10 +2993,10 @@ static int ft_bigdata_trip()
 	uint32_t  len = 0;
 
 
-    static uint16_t accoff_berfore_term_remain_energy =0;			    //��on��֮ǰ����ֹʣ������
-	static uint32_t accoff_berfore_term_mile = 0;						//��on��֮ǰ�Ľ������
+    static uint16_t accoff_berfore_term_remain_energy =0;			    //下on挡之前的终止剩余能量
+	static uint32_t accoff_berfore_term_mile = 0;						//下on挡之前的结束里程
 
-	//�ֲ�����
+	//分部数据
 	uint32_t  gear = 0;
     uint8_t sft = 0;
 	int32_t   motor_speed = 0;	
@@ -3065,7 +3065,7 @@ static int ft_bigdata_trip()
 
 	sig_ready = ft_inf->vehi.info[FT_VINF_READY] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_READY],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_READY]) :0x0): 0x0;
 
-	//�г̿�ʼ
+	//行程开始
 	if ((charge == 0)&&(sig_ready == 1))
 	{
 		
@@ -3099,7 +3099,7 @@ static int ft_bigdata_trip()
         sum_energy += tm_curr * tm_vol;
 		 
 
-		if ((cold > 0)&&(temper != 2))	//���俪ʼ
+		if ((cold > 0)&&(temper != 2))	//制冷开始
 		{
 			temper = 1;
 			coldtime ++;
@@ -3121,7 +3121,7 @@ static int ft_bigdata_trip()
             sum_coldenergy += tm_curr * tm_vol;
             
 		}
-		else if ((cold == 0)&&(temper == 1)) //�������
+		else if ((cold == 0)&&(temper == 1)) //制冷结束
 		{
             if(odo_cartype == 1)
 				coldendmile = ft_inf->vehi.info[FT_VINF_ODO] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ODO],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO])*10 :0xfffe)  : 0xfffe;
@@ -3149,7 +3149,6 @@ static int ft_bigdata_trip()
 				{
 					coldmile = 0xFFFE;
 				}
-                
     			coldenergy += sum_coldenergy;
     			log_i(LOG_FOTON, "Colding  End !!! coldendmile = %d,coldendenergy = %d,coldmile = %d,coldenergy = %f",coldendmile, coldendenergy,coldmile,coldenergy);	
             }
@@ -3160,7 +3159,7 @@ static int ft_bigdata_trip()
 
 		}
 
-		if ((heat > 0)&&(temper != 1))	//���ȿ�ʼ
+		if ((heat > 0)&&(temper != 1))	//制热开始
 		{
 			temper = 2;
 			heattime ++;
@@ -3184,7 +3183,7 @@ static int ft_bigdata_trip()
 
             
 		}	
-		else if ((heat == 0)&&(temper == 2)) //���Ƚ���
+		else if ((heat == 0)&&(temper == 2)) //制热结束
 		{
 			if(odo_cartype == 1)
                 heatendmile = ft_inf->vehi.info[FT_VINF_ODO] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ODO],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_ODO])*10 :0xfffe)  : 0xfffe;
@@ -3259,7 +3258,7 @@ static int ft_bigdata_trip()
 	
 			str_to_bcd(cfgtriptourno,sizeof(cfgtriptourno),strcfgtriptourno,cfglen-1);
 		
-			//���cfg���汣���г̱�ŵ��ǵ���Ļ�
+			//如果cfg里面保存行程编号的是当天的话
 			if ((cfgtriptourno[0]== trip_start_time.year)&&(cfgtriptourno[1]== trip_start_time.mon)&&(cfgtriptourno[2]== trip_start_time.mday))
 			{
 				 tourno = cfgtriptourno[3];	
@@ -3360,7 +3359,7 @@ static int ft_bigdata_trip()
         //  }
 
 				  
-			/****************************************************�ֲ�����***************************************************************/
+			/****************************************************???????***************************************************************/
 
     			 
     	  if (0 == ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_SING_CELL_AVER_TMP],2000))
@@ -3439,7 +3438,7 @@ static int ft_bigdata_trip()
               break;
         }
       
-		if (gps_get_fix_status() == 2)			//�����λ�ɹ�
+		if (gps_get_fix_status() == 2)			//如果定位成功
 		{
 			GPS_DATA gpsdata;        
 			gps_get_snap(&gpsdata); 
@@ -3879,51 +3878,8 @@ static int ft_bigdata_trip()
 			accpad_serino = 0xA;
 		} else {
 			// 如果accpad超出范围，默认赋值0x0
-			accpad_serino = 0x0;
-		}      
-
-        // switch (accpad)
-		// {
-		// 	case 0:
-		// 		accpad_serino = 0x0;
-		// 		break;
-		// 	case 1 ... 10:
-		// 		accpad_serino = 0x1;
-		// 		break;
-		// 	case 11 ... 20:
-		// 		accpad_serino = 0x2;
-		// 		break;
-		// 	case 21 ... 30:
-		// 		accpad_serino = 0x3;
-		// 		break;
-		// 	case 31 ... 40:
-		// 		accpad_serino = 0x4;
-		// 		break;
-        //     case 41 ... 50:
-		// 		accpad_serino = 0x5;
-		// 		break;
-		// 	case 51 ... 60:
-		// 		accpad_serino = 0x6;
-		// 		break;
-		// 	case 61 ... 70:
-		// 		accpad_serino = 0x7;
-		// 		break;
-		// 	case 71 ... 80:
-		// 		accpad_serino = 0x8;
-		// 		break;
-		// 	case 81 ... 90:
-		// 		accpad_serino = 0x9;
-		// 		break;
-		// 	case 91 ... 100:
-		// 		accpad_serino = 0xa;
-		// 		break;
-
-
-		// 	default:
-		// 		if(accpad > 100)
-		// 			accpad_serino = 0x0;
-		// 		break;
-		// }
+					accpad_serino = 0x0;
+		}
 
 		aver_mile = (float)(cur_speed+last_speed)/3.6/2.0;
 		
@@ -4604,7 +4560,7 @@ static int ft_bigdata_trip()
                 {
                     ft_bigdata_save_trip(&ft_bigdata_info.hundred_km_energy_info,uptimep,bdctriptournotmp,triptourno,tourserino);
 
-        			//�ֲ������ϱ�    		
+        			//分布数据上报    		
         			ft_bigdata_save_distrib(&ft_bigdata_info.distrib_info,uptimep,bdctriptournotmp,triptourno,tourserino);
                 }
 				
@@ -4622,7 +4578,7 @@ static int ft_bigdata_trip()
 
 	}
 
-	//�г̽���
+	//行程结束
 	if ((sig_ready == 0)&&(tripflag== 1))
 	{
 
@@ -4824,12 +4780,12 @@ normal_time = %d\nnormal_energy = %d\nnormal_mile = %x\nnormal_hundred_km_energy
 		bcd_to_str(strbdctriptournotmp,bdctriptourno,cfglen);
         ft_str_to_bcd(bdctriptournotmp, strbdctriptournotmp,6);
 
-        //���г̿�ʼ���г̽�����ʱ��С��5min�����ϱ��ٹ����ܺĵ��������
+        //若行程开始到行程结束的时间小于5min，则不上报百公里能耗的相关数据
         if ((uptimep - tripstarttime)/1000.0  >= no_report_data_time)     
         {    
             ft_bigdata_save_trip(&ft_bigdata_info.hundred_km_energy_info,uptimep,bdctriptournotmp,triptourno,tourserino);       
  	
-    		//�ֲ������ϱ�					
+    		//分布数据上报					
     		ft_bigdata_save_distrib(&ft_bigdata_info.distrib_info,uptimep,bdctriptournotmp,triptourno,tourserino);
         }
 
@@ -4916,7 +4872,7 @@ normal_time = %d\nnormal_energy = %d\nnormal_mile = %x\nnormal_hundred_km_energy
 
 	}
 	
-	if((timenow.tm_mday != timebefore.tm_mday)&&(timebefore.tm_mday!=0))	//�����ϱ�һ��
+	if((timenow.tm_mday != timebefore.tm_mday)&&(timebefore.tm_mday!=0))	//跨天上报一次
 	{
 	
 		if (tripflag== 1)
@@ -4943,7 +4899,7 @@ normal_time = %d\nnormal_energy = %d\nnormal_mile = %x\nnormal_hundred_km_energy
 		    timep.min  = crossdaytimeinfo.tm_min;
 		    timep.sec  = crossdaytimeinfo.tm_sec;
 			
-			//������һ���������
+			//保留上一天的年月日
 			timecrossdaytrip.tm_year = timebefore.tm_year;
 			timecrossdaytrip.tm_mon =  timebefore.tm_mon;
 			timecrossdaytrip.tm_mday = timebefore.tm_mday;
@@ -5105,7 +5061,7 @@ normal_time = %d\nnormal_energy = %d\nnormal_mile = %d\nnormal_hundred_km_energy
 				ft_bigdata_info.hundred_km_energy_info.normal_mile,ft_bigdata_info.hundred_km_energy_info.normal_hundred_km_energy,ft_bigdata_info.hundred_km_energy_info.aver_amb_temp);
 	
 
-			//����ʱҪ�ڵ������ʱ�ϱ�һ��	
+			//跨天时要在当天结束时上报一次	
 			bcd_to_str(strbdctriptournotmp,bdctriptourno,sizeof(bdctriptourno));
             ft_str_to_bcd(bdctriptournotmp, strbdctriptournotmp,6);
 
@@ -5113,7 +5069,7 @@ normal_time = %d\nnormal_energy = %d\nnormal_mile = %d\nnormal_hundred_km_energy
 			{
 			    ft_bigdata_save_trip(&ft_bigdata_info.hundred_km_energy_info,uptimep,bdctriptournotmp,triptourno,tourserino);			
 
-    			//�ֲ������ϱ�			
+    			//分布数据上报			
     			ft_bigdata_save_distrib(&ft_bigdata_info.distrib_info,uptimep,bdctriptournotmp,triptourno,tourserino);
             }
 			
@@ -5146,17 +5102,17 @@ normal_time = %d\nnormal_energy = %d\nnormal_mile = %d\nnormal_hundred_km_energy
 
 #if 1
 /*{
-	FT_ST_HIGH_BEAM = 0x01,	//Զ���״̬
-	FT_ST_LOW_BEAM,			//�����״̬
-	FT_ST_SEAT_BELT,		//��ȫ��״̬
-	FT_ST_BRAK,				//ɲ���ƶ�״̬
-	FT_ST_L_GLASS_LIFTER,	//��ಣ��������״̬
-	FT_ST_R_GLASS_LIFTER,	//�Ҳಣ��������״̬
-	FT_ST_DRV_SIDE_DOOR,	//��ʻ�೵��״̬
-	FT_ST_PASS_SIDE_DOOR,	//�˿Ͳ೵��״̬
-	FT_ST_SPEAK,			//����״̬
-	FT_ST_WIPER,			//���״̬
-	FT_ST_GEAR,				//ʵ�ʵ�λ
+	FT_ST_HIGH_BEAM = 0x01,	//远光灯状态
+	FT_ST_LOW_BEAM,			//近光灯状态
+	FT_ST_SEAT_BELT,		//安全带状态
+	FT_ST_BRAK,				//刹车制动状态
+	FT_ST_L_GLASS_LIFTER,	//左侧玻璃升降器状态
+	FT_ST_R_GLASS_LIFTER,	//右侧玻璃升降器状态
+	FT_ST_DRV_SIDE_DOOR,	//驾驶侧车门状态
+	FT_ST_PASS_SIDE_DOOR,	//乘客侧车门状态
+	FT_ST_SPEAK,			//喇叭状态
+	FT_ST_WIPER,			//雨刮状态
+	FT_ST_GEAR,				//实际档位
 }FT_BIGDATA_FREQUENCY_TYPE;*/
 static int ft_bigdata_frequency()
 {
@@ -5205,8 +5161,8 @@ static int ft_bigdata_frequency()
     unsigned int frequency_car_type = 0;
 
 	uint8_t onvalue = 0;
-	static uint32_t onvalue_flag = 0;	//Ϊ1�ǿ�ʼ�ϵ��־
-	static uint32_t offvalue_flag = 0;	//Ϊ1�ǿ�ʼ�µ��־
+	static uint32_t onvalue_flag = 0;	//为1是开始上电标志
+	static uint32_t offvalue_flag = 0;	//?1???'????
 #ifdef FUNC_CAR_38 
 	unsigned int len = 1;
 	st_get(ST_ITEM_KL15_SIG, &onvalue, &len);
@@ -5556,7 +5512,7 @@ static int ft_bigdata_frequency()
 		}
 	}
 	
-	if ((cnt == 30)||(onvalue_flag == FT_BIGDATA_FREQ_TMOUT)||(offvalue_flag == 1))		//��ʼƵ�������ϱ�
+	if ((cnt == 30)||(onvalue_flag == FT_BIGDATA_FREQ_TMOUT)||(offvalue_flag == 1))		//开始频次数据上报
 	{
 		if (id || offvalue_flag == 1)	
 			ft_bigdata_save_frequency(ft_bigdata_info.frequency_info,id);
@@ -5652,10 +5608,10 @@ static int ft_bigdata_errcode()
       //10 ~14
         ft_errcode_var[var++].errcode = ft_inf->warn[1][FT_WINF_BATTSIGDIFF] ? dbc_get_signal_curr_value(ft_inf->warn[1][FT_WINF_BATTSIGDIFF]) : 0xffff;
 		ft_errcode_var[var++].errcode = ft_inf->warn[2][FT_WINF_INSULATION] ? dbc_get_signal_curr_value(ft_inf->warn[2][FT_WINF_INSULATION]) : 0xffff;
-        //DC/DC���¹���һ��ɾ��
+        //DC/DC过温故障一级删除
 		//ft_errcode_var[var++].errcode = ft_inf->warn[0][FT_WINF_DCDCTEMP] ? dbc_get_signal_curr_value(ft_inf->warn[0][FT_WINF_DCDCTEMP]) : 0xffff;
         ft_errcode_var[var++].errcode = ft_inf->warn[1][FT_WINF_MOTORCTRLTEMP] ? dbc_get_signal_curr_value(ft_inf->warn[1][FT_WINF_MOTORCTRLTEMP]) : 0xffff;
-        //7110��ѹ����״̬����
+        //7110高压互锁状态报警
         car_type = ((did == 4)?(1):(0));
         ft_errcode_var[var++].errcode = ft_inf->warn[car_type][FT_WINF_HIGHVLTLOCK] ? dbc_get_signal_curr_value(ft_inf->warn[car_type][FT_WINF_HIGHVLTLOCK]) : 0xffff;
         ft_errcode_var[var++].errcode = ft_inf->warn[1][FT_WINF_MOTORTMEP] ? dbc_get_signal_curr_value(ft_inf->warn[1][FT_WINF_MOTORTMEP]) : 0xffff;
@@ -5665,7 +5621,7 @@ static int ft_bigdata_errcode()
         ft_errcode_var[var++].errcode = ft_inf->warn[car_type][FT_WINF_BATTOVERCHARGE] ? dbc_get_signal_curr_value(ft_inf->warn[car_type][FT_WINF_BATTOVERCHARGE]) : 0xffff;
         //ft_errcode_var[var++].errcode = ft_inf->warn[1][FT_WINF_BRAK_SYS] ? dbc_get_signal_curr_value(ft_inf->warn[1][FT_WINF_BRAK_SYS]) : 0xffff;
         ft_errcode_var[var++].errcode = ft_inf->bigdata_warn[0][FT_BWINF_BREAK_SYS_FAIL] ? dbc_get_signal_curr_value(ft_inf->bigdata_warn[0][FT_BWINF_BREAK_SYS_FAIL]) : 0xffff;
-        //DC/DC��ǰ״̬ ɾ��
+        //DC/DC当前状态 删除
         //ft_errcode_var[var++].errcode = ft_inf->vehi.info[FT_VINF_DCDC] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_DCDC]) : 0xffff;
 
         mcuspeed = ft_inf->bigdata_warn[0][FT_BWINF_MCUSPEED] ? dbc_get_signal_curr_value(ft_inf->bigdata_warn[0][FT_BWINF_MCUSPEED]) : 0xffff;
@@ -5676,12 +5632,12 @@ static int ft_bigdata_errcode()
 
 		if (mcuspeed <=2)
 		{
-			ft_errcode_var[FT_BIGDATA_ERRCODE_MAX-2].errcode = ft_inf->warn[3][FT_WINF_HIGHVLTLOCK] ? dbc_get_signal_curr_value(ft_inf->warn[3][FT_WINF_HIGHVLTLOCK]) : 0xffff;	//�ϱ���ѹ���������ҳ���<=2km/hΪ1��
+			ft_errcode_var[FT_BIGDATA_ERRCODE_MAX-2].errcode = ft_inf->warn[3][FT_WINF_HIGHVLTLOCK] ? dbc_get_signal_curr_value(ft_inf->warn[3][FT_WINF_HIGHVLTLOCK]) : 0xffff;	//上报高压互锁故障且车速<=2km/h为1级
             ft_errcode_var[FT_BIGDATA_ERRCODE_MAX-1].errcode = ft_inf->warn[3][FT_WINF_HIGHVLTLOCK] ? 0 : 0xffff;
         }
         else
         {
-			ft_errcode_var[FT_BIGDATA_ERRCODE_MAX-1].errcode =ft_inf->warn[3][FT_WINF_HIGHVLTLOCK] ? dbc_get_signal_curr_value(ft_inf->warn[3][FT_WINF_HIGHVLTLOCK]) : 0xffff;	//�ϱ���ѹ���������ҳ���>2km/hΪ2��
+			ft_errcode_var[FT_BIGDATA_ERRCODE_MAX-1].errcode =ft_inf->warn[3][FT_WINF_HIGHVLTLOCK] ? dbc_get_signal_curr_value(ft_inf->warn[3][FT_WINF_HIGHVLTLOCK]) : 0xffff;	//上报高压互锁故障且车速>2km/h为2级
             ft_errcode_var[FT_BIGDATA_ERRCODE_MAX-2].errcode = ft_inf->warn[3][FT_WINF_HIGHVLTLOCK] ? 0 : 0xffff;
         }
 
@@ -5716,7 +5672,7 @@ static int ft_bigdata_errcode()
 		
 			for (var = 0; var < FT_BIGDATA_ERRCODE_MAX; var++)
 			{
-				if (ft_errcode_var[var].errcode_cnt == 5)//��ʼ�ϱ�
+				if (ft_errcode_var[var].errcode_cnt == 5)//开始上报
 				{
 					int i = id;		
 					ft_bigdata_info.errcode_info[i].code = Reverse32(bigdata_errcodeno[var]);
@@ -5744,7 +5700,7 @@ static int ft_bigdata_errcode()
 		}
 		
 
-		if (cnt == FT_BIGDATA_ERRCODE_TMOUT)		//��ON��֮��20sʱ�ϱ�һ�ε�ǰ�����������й�����Ϣ
+		if (cnt == FT_BIGDATA_ERRCODE_TMOUT)		//上ON档之后20s时上报一次当前车辆存在所有故障信息
 		{
 		
 			for (var = 0; var < FT_BIGDATA_ERRCODE_MAX; var++)
@@ -5808,31 +5764,31 @@ static int ft_big_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 		float  speed = 0;
 		static float last_speed = 0;
 		static uint32_t last_speed_time = 0;
-		static uint32_t braktime = 0;			//�ƶ��ж���Ҫ�ı�־
-		static uint32_t brak_start_time = 0;	//�ƶ���ʼʱ��		
+		static uint32_t braktime = 0;			//制动判断需要的标志
+		static uint32_t brak_start_time = 0;	//制动开始时间		
 		static int brakflag = 0;
-//		static int barkendflag = 0;			//����δ�ƶ������ƶ�����
-		static float brak_end_speed = 0;	//�ƶ������ٶ�
+//		static int barkendflag = 0;			//代表未制动或者制动结束
+		static float brak_end_speed = 0;	//制动结束速度
 		static int barkcnt = 0;
 		static float sum_barkdec = 0;
 		static float aver_barkdec = 0;
 		static float  brak_startspeed = 0;
 		
-		static uint32_t accpadtime = 0;		//�������ж���Ҫ�ı�־
-		static int accpadflag = 0;			//�����ٿ�ʼ��־
-		static uint32_t acc_start_time = 0;	//�����ٿ�ʼʱ��
-		static float acc_aver_acceleration = 0;   //������ƽ�����ٶ�
-		static float acc_start_speed = 0;			//�����ٿ�ʼ�ٶ�
+		static uint32_t accpadtime = 0;		//急加速判断需要的标志
+		static int accpadflag = 0;			//急加速开始标志
+		static uint32_t acc_start_time = 0;	//急加速开始时间
+		static float acc_aver_acceleration = 0;   //急加速平均加速度
+		static float acc_start_speed = 0;			//急加速开始速度
 		static uint64_t acccnt = 0;
         static uint64_t accnt_no_start = 0;
         
 		static float sum_acceleration = 0;
 		
-		static uint32_t deceletime = 0;				//�������ж���Ҫ�ı�־
-		static int deceleflag = 0;					//�����ٿ�ʼ��־
-		static uint32_t dec_start_time = 0;			//�����ٿ�ʼʱ��
-		static float dec_aver_deceleration = 0;   	//������ƽ�����ٶ�
-		static float dec_start_speed = 0;			//�����ٿ�ʼ�ٶ�
+		static uint32_t deceletime = 0;				//急减速判断需要的标志
+		static int deceleflag = 0;					//急减速开始标志
+		static uint32_t dec_start_time = 0;			//急减速开始时间
+		static float dec_aver_deceleration = 0;   	//急减速平均减速度
+		static float dec_start_speed = 0;			//急减速开始速度
 		static uint64_t deccnt = 0;
 		static float sum_deceleration = 0;
 
@@ -5852,10 +5808,10 @@ static int ft_big_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
         carType = bigdata_carspeed_type();
         //log_o(LOG_FOTON, "dbc_car_type:carType(%u)", carType);
 		
-		//arg2����can��������
+		//arg2代表can报文总数
 		for(i=0; i<arg2; i++)
 		{
-			//if(canmsg[i].type == 'T')	//��T��ÿ���̶���10ms����һ��ʱ�䱨�ģ���C����ecu����ʵ�ʱ���
+			//if(canmsg[i].type == 'T')	//‘T’每隔固定的10ms发送一次时间报文，‘C’是ecu发送实际报文
 			if(((canmsg[i].type == 'C') && (canmsg[i].MsgID == 0x98FF12EF) && (carType == 1)) || ((canmsg[i].type == 'C') && (canmsg[i].MsgID == 0x520) && (carType == 0)))
 			{
 				barkpad = ft_inf->vehi.info[FT_VINF_BRKPAD] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_BRKPAD],FT_BIGDATA_SPEED_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BRKPAD]) :0x0): 0x0;
@@ -5891,7 +5847,7 @@ static int ft_big_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 				last_speed_time = canmsgtime;
 			
 			
-				//�ж��ƶ��ϱ�����
+				//判断制动上报条件
 				if (barkpad == 0x65)
 				{							
 					if (speed >= 10)
@@ -5900,10 +5856,10 @@ static int ft_big_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 						{
 							if(braktime == 0)
                             {                        
-								braktime = canmsgtime;//��¼ʱ��
-                                brak_startspeed = last_speed_bk;//speed;//��¼�ٶ�
+								braktime = canmsgtime;//记录时间
+                                brak_startspeed = last_speed_bk;//speed;//记录速度
 
-                                if (gps_get_fix_status() == 2)			//�����λ�ɹ�
+                                if (gps_get_fix_status() == 2)			//如果定位成功
         						{
         							GPS_DATA gpsdata;        
                 					gps_get_snap(&gpsdata); 
@@ -5945,7 +5901,7 @@ static int ft_big_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 			//		log_i(LOG_FOTON, "444 braktime = %d,canmsg[i].uptime = %d",braktime,canmsgtime);
 
 
-				if (((canmsgtime - braktime)>= 40)&&(braktime !=0))			//�ƶ���ʼ
+				if (((canmsgtime - braktime)>= 40)&&(braktime !=0))			//制动开始
 				{
 					RTCTIME timep;	
 							
@@ -5954,7 +5910,7 @@ static int ft_big_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 					if (barkcnt == 1)
 					{
 						log_i(LOG_FOTON, "braking start!!!");
-                        //buffix:chensk �ϱ�ƽ̨�ġ���ʼʱ�䡯Ϊ�ж�Ϊ��Ч�ƶ���ʱ����ǰ��1�루���ϱ��Ŀ�ʼʱ����ж�Ϊ��Ч�ƶ���ʱ����ǰ1s����
+                        //buffix:chensk 上报平台的‘开始时间’为判断为有效制动的时间向前推1秒（即上报的开始时间比判断为有效制动的时间提前1s）；
                         can_get_time(canmsgtime - 100, &timep);
 						memset(&ft_bigdata_info.brak_info,0,sizeof(ft_brak_t));
 						bigdata_get_time(&ft_bigdata_info.brak_info.start_time,timep);
@@ -5985,7 +5941,7 @@ static int ft_big_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 						
 				}
 				else
-BARKEND:		if (barkcnt)	//�ƶ�����
+BARKEND:		if (barkcnt)	//制动结束
 				{
 
 					
@@ -5998,7 +5954,7 @@ BARKEND:		if (barkcnt)	//�ƶ�����
 						ft_bigdata_info.brak_info.end_time.hour,ft_bigdata_info.brak_info.end_time.min,ft_bigdata_info.brak_info.end_time.sec);
 					
 					
-					if (gps_get_fix_status() == 2)			//�����λ�ɹ�
+					if (gps_get_fix_status() == 2)			//如果定位成功
 					{
 						GPS_DATA gpsdata;        
     					gps_get_snap(&gpsdata); 
@@ -6022,22 +5978,22 @@ BARKEND:		if (barkcnt)	//�ƶ�����
 					ft_bigdata_info.brak_info.end_latitude = latitudeBak;
 					ft_bigdata_info.brak_info.end_speed = brak_end_speed*10;
 
-//					aver_barkdec = (barkcnt ? (sum_barkdec/(float)barkcnt) :0);  //��λm/s2
+//					aver_barkdec = (barkcnt ? (sum_barkdec/(float)barkcnt) :0);  //单位m/s2
 
-                    //���ٶ�
+                    //加速度
                     //aver_barkdec = (brak_startspeed - brak_end_speed) / (((float)canmsgtime - (float)brak_start_time)/100*3.6) ;//?
                     //log_i(LOG_FOTON, "1 brak_startspeed = %f,brak_end_speed = %f,aver_barkdec = %f time %d ",brak_startspeed,brak_end_speed,aver_barkdec,(canmsgtime -brak_start_time)/100);
                     aver_barkdec = (brak_startspeed - brak_end_speed) / ((canmsgtime -brak_start_time)/100);//km/h/s
                     log_i(LOG_FOTON, "2 brak_startspeed = %f,brak_end_speed = %f,aver_barkdec = %f time %d ",brak_startspeed,brak_end_speed,aver_barkdec,(canmsgtime -brak_start_time)/100);
 
-					//���
+					//里程
 					//ft_bigdata_info.brak_info.odo = ((float)canmsgtime - (float)brak_start_time)/100.0*((float)brak_startspeed/3.6 - 0.5*aver_barkdec*((float)canmsgtime - (float)brak_start_time)/100.0);
                     //log_i(LOG_FOTON,"odo calc 1 : %d",ft_bigdata_info.brak_info.odo);
                     ft_bigdata_info.brak_info.odo = (unsigned short)((((brak_startspeed + brak_end_speed) * (float)((canmsgtime -brak_start_time)/100))/(3600*2))*1000);//unit : 0.001km
                     log_i(LOG_FOTON,"odo calc 2 : %d",ft_bigdata_info.brak_info.odo);
                     
                     //ft_bigdata_info.brak_info.aver_deceleration = abs((int)(aver_barkdec * 3.6 * 10.0));
-                    //ƽ�����ٶ�
+                    //平均减速度
                     ft_bigdata_info.brak_info.aver_deceleration = abs((int)(aver_barkdec * 10.0));
 
       //log_i(LOG_FOTON, "%f,%f,%f,%f",(((float)canmsgtime - (float)brak_start_time)/100),(float)brak_startspeed/3.6,0.5*aver_barkdec*((float)canmsgtime - (float)brak_start_time)/100.0,((float)brak_startspeed/3.6 + 0.5*aver_barkdec*((float)canmsgtime - (float)brak_start_time)/100.0));
@@ -6048,10 +6004,10 @@ BARKEND:		if (barkcnt)	//�ƶ�����
        			    log_i(LOG_FOTON, "brak end end_longitude = %d,end_latitude = %d,end_speed = %d,odo = %d",ft_bigdata_info.brak_info.end_longitude,ft_bigdata_info.brak_info.end_latitude,
        													ft_bigdata_info.brak_info.end_speed,ft_bigdata_info.brak_info.odo);
        					
-                    //bugfix:chensk  �������ƶ�ʱ�Ľ����ٶȴ��ڻ���ڳ�ʼ�ٶȣ����������������ϱ���
+                    //bugfix:chensk  若结束制动时的结束速度大于或等于初始速度，则舍弃，不进行上报；
                     if (ft_bigdata_info.brak_info.end_speed < ft_bigdata_info.brak_info.start_speed)
                     {
-                        ft_bigdata_save_brake(&ft_bigdata_info.brak_info, canmsgtime);  //�ϱ��ƶ�����
+                        ft_bigdata_save_brake(&ft_bigdata_info.brak_info, canmsgtime);  //上报制动数据
                     }
  					
 					brakflag = 0;
@@ -6066,7 +6022,7 @@ BARKEND:		if (barkcnt)	//�ƶ�����
 
 				
 
-				//�жϼ���������(����̤�忪��>=30%ʱ)
+				//判断急加速条件(加速踏板开度>=30%时)
 				if (accpad>=30)
 				{
                     acc_dec_cache_data_t  acc_dec_cache_data;	
@@ -6078,7 +6034,7 @@ BARKEND:		if (barkcnt)	//�ƶ�����
 					else
 					    acc_dec_cache_data.speed = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_MSSPEED]) :0;
                     
-                    if (gps_get_fix_status() == 2)			//�����λ�ɹ�
+                    if (gps_get_fix_status() == 2)			//如果定位成功
 					{
 						GPS_DATA gpsdata;        
     					gps_get_snap(&gpsdata); 
@@ -6103,7 +6059,7 @@ BARKEND:		if (barkcnt)	//�ƶ�����
                     if ((canmsgtime - accpadtime)< 200 )
                     {
                         sum_acceleration += acceleration;
-                        accnt_no_start++;//���Ӽ���
+                        accnt_no_start++;//增加计数
                         //log_e(LOG_FOTON,"sum_acceleration %f accnt_no_start %d",sum_acceleration,accnt_no_start);
                     }
 /*
@@ -6189,7 +6145,7 @@ BARKEND:		if (barkcnt)	//�ƶ�����
 						log_i(LOG_FOTON, "speed_tmp1 = %f,speed_tmp2 = %f,acc = %f",acc_dec_cache_data.speed,speed_tmp2,((speed_tmp2 - acc_dec_cache_data.speed)/3.6/2));
 				}
 		
-				if (accpadflag == 1)			//�����ٿ�ʼ ���ٳ���ʱ��t��2s��
+				if (accpadflag == 1)			//急加速开始 加速持续时间t≥2s，
 				{
 					
 					ft_bigdata_info.acc_decele_info.max_speed = (ft_bigdata_info.acc_decele_info.max_speed > speed) ? ft_bigdata_info.acc_decele_info.max_speed : speed;
@@ -6204,7 +6160,7 @@ BARKEND:		if (barkcnt)	//�ƶ�����
 				}
 				else
 ACCPADEND:		
-				if (acccnt) 		 //�����ٽ���
+				if (acccnt) 		 //急加速结束
 				{
 					RTCTIME timep;				
 					can_get_time(canmsgtime, &timep);
@@ -6212,7 +6168,7 @@ ACCPADEND:
 					log_i(LOG_FOTON, "acc end at %d-%d-%d,%d:%d:%d",ft_bigdata_info.acc_decele_info.end_time.year,ft_bigdata_info.acc_decele_info.end_time.mon,ft_bigdata_info.acc_decele_info.end_time.mday,\
 						ft_bigdata_info.acc_decele_info.end_time.hour,ft_bigdata_info.acc_decele_info.end_time.min,ft_bigdata_info.acc_decele_info.end_time.sec);
 					
-					if (gps_get_fix_status() == 2)			//�����λ�ɹ�
+					if (gps_get_fix_status() == 2)			//如果定位成功
 					{
 						GPS_DATA gpsdata;        
     					gps_get_snap(&gpsdata); 
@@ -6267,7 +6223,7 @@ ACCPADEND:
 				}
 
 
-				//�жϼ���������(�ƶ�״̬Ϊ1)
+				//判断急减速条件(制动状态为1)
 				if (barkpad == 0x65)
 				{
                     acc_dec_cache_data_t  acc_dec_cache_data;
@@ -6279,7 +6235,7 @@ ACCPADEND:
                     else
                         acc_dec_cache_data.speed = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_MSSPEED]) :0;
                     
-                    if (gps_get_fix_status() == 2)			//�����λ�ɹ�
+                    if (gps_get_fix_status() == 2)			//如果定位成功
 					{
 						GPS_DATA gpsdata;        
     					gps_get_snap(&gpsdata); 
@@ -6363,7 +6319,7 @@ ACCPADEND:
 					}
 				}
 				
-				if (deceleflag == 1)			//�����ٿ�ʼ
+				if (deceleflag == 1)			//急减速开始
 				{					
 					
 					ft_bigdata_info.acc_decele_info.max_speed = (ft_bigdata_info.acc_decele_info.max_speed > speed) ? ft_bigdata_info.acc_decele_info.max_speed : speed;
@@ -6377,7 +6333,7 @@ ACCPADEND:
 					log_i(LOG_FOTON, "acceleration = %f,sum_deceleration = %f, dec_start_speed = %f,dec_aver_deceleration = %f",acceleration,sum_deceleration,dec_start_speed,dec_aver_deceleration);
 				}
 				else
-DECPADEND:		if (deccnt)  //�����ٽ���
+DECPADEND:		if (deccnt)  //急减速结束
 				{
 					RTCTIME timep;				
 					can_get_time(canmsgtime, &timep);
@@ -6388,7 +6344,7 @@ DECPADEND:		if (deccnt)  //�����ٽ���
 						ft_bigdata_info.acc_decele_info.end_time.hour,ft_bigdata_info.acc_decele_info.end_time.min,ft_bigdata_info.acc_decele_info.end_time.sec);
 					
 					
-					if (gps_get_fix_status() == 2)			//�����λ�ɹ�
+					if (gps_get_fix_status() == 2)			//如果定位成功
 					{
 						GPS_DATA gpsdata;        
     					gps_get_snap(&gpsdata); 
@@ -6443,7 +6399,7 @@ DECPADEND:		if (deccnt)  //�����ٽ���
 				else
                     speed_timeout_flag = ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_MSSPEED],FT_BIGDATA_SPEED_TMOUT);
                 
-				if(speed_timeout_flag)   //��������ٱ��ĳ�ʱ
+				if(speed_timeout_flag)   //如果发车速报文超时
 				{
 					//if (printcnt == 100)
 					//	log_i(LOG_FOTON, "speed msg recv timeout");
@@ -6460,12 +6416,12 @@ DECPADEND:		if (deccnt)  //�����ٽ���
 		
 			}
 				
-			if((canmsg[i].type == 'C') &&(canmsg[i].MsgID == 0x223))//����¶ȱ���
+			if((canmsg[i].type == 'C') &&(canmsg[i].MsgID == 0x223))//电机温度报文
 			{
 				static int j = 0;
 				uint32_t flash_aver_amb_temp = 0;
 
-				if ((charge_heat_amb_flag == 1)||(trip_amb_flag == 1)) 	//��������Ȼ����г̿�ʼ�����ϴ��г̽���ʱ�䲢�Ҽ��ȳ��������ڵ���5Сʱ
+				if ((charge_heat_amb_flag == 1)||(trip_amb_flag == 1)) 	//如果充电加热或者行程开始距离上次行程结束时间并且加热充电结束大于等于5小时
 				{
 				
 					log_i(LOG_FOTON, "Recalculate aver_ami_temper now,charge_heat_amb_flag = %d,trip_amb_flag = %d",charge_heat_amb_flag,trip_amb_flag);
@@ -6585,29 +6541,26 @@ float acceleration = 0;
 float  speed = 0;
 static float last_speed = 0;
 static uint32_t last_speed_time = 0;
-static uint32_t braktime = 0;		    //�ƶ��ж���Ҫ�ı�־	 
-static uint32_t brak_start_time = 0;	//�ƶ���ʼʱ�� 	
-static float brak_end_speed = 0;	    //�ƶ������ٶ�
+static uint32_t braktime = 0;		    //制动判断需要的标志	 
+static uint32_t brak_start_time = 0;	//制动开始时间 	
+static float brak_end_speed = 0;	    //制动结束速度
 static int barkcnt = 0;
 static float sum_barkdec = 0;
 static float aver_barkdec = 0;
 static float  brak_startspeed = 0;
-static uint32_t accpadtime = 0;		    //�������ж���Ҫ�ı�־
-
-static uint32_t acc_start_time = 0;	    //�����ٿ�ʼʱ��
-static float acc_aver_acceleration = 0; //������ƽ�����ٶ�    
-static float acc_start_speed = 0;		//�����ٿ�ʼ�ٶ�	 
+static uint32_t accpadtime = 0;		    //急加速判断需要的标志
+static uint32_t acc_start_time = 0;	    //急加速开始时间
+static float acc_aver_acceleration = 0; //急加速平均加速度    
+static float acc_start_speed = 0;		//急加速开始速度	 
 static uint64_t acccnt = 0;
 static uint64_t accnt_no_start = 0;
 static float dec_aver_deceleration = 0;   	 
 static float dec_start_speed = 0;			 
 static uint64_t deccnt = 0;
 static float sum_deceleration = 0;
-
 static int longitudeBak = 0;
 static int latitudeBak  = 0;
 static uint16_t altitudeBak  = 0;
-
 static int printcnt = 0;
 
 static ft_aver_amb_temper_t  aver_amb_temper[20] = {{0}};	
@@ -6618,17 +6571,17 @@ static uint32_t deceletime = 0;
 						
 static uint32_t dec_start_time = 0;			
 static int brakflag = 0;
-static int accpadflag = 0;			    //�����ٿ�ʼ��־
+static int accpadflag = 0;			    //急加速开始标志
 static int deceleflag = 0;
 
-// λ����Ϣ�ṹ��
+// 位置信息结构体
 typedef struct {
     int longitude;
     int latitude;
     uint16_t altitude;
 } PositionData;
 
-// ��ȡλ����Ϣ
+// 获取位置信息
 static PositionData get_position_data() {
     PositionData pos = {0xfffffffe, 0xfffffffe, 0xfffe};
     if (gps_get_fix_status() == 2) {
@@ -6661,20 +6614,20 @@ static void bark_end()
 	ft_bigdata_info.brak_info.end_latitude = latitudeBak;
 	ft_bigdata_info.brak_info.end_speed = brak_end_speed*10;
 
-	//���ٶ�
+	//?????
 	//aver_barkdec = (brak_startspeed - brak_end_speed) / (((float)canmsgtime - (float)brak_start_time)/100*3.6) ;//?
 	//log_i(LOG_FOTON, "1 brak_startspeed = %f,brak_end_speed = %f,aver_barkdec = %f time %d ",brak_startspeed,brak_end_speed,aver_barkdec,(canmsgtime -brak_start_time)/100);
 	aver_barkdec = (brak_startspeed - brak_end_speed) / ((canmsgtime -brak_start_time )/1000);//km/h/s
 	log_o(LOG_FOTON, "2 brak_startspeed = %f,brak_end_speed = %f,aver_barkdec = %f time %d ",brak_startspeed,brak_end_speed,aver_barkdec,(canmsgtime -brak_start_time)/1000);
 
-	//���
+	//???
 	//ft_bigdata_info.brak_info.odo = ((float)canmsgtime - (float)brak_start_time)/100.0*((float)brak_startspeed/3.6 - 0.5*aver_barkdec*((float)canmsgtime - (float)brak_start_time)/100.0);
 	//log_i(LOG_FOTON,"odo calc 1 : %d",ft_bigdata_info.brak_info.odo);
 	ft_bigdata_info.brak_info.odo = (unsigned short)((((brak_startspeed + brak_end_speed) * (float)((canmsgtime -brak_start_time )/1000))/(3600*2))*1000);//unit : 0.001km
 	log_o(LOG_FOTON,"odo calc 2 : %d",ft_bigdata_info.brak_info.odo);
 	
 	//ft_bigdata_info.brak_info.aver_deceleration = abs((int)(aver_barkdec * 3.6 * 10.0));
-	//ƽ�����ٶ�
+	//????????
 	ft_bigdata_info.brak_info.aver_deceleration = abs((int)(aver_barkdec * 10.0));
 
 	//log_i(LOG_FOTON, "%f,%f,%f,%f",(((float)canmsgtime - (float)brak_start_time)/100),(float)brak_startspeed/3.6,0.5*aver_barkdec*((float)canmsgtime - (float)brak_start_time)/100.0,((float)brak_startspeed/3.6 + 0.5*aver_barkdec*((float)canmsgtime - (float)brak_start_time)/100.0));
@@ -6685,11 +6638,11 @@ static void bark_end()
 	log_o(LOG_FOTON, "brak end end_longitude = %d,end_latitude = %d,end_speed = %d,odo = %d",ft_bigdata_info.brak_info.end_longitude,ft_bigdata_info.brak_info.end_latitude,
 										ft_bigdata_info.brak_info.end_speed,ft_bigdata_info.brak_info.odo);
 		
-	//bugfix:chensk  �������ƶ�ʱ�Ľ����ٶȴ��ڻ���ڳ�ʼ�ٶȣ����������������ϱ���
+	//bugfix:chensk  若结束制动时的结束速度大于或等于初始速度，则舍弃，不进行上报；
 	if (ft_bigdata_info.brak_info.end_speed < ft_bigdata_info.brak_info.start_speed)
 	{
 		log_o(LOG_FOTON, "up data");
-		ft_bigdata_save_brake(&ft_bigdata_info.brak_info, canmsgtime);  //�ϱ��ƶ�����
+		ft_bigdata_save_brake(&ft_bigdata_info.brak_info, canmsgtime);  //上报制动数据
 	}
 	
 	brakflag = 0;
@@ -6704,7 +6657,7 @@ static void bark_end()
 
 static void bark_event(float last_speed_bk)
 {
-	//�ж��ƶ��ϱ�����
+	//判断制动上报条件
 	if (barkpad == 0x65)
 	{		
 		//log_o(LOG_FOTON, "speed(%f) acceleration(%f) %d %d",speed,acceleration,speed >= 10,acceleration <= -0.5); 					
@@ -6715,7 +6668,7 @@ static void bark_event(float last_speed_bk)
 				if(braktime == 0)
 				{       
 					log_o(LOG_FOTON, "OK!!! %d",canmsgtime);                
-					braktime = canmsgtime;          //��¼ʱ��
+					braktime = canmsgtime;          //?????
 					brak_startspeed = last_speed_bk;//speed; 
 
 					longitudeBak = get_position_data().longitude;	
@@ -6739,7 +6692,7 @@ static void bark_event(float last_speed_bk)
 		braktime = 0;
 	}
 
-	if (((canmsgtime - braktime)>= 400)&&(braktime !=0))	   //�ƶ���ʼ	
+	if (((canmsgtime - braktime)>= 400)&&(braktime !=0))	   //制动开始	
 	{
 		RTCTIME timep;	
 				
@@ -6748,7 +6701,7 @@ static void bark_event(float last_speed_bk)
 		if (barkcnt == 1)
 		{
 			log_o(LOG_FOTON, "braking start!!!");
-			//buffix:chensk �ϱ�ƽ̨�ġ���ʼʱ�䡯Ϊ�ж�Ϊ��Ч�ƶ���ʱ����ǰ��1�루���ϱ��Ŀ�ʼʱ����ж�Ϊ��Ч�ƶ���ʱ����ǰ1s����
+			//buffix:chensk 上报平台的‘开始时间’为判断为有效制动的时间向前推1秒（即上报的开始时间比判断为有效制动的时间提前1s）；
 			can_get_time(canmsgtime - 1000, &timep);
 			memset(&ft_bigdata_info.brak_info,0,sizeof(ft_brak_t));
 			bigdata_get_time(&ft_bigdata_info.brak_info.start_time,timep);
@@ -6775,7 +6728,7 @@ static void bark_event(float last_speed_bk)
 		brak_end_speed = speed;		
 			
 	}
-	else if (barkcnt)	//�ƶ�����
+	else if (barkcnt)	//制动结束
 	{
 		bark_end();
 	}
@@ -6822,7 +6775,7 @@ static void Rapid_acceleration_end()
 
 static void Rapid_acceleration_event()
 {
-	//�жϼ���������(����̤�忪��>=30%ʱ)
+	//判断急加速条件(加速踏板开度>=30%时)
 	if (accpad>=30)
 	{
 		acc_dec_cache_data_t  acc_dec_cache_data;	
@@ -6843,7 +6796,7 @@ static void Rapid_acceleration_event()
 		if ((canmsgtime - accpadtime)< 2000 )
 		{
 			sum_acceleration += acceleration;
-			accnt_no_start++;//���Ӽ���
+			accnt_no_start++;//增加计数
 			log_e(LOG_FOTON,"sum_acceleration %f accnt_no_start %d",sum_acceleration,accnt_no_start);
 		}
 		if(accpadtime == 0)
@@ -6928,7 +6881,7 @@ static void Rapid_acceleration_event()
 			log_o(LOG_FOTON, "speed_tmp1 = %f,speed_tmp2 = %f,acc = %f",acc_dec_cache_data.speed,speed_tmp2,((speed_tmp2 - acc_dec_cache_data.speed)/3.6/2));
 	}
 
-	if (accpadflag == 1)			//�����ٿ�ʼ ���ٳ���ʱ��t��2s��
+	if (accpadflag == 1)			//急加速开始 加速持续时间t≥2s，
 	{
 		
 		ft_bigdata_info.acc_decele_info.max_speed = (ft_bigdata_info.acc_decele_info.max_speed > speed) ? ft_bigdata_info.acc_decele_info.max_speed : speed;
@@ -6941,7 +6894,7 @@ static void Rapid_acceleration_event()
 		log_i(LOG_FOTON, "acceleration = %f,sum_acceleration = %f, acc_start_speed = %f,acc_aver_acceleration = %f",acceleration,sum_acceleration,acc_start_speed,acc_aver_acceleration);
 		log_o(LOG_FOTON, "accnt %d accnt_no_start %d ",acccnt,accnt_no_start);
 	}
-	else if (acccnt) 		 //�����ٽ���
+	else if (acccnt) 		 //急加速结束
 	{
 		Rapid_acceleration_end();
 	}
@@ -6987,7 +6940,7 @@ static void  Rapid_deceleration_end()
 
 static void  Rapid_deceleration_event()
 {
-	//�жϼ���������(�ƶ�״̬Ϊ1)
+	//判断急减速条件(制动状态为1)
 	if (barkpad == 0x65)
 	{
 		acc_dec_cache_data_t  acc_dec_cache_data;
@@ -7066,7 +7019,7 @@ static void  Rapid_deceleration_event()
 		}
 	}
 	
-	if (deceleflag == 1)			//�����ٿ�ʼ
+	if (deceleflag == 1)			//急减速开始
 	{					
 		
 		ft_bigdata_info.acc_decele_info.max_speed = (ft_bigdata_info.acc_decele_info.max_speed > speed) ? ft_bigdata_info.acc_decele_info.max_speed : speed;
@@ -7079,7 +7032,7 @@ static void  Rapid_deceleration_event()
 		
 		log_o(LOG_FOTON, "acceleration = %f,sum_deceleration = %f, dec_start_speed = %f,dec_aver_deceleration = %f",acceleration,sum_deceleration,dec_start_speed,dec_aver_deceleration);
 	}
-	else if (deccnt)  //�����ٽ���
+	else if (deccnt)  //急减速结束
 	{
 		Rapid_deceleration_end();
 	}
@@ -7090,7 +7043,7 @@ static void motor_temperature_event()
 	static int j = 0;
 	uint32_t flash_aver_amb_temp = 0;
 
-	if ((charge_heat_amb_flag == 1)||(trip_amb_flag == 1)) 	//��������Ȼ����г̿�ʼ�����ϴ��г̽���ʱ�䲢�Ҽ��ȳ��������ڵ���5Сʱ
+	if ((charge_heat_amb_flag == 1)||(trip_amb_flag == 1)) 	//如果充电加热或者行程开始距离上次行程结束时间并且加热充电结束大于等于5小时
 	{
 		log_o(LOG_FOTON, "Recalculate aver_ami_temper now,charge_heat_amb_flag = %d,trip_amb_flag = %d",charge_heat_amb_flag,trip_amb_flag);
 		if (j<20)
@@ -7245,7 +7198,7 @@ static int dbccb_ft_big_data_dbc_cb(int event, long arg1, long arg2)
 					else
 						speed_timeout_flag = ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_MSSPEED],FT_BIGDATA_SPEED_TMOUT);
 					
-					if(speed_timeout_flag)    //��������ٱ��ĳ�ʱ
+					if(speed_timeout_flag)    //如果发车速报文超时
 					{
 						//if (printcnt == 100)
 						//	log_i(LOG_FOTON, "speed msg recv timeout");
@@ -7259,7 +7212,6 @@ static int dbccb_ft_big_data_dbc_cb(int event, long arg1, long arg2)
 						if (deceleflag == 1)
 							Rapid_deceleration_end();
 					}
-
 					motor_temperature_event();
                 }
 
@@ -7283,7 +7235,7 @@ static int dbccb_ft_big_data_dbc_cb(int event, long arg1, long arg2)
 			//log_o(LOG_FOTON, "dbc_car_type:carType(%u) %x %d", carType, canmsg->message->can_id,(canmsg->message->can_id == 0x98FF12EF ||(canmsg->message->can_id == 0x214)) && (carType == 1));
 
 			//log_o(LOG_FOTON, "id(%X) carType(%d) arg2(%lld)", canmsg->message->can_id, carType, arg2);
-			//arg2����can��������
+			//arg2????can????????
 			// for(i=0; i<arg2; i++)
 			// {
 				if((canmsg->message->can_id == 0x98FF12EF ||(canmsg->message->can_id == 0x214 )  ||(canmsg->message->can_id == 0x212 )||(canmsg->message->can_id == 0x210 )) 
@@ -7312,17 +7264,6 @@ static int dbccb_ft_big_data_dbc_cb(int event, long arg1, long arg2)
 					//log_o(LOG_FOTON, " D(%f) time_D(%d)", ((speed - last_speed)/3.6),(canmsgtime-last_speed_time)  );
 					printcnt ++;
 
-					// if(printcnt > 5)	
-					// {
-					// 	printcnt = 0;
-					// 	log_o(LOG_FOTON, "accpad(%f) speed(%f) acceleration(%f) canmsgtime(%d) uptime(%d)", 
-					// 	accpad,
-					// 	speed,
-					// 	acceleration,
-					// 	canmsgtime,
-					// 	dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_SPEED]));
-					// }
-
 					float last_speed_bk = last_speed;
 					last_speed = speed;	
 					last_speed_time = canmsgtime;
@@ -7342,7 +7283,7 @@ static int dbccb_ft_big_data_dbc_cb(int event, long arg1, long arg2)
 						printcnt = 0;				
 				}
 					
-				if(canmsg->message->can_id == 0x223)//����¶ȱ���
+				if(canmsg->message->can_id == 0x223)//电机温度报文
 				{
 					//motor_temperature_event();			
 				}	
@@ -7358,7 +7299,6 @@ static int dbccb_ft_big_data_dbc_cb(int event, long arg1, long arg2)
     return ret;
 }
 DECLARE_DBCCB(ft_big_data_dbc_cb);
-
 
 static int ft_bigdata_shell_setaverambtemper(int argc, const const char **argv)
 {

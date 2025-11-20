@@ -62,7 +62,8 @@ void lcctrl_vin_change_req_start(void);
 void lcctrl_vin_change_req(void);
 void lcctrl_vin_change_can_cb(uint32_t msid , uint8_t* da08, uint8_t size);
 int rmtctl_idkey_req_send_handle(uint8_t id);
-
+int rmtctl_set_v2gsrc_send_handle(uint8_t type);
+int rmtctl_set_preheat_send_handle(uint8_t cmdid, tsp_ctrl_msg* msg);
 
 #endif
 

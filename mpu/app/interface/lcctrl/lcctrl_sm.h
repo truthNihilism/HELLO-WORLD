@@ -200,20 +200,23 @@ typedef struct
     unsigned char Cockpit_Cleaning; //座舱清洁功能0x0：No Req 0x1：Off 0x2：On
     unsigned char AcMaxSwt;         //急速制冷开关 0x0：No Req 0x1：Off 0x2：On
     unsigned char HeatingMaxSwt;    //急速制热 0x0：No Req 0x1：Off 0x2：On
+    unsigned char air_AcOnOffReq;       //空调温度控制请求
+    unsigned char air_ElecACSetTempLvl; //电控空调档位设定
     unsigned char DrSeatHeatSw;     //主驾座椅加热档位/方向盘加热档位 0x0：No Req,  0x1：OFF, 0x2：Level1, 0x3：Level2, 0x4：Level3
     unsigned char DCChargngByApntmntHourStart;      //	预约直流充电设置开始时间-时
     unsigned char DCChargingByApntmntMinuteStart;   //预约直流充电设置开始时间-分
     unsigned char DCChargingByApntmnReplication_St; //预约直流充电功能频次设置
     unsigned char DCChargngByApntmntHourEnd;        //预约直流充电设置结束时间-时
     unsigned char DCChargingByApntmntMinuteEnd;     //预约直流充电设置结束时间-分
-
+    unsigned char DCChargingByUntilfully;           //直至充满
+    unsigned char v2g_soc; //0x18FFED4A end
    //0x18FFED4A 
-    unsigned char SetTemp;        //设定温度
+    unsigned char SetTemp;        //设定自动温度
     unsigned char set;      //set type 周期类型，单次或周期
     unsigned char time[2];  //time
     unsigned char id_key[23];
     unsigned char flowid[6];
-}ctrl_rmt_cmd_type;
+}RVT_SCOM_SYNC_ST;
 
 
 int lcctrl_sm_init(INIT_PHASE phase);
@@ -233,8 +236,6 @@ void lcctrl_remote_nm_wake_off(void);
 
 int ctrl_nm_mcu(int enable);
 int ctrl_bcm_on_boradcast(int enable);
-int ctrl_bcm_cold_machine(tsp_ctrl_msg* ctrl_ptr);
-int ctrl_bcm_cold_remotectrl(uint8_t lcctrl_code_type);
 int ctrl_bcm_timingheat_remotectrl(uint8_t ctrlid);
 // int ctrl_bcm_encrypt_send1(ctrl_can_typ type, unsigned char* buf, int codetype,int* stype);
 // int crtl_id_send( ctrl_can_typ type,int cantype, int* stype );
@@ -252,5 +253,6 @@ int rmtctl_NM_status_send_handle(uint8_t id, uint8_t cmdid, uint8_t ctrl_type);
 int rmtctl_idkey_auth_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg);
 int rmtctl_control_cmd_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg);
 int ctrl_power_result_check(int comid, ctrl_sm_t *sm ,lcctrl_msg_t* msg);
+int ctrl_chargingorv2g_result_check(ctrl_sm_t *sm, lcctrl_msg_t* msg);
 #endif //__LCCTRL_SM_H__
 

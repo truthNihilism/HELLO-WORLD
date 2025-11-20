@@ -11,6 +11,7 @@
 #include "scom_msg_def.h"
 #include "foton_data.h"
 #include "shell_api.h"
+#include "../lcctrl/lcctrl_req.h"
 
 typedef struct
 {
@@ -183,23 +184,40 @@ static int ft_tcom_send_lcctrl( FT_LCCTRLNEW_ST* re_cmd )
         case FT_CTRL_CLOSE_AIR_CONDITIONER:
         case FT_CTRL_CLOSE_SEAT_HEATING:
         case FT_CTRL_CLOSE_STEERING_WHEEL_HEATING:
-        case FT_CTRL_OPEN_SCHEDULED_CHARGING:
         case FT_CTRL_CLOSE_SCHEDULED_CHARGING:
+        case FT_CTRL_CLOSE_MIRROR_HEATING:
         case FT_CTRL_OPEN_INSTANT_CHARGING:
         case FT_CTRL_CLOSE_INSTANT_CHARGING:
-        case FT_CTRL_CLOSE_MIRROR_HEATING:
+            break;
+        case FT_CTRL_OPEN_SCHEDULED_CHARGING:
+            memcpy(send.other_para.ordertime, re_cmd->ctrl_parameter.ordertime, sizeof(re_cmd->ctrl_parameter.ordertime));//预约出行时间
+            memcpy(send.other_para.endtime, re_cmd->ctrl_parameter.endtime, sizeof(re_cmd->ctrl_parameter.endtime));//预约结束时间
+            send.other_para.orderRes = re_cmd->ctrl_parameter.orderheat_reset;   //重复开关
+            send.other_para.FullCharge_Flag = re_cmd->ctrl_parameter.FullCharge_Flag;   //直至充满
+            break;
         case FT_CTRL_OPEN_BATTERY_HEAT:
         case FT_CTRL_CLOSE_BATTERY_HEAT:
             break;
         case FT_CTRL_OPEN_COLD_MACHINE:
-        case FT_CTRL_MANUAL_DEFROST:
         case FT_CTRL_TEMPERATURE_SET:
             send.other_para.holdtime = re_cmd->ctrl_parameter.holdtime;//打冷持续时间 单位:s
             send.other_para.temp = re_cmd->ctrl_parameter.temp;        //打冷设定温度 
             break;
         case FT_CTRL_CLOSE_COLD_MACHINE:
+        case FT_CTRL_MANUAL_DEFROST:
         case FT_CTRL_OPEN_CHARGE_KEEPWARM:
         case FT_CTRL_CLOSE_CHARGE_KEEPWARM:
+            break;
+        case FT_CTRL_OPEN_V2G:
+            send.other_para.v2g_soc = re_cmd->ctrl_parameter.v2g_soc;
+            break;
+        case FT_CTRL_OPEN_SCHEDULED_V2G:
+            send.other_para.v2g_soc = re_cmd->ctrl_parameter.v2g_soc;
+            memcpy(send.other_para.ordertime, re_cmd->ctrl_parameter.ordertime, sizeof(re_cmd->ctrl_parameter.ordertime));//预约出行时间
+            break;
+        case FT_CTRL_CLOSE_V2G:
+        case FT_CTRL_CLOSE_SCHEDULEDE_V2G:
+        case FT_CTRL_CLOSE_DISCHARGE:
             break;
         default:
             log_e(LOG_FOTON, "invalid command 0x%02x", send.ctrlid);
@@ -211,7 +229,7 @@ static int ft_tcom_send_lcctrl( FT_LCCTRLNEW_ST* re_cmd )
     
     memcpy( send.flowid, re_cmd->flowid, FT_CTRL_FLOWID_LENGTH);//流水号
     log_i(LOG_FOTON,"flowid[%x %x %x %x %x %x]",re_cmd->flowid[0],re_cmd->flowid[1],re_cmd->flowid[2],re_cmd->flowid[3],re_cmd->flowid[4],re_cmd->flowid[5]);
-    log_i(LOG_FOTON,"ctrl_cmd[%x],ctrl_cmd_ex[%x],holdtime[%d], temp[%d], defrost[%d]",re_cmd->ctrl_cmd, re_cmd->ctrl_cmd_ex, re_cmd->ctrl_parameter.holdtime, re_cmd->ctrl_parameter.temp, re_cmd->ctrl_parameter.defrost);
+    log_i(LOG_FOTON,"ctrl_cmd[%x],ctrl_cmd_ex[%x],holdtime[%d s], temp[%d], defrost[%d]",re_cmd->ctrl_cmd, re_cmd->ctrl_cmd_ex, re_cmd->ctrl_parameter.holdtime, re_cmd->ctrl_parameter.temp, re_cmd->ctrl_parameter.defrost);
 
     msg.sender   = MPU_MID_FOTON;
     msg.receiver = MPU_MID_LCCTRL;
@@ -241,6 +259,7 @@ static int ft_tcom_send_lcctrl_new( FT_LCCTRLNEW_ST* re_cmd )
     log_i(LOG_FOTON,"ctrl_cmd[%x],ctrl_cmd_ex[%x],ordertime[%d][%d]",re_cmd->ctrl_cmd,re_cmd->ctrl_cmd_ex,re_cmd->ctrl_parameter.ordertime[0],re_cmd->ctrl_parameter.ordertime[1]);
     log_i(LOG_FOTON,"orderheat_reset[%x],flowid[%x %x %x %x %x %x]",re_cmd->ctrl_parameter.orderheat_reset,re_cmd->flowid[0],re_cmd->flowid[1],re_cmd->flowid[2],re_cmd->flowid[3],re_cmd->flowid[4],re_cmd->flowid[5]);
     
+    rmtctl_set_preheat_send_handle(re_cmd->ctrl_cmd, &send);
 
     return 0;
 }
@@ -683,11 +702,6 @@ int Inst_ft_mirrorheating_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
 }
 int Inst_ft_scheduled_charging_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
 {
-    if( (tm_get_time() - ft_newctrl[CTRL_SCHEDULED_CHARGING].timestamp) > FT_CTRL_CMD_TTMEOUT_MAX )
-    {
-        log_e( LOG_FOTON , " clean command scheduled_chargin table ");
-        memset( &ft_newctrl[CTRL_SCHEDULED_CHARGING] , 0 , sizeof(FT_LCCTRLNEW_ST) );
-    }
     if ( (tm_get_time() - ft_newctrl[CTRL_SCHEDULED_CHARGING].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
     {
         log_e( LOG_FOTON , "Same command requset time interval less than 10s" );
@@ -700,6 +714,9 @@ int Inst_ft_scheduled_charging_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
         memcpy(ft_newctrl[CTRL_SCHEDULED_CHARGING].flowid , new_cmd->flowid , 6);
         ft_newctrl[CTRL_SCHEDULED_CHARGING].tasknolen = new_cmd->tasknolen;
         memcpy(ft_newctrl[CTRL_SCHEDULED_CHARGING].taskno , new_cmd->taskno , new_cmd->tasknolen);
+        memcpy(ft_newctrl[CTRL_SCHEDULED_CHARGING].ctrl_parameter.ordertime , new_cmd->ctrl_parameter.ordertime , 2);
+        memcpy(ft_newctrl[CTRL_SCHEDULED_CHARGING].ctrl_parameter.endtime , new_cmd->ctrl_parameter.endtime , 2);
+        ft_newctrl[CTRL_SCHEDULED_CHARGING].ctrl_parameter.orderheat_reset = new_cmd->ctrl_parameter.orderheat_reset; 
         log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[CTRL_SCHEDULED_CHARGING].ctrl_cmd,ft_newctrl[CTRL_SCHEDULED_CHARGING].timestamp);
     }
     return FT_CTRL_ERROR_NONE;
@@ -915,11 +932,12 @@ int Inst_ft_air_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
 {
 
     //车型配置字检查,检查车型是否开启空调功能
-    if (ft_platform_get_ac() != 0x0)
+    if (ft_platform_get_ac() > 0x03)
     {
         log_e(LOG_FOTON, "get air type %d",ft_platform_get_ac());
         return FT_CTRL_ERROR_INVALID_COMMAND;
     }
+    log_o(LOG_FOTON, "check get air type %d",ft_platform_get_ac());
     //控制命令和控制参数检查
     switch( new_cmd->ctrl_cmd )
     {
@@ -1004,6 +1022,36 @@ int Inst_ft_charge_keepware_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
     return FT_CTRL_ERROR_NONE;
 }
 
+int Inst_ft_V2G_cmd_valid_check( FT_LCCTRLNEW_ST* new_cmd )
+{
+    if (ft_platform_get_V2G() != 0x1)
+    {
+        log_e(LOG_FOTON, "get v2g type %d",ft_platform_get_V2G());
+        return FT_CTRL_ERROR_INVALID_COMMAND;
+    }
+    if( (tm_get_time() - ft_newctrl[CTRL_V2G].timestamp) > FT_CTRL_CMD_TTMEOUT_MAX )
+    {
+        log_e( LOG_FOTON , " clean command CTRL_V2G table ");
+        memset( &ft_newctrl[CTRL_V2G] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+    }
+    if ( (tm_get_time() - ft_newctrl[CTRL_V2G].timestamp) <= FT_CTRL_CMD_ISSUE_TIMEOUT ) 
+    {
+        log_e( LOG_FOTON , "Same command requset time interval less than 10s" );
+        return FT_CTRL_ERROR_COMMAND_TOO_FAST;
+    }
+    else
+    {
+        ft_newctrl[CTRL_V2G].ctrl_cmd = new_cmd->ctrl_cmd;
+        ft_newctrl[CTRL_V2G].timestamp = tm_get_time();
+        memcpy(ft_newctrl[CTRL_V2G].flowid , new_cmd->flowid , 6);
+        ft_newctrl[CTRL_V2G].tasknolen = new_cmd->tasknolen;
+        memcpy(ft_newctrl[CTRL_V2G].taskno , new_cmd->taskno , new_cmd->tasknolen);
+        memcpy(ft_newctrl[CTRL_V2G].ctrl_parameter.ordertime , new_cmd->ctrl_parameter.ordertime , 2);
+        ft_newctrl[CTRL_V2G].ctrl_parameter.v2g_soc = new_cmd->ctrl_parameter.v2g_soc; 
+        log_o( LOG_FOTON , "Cmd 0x%x  Timestamp %ld ", ft_newctrl[CTRL_V2G].ctrl_cmd,ft_newctrl[CTRL_V2G].timestamp);
+    }
+    return FT_CTRL_ERROR_NONE;
+}
 
 void ft_lcctrl_set_id_key_resp(unsigned char num ) //收到平台应答后，设置�?1
 {
@@ -1249,11 +1297,108 @@ static void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
         case FT_CTRL_CLOSE_AIR_CONDITIONER:
         case FT_CTRL_CLOSE_SEAT_HEATING:
         case FT_CTRL_CLOSE_STEERING_WHEEL_HEATING:
-        case FT_CTRL_OPEN_SCHEDULED_CHARGING:
         case FT_CTRL_CLOSE_SCHEDULED_CHARGING:
+            break;
+        case FT_CTRL_OPEN_SCHEDULED_CHARGING:
+            for(i=0; i < st->ctrl_parno; i++)
+            {
+                parameter_id = 0;
+                memcpy(&(parameter_id), data, sizeof(parameter_id));
+                data += sizeof(parameter_id);
+                if (parameter_id == 0x0A)
+                {
+                    st->ctrl_parameter.parid03 = parameter_id;
+                    memcpy(&(st->ctrl_parameter.parid03len), data, sizeof(st->ctrl_parameter.parid03len));
+                    data += sizeof(st->ctrl_parameter.parid03len);
+                    memcpy(st->ctrl_parameter.ordertime, data, sizeof(st->ctrl_parameter.ordertime));
+                    data += sizeof(st->ctrl_parameter.ordertime);
+
+                }
+                else if (parameter_id == 0x0B)
+                {
+                    st->ctrl_parameter.parid0B = parameter_id;
+                    memcpy(&(st->ctrl_parameter.parid0Blen), data, sizeof(st->ctrl_parameter.parid0Blen));
+                    data += sizeof(st->ctrl_parameter.parid0Blen);
+                    memcpy(st->ctrl_parameter.endtime, data, sizeof(st->ctrl_parameter.endtime));
+                    data += sizeof(st->ctrl_parameter.endtime);
+                }
+                else if(parameter_id == 0x04)
+                {
+                    st->ctrl_parameter.parid04 = parameter_id;
+                    memcpy(&(st->ctrl_parameter.parid04len), data, sizeof(st->ctrl_parameter.parid04len));
+                    data += sizeof(st->ctrl_parameter.parid04len);
+                    memcpy(&(st->ctrl_parameter.orderheat_reset), data, sizeof(st->ctrl_parameter.orderheat_reset));
+                    data += sizeof(st->ctrl_parameter.orderheat_reset);
+                }
+                else if(parameter_id == 0x0C) //0x0C	BYTE 直至充满
+                {
+                    st->ctrl_parameter.parid0C = parameter_id;
+                    memcpy(&(st->ctrl_parameter.parid0Clen), data, sizeof(st->ctrl_parameter.parid0Clen));
+                    data += sizeof(st->ctrl_parameter.parid0Clen);
+                    memcpy(&(st->ctrl_parameter.FullCharge_Flag), data, sizeof(st->ctrl_parameter.FullCharge_Flag));
+                    data += sizeof(st->ctrl_parameter.FullCharge_Flag);
+                }
+                else
+                {
+                    log_e( LOG_FOTON , "SCHEDULED_CHARGING ctrl parameter error");
+                }
+            }
+            break;
         case FT_CTRL_OPEN_INSTANT_CHARGING:
         case FT_CTRL_CLOSE_INSTANT_CHARGING:
         case FT_CTRL_CLOSE_MIRROR_HEATING:
+            break;
+        case FT_CTRL_OPEN_V2G:
+            for(i=0; i < st->ctrl_parno; i++)
+            {
+                parameter_id = 0;
+                memcpy(&(parameter_id), data, sizeof(parameter_id));
+                data += sizeof(parameter_id);
+                if (parameter_id == 0x07)
+                {
+                    st->ctrl_parameter.parid07 = parameter_id;
+                    memcpy(&(st->ctrl_parameter.parid07len), data, sizeof(st->ctrl_parameter.parid07len));
+                    data += sizeof(st->ctrl_parameter.parid07len);
+                    memcpy(&(st->ctrl_parameter.v2g_soc), data, sizeof(st->ctrl_parameter.v2g_soc));
+                    data += sizeof(st->ctrl_parameter.v2g_soc);
+                }
+                else
+                {
+                    log_e( LOG_FOTON , "OPEN_V2G ctrl parameter error");
+                }
+            }
+            break;
+        case FT_CTRL_OPEN_SCHEDULED_V2G:
+            for(i=0; i < st->ctrl_parno; i++)
+            {
+                parameter_id = 0;
+                memcpy(&(parameter_id), data, sizeof(parameter_id));
+                data += sizeof(parameter_id);
+                if (parameter_id == 0x08)
+                {
+                    st->ctrl_parameter.parid07 = parameter_id;
+                    memcpy(&(st->ctrl_parameter.parid07len), data, sizeof(st->ctrl_parameter.parid07len));
+                    data += sizeof(st->ctrl_parameter.parid07len);
+                    memcpy(&(st->ctrl_parameter.v2g_soc), data, sizeof(st->ctrl_parameter.v2g_soc));
+                    data += sizeof(st->ctrl_parameter.v2g_soc);
+                }
+                else if(parameter_id == 0x03)
+                {
+                    st->ctrl_parameter.parid03 = parameter_id;
+                    memcpy(&(st->ctrl_parameter.parid03len), data, sizeof(st->ctrl_parameter.parid03len));
+                    data += sizeof(st->ctrl_parameter.parid03len);
+                    memcpy(st->ctrl_parameter.ordertime, data, sizeof(st->ctrl_parameter.ordertime));
+                    data += sizeof(st->ctrl_parameter.ordertime);
+                }
+                else
+                {
+                    log_e( LOG_FOTON , "SCHEDULED_V2G ctrl parameter error");
+                }
+            }
+            break;
+        case FT_CTRL_CLOSE_V2G:
+        case FT_CTRL_CLOSE_SCHEDULEDE_V2G:
+        case FT_CTRL_CLOSE_DISCHARGE:
             break;
         case FT_CTRL_OPEN_BATTERY_HEAT:
             for(i=0; i < st->ctrl_parno; i++)
@@ -1433,6 +1578,13 @@ static  uint16_t ft_handle_ctrl_cmd(FT_LCCTRLNEW_ST *new_cmd)
         case FT_CTRL_CLOSE_CHARGE_KEEPWARM:
             ident_st = Inst_ft_charge_keepware_cmd_valid_check(new_cmd);
             break;
+        case FT_CTRL_OPEN_V2G:
+        case FT_CTRL_CLOSE_V2G:
+        case FT_CTRL_OPEN_SCHEDULED_V2G:
+        case FT_CTRL_CLOSE_SCHEDULEDE_V2G:
+        case FT_CTRL_CLOSE_DISCHARGE:
+            ident_st = Inst_ft_V2G_cmd_valid_check(new_cmd);
+            break;
         default:
             ident_st = FT_CTRL_ERROR_INVALID_COMMAND;
             log_e(LOG_FOTON, "invalid command 0x%02x", new_cmd->ctrl_cmd);
@@ -1479,6 +1631,13 @@ static uint16_t ft_ctrl_cmd_st(FT_LCCTRLNEW_ST *new_cmd)
         case FT_CTRL_OPEN_INSTANT_CHARGING:
         case FT_CTRL_OPEN_CHARGE_KEEPWARM:
         case FT_CTRL_CLOSE_CHARGE_KEEPWARM:
+            cmd_st = FT_CTRL_EXECUTION_SUCCESS;
+            break;
+        case FT_CTRL_OPEN_V2G:
+        case FT_CTRL_CLOSE_V2G:
+        case FT_CTRL_OPEN_SCHEDULED_V2G:
+        case FT_CTRL_CLOSE_SCHEDULEDE_V2G:
+        case FT_CTRL_CLOSE_DISCHARGE:
             cmd_st = FT_CTRL_EXECUTION_SUCCESS;
             break;
         default:
@@ -1550,6 +1709,11 @@ int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
             case FT_CTRL_OPEN_COLD_MACHINE:
             case FT_CTRL_MANUAL_DEFROST:
             case FT_CTRL_TEMPERATURE_SET:
+            case FT_CTRL_OPEN_V2G:
+            case FT_CTRL_CLOSE_V2G:
+            case FT_CTRL_OPEN_SCHEDULED_V2G:
+            case FT_CTRL_CLOSE_SCHEDULEDE_V2G:
+            case FT_CTRL_CLOSE_DISCHARGE:
                 ft_lcctrl_do_send( FT_EXTEND_DOWN_ACK_UP , new_cmd.flowid , 0 , TSPTOTBOX_CONTROL_CMD_NEW , FT_CTRL_UP_ANSWER );
                 ft_tcom_send_lcctrl( &new_cmd );//发送到LCCTRL去处理
                 return 0;
@@ -1582,6 +1746,7 @@ int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
             }
             else
             {
+                    ft_tcom_send_lcctrl_new(&new_cmd); //远控消息发送到mcu
                 if (new_cmd.ctrl_cmd == FT_CTRL_OPEN_BATTERY_HEAT)	
                 {   
                     //记录到参数表 预约加热格式：1预加热类型 + 1预约重复标识 + 2预约时间 + 6流水号
@@ -1597,7 +1762,7 @@ int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
                 }
             }
             cfg_set_para(CFG_ITEM_BATTERY_HEART, battheat_buf, FT_CFG_ITEM_BATTERY_LEN);
-                ft_tcom_send_lcctrl( &new_cmd );//发送到LCCTRL去处理
+                //ft_tcom_send_lcctrl( &new_cmd );//发送到LCCTRL去处理
                 break;
             default:
                 log_e(LOG_FOTON, "invalid command 0x%02x", new_cmd.ctrl_cmd);
@@ -1808,7 +1973,7 @@ static int shcmd_ctrl_cmd_test(unsigned argc, const char **argv )
 
     unsigned char time_order[] = {
         0x18, 0x0B, 0x1B, 0x0D, 0x31, 0x01, 0x00, 0x00, 0x00, 0x06, 0x00, 0x06, 0xA1, 0x00, 0x0F, 0x03, 0x12, 0x31, 0x23, 
-        0x00,0xF0, 0x01, 0x02, 0x04, 0x01, 0x01, 0x03, 0x02, 0x11, 0x0C};
+        0x00,0xF0, 0x01, 0x02, 0x04, 0x01, 0x01, 0x03, 0x02, 0x11, 0x0C, 0x03, 0x02, 0x11, 0x0C};
         
     sscanf((const char *)argv[0],"%x", (unsigned int*)&time_order[5]);  //fowid最后一位流水号+1
     sscanf((const char *)argv[1],"%x-%x-%x", (unsigned int*)&time_order[20], (unsigned int*)&time_order[21], (unsigned int*)&time_order[22]); //预加热类型 F0/F1-01-02 
@@ -1820,7 +1985,10 @@ static int shcmd_ctrl_cmd_test(unsigned argc, const char **argv )
     else{
         sscanf((const char *)argv[3],"%x-%x-%x-%x", (unsigned int*)&time_order[26], (unsigned int*)&time_order[27],(unsigned int*)&time_order[28],(unsigned int*)&time_order[29]); //参数id01 维持时间  01-02-0E-10 
     }
-
+    if (time_order[20] == 0xFA)
+    {
+    sscanf((const char *)argv[4],"%x-%x-%x-%x", (unsigned int*)&time_order[30], (unsigned int*)&time_order[31],(unsigned int*)&time_order[32],(unsigned int*)&time_order[33]); //03-02-16-25  
+    }
     DDUMP("<<<<<<<<<<<<<lcctrlnew shell send<<<<<<<<<<<<<", time_order, sizeof(time_order));
     int i=0;
     for (i=0; i<sizeof(time_order); i++)
