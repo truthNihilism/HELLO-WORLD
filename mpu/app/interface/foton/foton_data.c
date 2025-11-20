@@ -2497,6 +2497,13 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
         STBIT(bitmap_info[bit / 8], bit % 8);
         pInfo->candata_info_len++;
     }
+
+    if(ft_inf->trigger_info[FT_CTRL_BATTERY_CHG_WRN] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_BATTERY_CHG_WRN],FT_INFOCOLLECT_TMOUT*10))) 
+    {
+        bit = 117;
+        STBIT(bitmap_info[bit / 8], bit % 8);
+        pInfo->candata_info_len++;
+    }
     //位图0x38 协议要求位图采用小端
     for (int i = 0; i < CTRL_CHANGE_BITMAP_INFO_COUNT; i++) {
         buf[len++] = bitmap_info[i];
@@ -2667,6 +2674,12 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {   
         buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_SLIPPERY_ROAD_WARN_STM]);
+    }
+    bit = 117;//铅酸电池低电量远程报警信号
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        log_e( LOG_FOTON ," battert low %d \n",(uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_BATTERY_CHG_WRN]));
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_BATTERY_CHG_WRN]);
     }
     log_e( LOG_FOTON ," change data report \n");
 

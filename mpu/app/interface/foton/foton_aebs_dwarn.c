@@ -4398,6 +4398,23 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         Byte_t = FT_GEN_INFOR_U16_SIGNVALUE_GET( ft_inf->aebs_dwarn[FT_DATA_BMS_SINGLE_CHE_PWD], 10, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
     }
+	
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_LI_BAT_ST] , FT_INFOCOLLECT_TMOUT))
+    {
+        FT_GEN_INFOR_SETBIT( bitmap , 180 );
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_LI_BAT_ST], 1, 0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        log_o(LOG_FOTON," bit 180 %d", Byte_t);
+    }
+
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_VDCU_BAT_ST] , FT_INFOCOLLECT_TMOUT))
+    {
+        FT_GEN_INFOR_SETBIT( bitmap , 181 );
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_VDCU_BAT_ST], 1, 0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        log_o(LOG_FOTON," bit 181 %d", Byte_t);
+    }
+	
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_Vehicle_Power_consumption] , FT_INFOCOLLECT_TMOUT))
     {
         FT_GEN_INFOR_SETBIT( bitmap , 182 );

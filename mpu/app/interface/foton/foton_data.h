@@ -182,8 +182,11 @@
 #define FT_VINF_AmbAirT                             0x99 //Temperature of air surrounding vehicle.
 /* OTA-25.10.16 end */
 #define FT_VINF_BAT_NEG_RESIST                      0x9A //动力电池负极对GND绝缘电阻
+//add for battery charge
+#define FT_VINF_LI_BAT_ST                          0x9B //锂电池低压蓄电池补电状态
+#define FT_VINF_VDCU_BAT_ST                        0x9C //铅酸电池低压蓄电池补电状态
 
-#define FT_VINF_MAX      FT_VINF_BAT_NEG_RESIST + 1
+#define FT_VINF_MAX      FT_VINF_VDCU_BAT_ST + 1
 
 /* motor information index */
 #define FT_MINF_STATE       0x00
@@ -840,8 +843,9 @@
 //#define FT_CTRL_VBUS_VCU20_StopACDCChargingSwtFb    0x2f //交直流充电停止开关反馈 0x14250027 同0x14
 #define FT_CTRL_BATY_THERMAL_WARN_STM       0x55        //动力电池热失控预警
 #define FT_CTRL_SLIPPERY_ROAD_WARN_STM      0x56        //车辆溜坡报警
+#define FT_CTRL_BATTERY_CHG_WRN             0x57       //q铅酸电池电量低报警
 
-#define FT_CTRL_MAX         (FT_CTRL_SLIPPERY_ROAD_WARN_STM + 1)
+#define FT_CTRL_MAX         (FT_CTRL_BATTERY_CHG_WRN + 1)
 
 //远控周期+远控结果+远控事件
 #define FT_CTRL_PEPS_HAND_RESP_RESULT         0x01   //握手状态反馈 VDCU_0x18254A27	Intel Standard	10	82-2
