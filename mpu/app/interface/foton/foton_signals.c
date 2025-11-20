@@ -144,18 +144,18 @@ void foton_dynainfo_chk(ft_info_t *ftinf)
                 log_o(LOG_FOTON, " [dyna] chk done, determined");
 
             // get voltage factor (default to 1 which represents 0.01)
-            // cellVoltAccuracy = 1;
-            // if(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY] && (dbc_get_signal_last_uptime(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY]) > lastUpTime))
-            // {
-            //     if(dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY]))
-            //     {
-            //         cellVoltAccuracy = 2;
-            //     }
-            // }
-            // else
-            // {
-            //     failed = 1;
-            // }
+            cellVoltAccuracy = 1;
+            if(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY] && (dbc_get_signal_last_uptime(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY]) > lastUpTime))
+            {
+                if(dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY]))
+                {
+                    cellVoltAccuracy = 2;
+                }
+            }
+            else
+            {
+                failed = 1;
+            }
 
             // get motor count (default to 1)
 
