@@ -4286,10 +4286,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
     }
 
     /*written  by cbd end*/
-
-
     /*written  by cbd begin*/
-    // 位图5这里有缺一个信号
     // hydrogen SOC
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->aebs_dwarn[FT_DATA_HYDROGEN_SOC],FT_INFOCOLLECT_TMOUT) )
     {
@@ -5762,7 +5759,8 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         log_i(LOG_FOTON," bit bitmap[22] %x",bitmap[22]);
     }
 
-    if( !foton_dm1_sa_pack( 0x33 ,sdata+slen , 28) )//0x18FECA33   sa = 0x33   参数3是28是因为172-177位图的信号值占用28字节的空间
+    if( !foton_dm1_sa_pack( 0x33 ,sdata+slen , 28) )//0x18FECA33   sa = 0x33   参数3是28是因为172-177位图的信号值占用28字节的空间,
+                                                    //172-177位图的信号这里打包了，DBC当中不用写这个ID为0x18FECA33 报文的
     {
         FT_GEN_INFOR_SETBIT( bitmap , 172 );
         FT_GEN_INFOR_SETBIT( bitmap , 173 );
