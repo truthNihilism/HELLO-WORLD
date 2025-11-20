@@ -19,8 +19,12 @@
 #include "log.h"
 #include <errno.h>
 
-#define DBC_PATH "/oemapp/current/data/dbc/"
-//#define DBC_PATH "/usrdata/current/data/dbc/"
+#define DBC_PATH            "/oemapp/current/data/dbc/"
+#define DBC_DBG_PATH        "/usrdata/current/data/dbc/"
+#define DBC_DBG_FILEL5      "/usrdata/current/data/dbc/L5_0X32_FT_192_96_24_250_V1.5.15_X.dbc"
+#define DBC_DBG_FILEP4      "/usrdata/current/data/dbc/P4_0X33_FT_192_96_24_250_V1.5.15_X.dbc"
+#define PATH_HARD_TYPE_P4   "/mnt/sdcard/hardtypep4"
+#define DBG_TAG_FILE        "/usrdata/current/data/image/debugmode.ini"
 #define FUNCTION_CONFIG_STR_LEN16 (16)
 
 
@@ -111,12 +115,29 @@ static int funconfig_set_dbc(unsigned dbg)
     struct dirent *file;
     DIR *dir;
     char tarPath[DBC_PATHLEN] = {0};
+    char dbcDir[DBC_PATHLEN] = {0};
     static char dbcPath[DBC_PATHLEN] = {0};
+    char cfg_flag = 0;
+    memset(dbcDir,0,sizeof(dbcDir));
+    if(access(DBG_TAG_FILE, F_OK) == 0){
+        if(access(PATH_HARD_TYPE_P4, F_OK) == 0){
+            if(access(DBC_DBG_FILEP4, F_OK) == 0){
+                strcpy(dbcDir,DBC_DBG_PATH);
+                cfg_flag = 1;
+            }
+        }else if(access(DBC_DBG_FILEL5, F_OK) == 0){
+            strcpy(dbcDir,DBC_DBG_PATH);
+            cfg_flag = 1;
+        }
+    }
+    if(cfg_flag == 0){
+        strcpy(dbcDir,DBC_PATH);    
+    }
 
-    if ((dir = opendir(DBC_PATH)) == NULL)
+    if ((dir = opendir(dbcDir)) == NULL)
     {
-        if (dbg)ERROR("Fail to open dir, error:%s, path;%s", strerror(errno), DBC_PATH);
-        else INIT_FAIL("Fail to open dir, error:%s, path;%s", strerror(errno), DBC_PATH);
+        if (dbg)ERROR("Fail to open dir, error:%s, path;%s", strerror(errno), dbcDir);
+        else INIT_FAIL("Fail to open dir, error:%s, path;%s", strerror(errno), dbcDir);
         return -1;
     }
 
@@ -141,7 +162,7 @@ static int funconfig_set_dbc(unsigned dbg)
             /* 判断为FSCK文件 */        
 			if (strstr(file->d_name, dbc_path))
             {
-                strcpy(tarPath, DBC_PATH);
+                strcpy(tarPath, dbcDir);
                 strcat(tarPath, file->d_name);
                 if (dbg)INFOR("dbc file \"%s\"", tarPath);
                 else INIT_INFO( "dbc file \"%s\"", tarPath);
@@ -150,7 +171,7 @@ static int funconfig_set_dbc(unsigned dbg)
         }
     }
 
-    if(tarPath[strlen(DBC_PATH)] && (strncmp(dbcPath,tarPath,DBC_PATHLEN)))
+    if(tarPath[strlen(dbcDir)] && (strncmp(dbcPath,tarPath,DBC_PATHLEN)))
     {
         memset(dbcPath,0,DBC_PATHLEN);
         strncpy(dbcPath,tarPath,DBC_PATHLEN);
