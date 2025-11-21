@@ -8020,6 +8020,17 @@ static void tsp_status_task(void)
     }
 }
 
+extern int rmtctl_set_v2gsrc_send_handle(uint8_t type);
+static int Synv2g_configbyte_mcu(void )
+{
+    uint8_t ft_v2g_switch = 0;
+    uint32_t cfglen = 1;
+
+    cfg_get_para(CFG_ITEM_V2G_SWITCH, &ft_v2g_switch, &cfglen);
+    rmtctl_set_v2gsrc_send_handle(ft_v2g_switch);    //广播v2g开关信号
+    INFOR("ft_v2g_switch : 0x%02x",ft_v2g_switch);
+    return 0;
+}
 static void *ft_main(void)
 {
     int tcomfd;
@@ -8064,6 +8075,7 @@ static void *ft_main(void)
     //tm_start( ft_doorlck_timer , 1000 ,TIMER_TIMEOUT_REL_PERIOD);//
 
     g6_se_init();
+    Synv2g_configbyte_mcu();
 
     while (1)
     {
@@ -8433,6 +8445,7 @@ static void *ft_main(void)
 		#if TERMINAL_MANAGE
 		ft_terminal_para_report_judge(&state);
 		#endif
+        foton_lcctrl_result_st_check(); //检查预加热数据并上报
         foton_lcctrl_msg_report(&state);
         foton_hfdata_msg_report(&state); //获取ft_hfdata_used链表数据上报
 
