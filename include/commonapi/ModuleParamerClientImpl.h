@@ -215,7 +215,7 @@ typedef struct {
 #define PARA_DIAG_ECU_SN        {"sys:dev/ecu_serial_number="C_STRING,                        .val_s={"00000001"}} 
 #define PARA_MANUFAC_DATE       {"sys:dev/manufac_date="C_STRING,                             .val_s={"20230101"}} 
 #define PARA_ECU_NAME           {"sys:dev/System_Name="C_STRING,                              .val_s={"TBOX"}}
-#define PARA_DBC_PATH           {"sys:dev/dbc_path="C_STRING,                                 .val_s={"/usrdata/current/data/dbc/default.dbc"}} 
+#define PARA_DBC_PATH           {"sys:dev/dbc_path="C_STRING,                                 .val_s={"/oemapp/current/data/dbc/default.dbc"}} 
 /**************************************************************************************************************************************/
 #define PARA_PROG_CONFIG_DATE   {"sys:uds/Prog_Config_Date="C_STRING,                  .val_s={"20000101"}}
 #define PARA_DIAG_VER           {"sys:uds/Diag_Version="C_STRING,                      .val_s={"03010201"}}

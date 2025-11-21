@@ -19,7 +19,7 @@
 #include "log.h"
 #include <errno.h>
 
-#define DBC_PATH "/usrdata/current/data/dbc/"
+#define DBC_PATH "/oemapp/current/data/dbc/"
 //#define DBC_PATH "/usrdata/current/data/dbc/"
 #define FUNCTION_CONFIG_STR_LEN16 (16)
 
