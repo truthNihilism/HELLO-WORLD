@@ -4332,7 +4332,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         log_o(LOG_FOTON," bit 10 %d",Byte_t);
     }
     // fuel cell negative pole insulation resistance
-                                     ft_inf->vehi.info[FT_VINF_BAT_NEG_RESIST]
+                                         //  等价于  ft_inf->vehi.info[FT_VINF_BAT_NEG_RESIST]
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->aebs_dwarn[FT_DATA_FC_NP_INS_RESISTANCE],FT_INFOCOLLECT_TMOUT))
     {
         FT_GEN_INFOR_SETBIT( bitmap , 11 );
