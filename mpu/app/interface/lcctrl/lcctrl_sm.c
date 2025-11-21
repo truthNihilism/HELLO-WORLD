@@ -655,7 +655,7 @@ int ctrl_power_result_check(int comid, ctrl_sm_t *sm ,lcctrl_msg_t* msg)
             break;
         case CTRL_CLOSE_STEERING_WHEEL_HEATING:
         {
-            expected_result = ctrl_cmd_type[sm->typ].ctrl_rst;
+            expected_result = ctrl_cmd_type[CTRL_CLOSE_STEERING_WHEEL_HEATING].ctrl_rst;
         }  
             break;
         default:
@@ -997,9 +997,19 @@ int rmtctl_control_cmd_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg)
             command_dat.DrSeatHeatSw  = msg->tsp_cmd.other_para.gear + 1;
         } 
             break;
+        case FT_CTRL_CLOSE_SEAT_HEATING:
+        {
+            command_dat.DrSeatHeatSw  = 1;//OFF
+        } 
+            break;
         case FT_CTRL_OPEN_STEERING_WHEEL_HEATING:
         {
-            command_dat.DrSeatHeatSw  = msg->tsp_cmd.other_para.gear;
+            command_dat.DrSeatHeatSw  = msg->tsp_cmd.other_para.gear + 1;
+        } 
+            break;
+        case FT_CTRL_CLOSE_STEERING_WHEEL_HEATING:
+        {
+            command_dat.DrSeatHeatSw  = 1;//OFF
         } 
             break;
         case FT_CTRL_OPEN_SCHEDULED_CHARGING:
