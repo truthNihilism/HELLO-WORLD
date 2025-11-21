@@ -121,6 +121,22 @@ int internal_sig_get_cl_rst(void)
     return 0;
 }
 
+int internal_sig_get_lcctrl_rst(void)
+{
+    if(ft_inf)
+    {
+        int cl_rst = internal.sigMap[INTERN_SIG_LCCTRL_RST];
+        if( cl_rst )
+        {
+            const dbcsig_t * sig_cl_rst = dbc_getsig(cl_rst);
+            if(sig_cl_rst)
+            {
+                return sig_cl_rst->curr_val;
+            }
+        }
+    }
+    return 0;
+}
 int internal_sig_get_by_id(unsigned int id)
 {
     if( ft_inf && id < FT_MAX_INTERNAL_SIG )

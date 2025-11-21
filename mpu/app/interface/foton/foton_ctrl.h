@@ -114,6 +114,7 @@ extern void Inst_ft_random_timeout();
 extern void Inst_ft_ctrl_mask_set(unsigned char cmd , unsigned char set);
 extern void foton_lcctrl_msg_report(ft_stat_t *state);
 extern FT_LCCTRLNEW_ST* ft_lcctrl_get_ctrlcmd(unsigned char cmd);
+extern int foton_lcctrl_result_st_check();
 /* function list end */
 
 #endif

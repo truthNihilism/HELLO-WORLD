@@ -12,6 +12,9 @@
 #include "foton_data.h"
 #include "shell_api.h"
 #include "../lcctrl/lcctrl_req.h"
+#include "../../../internal_signals.h"
+#include "can.h"
+#include "xpc.h"
 
 typedef struct
 {
@@ -1720,7 +1723,7 @@ int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
 
             case FT_CTRL_OPEN_BATTERY_HEAT:
             case FT_CTRL_CLOSE_BATTERY_HEAT:
-                //re_dat.cmd_st = FT_CTRL_EXECUTION_IN_PROGRESS;
+                re_dat.cmd_st = FT_CTRL_EXECUTION_IN_PROGRESS;
             if (new_cmd.ctrl_cmd == FT_CTRL_CLOSE_BATTERY_HEAT)
             {
                 re_dat.cmd_st = FT_CTRL_EXECUTION_SUCCESS;
@@ -2053,3 +2056,74 @@ int ft_lcctrl_nosending(void)
     INST_CTRL_DATA_UNLOCK();
     return ret;
 }
+int rmtctl_get_exect_res(void)
+{
+    //int i = 0,j = 0;
+    int retv = 0;
+    char data[64];
+    int ret = 0;
+    // rmtctl_command_ack *rmtctl_command_ack = NULL;
+    // rmtctl_ack_msg_t  *ackmsg = NULL;
+    memset(data,0,sizeof(data));
+    
+    ret = xpc_call("remote_get_result", &retv, "%*po%u",(unsigned)sizeof(data),(void *)data,(unsigned)sizeof(data));
+    
+    if(ret)
+    {
+        ERROR("remote get result error :%d\n", ret);
+        return 0;
+    }
+    DEBUG("remote get result ret = :%d, retv = %d\n", ret, retv);
+    IDUMP("remote_get_result data: ",data,64) ;
+  //  scom_tl_mcu_resp_ctrlnew((unsigned char*)data, sizeof(data));
+    tsp_ctrl_msg ack_msg;
+    memset(&ack_msg, 0x00, sizeof(ack_msg));
+
+    //根据mcu响应result:6流水号 + 1状态码 +1指令执行状态 + 2执行错误码 + 1剩余天数 + 1预约重复设置标志
+    if (data[12] == FT_CTRL_OPEN_BATTERY_HEAT)
+    {
+	    memcpy(ack_msg.flowid, data, 6);
+	    ack_msg.result.ctrl_cmd_result = data[7]; //指令执行状态
+	    ack_msg.result.errorcode_st  = data[9];   //mcu返回错误码是2位
+	    ack_msg.result.ctrl_wakedays = data[10];
+	    ack_msg.result.ctrl_clcye = (data[11] == 0x02) ? 1 : 0;
+        ack_msg.ctrlid = data[12];
+
+	    INFOR("Recv control flowid : 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x", ack_msg.flowid[0],ack_msg.flowid[1],ack_msg.flowid[2],ack_msg.flowid[3],ack_msg.flowid[4],ack_msg.flowid[5]);
+        INFOR( "Recv result mcustatus:%x,ctrl_cmd_result:%02x, errorcode_st:%04x,ctrl_wakedays:%x,ctrl_clcye:%x",data[6], data[7],data[9],data[10],ack_msg.result.ctrl_clcye);
+	    //lcctrl_battheat_ack_foton(&ack_msg);
+        ft_lcctrl_battheat_result_send( NULL , &ack_msg); 
+    }
+
+    return 0;
+}
+
+int foton_lcctrl_result_st_check()
+{
+    unsigned wakesrc = internal_sig_get_lcctrl_rst();//internal_sig_get_by_id(INTERN_SIG_LCCTRL_RST);
+    switch( wakesrc )
+    {
+        case 1:
+            {
+                rmtctl_get_exect_res();
+            }
+            break;
+        case 0:
+        default:
+            ;//do nothing
+            break;
+    }
+    return 0;
+}
+
+static int
+shcmd_rmtctl_get_result(unsigned argc, const char **argv)
+{
+     sh_print("rmtctl_get_result\n");
+     rmtctl_get_exect_res();
+     sh_leave(0);
+}
+DECLARE_SHCMD(rmtctl_get_result,
+        "get_result",
+        "Usage:rmtctl_get_result\n"
+        "<foton rmtctl_get_result\n");

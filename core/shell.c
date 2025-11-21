@@ -172,6 +172,7 @@ static int init_shcmd(void)
     sh_regcmd((shcmd_t *)SHCMD_NODE(ctrl_cmd_test),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(rmtctl_xpc_test),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(ft_shell_setvin),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(rmtctl_get_result),1);
 #ifdef FOTON_DM1
     sh_regcmd((shcmd_t *)SHCMD_NODE(dm1),1);
 #endif
