@@ -4476,6 +4476,14 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
         log_o(LOG_FOTON," bit 27 %d",Byte_t); 
     }
+/*
+        if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_DRIVER_DOOR_LOCK_STATE],FT_INFOCOLLECT_TMOUT*30) )
+    {
+        FT_GEN_INFOR_SETBIT( bitmap , 27 );
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_DRIVER_DOOR_LOCK_STATE],1,0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+    }
+*/
 
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_DOOROPENSW],FT_INFOCOLLECT_TMOUT) )
     {
