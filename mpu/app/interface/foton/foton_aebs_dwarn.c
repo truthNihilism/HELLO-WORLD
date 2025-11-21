@@ -4211,19 +4211,19 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
             FT_GEN_INFOR_SETBIT( bitmap , 0 );
             Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->aebs_dwarn[FT_DATA_REMAIN_CHARGE_TIME],1,0);
             FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-            log_o(LOG_FOTON," bit 0 %d",Word_t);
+            //log_o(LOG_FOTON," bit 0 %d",Word_t);
         }
         if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->aebs_dwarn[FT_DATA_REMAIN_RUN_MILA],FT_INFOCOLLECT_TMOUT))
         {
             FT_GEN_INFOR_SETBIT( bitmap , 1 );
             Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->aebs_dwarn[FT_DATA_REMAIN_RUN_MILA],1,0);
             FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-            log_o(LOG_FOTON," bit 1 %d",Word_t);
+            //log_o(LOG_FOTON," bit 1 %d",Word_t);
         }
         FT_GEN_INFOR_SETBIT( bitmap , 2 );
         Word_t = Reverse16((uint16_t)current_charge_time/60);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 2 %d",Word_t);
+        //log_o(LOG_FOTON," bit 2 %d",Word_t);
     }
     else
     {
@@ -4232,7 +4232,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
             FT_GEN_INFOR_SETBIT( bitmap , 1 );
             Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->aebs_dwarn[FT_DATA_REMAIN_RUN_MILA],1,0);
             FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-            log_o(LOG_FOTON," bit 1 %d",Word_t);
+            //log_o(LOG_FOTON," bit 1 %d",Word_t);
         }
     }
 
@@ -4241,7 +4241,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 3 );
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY],100,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 3 %d",Word_t);
+        //log_o(LOG_FOTON," bit 3 %d",Word_t);
     }
       
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_READY_SIGNAL],FT_INFOCOLLECT_TMOUT))
@@ -4249,7 +4249,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 4 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_READY_SIGNAL],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 4 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 4 %d",Byte_t);
     }
     /*
     else if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_READY_2],FT_INFOCOLLECT_TMOUT))
@@ -4265,7 +4265,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 4 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_READY],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 4 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 4 %d",Byte_t);
     }
     /*written  by cbd end*/
 
@@ -4274,7 +4274,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 5 );
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_VBUS_VCU4_N_AverageConsumedPower],10,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 5 %d",Word_t);
+        //log_o(LOG_FOTON," bit 5 %d",Word_t);
     }
 
     /*written  by cbd begin*/
@@ -4283,7 +4283,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 5 );//百公里电耗
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->aebs_dwarn[FT_DATA_ENERGY_PER_100KM],10,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 5 %d",Word_t);
+        //log_o(LOG_FOTON," bit 5 %d",Word_t);
     }
 
     /*written  by cbd end*/
@@ -4294,7 +4294,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 6 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->aebs_dwarn[FT_DATA_HYDROGEN_SOC],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 6 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 6 %d",Byte_t);
     }
 
 
@@ -4304,7 +4304,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 7 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->aebs_dwarn[FT_DATA_FC_RUNNING_POWER],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 7 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 7 %d",Byte_t);
     }
 
     // fuel cell setting power
@@ -4313,7 +4313,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 8 );
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->aebs_dwarn[FT_DATA_FC_SETTING_POWER],10,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 8 %d",Word_t);
+        //log_o(LOG_FOTON," bit 8 %d",Word_t);
     }
     //fuel cell work status code
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->aebs_dwarn[FT_DATA_FC_WORKST_CODE],FT_INFOCOLLECT_TMOUT) )
@@ -4321,7 +4321,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 9 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->aebs_dwarn[FT_DATA_FC_WORKST_CODE],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 9 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 9 %d",Byte_t);
     }
     // fuel cell fault rank
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->aebs_dwarn[FT_DATA_FC_FAULT_RANK],FT_INFOCOLLECT_TMOUT) )
@@ -4329,7 +4329,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 10 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->aebs_dwarn[FT_DATA_FC_FAULT_RANK],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 10 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 10 %d",Byte_t);
     }
     // fuel cell negative pole insulation resistance
                                          //  等价于  ft_inf->vehi.info[FT_VINF_BAT_NEG_RESIST]
@@ -4339,14 +4339,14 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 11 );
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->aebs_dwarn[FT_DATA_FC_NP_INS_RESISTANCE],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 11 %d",Word_t);
+        //log_o(LOG_FOTON," bit 11 %d",Word_t);
     }
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_BAT_HEALTH_STATE],FT_INFOCOLLECT_TMOUT) )
     {
         FT_GEN_INFOR_SETBIT( bitmap , 12 );//动力电池健康状态（SOH）对应0x531
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_BAT_HEALTH_STATE],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 12 (0x531) %d",Byte_t);
+        //log_o(LOG_FOTON," bit 12 (0x531) %d",Byte_t);
     }
     else if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->aebs_dwarn[FT_DATA_PWR_BAT_HEALTH_STATE],FT_INFOCOLLECT_TMOUT) )
    
@@ -4354,7 +4354,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 12 );//动力电池健康状态 SOH 对应0x534
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->aebs_dwarn[FT_DATA_PWR_BAT_HEALTH_STATE],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 12 (0x534) %d",Byte_t);  
+        //log_o(LOG_FOTON," bit 12 (0x534) %d",Byte_t);  
     }    
     
   // 制动能量回收挡位
@@ -4363,14 +4363,14 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 13 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_ENERGY_REGEN_RANK_2],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 13 %d",Byte_t); 
+        //log_o(LOG_FOTON," bit 13 %d",Byte_t); 
     }
     else if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->aebs_dwarn[FT_DATA_ENERGY_REGEN_RANK],FT_INFOCOLLECT_TMOUT) )
     {
         FT_GEN_INFOR_SETBIT( bitmap , 13 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->aebs_dwarn[FT_DATA_ENERGY_REGEN_RANK],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 13 %d",Byte_t); 
+        //log_o(LOG_FOTON," bit 13 %d",Byte_t); 
     }
     // EBI开关状态 EBI Switch
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->aebs_dwarn[FT_DATA_EBI_SWITCH_STATE],FT_INFOCOLLECT_TMOUT) )
@@ -4378,7 +4378,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 14 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->aebs_dwarn[FT_DATA_EBI_SWITCH_STATE],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 14 %d",Byte_t); 
+        //log_o(LOG_FOTON," bit 14 %d",Byte_t); 
     }
     //能量回收标志位 Energy Regeneration State
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->aebs_dwarn[FT_DATA_ENERGY_REGEN_STATE],FT_INFOCOLLECT_TMOUT) )
@@ -4386,7 +4386,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 15 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->aebs_dwarn[FT_DATA_ENERGY_REGEN_STATE],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 15 %d",Byte_t); 
+        //log_o(LOG_FOTON," bit 15 %d",Byte_t); 
     }
     //动力电池系统最大可用能量 Power Battery Max Available Energy
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->aebs_dwarn[FT_DATA_PB_MAX_AVAIL_ENERGY],FT_INFOCOLLECT_TMOUT))
@@ -4394,7 +4394,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 16 );
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->aebs_dwarn[FT_DATA_PB_MAX_AVAIL_ENERGY],100,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 16 %d",Word_t); 
+        //log_o(LOG_FOTON," bit 16 %d",Word_t); 
     }
     //动力电池当前充电类型
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_CHARGE_MODE],FT_INFOCOLLECT_TMOUT) )
@@ -4402,7 +4402,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 17 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_CHARGE_MODE],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 17 %d",Byte_t); 
+        //log_o(LOG_FOTON," bit 17 %d",Byte_t); 
     }
     //电池累积充电电量
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_BMS_TOTAL_CHG_PWR],FT_INFOCOLLECT_TMOUT))
@@ -4410,7 +4410,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 18 );
         Dword_t = FT_GEN_INFOR_U32_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_BMS_TOTAL_CHG_PWR],0.1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Dword_t ,slen);
-        log_o(LOG_FOTON," bit 18 %d",Dword_t);       
+        //log_o(LOG_FOTON," bit 18 %d",Dword_t);       
     }
     //电池累积放电电量
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_BMS_TOTAL_DISCHG_PWR],FT_INFOCOLLECT_TMOUT))
@@ -4418,7 +4418,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 19 );
         Dword_t = FT_GEN_INFOR_U32_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_BMS_TOTAL_DISCHG_PWR],0.1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Dword_t ,slen);
-        log_o(LOG_FOTON," bit 19 %d",Dword_t);  
+        //log_o(LOG_FOTON," bit 19 %d",Dword_t);  
     }
     //充放电枪连接状态
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_EX_CHRAGE_GUN_CONECTST],FT_INFOCOLLECT_TMOUT))//0x320
@@ -4426,7 +4426,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 20 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_EX_CHRAGE_GUN_CONECTST],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 20 %d",Byte_t);  
+        //log_o(LOG_FOTON," bit 20 %d",Byte_t);  
     }
     
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_BAT_HEATST],FT_INFOCOLLECT_TMOUT))//0x312
@@ -4434,21 +4434,21 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 21 ); //动力电池充电加热状态
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_BAT_HEATST],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 21 %d",Byte_t);  
+        //log_o(LOG_FOTON," bit 21 %d",Byte_t);  
         
         if( ft_inf->extern_info[FT_DATA_EX_POWER_BAT_HEAT_DUR_DRI] )
         {
             FT_GEN_INFOR_SETBIT( bitmap , 22 ); //动力电池行车加热状态
             Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_EX_POWER_BAT_HEAT_DUR_DRI],1,0);
             FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-            log_o(LOG_FOTON," bit 22 %d",Byte_t);  
+            //log_o(LOG_FOTON," bit 22 %d",Byte_t);  
         }
         if( ft_inf->extern_info[FT_DATA_EX_FASt_CHG_CABLE_CONST])
         {
             FT_GEN_INFOR_SETBIT( bitmap , 23 ); //快充充电线连接状态
             Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_EX_FASt_CHG_CABLE_CONST],1,0);
             FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-            log_o(LOG_FOTON," bit 23 %d",Byte_t);  
+            //log_o(LOG_FOTON," bit 23 %d",Byte_t);  
         }
     }
 
@@ -4457,7 +4457,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 24 );//DCDC输出端电流
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_DCDC_CUR],10,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 24 %d",Word_t);  
+        //log_o(LOG_FOTON," bit 24 %d",Word_t);  
     }
     
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_DCDC_VOL],FT_INFOCOLLECT_TMOUT) )
@@ -4465,7 +4465,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 25 );//DCDC输出端电压
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_DCDC_VOL],5,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 25 %d",Byte_t);  
+        //log_o(LOG_FOTON," bit 25 %d",Byte_t);  
     }
 
 
@@ -4474,7 +4474,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 27 );//机械开、闭锁信号
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->trigger_info[FT_CTRL_MechKey_St],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 27 %d",Byte_t); 
+        //log_o(LOG_FOTON," bit 27 %d",Byte_t); 
     }
 /*
         if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_DRIVER_DOOR_LOCK_STATE],FT_INFOCOLLECT_TMOUT*30) )
@@ -4490,7 +4490,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 28 );//门碰开关
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_DOOROPENSW],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 28 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 28 %d",Byte_t);
     }
     
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY],FT_INFOCOLLECT_TMOUT) )
@@ -4498,7 +4498,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 29 );//SOE1(大电量)
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_BAT_REMAIN_ENERGY],20,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 29 %d",Word_t);
+        //log_o(LOG_FOTON," bit 29 %d",Word_t);
     }
 
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_EX_SOE2], FT_INFOCOLLECT_TMOUT ) )
@@ -4506,13 +4506,13 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 30 );//动力电池可用能量（SOE2）
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_EX_SOE2], 100, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 30 %d",Word_t);
+        //log_o(LOG_FOTON," bit 30 %d",Word_t);
     }
 // 添加调试
 #if 0
         if(ft_inf->extern_info[FT_DATA_EX_SOE2]== 0)
         {
-          log_o(LOG_FOTON," bit 30,extern_info[FT_DATA_EX_SOE2] 值为零的出错的",Word_t);
+          //log_o(LOG_FOTON," bit 30,extern_info[FT_DATA_EX_SOE2] 值为零的出错的",Word_t);
         }
         else if ((!ft_infocollect_get_dbc_data_tm_diff(ft_inf->extern_info[0x85],1000)) != 1  )
         {
@@ -4527,7 +4527,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 31 );//空调压缩机工作电压
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_ACCM_CMPSROPVOL],0.25,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 31 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 31 %d",Byte_t);
     }
 
     
@@ -4537,7 +4537,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 32 );//空调压缩机工作电流1 0x18FFBD58
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_ACCM_CMPSROPRNT],10,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 32 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 32 %d",Byte_t);
     }
 
 
@@ -4546,7 +4546,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 32 );//空调压缩机工作电流2  0x311
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_AC_COMPRESSOR_CURRENT],10,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 32 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 32 %d",Byte_t);
     }
 
 
@@ -4555,7 +4555,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 33 );//空调压缩机工作状态
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_ACCM_CMPSRSTS],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 33 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 33 %d",Byte_t);
     }
 
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_VCU_VEHWEIGHT],FT_INFOCOLLECT_TMOUT) )
@@ -4563,7 +4563,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 34 );//VCU检测车重模式 0x212
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_VCU_VEHWEIGHT],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 34 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 34 %d",Byte_t);
     }
 
 
@@ -4572,7 +4572,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 36 );//低压电源状态 VDCU_0x102500EF
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->trigger_info[FT_CTRL_PEPS_POWERMODE],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 36 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 36 %d",Byte_t);
     }
 
 
@@ -4581,7 +4581,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 37 );//纯电剩余可行驶里程  
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Pure_electric_remaining_driving_range],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 37 %d",Word_t);
+        //log_o(LOG_FOTON," bit 37 %d",Word_t);
     }
 
     
@@ -4591,7 +4591,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 39 );//蓄电池电压
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_VOL],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 39 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 39 %d",Byte_t);
     }
 
     /*written  by cbd begin*/
@@ -4602,10 +4602,10 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 42 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_GUN_TMP_1], 1, 40);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 42 1号快充枪插座温度 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 42 1号快充枪插座温度 %d",Byte_t);
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_GUN_TMP_2], 1, 40);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 42 2号快充枪插座温度%d",Byte_t);
+        //log_o(LOG_FOTON," bit 42 2号快充枪插座温度%d",Byte_t);
     }
     
     // DCDC温度
@@ -4614,7 +4614,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 43 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_DCDCTMP], 1, 40);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 43 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 43 %d",Byte_t);
     }
 
     // 制动踏板开度
@@ -4623,7 +4623,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 48 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_BRAKE_PEDAL_POS], 2.5, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 48 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 48 %d",Byte_t);
     }
 
     // MCU使能命令
@@ -4632,13 +4632,13 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 51 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_MCU_ENABLE_COMMAND_210], 1, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 51 MCU使能命令210 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 51 MCU使能命令210 %d",Byte_t);
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Active_DISCHARGE_COMMAND_210], 1, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 51 主动放电指令210 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 51 主动放电指令210 %d",Byte_t);
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_TMSOLL_COMMAND_210], 2, 1500);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 51 驱动电机目标转矩指令210 %d",Word_t);
+        //log_o(LOG_FOTON," bit 51 驱动电机目标转矩指令210 %d",Word_t);
     }
 
     // MCU使能命令211
@@ -4647,13 +4647,13 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 52 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_MCU_ENABLE_COMMAND_211], 1, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 52 MCU使能命令211 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 52 MCU使能命令211 %d",Byte_t);
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Active_DISCHARGE_COMMAND_211], 1, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 52 主动放电指令211 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 52 主动放电指令211 %d",Byte_t);
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_TMSOLL_COMMAND_211], 2, 10000);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 52 驱动电机目标转矩指令211 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 52 驱动电机目标转矩指令211 %d",Byte_t);
     }
     
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_MOTOR_WORKMODE_COMMAND], FT_INFOCOLLECT_TMOUT ) )
@@ -4661,7 +4661,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 53 );//驱动电机工作模式命令
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_MOTOR_WORKMODE_COMMAND], 1, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 53 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 53 %d",Byte_t);
     }
     
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_CRUISE_FLAG], FT_INFOCOLLECT_TMOUT ) )
@@ -4669,7 +4669,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 54 );//巡航标志位
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_CRUISE_FLAG], 1, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 54 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 54 %d",Byte_t);
     }
 
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_HILLSTART_ASSIST_ENABLE], FT_INFOCOLLECT_TMOUT ) )
@@ -5311,7 +5311,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT(bitmap, 135);
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_LOADABLE_POWER], 10, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata, Word_t, slen);
-        log_o(LOG_FOTON," bit 135 可加载功率 %d",Word_t);
+        //log_o(LOG_FOTON," bit 135 可加载功率 %d",Word_t);
     }
     //_____________________________________________________________________
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->fuelcell.temp[0], FT_INFOCOLLECT_TMOUT ) )//0x390
@@ -5320,14 +5320,14 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT(bitmap, 136);
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->fuelcell.temp[0], 1, 40);
         FT_GEN_INFOR_CPYINBUFF(sdata, Byte_t, slen);
-        log_o(LOG_FOTON," bit 136 燃料电池入堆水温 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 136 燃料电池入堆水温 %d",Byte_t);
         // 燃料电池出堆水温
         if(ft_inf->fuelcell.temp[1])
         {
             FT_GEN_INFOR_SETBIT(bitmap, 137);
             Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->fuelcell.temp[1], 1, 40);
             FT_GEN_INFOR_CPYINBUFF(sdata, Byte_t, slen);
-            log_o(LOG_FOTON," bit 136 燃料电池出堆水温 %d",Byte_t);
+            //log_o(LOG_FOTON," bit 136 燃料电池出堆水温 %d",Byte_t);
         }
         // 燃料电池空气流量计检测温度
         if(ft_inf->fuelcell.temp[2])
@@ -5335,7 +5335,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
             FT_GEN_INFOR_SETBIT(bitmap, 138);
             Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->fuelcell.temp[2], 1, 40);
             FT_GEN_INFOR_CPYINBUFF(sdata, Byte_t, slen);
-            log_o(LOG_FOTON," bit 138 燃料电池空气流量计检测温度 %d",Byte_t);
+            //log_o(LOG_FOTON," bit 138 燃料电池空气流量计检测温度 %d",Byte_t);
         }
         //燃料电池冷却风扇1目标占空比
         if(ft_inf->extern_info[FT_DATA_FC_FAN1_DUTY_390])
@@ -5343,13 +5343,13 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
             FT_GEN_INFOR_SETBIT(bitmap, 139);
             Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_FC_FAN1_DUTY_390], 1, 0);
             FT_GEN_INFOR_CPYINBUFF(sdata, Byte_t, slen);
-            log_o(LOG_FOTON," bit 139 燃料电池冷却风扇1目标占空比390 %d",Byte_t);   
+            //log_o(LOG_FOTON," bit 139 燃料电池冷却风扇1目标占空比390 %d",Byte_t);   
             Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_FC_FAN2_DUTY_390], 1, 0);
             FT_GEN_INFOR_CPYINBUFF(sdata, Byte_t, slen);
-            log_o(LOG_FOTON," bit 139 燃料电池冷却风扇2目标占空比390 %d",Byte_t);
+            //log_o(LOG_FOTON," bit 139 燃料电池冷却风扇2目标占空比390 %d",Byte_t);
             Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_FC_FAN3_DUTY_390], 1, 0);
             FT_GEN_INFOR_CPYINBUFF(sdata, Byte_t, slen);
-            log_o(LOG_FOTON," bit 139 燃料电池冷却风扇3目标占空比390 %d",Byte_t);
+            //log_o(LOG_FOTON," bit 139 燃料电池冷却风扇3目标占空比390 %d",Byte_t);
         }
     }
      //横线中间部分的偏移量CAN矩阵和通信协议有冲突，先放到这里，目前写的是按照矩阵来的。
@@ -5361,15 +5361,15 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
             FT_GEN_INFOR_SETBIT(bitmap, 140);
             Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_FC_FAN1_DUTY_38B], 1, 0);
             FT_GEN_INFOR_CPYINBUFF(sdata, Byte_t, slen);
-            log_o(LOG_FOTON," bit 139 燃料电池冷却风扇1目标占空比38B %d",Byte_t);
+            //log_o(LOG_FOTON," bit 139 燃料电池冷却风扇1目标占空比38B %d",Byte_t);
         
             Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_FC_FAN2_DUTY_38B], 1, 0);
             FT_GEN_INFOR_CPYINBUFF(sdata, Byte_t, slen);
-            log_o(LOG_FOTON," bit 139 燃料电池冷却风扇2目标占空比38B %d",Byte_t);
+            //log_o(LOG_FOTON," bit 139 燃料电池冷却风扇2目标占空比38B %d",Byte_t);
         
             Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_FC_FAN3_DUTY_38B], 1, 0);
             FT_GEN_INFOR_CPYINBUFF(sdata, Byte_t, slen);
-            log_o(LOG_FOTON," bit 139 燃料电池冷却风扇3目标占空比38B %d",Byte_t);
+            //log_o(LOG_FOTON," bit 139 燃料电池冷却风扇3目标占空比38B %d",Byte_t);
         }
 
         if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_HYDROGEN_REMAIN], FT_INFOCOLLECT_TMOUT ) )// 氢气剩余量 0x391
@@ -5517,7 +5517,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT(bitmap, 160);
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_PTO_STATE], 1, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata, Byte_t, slen);
-        log_o(LOG_FOTON," bit 160 取力器状态 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 160 取力器状态 %d",Byte_t);
     }
     /*written  by cbd end*/
 
@@ -5544,43 +5544,43 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 164 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_CHA_REQ],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 164 蓄电池补电请求 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 164 蓄电池补电请求 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_FAU_STA],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 164 蓄电池故障状态 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 164 蓄电池故障状态 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_RECHARGE_STA],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 164 蓄电池低压锂电池补电状态 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 164 蓄电池低压锂电池补电状态 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_VOL],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 164 蓄电池电压 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 164 蓄电池电压 %d",Byte_t);
 
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_CUR],10,2500);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 164 蓄电池电流 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 164 蓄电池电流 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_SOC],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 164 蓄电池SOC %d",Byte_t);
+        //log_o(LOG_FOTON," bit 164 蓄电池SOC %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_TEMP],1,40);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 164 蓄电池温度 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 164 蓄电池温度 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_SOH],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 164 蓄电池SOH %d",Byte_t);
+        //log_o(LOG_FOTON," bit 164 蓄电池SOH %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_COUNTER],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 164 蓄电池计数器 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 164 蓄电池计数器 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_RMTALM_REQ],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 164 蓄电池远程报警请求 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 164 蓄电池远程报警请求 %d",Byte_t);
     }
     /*written  by cbd begin*/
      //GPS远程预锁机 0x1CF18007
@@ -5589,14 +5589,14 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT(bitmap, 166);
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_GPS_REMOTE_PRE_LOCK_EQUIP], 1 , 0);
         FT_GEN_INFOR_CPYINBUFF(sdata, Byte_t, slen);
-        log_o(LOG_FOTON," bit 166 GPS远程预锁机 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 166 GPS远程预锁机 %d",Byte_t);
     }
 	else if(FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_GPS_REMOTE_PRE_LOCK_EQUIP1], FT_INFOCOLLECT_TMOUT ) )
 	{
         FT_GEN_INFOR_SETBIT(bitmap, 166);
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_GPS_REMOTE_PRE_LOCK_EQUIP1], 1 , 0);
         FT_GEN_INFOR_CPYINBUFF(sdata, Byte_t, slen);
-        log_o(LOG_FOTON," bit 166 GPS远程预锁机CAN1 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 166 GPS远程预锁机CAN1 %d",Byte_t);
 	}
 
     //车辆名称 0x1CF83007
@@ -5605,14 +5605,14 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT(bitmap, 167);
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_VEHICLE_TYPE], 1 , 0);
         FT_GEN_INFOR_CPYINBUFF(sdata, Byte_t, slen);
-        log_o(LOG_FOTON," bit 167 车辆名称 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 167 车辆名称 %d",Byte_t);
     }
 	else if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_VEHICLE_TYPE1], FT_INFOCOLLECT_TMOUT ) )
     {
         FT_GEN_INFOR_SETBIT(bitmap, 167);
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_VEHICLE_TYPE1], 1 , 0);
         FT_GEN_INFOR_CPYINBUFF(sdata, Byte_t, slen);
-        log_o(LOG_FOTON," bit 167 车辆名称CAN1 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 167 车辆名称CAN1 %d",Byte_t);
     }
     /*written  by cbd end*/
 
@@ -5621,100 +5621,100 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 165 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_T1],1,50);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 165 蓄电池电芯温度1 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 165 蓄电池电芯温度1 %d",Byte_t);
 
         FT_GEN_INFOR_SETBIT( bitmap , 168 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_T2],1,50);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 168 蓄电池电芯温度2 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 168 蓄电池电芯温度2 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_T_MOS],1,50);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 168 MOS温度 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 168 MOS温度 %d",Byte_t);
 
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_V_Out],10,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 168 输出外部电压 %d",Word_t);
+        //log_o(LOG_FOTON," bit 168 输出外部电压 %d",Word_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmLowVolt],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 168 电压过低报警 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 168 电压过低报警 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmHighVolt],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 168 电压过高报警 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 168 电压过高报警 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmChgOverCur],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 168 充电过流故障预警 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 168 充电过流故障预警 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmDischgOverCur],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 168 放电过流故障报警 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 168 放电过流故障报警 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmChgHighTemp],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 168 充电高温报警 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 168 充电高温报警 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmDischgHighTemp],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 168 放电高温报警 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 168 放电高温报警 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_State_ChgMOS],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 168 充电MOS状态 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 168 充电MOS状态 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_State_DischgMOS],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 168 放电MOS状态 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 168 放电MOS状态 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_State_HeatMOS],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 168 加热MOS状态 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 168 加热MOS状态 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_State_HeaterLoop],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 168 加热回路状态 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 168 加热回路状态 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmLowVol_Total],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 168 总电压低报警 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 168 总电压低报警 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmChgLowTemp],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 168 充电温度低报警 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 168 充电温度低报警 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmDisChgLowTemp],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 168 放电温度低报警 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 168 放电温度低报警 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmHighVol_Total],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 168 总电压高报警 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 168 总电压高报警 %d",Byte_t);
         
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmMOSOverTemp],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 168 MOS温度高报警 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 168 MOS温度高报警 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmHeat_OverCtrl],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 168 加热回路控制失效 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 168 加热回路控制失效 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_FaultChgMOS],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 168 充电MOS故障 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 168 充电MOS故障 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_FarltDisChgMOS],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 168 放电MOS故障 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 168 放电MOS故障 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_Fault_HeatMOS],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 168 加热MOS故障 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 168 加热MOS故障 %d",Byte_t);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_State_Work],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 168 系统工作状态 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 168 系统工作状态 %d",Byte_t);
     }
 
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_LIBMS_V1],FT_INFOCOLLECT_TMOUT))
@@ -5722,16 +5722,16 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 169 );
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_V1],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 169 1号单体电压 %d",Word_t);
+        //log_o(LOG_FOTON," bit 169 1号单体电压 %d",Word_t);
         Word_t =  FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_V2],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 169 2号单体电压 %d",Word_t);
+        //log_o(LOG_FOTON," bit 169 2号单体电压 %d",Word_t);
         Word_t =  FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_V3],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 169 3号单体电压 %d",Word_t);
+        //log_o(LOG_FOTON," bit 169 3号单体电压 %d",Word_t);
         Word_t =  FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_V4],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 169 4号单体电压 %d",Word_t);
+        //log_o(LOG_FOTON," bit 169 4号单体电压 %d",Word_t);
     }
 
     if( FT_GEN_INFOR_SIGN_TIMECHECK( ft_inf->vehi.info[FT_VINF_LIBMS_V5] , FT_INFOCOLLECT_TMOUT ))
@@ -5739,16 +5739,16 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 170 );
         Word_t =  FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_V5],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 170 5号单体电压 %d",Word_t);
+        //log_o(LOG_FOTON," bit 170 5号单体电压 %d",Word_t);
         Word_t =  FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_V6],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 170 6号单体电压 %d",Word_t);
+        //log_o(LOG_FOTON," bit 170 6号单体电压 %d",Word_t);
         Word_t =  FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_V7],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 170 7号单体电压 %d",Word_t);
+        //log_o(LOG_FOTON," bit 170 7号单体电压 %d",Word_t);
         Word_t =  FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_V8],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 170 8号单体电压 %d",Word_t);
+        //log_o(LOG_FOTON," bit 170 8号单体电压 %d",Word_t);
     }
 
     
@@ -5757,13 +5757,13 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 171 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_LIBMS_AlarmDarkCur_ERR], 1, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 171 静态电流异常提醒 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 171 静态电流异常提醒 %d",Byte_t);
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_LIBMS_AlarmPWR_OFF],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 171 断电保护提醒 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 171 断电保护提醒 %d",Byte_t);
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_AlarmLowSOC],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 171 SOC低报警%d",Byte_t);
+        //log_o(LOG_FOTON," bit 171 SOC低报警%d",Byte_t);
     }
  
     /*written  by cbd begin*/
@@ -5773,10 +5773,10 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 178 );
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_VOLTAGE], 10, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 178 动力电池内部总电压V1 %d",Word_t);
+        //log_o(LOG_FOTON," bit 178 动力电池内部总电压V1 %d",Word_t);
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_CURRENT],10,3000);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 178  动力电池充/放电电流 %d",Word_t);
+        //log_o(LOG_FOTON," bit 178  动力电池充/放电电流 %d",Word_t);
     }
 
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->aebs_dwarn[FT_DATA_BMS_SINGLE_CHE_PWD] , FT_INFOCOLLECT_TMOUT))
@@ -5784,7 +5784,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 179 );//已充电能量(单次)
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET( ft_inf->aebs_dwarn[FT_DATA_BMS_SINGLE_CHE_PWD], 10, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 179 %d",Word_t);
+        //log_o(LOG_FOTON," bit 179 %d",Word_t);
     }
  
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VIN_Lithium_BATTERIES_RECHARGE_STA] , FT_INFOCOLLECT_TMOUT))
@@ -5792,7 +5792,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 180 );//低压蓄电池补电状态- LiBMS电池
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->vehi.info[FT_VIN_Lithium_BATTERIES_RECHARGE_STA], 1, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 180 %d",Byte_t);
+        //log_o(LOG_FOTON," bit 180 %d",Byte_t);
     }
 */  
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_VOLTAGE] , FT_INFOCOLLECT_TMOUT))
@@ -5800,10 +5800,10 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 178 );
         Byte_t = FT_GEN_INFOR_U16_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_VOLTAGE], 10, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 178 动力电池内部总电压V1 %d", Word_t);
+        //log_o(LOG_FOTON," bit 178 动力电池内部总电压V1 %d", Word_t);
         Byte_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_CURRENT], 10, 3000);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 178 动力电池充/放电电流 %d", Byte_t);
+        //log_o(LOG_FOTON," bit 178 动力电池充/放电电流 %d", Byte_t);
     }
 
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->aebs_dwarn[FT_DATA_BMS_SINGLE_CHE_PWD] , FT_INFOCOLLECT_TMOUT))
@@ -5811,7 +5811,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 179 );//已充电能量(单次)
         Byte_t = FT_GEN_INFOR_U16_SIGNVALUE_GET( ft_inf->aebs_dwarn[FT_DATA_BMS_SINGLE_CHE_PWD], 10, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 179 %d", Word_t);
+        //log_o(LOG_FOTON," bit 179 %d", Word_t);
     }
 	
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_LI_BAT_ST] , FT_INFOCOLLECT_TMOUT))
@@ -5819,7 +5819,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 180 );//锂电池低压蓄电池补电状态
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_LI_BAT_ST], 1, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 180 %d", Byte_t);
+        //log_o(LOG_FOTON," bit 180 %d", Byte_t);
     }
 
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_VDCU_BAT_ST] , FT_INFOCOLLECT_TMOUT))
@@ -5827,7 +5827,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 181 );//铅酸电池低压蓄电池补电状态
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_VDCU_BAT_ST], 1, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 181 %d", Byte_t);
+        //log_o(LOG_FOTON," bit 181 %d", Byte_t);
     }
 	
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_Vehicle_Power_consumption] , FT_INFOCOLLECT_TMOUT))
@@ -5835,10 +5835,10 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 182 );
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_Vehicle_Power_consumption], 10, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 182 2 整车耗电量 %d",Word_t);
+        //log_o(LOG_FOTON," bit 182 2 整车耗电量 %d",Word_t);
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_EngRecovery_Power_accumulation],10,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 182 2 能量回收电量%u %f",Word_t, (dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_EngRecovery_Power_accumulation])));
+        //log_o(LOG_FOTON," bit 182 2 能量回收电量%u %f",Word_t, (dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_EngRecovery_Power_accumulation])));
     }
 
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_Driving_Power_consumption] , FT_INFOCOLLECT_TMOUT))
@@ -5846,17 +5846,17 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 183 );
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_Driving_Power_consumption], 10, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 183 1 %d",Word_t);
+        //log_o(LOG_FOTON," bit 183 1 %d",Word_t);
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_Appliance_Power_consumption],10,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 183 2 %d",Word_t);
+        //log_o(LOG_FOTON," bit 183 2 %d",Word_t);
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_TM_Power_consumption],10,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 183 3 %d %f",Word_t, (dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_TM_Power_consumption])));
+        //log_o(LOG_FOTON," bit 183 3 %d %f",Word_t, (dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_TM_Power_consumption])));
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_V2X_Power_consumption],10,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        log_o(LOG_FOTON," bit 183 4 %d",Word_t);
-        log_o(LOG_FOTON," bit bitmap[22] %x",bitmap[22]);
+        //log_o(LOG_FOTON," bit 183 4 %d",Word_t);
+        //log_o(LOG_FOTON," bit bitmap[22] %x",bitmap[22]);
     }
 
     if( !foton_dm1_sa_pack( 0x33 ,sdata+slen , 28) )//0x18FECA33   sa = 0x33   参数3是28是因为172-177位图的信号值占用28字节的空间,
