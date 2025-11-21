@@ -1132,6 +1132,41 @@ static int gb_shell_setaddr(int argc, const char **argv)
     return 0;
 }
 
+static int shcmd_gb32960setaddr(unsigned argc, const char **argv)
+{
+    uint16_t port;
+
+    if (argc != 2)
+    {
+        sh_print(" usage: gbsetaddr <server url> <server port>\r\n");
+        return -1;
+    }
+
+    if (strlen(argv[0]) > 63)
+    {
+        sh_print(" error: url length can't over 63 charactores\r\n");
+        return -1;
+    }
+
+    if (sscanf(argv[1], "%hu", &port) != 1)
+    {
+        sh_print(" error: \"%s\" is a invalid port\r\n", argv[1]);
+        return -1;
+    }
+
+    if (gb_set_addr(argv[0], port))
+    {
+        sh_print(" error: call NEVLINK0 API failed\r\n");
+        return -2;
+    }
+    else
+    {
+        sh_print(" gb: url %s, port %d\r\n", argv[0], port);
+    }
+    sh_leave(0);
+}
+DECLARE_SHCMD(gb32960setaddr, "gb32960setaddr", "Usage: gb32960setaddr \n");
+
 static int gb_shell_settmout(int argc, const const char **argv)
 {
     uint16_t timeout;

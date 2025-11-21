@@ -35,6 +35,7 @@
 #include "bcd.h"
 #include "internal_signals.h"
 #include "poweron_ecu_diag.h"
+#include "../lcctrl/lcctrl_req.h"
 #include "inst_se.h"
 
 extern ft_info_t *ft_inf;
@@ -4331,6 +4332,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         log_o(LOG_FOTON," bit 10 %d",Byte_t);
     }
     // fuel cell negative pole insulation resistance
+                                     ft_inf->vehi.info[FT_VINF_BAT_NEG_RESIST]
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->aebs_dwarn[FT_DATA_FC_NP_INS_RESISTANCE],FT_INFOCOLLECT_TMOUT))
     {
         FT_GEN_INFOR_SETBIT( bitmap , 11 );
@@ -4338,7 +4340,6 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
         log_o(LOG_FOTON," bit 11 %d",Word_t);
     }
-
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_BAT_HEALTH_STATE],FT_INFOCOLLECT_TMOUT) )
     {
         FT_GEN_INFOR_SETBIT( bitmap , 12 );//动力电池健康状态（SOH）对应0x531
@@ -4566,10 +4567,10 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
     }
 
 
-    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->trigger_info[FT_CTRL_Remaining_range_of_pure_electric_vehicle],FT_INFOCOLLECT_TMOUT) )
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_Pure_electric_remaining_driving_range],FT_INFOCOLLECT_TMOUT) )
     {
         FT_GEN_INFOR_SETBIT( bitmap , 37 );//纯电剩余可行驶里程  
-        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->trigger_info[FT_CTRL_Remaining_range_of_pure_electric_vehicle],1,0);
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Pure_electric_remaining_driving_range],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
         log_o(LOG_FOTON," bit 37 %d",Word_t);
     }
@@ -5745,7 +5746,9 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
         log_o(LOG_FOTON," bit 171 SOC低报警%d",Byte_t);
     }
+ 
     /*written  by cbd begin*/
+    /* 
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_VOLTAGE] , FT_INFOCOLLECT_TMOUT))
     {
         FT_GEN_INFOR_SETBIT( bitmap , 178 );
@@ -5756,7 +5759,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
         log_o(LOG_FOTON," bit 178  动力电池充/放电电流 %d",Word_t);
     }
-    
+
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->aebs_dwarn[FT_DATA_BMS_SINGLE_CHE_PWD] , FT_INFOCOLLECT_TMOUT))
     {
         FT_GEN_INFOR_SETBIT( bitmap , 179 );//已充电能量(单次)
@@ -5772,17 +5775,39 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
         log_o(LOG_FOTON," bit 180 %d",Byte_t);
     }
-
-    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_LEAD_BATTERIES_RECHARGE_STA] , FT_INFOCOLLECT_TMOUT))
+*/  
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_VOLTAGE] , FT_INFOCOLLECT_TMOUT))
     {
-        FT_GEN_INFOR_SETBIT( bitmap , 181 );//低压蓄电池补电状态-铅酸电池
-        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_LEAD_BATTERIES_RECHARGE_STA], 1, 0);
+        FT_GEN_INFOR_SETBIT( bitmap , 178 );
+        Byte_t = FT_GEN_INFOR_U16_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_VOLTAGE], 10, 0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+        Byte_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_CURRENT], 10, 3000);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 181 %d",Byte_t);
     }
 
-  
-    /*written  by cbd end*/
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->aebs_dwarn[FT_DATA_BMS_SINGLE_CHE_PWD] , FT_INFOCOLLECT_TMOUT))
+    {
+        FT_GEN_INFOR_SETBIT( bitmap , 179 );//已充电能量(单次)
+        Byte_t = FT_GEN_INFOR_U16_SIGNVALUE_GET( ft_inf->aebs_dwarn[FT_DATA_BMS_SINGLE_CHE_PWD], 10, 0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+    }
+	
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_LI_BAT_ST] , FT_INFOCOLLECT_TMOUT))
+    {
+        FT_GEN_INFOR_SETBIT( bitmap , 180 );//锂电池低压蓄电池补电状态
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_LI_BAT_ST], 1, 0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        log_o(LOG_FOTON," bit 180 %d", Byte_t);
+    }
+
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_VDCU_BAT_ST] , FT_INFOCOLLECT_TMOUT))
+    {
+        FT_GEN_INFOR_SETBIT( bitmap , 181 );//铅酸电池低压蓄电池补电状态
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_VDCU_BAT_ST], 1, 0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        log_o(LOG_FOTON," bit 181 %d", Byte_t);
+    }
+	
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_Vehicle_Power_consumption] , FT_INFOCOLLECT_TMOUT))
     {
         FT_GEN_INFOR_SETBIT( bitmap , 182 );
@@ -6591,6 +6616,7 @@ static int ft_handle_set_termpara(ft_stat_t *state, uint8_t *data,uint8_t *time,
                 uint8_t ft_v2g_switch = 0;
                 ft_v2g_switch = *data++;
                 cfg_set_para(CFG_ITEM_V2G_SWITCH,&ft_v2g_switch,1);
+                rmtctl_set_v2gsrc_send_handle(ft_v2g_switch);  //广播v2g开关信号
                 log_o(LOG_FOTON,"ft_v2g_switch : 0x%02x",ft_v2g_switch);
             }
             break;

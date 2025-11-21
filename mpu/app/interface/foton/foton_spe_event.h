@@ -37,7 +37,7 @@
 //功能处理
 #if defined(FT_SPE_GZ_FORMAT)
 #define dynformat       ".gz"
-#define dynfileformat   "%s_%d%02d%02d_%d_%u.gz"
+#define dynfileformat   "%s_%d%02d%02d_%u_%u.gz"
 #define dynopen         gzopen
 #define dynwrite        gzwrite
 #define dynclose        gzclose

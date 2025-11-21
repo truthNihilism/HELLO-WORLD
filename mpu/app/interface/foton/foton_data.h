@@ -182,12 +182,15 @@
 #define FT_VINF_LEAD_BATTERIES_RECHARGE_STA        0x98 //低压蓄电池补电状态-铅酸电池
 #define FT_VIN_Lithium_BATTERIES_RECHARGE_STA      0x99 //低压蓄电池补电状态- LiBMS电池
 /* OTA-25.10.16 start */
-#define FT_VINF_CabAntitheftSts                     0x9A//车身防盗状态（周期发送）
-#define FT_VINF_AmbAirT                             0x9B//Temperature of air surrounding vehicle.
+//#define FT_VINF_CabAntitheftSts                     0x9A//车身防盗状态（周期发送）
+//#define FT_VINF_AmbAirT                             0x9B//Temperature of air surrounding vehicle.
 /* OTA-25.10.16 end */
-#define FT_VINF_BAT_NEG_RESIST                      0x9C //动力电池负极对GND绝缘电阻
+#define FT_VINF_BAT_NEG_RESIST                      0x9A //动力电池负极对GND绝缘电阻
+//add for battery charge
+#define FT_VINF_LI_BAT_ST                          0x9B //锂电池低压蓄电池补电状态
+#define FT_VINF_VDCU_BAT_ST                        0x9C //铅酸电池低压蓄电池补电状态
 
-#define FT_VINF_MAX      FT_VINF_BAT_NEG_RESIST + 1
+#define FT_VINF_MAX      FT_VINF_VDCU_BAT_ST + 1
 
 /* motor information index */
 #define FT_MINF_STATE       0x00
@@ -771,7 +774,7 @@
 #define FT_CTRL_VCU_COLD_FAULT_STA         0x07   //冷机故障状态
 #define FT_CTRL_VCU_MODE_STA               0x08   //模式状态 0x18FFCF63 end
 #define FT_CTRL_PEPS_POWERMODE             0x09   //低压电源状态 VDCU_0x102500EF
-#define FT_CTRL_Remaining_range_of_pure_electric_vehicle   0x0a   //纯电剩余可行驶里程  
+#define FT_CTRL_VBUS_VCU21_ImmediatStartChargngFb   0x0a   //立即充电反馈状态 0x14250027 
 #define FT_CTRL_VBUS_CHARGE_KEEPWARM_STA   0x0b   //充电保温功能开关状态 tsp发起，vbus反馈
 #define FT_CTRL_IC_TIMEHEAT_SW             0x0c   //定时加热功能设置开关 IC发起
 #define FT_CTRL_DoorSt_FL                  0x0d   //左前门状态
@@ -844,8 +847,9 @@
 //#define FT_CTRL_VBUS_VCU20_StopACDCChargingSwtFb    0x2f //交直流充电停止开关反馈 0x14250027 同0x14
 #define FT_CTRL_BATY_THERMAL_WARN_STM       0x55        //动力电池热失控预警
 #define FT_CTRL_SLIPPERY_ROAD_WARN_STM      0x56        //车辆溜坡报警
+#define FT_CTRL_BATTERY_CHG_WRN             0x57       //q铅酸电池电量低报警
 
-#define FT_CTRL_MAX         (FT_CTRL_SLIPPERY_ROAD_WARN_STM + 1)
+#define FT_CTRL_MAX         (FT_CTRL_BATTERY_CHG_WRN + 1)
 
 //远控周期+远控结果+远控事件
 #define FT_CTRL_PEPS_HAND_RESP_RESULT         0x01   //握手状态反馈 VDCU_0x18254A27	Intel Standard	10	82-2
@@ -871,7 +875,8 @@
 #define FT_CTRL_VBUS_VCU20_V2GDischargeCut_offSOC    0x13//对外放电截止SOC设置反馈 0x14250027
 #define FT_CTRL_VBUS_VCU20_V2GExpectedSOCForVehicleUse 0x14 //用车时期望SOC设置反馈 0x14250027
 #define FT_CTRL_VBUS_VCU22_N_DischgPower 0x15//对外放电功率 0x102500EF
-#define FT_CTRL_CYCLE_MAX         (FT_CTRL_VBUS_VCU22_N_DischgPower + 1)
+#define FT_CTRL_VBUS_VCU21_V2GAppointmentSwtFb  0x16//V2G预计用车设置开关反馈 0x14250027
+#define FT_CTRL_CYCLE_MAX         (FT_CTRL_VBUS_VCU21_V2GAppointmentSwtFb + 1)
 
 /* battery information index */
 #define FT_BINF_BATTSIGUNBALANCE     0x3fe
@@ -1045,6 +1050,7 @@
 #define FT_DATA_EX_FASt_CHG_CABLE_CONST        0x88    //快充充电线连接状态
 #define FT_DATA_GPS_REMOTE_PRE_LOCK_EQUIP1     0x89    // GPS远程预锁机CAN1
 #define FT_DATA_VEHICLE_TYPE1                  0x8A    // 车辆名称CAN1
+#define FT_DATA_Pure_electric_remaining_driving_range  0x8B // 纯电剩余可行驶里程
 #define FT_EXTERN_MAX                          ( FT_DATA_VEHICLE_TYPE1 + 1 )
 
 
@@ -1055,7 +1061,7 @@
 
 #define FT_CANDATA_REPORT_MSGID  0x8103  //CAN数据采集上报 --上行
 #define  CTRL_CHANGE_BITMAP_INFO_COUNT 15
-#define  CTRL_CYCLE_BITMAP_INFO_COUNT  2
+#define  CTRL_CYCLE_BITMAP_INFO_COUNT  3
 
 
 #define FT_INFO_TYPE_WARNNING    0x06	//G7

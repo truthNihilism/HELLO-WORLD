@@ -417,8 +417,8 @@ typedef struct
 #define AC_MASK 0x1C  // 0b0001 1100 (bit4=16, bit3=8, bit2=4)
 
 // 远程打冷（Byte53，Bit7）
-#define REMOTE_COOL_BYTE_INDEX 53
-#define REMOTE_COOL_MASK 0x80  // 0b1000 0000
+#define REMOTE_COOL_BYTE_INDEX 17
+#define REMOTE_COOL_MASK 0x01   // 0b0000 0001
 
 // 主驾座椅加热（Byte11，Bit0）
 #define SEAT_HEAT_BYTE_INDEX 11
@@ -547,7 +547,7 @@ extern int poweron_uds_serv_19h2(int port,int ecu_pid,int ecu_rid,unsigned char 
 extern int remotediag_get_uds_code();
 extern unsigned char remotediag_get_rsp_sid();
 extern int ft_poweron_diag_ready_check();
-// extern int ft_set_battcode(CAN_MSG *msg);
+extern int ft_set_battcode(uint32_t msid, uint8_t* msg);
 
 extern void ft_set_odo_flag(int value);
 extern int ft_get_odo_flag();

@@ -301,7 +301,7 @@ static int foton_lc_rpt_get_report(ft_stat_t *state)// 获取链表中的锁车�
                 break;
             }
         }
-        log_o(LOG_FOTON, "lock event reporting,put free list!,rpt->data.msgid:0x%04x",rpt->data.msgid);
+        if(rpt)log_o(LOG_FOTON, "lock event reporting,put free list!,rpt->data.msgid:0x%04x",rpt->data.msgid);
         foton_lst_add_tail(&lcrptlst_free, &rpt->link);
     }
     LC_UNLOCK();

@@ -144,18 +144,18 @@ void foton_dynainfo_chk(ft_info_t *ftinf)
                 log_o(LOG_FOTON, " [dyna] chk done, determined");
 
             // get voltage factor (default to 1 which represents 0.01)
-            // cellVoltAccuracy = 1;
-            // if(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY] && (dbc_get_signal_last_uptime(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY]) > lastUpTime))
-            // {
-            //     if(dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY]))
-            //     {
-            //         cellVoltAccuracy = 2;
-            //     }
-            // }
-            // else
-            // {
-            //     failed = 1;
-            // }
+            cellVoltAccuracy = 1;
+            if(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY] && (dbc_get_signal_last_uptime(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY]) > lastUpTime))
+            {
+                if(dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CELLVOL_ACCURACY]))
+                {
+                    cellVoltAccuracy = 2;
+                }
+            }
+            else
+            {
+                failed = 1;
+            }
 
             // get motor count (default to 1)
 
@@ -872,7 +872,7 @@ void ft_print_batt_basic_info(ft_info_t *ftinf)
     printf("BATT: packs=%u", ftinf->batt.batt_packnum);
     for (uint8_t i = 0; i < ftinf->batt.batt_packnum; i++) {
         batt_pack_t *pack = &ftinf->batt.batt_pack[i];
-        printf(" | P%d: %.1fV %dA %dcells", 
+        printf(" | P%d: %.1fV %dA %ucells", 
                pack->batt_packno,
                pack->voltage / 1000.0,
                pack->current,

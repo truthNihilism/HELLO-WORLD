@@ -27,7 +27,7 @@ int lcctrl_charging(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
         {
             *sig = LCCTRL_SIG_TIMEOUT;
 
-            result = check_before_remote_operate_event();
+            //result = check_before_remote_operate_event();
             if(lcctrl_remote_op_before_event_action(sm, msg, &result,&sm->typ) != 0)
             {
                 return -1;
@@ -140,19 +140,22 @@ int lcctrl_charging(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             INFOR( "sm->state = %d", sm->state);
             break;
         case STATUS_CMD_FINISH: //等待应答结果
-            ret = ctrl_result_check(sm);
+            ret = ctrl_chargingorv2g_result_check(sm, msg);
             if(ret == CHECK_OK)
             {
                 sm->state = STATUS_NM_OFF;
                 lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS, FT_CTRL_ERROR_NONE, &ask_tsp_msg);
                 ERROR( "ctrl cmd finished~ ^_^");
-            //    lcctrl_freq_cmd_set(0xff);
+                INFOR( "sm->state = %d", sm->state);
             }else if(ret == CHECK_NG_TIMEOUT || ret == CHECK_FAIL )
             {
                 sm->state = STATUS_EXE_CMD_FAIL;
                 ERROR( "waiting ctrl result fail! ret : %d",ret);
                 INFOR( "sm->state = %d", sm->state);
-            //    lcctrl_freq_cmd_set(0xff);
+            }
+            else
+            {
+                INFOR( "waiting ctrl result...");
             }
         	break;
 
