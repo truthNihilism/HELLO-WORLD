@@ -189,8 +189,10 @@
 //add for battery charge
 #define FT_VINF_LI_BAT_ST                          0x9B //锂电池低压蓄电池补电状态
 #define FT_VINF_VDCU_BAT_ST                        0x9C //铅酸电池低压蓄电池补电状态
+#define FT_VINF_CabAntitheftSts                     0x9D//车身防盗状态（周期发送）
+#define FT_VINF_AmbAirT                             0x9E//Temperature of air surrounding vehicle.
 
-#define FT_VINF_MAX      FT_VINF_VDCU_BAT_ST + 1
+#define FT_VINF_MAX      FT_VINF_AmbAirT + 1
 
 /* motor information index */
 #define FT_MINF_STATE       0x00
