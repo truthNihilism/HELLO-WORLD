@@ -1051,7 +1051,7 @@
 #define FT_DATA_GPS_REMOTE_PRE_LOCK_EQUIP1     0x89    // GPS远程预锁机CAN1
 #define FT_DATA_VEHICLE_TYPE1                  0x8A    // 车辆名称CAN1
 #define FT_DATA_Pure_electric_remaining_driving_range  0x8B // 纯电剩余可行驶里程
-#define FT_EXTERN_MAX                          ( FT_DATA_VEHICLE_TYPE1 + 1 )
+#define FT_EXTERN_MAX                          ( FT_DATA_Pure_electric_remaining_driving_range + 1 )
 
 
 #define FT_DATA_CHAREPORT   0x01 //远控变化上报信号
