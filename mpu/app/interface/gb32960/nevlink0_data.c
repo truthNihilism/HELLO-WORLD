@@ -30,7 +30,7 @@
 #define GB_MAX_PACK_TEMP    800
 #define GB_MAX_FUEL_TEMP    200
 #define GB_MAX_FUEL_INFO    16
-#define GB_MAX_VEHI_INFO    60
+#define GB_MAX_VEHI_INFO    160   //增加信号名后缀的数量
 #define GB_MAX_WARN_INFO    32
 #define GB_MAX_MOTOR_INFO   8
 #define GB_MAX_ENGIN_INFO   4
