@@ -97,6 +97,7 @@ EX_DECLARE_SHCMD(fotasetsigst);
 EX_DECLARE_SHCMD(ctrl_cmd_test);
 EX_DECLARE_SHCMD(ft_shell_setvin);
 EX_DECLARE_SHCMD(rdstest);
+EX_DECLARE_SHCMD(rdsauthtest);
 
 EX_DECLARE_SHCMD(ftsuspend);
 EX_DECLARE_SHCMD(gbsuspend);
@@ -197,6 +198,7 @@ static int init_shcmd(void)
     sh_regcmd((shcmd_t *)SHCMD_NODE(fotacmac),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(fotasetsigst),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(rdstest),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(rdsauthtest),1);
     
     /* carlock function shell list*/
     sh_regcmd((shcmd_t *)SHCMD_NODE(ftsetlockstate),1);

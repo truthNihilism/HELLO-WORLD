@@ -48,6 +48,9 @@ typedef enum
     MPU_CMD_CARLOCK,                 //锁车
     MPU_INTECHARG_VOL_SET,           //智能补电阈值
     MPU_VDCU_VLAN_MIRROR,            // VDCU全量数据采集镜像转发的开关
+    MPU_REMOTE_DIAG_AUTH_REQ,           //远程诊断授权请求
+    MPU_REMOTE_DIAG_RESULT,             //远程诊断结果
+    MPU_REMOTE_DIAG_DISPINFO,           //远程诊断显示信息预留
     MPU_CMD_MAX,
 }MPU_CMD_TYPE_ENUM;
 

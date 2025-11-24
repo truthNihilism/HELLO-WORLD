@@ -120,5 +120,6 @@ extern double get_OTA_SOC(void);//动力电池soc
 extern double get_RDS_sdk_Gears(void);
 extern double get_RDS_sdk_VBUS_SOC(void);
 extern double get_RDS_sdk_DCVolt(void);
+extern double get_RDS_sdk_RemoteDiagAuthnResult(void);
 extern int thr_get_pm_st(void);
 #endif
