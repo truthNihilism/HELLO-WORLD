@@ -4249,7 +4249,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 4 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_READY_SIGNAL],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 4 %d",Byte_t);
+        log_o(LOG_FOTON," bit 4 0x214 %d",Byte_t);
     }
     /*
     else if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_READY_2],FT_INFOCOLLECT_TMOUT))
@@ -4265,7 +4265,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 4 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_READY],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 4 %d",Byte_t);
+        log_o(LOG_FOTON," bit 4 0x18FF12EF %d",Byte_t);
     }
     /*written  by cbd end*/
 
