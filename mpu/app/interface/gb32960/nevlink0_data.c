@@ -32,7 +32,7 @@
 #define GB_MAX_FUEL_INFO    16
 #define GB_MAX_VEHI_INFO    160   //增加信号名后缀的数量
 #define GB_MAX_WARN_INFO    32
-#define GB_MAX_MOTOR_INFO   8
+#define GB_MAX_MOTOR_INFO   10   //增加信号名后缀的数量
 #define GB_MAX_ENGIN_INFO   4
 #define GB_MAX_EXTR_INFO    16
 #define GB_MAX_MOTOR        4
