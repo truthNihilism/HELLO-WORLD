@@ -140,6 +140,10 @@ EX_DECLARE_SHCMD(cachesize);
 EX_DECLARE_SHCMD(gbcachesize);
 #endif 
 EX_DECLARE_SHCMD(dumpse);
+EX_DECLARE_SHCMD(ftsetaddr);
+EX_DECLARE_SHCMD(gb32960setaddr);
+EX_DECLARE_SHCMD(gb0setaddr);
+EX_DECLARE_SHCMD(gb1setaddr);
 
 static int init_shcmd(void)
 {
@@ -168,6 +172,7 @@ static int init_shcmd(void)
     sh_regcmd((shcmd_t *)SHCMD_NODE(ctrl_cmd_test),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(rmtctl_xpc_test),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(ft_shell_setvin),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(rmtctl_get_result),1);
 #ifdef FOTON_DM1
     sh_regcmd((shcmd_t *)SHCMD_NODE(dm1),1);
 #endif
@@ -202,6 +207,10 @@ static int init_shcmd(void)
     sh_regcmd((shcmd_t *)SHCMD_NODE(ftemsetbrake),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(ftemsetacc),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(dumpse),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(ftsetaddr),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gb32960setaddr),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gb0setaddr),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(gb1setaddr),1);
     /* carlock function shell end*/
 #ifdef FOTON_GB32960_INSPECTION
     sh_regcmd((shcmd_t *)SHCMD_NODE(errtrig),1);

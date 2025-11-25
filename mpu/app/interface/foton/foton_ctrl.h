@@ -45,7 +45,15 @@ typedef struct
     uint8_t parid04;  //控制参数ID
     uint8_t parid04len; //控制参数长度
     uint8_t orderheat_reset;//预约加热功能重复设置
-
+    uint8_t parid0B;  //控制参数ID
+    uint8_t parid0Blen; //控制参数长度
+    uint8_t endtime[2];   //控制参数结束时间
+    uint8_t parid07;  //控制参数ID
+    uint8_t parid07len; //控制参数长度
+    uint8_t v2g_soc;   //soc
+    uint8_t parid0C;  //控制参数ID
+    uint8_t parid0Clen; //控制参数长度
+    uint8_t FullCharge_Flag;//直至充满
     uint8_t holdparid01;    //参数ID 0x01
     uint8_t holdparid01len; //参数长度
     uint8_t holdparid02;    //参数ID 0x01
@@ -106,6 +114,7 @@ extern void Inst_ft_random_timeout();
 extern void Inst_ft_ctrl_mask_set(unsigned char cmd , unsigned char set);
 extern void foton_lcctrl_msg_report(ft_stat_t *state);
 extern FT_LCCTRLNEW_ST* ft_lcctrl_get_ctrlcmd(unsigned char cmd);
+extern int foton_lcctrl_result_st_check();
 /* function list end */
 
 #endif

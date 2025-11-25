@@ -753,33 +753,33 @@ int shell_set_pki_enable(int argc, const char **argv)
     return 0;
 }
 
-// int ft_set_battcode(CAN_MSG *msg)
-// {
-//     char tmp[24] = {0};
-//     memset(tmp, 0xff, sizeof(tmp));
+int ft_set_battcode(uint32_t msid, uint8_t* msg)
+{
+    char tmp[24] = {0};
+    memset(tmp, 0xff, sizeof(tmp));
     
-//     if(msg->msgid == 0x450)
-//     {
-//         memcpy(ft_battcode, msg->Data, 8);
-//     }
+    if(msid == 0x450)
+    {
+        memcpy(ft_battcode, msg, 8);
+    }
     
-//     if(msg->msgid == 0x451)
-//     {
-//         memcpy(ft_battcode + 8, msg->Data, 8);
-//     }
+    if(msid == 0x451)
+    {
+        memcpy(ft_battcode + 8, msg, 8);
+    }
     
-//     if(msg->msgid == 0x452)
-//     {
-//         memcpy(ft_battcode + 16, msg->Data, 8);
-//     }
+    if(msid == 0x452)
+    {
+        memcpy(ft_battcode + 16, msg, 8);
+    }
 
-//     if(memcmp(ft_battcode, tmp, 24) == 0)
-//     {
-//         memset(ft_battcode, 0, sizeof(ft_battcode));
-//     }
+    if(memcmp(ft_battcode, tmp, 24) == 0)
+    {
+        memset(ft_battcode, 0, sizeof(ft_battcode));
+    }
         
-//     return 0;
-// }
+    return 0;
+}
 
 int ft_get_tbox_ver(unsigned char *version, unsigned int size)
 {
@@ -2176,11 +2176,24 @@ static int ft_handle_query(ft_stat_t *state, uint8_t *data, int len)
                 /* normal report period */
                 case 0x02:
                     tmpint = ft_data_get_intv();
-                    //sdata[slen++] = tmpint >> 8;
-                    sdata[slen++] = tmpint;
+                    if (state->rcvbuf[0] == '#')//23
+                    {
+                        sdata[slen++] = tmpint >> 8;
+                        sdata[slen++] = tmpint;
+                    } else {
+                        sdata[slen++] = tmpint;
+                    }    
+
                     break;
                 case 0x03://出现报警时,信息上报时间周期,有效值范围:0~1(表示0s~1s)
-                    sdata[slen++] = 1;
+                    tmpint = 1;
+                    if (state->rcvbuf[0] == '#')//23
+                    {
+                        sdata[slen++] = tmpint >> 8;
+                        sdata[slen++] = tmpint;
+                    } else {
+                        sdata[slen++] = tmpint;
+                    }
                     break;
 
                 /* server address length */
@@ -4387,7 +4400,7 @@ static int shcmd_ccs(unsigned argc, const char **argv)
     }
 
     memset(subfunc,0,sizeof(subfunc));
-    if (sscanf(argv[0], "%s", subfunc) == 1)
+    if (sscanf(argv[0], "%255s", subfunc) == 1)
     {
         if(!strcmp(subfunc, "tbl"))
         {
@@ -7418,7 +7431,7 @@ static int shcmd_drb(unsigned argc, const char** argv)
     }
 
     memset(subfunc,0,sizeof(subfunc));
-    if (sscanf(argv[0], "%s", subfunc) == 1)
+    if (sscanf(argv[0], "%255s", subfunc) == 1)
     {
         if(!strcmp(subfunc, "tsp_read"))
         {
@@ -8007,6 +8020,17 @@ static void tsp_status_task(void)
     }
 }
 
+extern int rmtctl_set_v2gsrc_send_handle(uint8_t type);
+static int Synv2g_configbyte_mcu(void )
+{
+    uint8_t ft_v2g_switch = 0;
+    uint32_t cfglen = 1;
+
+    cfg_get_para(CFG_ITEM_V2G_SWITCH, &ft_v2g_switch, &cfglen);
+    rmtctl_set_v2gsrc_send_handle(ft_v2g_switch);    //广播v2g开关信号
+    INFOR("ft_v2g_switch : 0x%02x",ft_v2g_switch);
+    return 0;
+}
 static void *ft_main(void)
 {
     int tcomfd;
@@ -8051,6 +8075,7 @@ static void *ft_main(void)
     //tm_start( ft_doorlck_timer , 1000 ,TIMER_TIMEOUT_REL_PERIOD);//
 
     g6_se_init();
+    Synv2g_configbyte_mcu();
 
     while (1)
     {
@@ -8420,6 +8445,7 @@ static void *ft_main(void)
 		#if TERMINAL_MANAGE
 		ft_terminal_para_report_judge(&state);
 		#endif
+        foton_lcctrl_result_st_check(); //检查预加热数据并上报
         foton_lcctrl_msg_report(&state);
         foton_hfdata_msg_report(&state); //获取ft_hfdata_used链表数据上报
 
@@ -9313,7 +9339,7 @@ int ft_init(INIT_PHASE phase)
             ret |= ft_platform_init();
 
             param_get_by_id_u32(PARA_CFG_GB_VERSION, &gb_version);
-            printf(" [L5_STARTUP] gb_version %d \n",gb_version);
+            printf(" [L5_STARTUP] gb_version %u \n",gb_version);
             ft_soc_back_value_sync(1);
             break;
     }

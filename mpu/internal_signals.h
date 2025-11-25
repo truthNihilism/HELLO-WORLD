@@ -32,6 +32,7 @@ typedef enum
     INTERN_SIG_WORKVOLTAGE          = 0x1C,//主电电压
     INTERN_SIG_CL_RST               = 0x28,
     INTERN_SIG_IO_WKUP_SRC          = 0x29,
+    INTERN_SIG_LCCTRL_RST           = 0x2A,
 }internal_sig_table;
 
 #define FT_MAX_INTERNAL_SIG (48)
@@ -46,6 +47,7 @@ extern int internal_sig_get_on(void);
 extern int internal_sig_get_acc(void);
 double internal_sig_get_workvolt(void);
 extern int internal_sig_get_cl_rst(void);
+extern int internal_sig_get_lcctrl_rst(void);
 extern int internal_sig_get_by_id(unsigned int id);
 extern int internal_sig_get_wakesrc(void);
 extern int internal_sig_NM_LogStCheck(void);

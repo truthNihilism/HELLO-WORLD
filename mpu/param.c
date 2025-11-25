@@ -677,7 +677,10 @@ int param_get_by_id_double(PARAM_ITEM_ID id, double *data)
 //     return res;
 // }
 
-/*#define BUF_SIZE    64
+#define BUF_SIZE        64
+#define VER_OFFSET      5   //L5SW:X
+#define VER_LEN         17
+#define VER_LINE_LEN    22  
 static int param_check_update(int paramid, paramer_struct *par)
 {
     int ret = 0;
@@ -690,9 +693,9 @@ static int param_check_update(int paramid, paramer_struct *par)
             if (inst_hw_ver_read(APP_FW_VERSION_PATH, buf, sizeof(buf))){
                 ERROR("Fail to get hw ver from /verInfo");
                 ret += 1;
-            }else if(strlen(buf) == 20){    //HW:L5794A6878S001002
-                if(memcmp(par->val_s,&buf[3],17)){
-                    memcpy(par->val_s,&buf[3],17);
+            }else if(strlen(buf) >= VER_LINE_LEN){    //L5HW:L5794A6878S001002
+                if(memcmp(par->val_s,&buf[VER_OFFSET],VER_LEN)){
+                    memcpy(par->val_s,&buf[VER_OFFSET],VER_LEN);
                     res = moduleParamer_ParamerSetOpt_call((uint8_t *)par, sizeof(paramer_struct),1);
                     if(res){
                         ERROR("update hw paramer(%s,data:%s) is fail(%d)!",par->path,par->val_s,ret);
@@ -709,9 +712,9 @@ static int param_check_update(int paramid, paramer_struct *par)
             if (inst_sw_ver_read(APP_FW_VERSION_PATH, buf, sizeof(buf))){
                 ERROR("Fail to get sw ver from /verInfo");
                 ret += 1;
-            }else if(strlen(buf) == 20){    //SW:L5794A6878S001002
-                if(memcmp(par->val_s,&buf[3],17)){
-                    memcpy(par->val_s,&buf[3],17);
+            }else if(strlen(buf) >= VER_LINE_LEN){    //L5SW:L5794A6878S001002
+                if(memcmp(par->val_s,&buf[VER_OFFSET],VER_LEN)){
+                    memcpy(par->val_s,&buf[VER_OFFSET],VER_LEN);
                     res = moduleParamer_ParamerSetOpt_call((uint8_t *)par, sizeof(paramer_struct),1);
                     if(res){
                         ERROR("update sw paramer(%s,data:%s) is fail(%d)!",par->path,par->val_s,ret);
@@ -725,7 +728,7 @@ static int param_check_update(int paramid, paramer_struct *par)
             break;
     }
     return ret;
-}*/
+}
 
 int json_param_init(void)
 {
@@ -743,7 +746,7 @@ int json_param_init(void)
         {
             ERROR("Get paramer(%s) is fail!",paramer_info[i].path);
         }
-        //param_check_update(i,&tmp_para);
+        param_check_update(i,&tmp_para);
     }
     paramer_struct ver_para[1] = {PARA_APP_VERSION};
     strcpy((char *)ver_para[0].val_s,SOFT_VERSION);

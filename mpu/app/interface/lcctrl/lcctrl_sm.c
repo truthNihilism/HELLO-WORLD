@@ -19,6 +19,8 @@
 #include "xpc.h"
 #include "lcctrl_air.h"
 #include "lcctrl_charging.h"
+#include "lcctrl_v2g.h"
+#include "lcctrl_req.h"
 
 static pthread_mutex_t lcctrl_remote_mcu_mutex;
 static pthread_mutex_t lcctrl_process_status;
@@ -73,9 +75,11 @@ ctrl_state_t ctrl_state =
         {(int)CTRL_MANUAL_DEFROST  ,   0xff,   lcctrl_cold_on,0,  0,  0,  0,  NULL},//除霜
         {(int)CTRL_TEMPERATURE_SET ,   0xff,   lcctrl_cold_on,0,  0,  0,  0,  NULL},//调温+启动冷机
     //    {(int)CTRL_OPEN_BATTERY_HEART,    0xff,   lcctrlnew_lock_seek,               0,  0,  0,  0,  NULL},
-    //    {(int)CTRL_CLOSE_BATTERY_HEART,   0xff,   lcctrlnew_lock_seek,               0,  0,  0,  0,  NULL},
-        //{(int)CTRL_VIN_CHANGE_VERTIFY_ID  , 0xff, lcctrl_vertify_id,          0,  0,  0,  0,  NULL},
-        //{(int)CTRL_REMOTE_DIAGNOSIS       , 0xff, lcctrl_remote_diagnosis,    0,  0,  0,  0,  NULL},
+        {(int)CTRL_OPEN_V2G, 0xff, lcctrl_v2g, 0, 0, 0, 0, NULL},  //V2G
+        {(int)CTRL_CLOSE_V2G, 0xff, lcctrl_v2g, 0, 0, 0, 0, NULL},
+        {(int)CTRL_OPEN_SCHEDULED_V2G, 0xff, lcctrl_v2g, 0, 0, 0, 0, NULL}, //预约用车开启
+        {(int)CTRL_CLOSE_SCHEDULEDE_V2G, 0xff, lcctrl_v2g, 0, 0, 0, 0, NULL},
+        {(int)CTRL_CLOSE_DISCHARGE, 0xff, lcctrl_v2g, 0, 0, 0, 0, NULL}, //关闭对外放电
     },
 };
 
@@ -109,6 +113,11 @@ FT_CTRL_ACCOUNT_ST ctrl_cmd_type[ CTRL_MAX ] = {
     {CTRL_CLOSE_COLD_MACHINE,1, 0x93, {0x00, 0x00, 0x02, 0x00, 0x00}, 10},
     {CTRL_MANUAL_DEFROST, 2, 0x94, {0x00, 0x00, 0x00, 0x00, 0x00}, 10},  //除霜 0x2开 0x1关
     {CTRL_TEMPERATURE_SET,1, 0x95, {0x00, 0x00, 0x00, 0x00, 0x00}, 30},  //流程图没有判断条件
+    {CTRL_OPEN_V2G, 1, 0xA5, {0xA5, 0x00, 0x00, 0x00, 0x00}, 5},       //V2G
+    {CTRL_CLOSE_V2G, 0, 0xA6, {0xA6, 0x00, 0x00, 0x00, 0x00}, 5},
+    {CTRL_OPEN_SCHEDULED_V2G, 1, 0xA7, {0xA7, 0x00, 0x00, 0x00, 0x00}, 5},  //预约用车开启 0x0：V2G预约出行功能关闭 0x1：V2G预约出行功能开启
+    {CTRL_CLOSE_SCHEDULEDE_V2G,0, 0xA8, {0xA8, 0x00, 0x00, 0x00, 0x00},5},
+    {CTRL_CLOSE_DISCHARGE, 1,0xEF, {0xEF, 0x00, 0x00, 0x00, 0x00},5}, //关闭对外放电  总线值： 0x1：放电已停止 0x2：已接收放电停止请求
 };
 
 //control command name
@@ -231,6 +240,16 @@ int lcctrl_decode_tsp_cmd(lcctrl_msg_t* ctrl_msg)
         case FT_CTRL_MANUAL_DEFROST:
             return CTRL_MANUAL_DEFROST;
 		/***Impossible to RUN here. TSP filter remote control******/
+        case FT_CTRL_OPEN_V2G:
+            return CTRL_OPEN_V2G;
+        case FT_CTRL_CLOSE_V2G:
+            return CTRL_CLOSE_V2G;
+        case FT_CTRL_OPEN_SCHEDULED_V2G:
+            return CTRL_OPEN_SCHEDULED_V2G;
+        case FT_CTRL_CLOSE_SCHEDULEDE_V2G:
+            return CTRL_CLOSE_SCHEDULEDE_V2G;
+        case FT_CTRL_CLOSE_DISCHARGE:
+            return CTRL_CLOSE_DISCHARGE;
 		default:
 			ERROR( "receive ctrl cmd and not meet the agreetment 0x%02x",ctrl_msg->tsp_cmd.ctrlid);
 			return CTRL_NULL;
@@ -508,73 +527,6 @@ int ctrl_bcm_on_boradcast(int enable)//֪ͨbcm��ON,P204��0x478����
     return 0;
 }
 
-//远控打冷命令发送到mcu
-int ctrl_bcm_cold_machine(tsp_ctrl_msg* ctrl_ptr)
-{
-	unsigned char msg[23];
-
-	//记录当前空调控制参数的日志，包括操作选项、除霜状态和温度设置
-	INFOR( "ctrlid:0x%x, holdtime:%d, temp:%d",  ctrl_ptr->ctrlid, ctrl_ptr->other_para.holdtime, ctrl_ptr->other_para.temp);
-
-    switch(ctrl_ptr->ctrlid)
-    {
-        case FT_CTRL_OPEN_COLD_MACHINE: //启动冷机
-            msg[0] = LCCTRL_MCU_COLD_CMD_INDEX;
-            msg[1] = 1;
-            memcpy(msg+2, &(ctrl_ptr->other_para.holdtime), 2);//持续时间 2位
-            msg[4] = ctrl_ptr->other_para.temp;// + 40;//温度
-            break;
-
-        case FT_CTRL_CLOSE_COLD_MACHINE: //关闭冷机
-            msg[0] = LCCTRL_MCU_COLD_CMD_INDEX;
-            msg[1] = 0;
-            msg[2] = 0;
-            break;
-
-        case FT_CTRL_MANUAL_DEFROST: //除霜
-            msg[0] = LCCTRL_MCU_MANUAL_DEFROST_CMD_INDEX;
-            msg[1] = ctrl_ptr->other_para.defrost; // 1：开，2：关
-            msg[2] = 0;
-            break;
-        case FT_CTRL_TEMPERATURE_SET: //调温
-            msg[0] = LCCTRL_MCU_TEMPERATURE_SET_CMD_INDEX;
-            msg[1] = ctrl_ptr->other_para.temp;// + 40;
-            msg[2] = 0;
-            break;
-        default:
-            break;
-    }
-
-
-	IDUMP("<<<<<<<<<<<<<lcctrl send<<<<<<<<<<<<<", msg, sizeof(msg));
-
-	if(scom_tl_send_frame(SCOM_TL_CMD_CUSTOM_CAN_SEND, 0, 0, msg, sizeof(msg)))
-	{
-		ERROR( "Fail to send airconditional ctrl to MCU");
-		return 1;
-	}
-
-	return 0;	
-}
-
-int ctrl_bcm_cold_remotectrl(uint8_t lcctrl_code_type)
-{
-	unsigned char msg[23];
-
-
-    //         break;
-    // }
-
-	IDUMP("<<<<<<<<<<<<<lcctrl send<<<<<<<<<<<<<", msg, sizeof(msg));
-	if(scom_tl_send_frame(SCOM_TL_CMD_CUSTOM_CAN_SEND, 0, 0, msg, sizeof(msg)))
-	{
-		ERROR( "Fail to send airconditional ctrl to MCU");
-		return 1;
-	}
-
-	return 0;	
-}
-
 //����Ӧģ�鱨���Ƿ�ʱ
 int Inst_ctrl_nm_check()
 {
@@ -643,6 +595,31 @@ int ctrl_result_check(ctrl_sm_t *sm)
 
     return CHECK_NG_NOT_TIMEOUT;
 }
+extern uint8_t lcctrl_check_chargeorv2gstatus_after_cmd(int* typ, unsigned char* target_result, tsp_ctrl_msg* tsp_cmd);
+int ctrl_chargingorv2g_result_check(ctrl_sm_t *sm, lcctrl_msg_t *msg)
+{
+    unsigned int timeout_wait = (unsigned int)ctrl_cmd_type[sm->typ].timeout * 1000;
+
+    //INFOR( "timeout_wait %d result:%d",timeout_wait,ctrl_cmd_type[sm->typ].ctrl_rst);
+    
+    int check_ret = lcctrl_check_chargeorv2gstatus_after_cmd(&(sm->typ), &(ctrl_cmd_type[sm->typ].ctrl_rst),&(msg->tsp_cmd));
+    if( check_ret == CHECK_OK)
+    {
+        return CHECK_OK;
+    }
+    else if( check_ret == CHECK_FAIL )
+    {
+        return CHECK_FAIL;
+    }
+
+    if( tm_get_time() - sm->start_time >= timeout_wait )
+    {
+
+        return CHECK_NG_TIMEOUT;
+    }
+
+    return CHECK_NG_NOT_TIMEOUT;
+}
 
 int ctrl_power_result_check(int comid, ctrl_sm_t *sm ,lcctrl_msg_t* msg)
 {
@@ -678,7 +655,7 @@ int ctrl_power_result_check(int comid, ctrl_sm_t *sm ,lcctrl_msg_t* msg)
             break;
         case CTRL_CLOSE_STEERING_WHEEL_HEATING:
         {
-            expected_result = ctrl_cmd_type[sm->typ].ctrl_rst;
+            expected_result = ctrl_cmd_type[CTRL_CLOSE_STEERING_WHEEL_HEATING].ctrl_rst;
         }  
             break;
         default:
@@ -881,7 +858,7 @@ int rmtctl_NM_status_send_handle(uint8_t id, uint8_t cmdid, uint8_t ctrl_type)
    int retv = 0;
    unsigned code = 0;
    //unsigned ackcnt = 0;
-   ctrl_rmt_cmd_type command_dat = {0};
+   RVT_SCOM_SYNC_ST command_dat = {0};
 
    code = MPU_CMD_RMT;
    command_dat.ctrl_type = ctrl_type; 
@@ -907,16 +884,16 @@ int rmtctl_idkey_auth_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg)
    int retv = 0;
    unsigned code = 0;
    //unsigned ackcnt = 0;
-   ctrl_rmt_cmd_type command_dat = {0};
+   RVT_SCOM_SYNC_ST command_dat = {0};
 
    code = MPU_CMD_RMT;
    command_dat.ctrl_type = CTRL_AUTH_IDKEY;
    command_dat.id = id;
    command_dat.cmd = cmdid;
 
-    switch (command_dat.id)
+    switch (command_dat.cmd)
     {
-        case CTRL_OPEN_AIR_CONDITIIONER:
+        case FT_CTRL_OPEN_AIR_CONDITIIONER:
         {
             command_dat.air_mode  = msg->tsp_cmd.other_para.airmode;
             command_dat.SetTemp   = msg->tsp_cmd.other_para.temp;
@@ -938,12 +915,12 @@ int rmtctl_idkey_auth_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg)
             }      
         }  
             break;
-        case CTRL_OPEN_SEAT_HEATING:
+        case FT_CTRL_OPEN_SEAT_HEATING:
         {
             command_dat.DrSeatHeatSw  = msg->tsp_cmd.other_para.gear + 1;
         } 
             break;
-        case CTRL_OPEN_STEERING_WHEEL_HEATING:
+        case FT_CTRL_OPEN_STEERING_WHEEL_HEATING:
         {
             command_dat.DrSeatHeatSw  = msg->tsp_cmd.other_para.gear;
         } 
@@ -971,18 +948,33 @@ int rmtctl_control_cmd_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg)
 {
    int retv = 0;
    unsigned code = 0;
-   ctrl_rmt_cmd_type command_dat = {0};
+   RVT_SCOM_SYNC_ST command_dat = {0};
+
    code = MPU_CMD_RMT;
    command_dat.ctrl_type = CTRL_CONTROL_CMD;
    command_dat.id = id;
    command_dat.cmd = cmdid;
-    switch (command_dat.id)
+    switch (command_dat.cmd)
     {
-        case CTRL_OPEN_AIR_CONDITIIONER:
+        case FT_CTRL_OPEN_AIR_CONDITIIONER:
         {
+            INFOR( "mode(%d) Temp(%d)", msg->tsp_cmd.other_para.airmode,
+                                                          msg->tsp_cmd.other_para.temp);
             command_dat.air_mode  = msg->tsp_cmd.other_para.airmode;
-            command_dat.SetTemp   = msg->tsp_cmd.other_para.temp;
-            if(command_dat.air_mode == 1)
+            if(msg->tsp_cmd.other_para.temp)//开启空调
+            {
+                command_dat.air_AcOnOffReq = 0x02;
+            }
+
+            if(get_air_type() == EV_AIR)//温度设定
+            {
+                command_dat.air_ElecACSetTempLvl  = msg->tsp_cmd.other_para.temp;
+            }
+            else{
+                command_dat.SetTemp   = msg->tsp_cmd.other_para.temp;
+            }
+            
+            if(command_dat.air_mode == 1)//空调模式设定
             {
                 command_dat.DefrostReq = 0x02;
             }
@@ -1000,20 +992,56 @@ int rmtctl_control_cmd_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg)
             }      
         } 
             break;
-        case CTRL_OPEN_SEAT_HEATING:
+        case FT_CTRL_OPEN_SEAT_HEATING:
         {
             command_dat.DrSeatHeatSw  = msg->tsp_cmd.other_para.gear + 1;
         } 
             break;
-        case CTRL_OPEN_STEERING_WHEEL_HEATING:
+        case FT_CTRL_CLOSE_SEAT_HEATING:
         {
-            command_dat.DrSeatHeatSw  = msg->tsp_cmd.other_para.gear;
+            command_dat.DrSeatHeatSw  = 1;//OFF
         } 
+            break;
+        case FT_CTRL_OPEN_STEERING_WHEEL_HEATING:
+        {
+            command_dat.DrSeatHeatSw  = msg->tsp_cmd.other_para.gear + 1;
+        } 
+            break;
+        case FT_CTRL_CLOSE_STEERING_WHEEL_HEATING:
+        {
+            command_dat.DrSeatHeatSw  = 1;//OFF
+        } 
+            break;
+        case FT_CTRL_OPEN_SCHEDULED_CHARGING:
+            command_dat.DCChargngByApntmntHourStart = msg->tsp_cmd.other_para.ordertime[0]; 
+            command_dat.DCChargingByApntmntMinuteStart = msg->tsp_cmd.other_para.ordertime[1];
+            command_dat.DCChargingByApntmnReplication_St = msg->tsp_cmd.other_para.orderRes;
+            command_dat.DCChargngByApntmntHourEnd = msg->tsp_cmd.other_para.endtime[0];
+            command_dat.DCChargingByApntmntMinuteEnd = msg->tsp_cmd.other_para.endtime[1];
+            command_dat.DCChargingByUntilfully = msg->tsp_cmd.other_para.FullCharge_Flag;
+            break;
+        case FT_CTRL_OPEN_V2G:
+            command_dat.v2g_soc = msg->tsp_cmd.other_para.v2g_soc;
+            break;
+        case FT_CTRL_OPEN_SCHEDULED_V2G:
+            command_dat.v2g_soc = msg->tsp_cmd.other_para.v2g_soc;
+            command_dat.DCChargngByApntmntHourStart = msg->tsp_cmd.other_para.ordertime[0]; 
+            command_dat.DCChargingByApntmntMinuteStart = msg->tsp_cmd.other_para.ordertime[1];
+            break;
+        case FT_CTRL_OPEN_COLD_MACHINE:
+        case FT_CTRL_TEMPERATURE_SET:
+            command_dat.SetTemp = msg->tsp_cmd.other_para.temp;
+            break;
+        case FT_CTRL_MANUAL_DEFROST:
             break;
         default:
             break;
     }
-   INFOR( "mode(%d) SetTemp(%d) DrSeatHeatSw(%d)", command_dat.air_mode,command_dat.SetTemp,command_dat.DrSeatHeatSw);
+   INFOR( "mode(%d) AC(%d) SetTemp(%d) ElTemp(%d) DrSeatHeatSw(%d)", command_dat.air_mode,
+                                                          command_dat.air_AcOnOffReq,
+                                                          command_dat.SetTemp,
+                                                          command_dat.air_ElecACSetTempLvl,
+                                                          command_dat.DrSeatHeatSw);
    IDUMP("CMD SEND:",&command_dat,sizeof(command_dat));
    errno = xpc_call("MPU_CMD_MSG", &retv, "%u%*p%u", code, (unsigned)sizeof(command_dat), (void*)&command_dat, sizeof(command_dat));
    if(errno || retv)
@@ -1027,7 +1055,8 @@ int rmtctl_control_cmd_send_handle(uint8_t id, uint8_t cmdid, lcctrl_msg_t* msg)
 static int shcmd_rmtctl_xpc_test(unsigned argc, const char **argv)
 {
     sh_print("rmtctl_xpc_test\n");
-
+    lcctrl_msg_t msg;
+    memset(&msg, 0x00, sizeof(lcctrl_msg_t));
     if (argc < 2)
     {
         sh_leave(-1, "Missing argument\n");
@@ -1047,6 +1076,9 @@ static int shcmd_rmtctl_xpc_test(unsigned argc, const char **argv)
     uint8_t type = (uint8_t)type_tmp;
     uint8_t typ = (uint8_t)typ_tmp;
     uint8_t ctrlid = (uint8_t)ctrlid_tmp;
+    msg.tsp_cmd.other_para.gear = 1;  //档位
+    msg.tsp_cmd.other_para.airmode = 1;//空调模式
+    msg.tsp_cmd.other_para.temp = 9;
 
     sh_print("rmtctl type %u, typ %u, ctrlid %u (0x%02x)\n", type, typ, ctrlid, ctrlid);
 
@@ -1059,10 +1091,13 @@ static int shcmd_rmtctl_xpc_test(unsigned argc, const char **argv)
             rmtctl_NM_status_send_handle(typ, ctrlid, CTRL_NM_CLEAN);
             break;
         case 3:
-           rmtctl_idkey_auth_send_handle(typ, ctrlid, NULL);
+           rmtctl_idkey_auth_send_handle(typ, ctrlid, &msg);
             break;
         case 4:
-           rmtctl_control_cmd_send_handle(typ, ctrlid, NULL);
+           rmtctl_control_cmd_send_handle(typ, ctrlid, &msg);
+            break;
+        case 5:
+           rmtctl_set_v2gsrc_send_handle(ctrlid);
             break;
         default:
             sh_print("Unknown type %u\n", type);

@@ -2409,6 +2409,11 @@ static int gb_error_data_reset()
 //     return 0;
 // }
 
+void ft_set_insp_warnflag(void)
+{
+    gb_inf->warntrig = 1;
+}
+
 /* ------------------DBC callback------------------- */
 
 static int dbccb_gb_data(int event, long arg1, long arg2)

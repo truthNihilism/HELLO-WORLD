@@ -40,7 +40,7 @@ int iwd_file_create(void)
     RTCTIME localtime;
     unsigned char buf[64];
     unsigned int sn = 0, len;
-    int ret;
+    int ret = 0;
     long offset;
     static unsigned int rebootIndex = 1;
     unsigned char stat;

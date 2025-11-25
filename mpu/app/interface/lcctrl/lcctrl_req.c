@@ -18,7 +18,7 @@ int rmtctl_idkey_req_send_handle(uint8_t id)
    int retv = 0;
    unsigned code = 0;
  //  unsigned ackcnt = 0;
-   ctrl_rmt_cmd_type command_dat = {0};
+   RVT_SCOM_SYNC_ST command_dat = {0};
 
    code = MPU_CMD_RMT;
    command_dat.ctrl_type = CTRL_REQ_IDKEY;
@@ -44,7 +44,7 @@ int rmtctl_idkey_set_send_handle(uint8_t *data)
    int retv = 0;
    unsigned code = 0;
  //  unsigned ackcnt = 0;
-   ctrl_rmt_cmd_type command_dat = {0};
+   RVT_SCOM_SYNC_ST command_dat = {0};
 
    code = MPU_CMD_RMT;
    command_dat.ctrl_type = CTRL_SET_IDKEY;
@@ -66,6 +66,66 @@ int rmtctl_idkey_set_send_handle(uint8_t *data)
 
 }
 
+int rmtctl_set_v2gsrc_send_handle(uint8_t type)
+{
+   int retv = 0;
+   unsigned code = 0;
+   RVT_SCOM_SYNC_ST command_dat = {0};
+
+   code = MPU_CMD_RMT;
+   command_dat.ctrl_type = CTRL_SET_V2GSRC;
+   command_dat.set = type;
+
+   IDUMP("CMD SEND:",&command_dat,sizeof(command_dat));
+    // 通过xpc_call接口发送命令，参数格式为：code + 数据指针 + 数据长度
+   errno = xpc_call("MPU_CMD_MSG", &retv, "%u%*p%u", code, (unsigned)sizeof(command_dat), (void*)&command_dat, sizeof(command_dat));
+   if(errno || retv)
+   {
+      ERROR("xpc_call error :%d,retv = %d \n", errno, retv);
+      return -1;
+   }
+   INFOR("xpc_call remote_cmd ok \n");
+
+   return 0;
+
+}
+int rmtctl_set_preheat_send_handle(uint8_t cmdid, tsp_ctrl_msg* msg)
+{
+    int retv = 0;
+    unsigned code = 0;
+    RVT_SCOM_SYNC_ST command_dat = {0};
+
+    code = MPU_CMD_RMT;
+    command_dat.ctrl_type = CTRL_SET_PREHEAT;
+    //command_dat.id = id;
+    command_dat.cmd = cmdid;
+
+    switch (command_dat.cmd)
+    {
+        case FT_CTRL_OPEN_BATTERY_HEAT:
+            command_dat.set =  msg->other_para.orderRes; //预约周期
+            memcpy(command_dat.time , msg->other_para.ordertime , 2); //出行时间
+            memcpy(command_dat.flowid , msg->flowid , 6);   //流水号 
+            break;
+        case FT_CTRL_CLOSE_BATTERY_HEAT:
+            break;
+        default:
+            break;
+    }
+
+    IDUMP("CMD SEND:",&command_dat,sizeof(command_dat));
+        // 通过xpc_call接口发送命令，参数格式为：code + 数据指针 + 数据长度
+    errno = xpc_call("MPU_CMD_MSG", &retv, "%u%*p%u", code, (unsigned)sizeof(command_dat), (void*)&command_dat, sizeof(command_dat));
+    if(errno || retv)
+    {
+        ERROR("xpc_call error :%d,retv = %d \n", errno, retv);
+        return -1;
+    }
+    INFOR("xpc_call remote_cmd ok \n");
+
+    return 0;
+
+}
 static void lcctrl_req_id_exec(void)
 {
     int i = 0;
