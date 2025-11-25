@@ -34,6 +34,7 @@ fota_status_t  fota_st = {
     .timeout = 0,
     .ota_starttime = 0,
     .reqfail_porg_num = 0,
+    .ota_wake_unix_time = 0,
 };
 
 fota_ecuinfo_rpt_t fota_ecuinfo_list[FOTA_ECUINFO_LIST_SIZE];//版本信息缓冲区
@@ -823,22 +824,47 @@ FOTA_ECODE_E fota_tbox_send_can_message(FOTA_CAN_MESSAGE_T *can_msg, uint32_t nu
     return FOTA_ECODE_OK;
 }
 
-FOTA_ECODE_E fota_tbox_set_timer(uint64_t unix_time) // 设置预约时间
+//设置唤醒
+int tbox_set_scheduled_wake_timer(unsigned int ota_arrive_time)
 {
     int retv;
     unsigned code = 0;
     code = MPU_OTA_SET_RTC_ALARM;
-    ota_arrive_time = unix_time;
     
     errno = xpc_call("MPU_CMD_MSG", &retv, "%u%*p%u", code,(unsigned)sizeof(ota_arrive_time),&ota_arrive_time,sizeof(ota_arrive_time));
     INFOR("fota_tbox_set_timer, data:%04u,retv:%d",ota_arrive_time,retv);
     if(errno || retv)
     {
         ERROR("xpc_call ota_set_timer = %d : error :%d,retv = %d\n",code, errno, retv);
+        return -1;
+    }
+    return 0;
+}
+
+FOTA_ECODE_E fota_tbox_set_timer(uint64_t unix_time) // 设置预约时间
+{
+    uint64_t cur_time = 0;
+    tm_get_second(&cur_time);
+
+    if (unix_time == 0) {//取消
+        INFOR("(unix_time:%lld),cancel appointment",unix_time);
+        ota_arrive_time = 0;
+    } else if (unix_time < cur_time) {//当前时间已超过设置时间
+        INFOR("(cur:%lld) > (arrive_time:%lld)",cur_time,unix_time);
+        return FOTA_ECODE_FAILED;
+    } else {//正常设置
+        INFOR("cur:%lld,arrive_time:%lld",cur_time,unix_time);
+        ota_arrive_time = (unix_time - cur_time);//秒
+    }
+
+    if (tbox_set_scheduled_wake_timer(ota_arrive_time))
+    {
         return FOTA_ECODE_FAILED;
     }
 
-    INFOR("call fota_tbox_set_timer(), timer:%d\n", ota_arrive_time);
+    INFOR("call fota_tbox_set_timer(), timer:%u\n", ota_arrive_time);
+    fota_st.ota_wake_unix_time = unix_time;
+    param_set_by_id_u64(PARA_CFG_OTA_Scheduled_Wake_TIME,fota_st.ota_wake_unix_time,1);
     return FOTA_ECODE_OK;
 }
 
@@ -1361,23 +1387,6 @@ static void fota_check_istimeout(void) //OTA 超时处理
             last_timeout = 0;
         }
     }
-
-    // if (sync_ota_arrive_flag){//重启后恢复闹钟(若mcu重启不丢失闹钟则删除此段)
-    //     sync_ota_arrive_flag = 0;
-    //     if (ota_arrive_time && (tm_get_time() < ota_arrive_time)){//ota闹钟存在，且当前未超过预约时间
-    //         int retv;
-    //         unsigned code = 0;
-    //         code = MPU_OTA_SET_RTC_ALARM;
-    //         errno = xpc_call("MPU_CMD_MSG", &retv, "%u%*p%u", code,(unsigned)sizeof(ota_arrive_time),&ota_arrive_time,sizeof(ota_arrive_time));
-    //         INFOR("sync ota_arrive_time, data:%04u,retv:%d",ota_arrive_time,retv);
-    //         if(errno || retv)
-    //         {
-    //             ERROR("xpc_call ota_arrive_time = %d : error :%d,retv = %d\n",code, errno, retv);
-    //         }
-    //     }
-        
-    // }
-    
 }
 
 void manual_trigger(int type) //PM变化相关的事件触发传递到FOTA
@@ -1906,12 +1915,27 @@ static void task_FOTA(void)
     INFOR("OTA start time: %d, ret:%d", fota_st.ota_starttime, ret4);
     int ret5 = param_get_by_id_u8(PARAM_OTA_MODE,&fota_st.otamode);
     INFOR("OTA mode: %d, ret:%d", fota_st.otamode, ret5);
+    int ret6 = param_get_by_id_u64(PARA_CFG_OTA_Scheduled_Wake_TIME,&fota_st.ota_wake_unix_time);
+    INFOR("OTA scheduled wake time: %d, ret:%d", fota_st.ota_wake_unix_time, ret6);
     fota_st.otamode &= ~(MODE_RMD_DIAG | MODE_RMD_CTRL);//清除标志
     param_set_by_id_u64(PARAM_OTA_MODE,fota_st.otamode,1);
     if (fota_st.ota_starttime)
     {
         fota_update_flag = 1;
     }
+    if (fota_st.ota_wake_unix_time)//mcu未保存闹钟则设置
+    {
+        uint64_t cur_time = 0;
+        tm_get_second(&cur_time);
+        if (fota_st.ota_wake_unix_time > cur_time)
+        {
+            ota_arrive_time = (fota_st.ota_wake_unix_time - cur_time);
+            tbox_set_scheduled_wake_timer(ota_arrive_time);
+        } else {
+            ERROR("OTA scheduled wake time %lld, exceeds the current time %lld", fota_st.ota_wake_unix_time, cur_time);
+        }
+    }
+    
 
 	while (1)
 	{
@@ -1935,6 +1959,18 @@ static void task_FOTA(void)
         {
             sync_time = tm_get_time();//
             sync_update_st();
+        }
+
+        if (fota_st.ota_wake_unix_time)//有预约
+        {
+            uint64_t cur_time = 0;
+            tm_get_second(&cur_time);
+            if (cur_time > fota_st.ota_wake_unix_time)
+            {
+                manual_trigger(FOTA_TRIGGER_RTC);
+                fota_st.ota_wake_unix_time = 0;
+                param_set_by_id_u64(PARA_CFG_OTA_Scheduled_Wake_TIME,fota_st.ota_wake_unix_time,1);
+            }
         }
         
 		usleep(500);

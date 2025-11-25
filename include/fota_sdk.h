@@ -25,6 +25,7 @@ typedef enum
     FOTA_TRIGGER_GOTO_SLEEP = 2, // TBOX进入休眠
     FOTA_TRIGGER_HMI = 3,        // 车辆断主电或重新写入VIN
     FOTA_TRIGGER_TSP = 4,        // TSP推送OTA任务
+    FOTA_TRIGGER_RTC = 5,        // 定时器唤醒
 } FOTA_TRIGGER_TYPE_E;
 
 typedef struct
