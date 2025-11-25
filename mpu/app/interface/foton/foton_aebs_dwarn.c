@@ -5051,6 +5051,15 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
        log_o(LOG_FOTON," bit 94 %d",Word_t);
     }
+        
+    if (ft_inf->motor[2].info[FT_MINF_SPEED]==0)
+    {
+        log_o(LOG_FOTON," bit 94  ft_inf->motor[2].info[FT_MINF_SPEED] 等于0");
+    }
+    else 
+    {
+        log_o(LOG_FOTON," bit 94  ft_inf->motor[2].info[FT_MINF_SPEED] 不等于0");
+    }
 
     // 驱动电机2当前状态 0x226
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_MOTOR2_STATE], FT_INFOCOLLECT_TMOUT ) )
