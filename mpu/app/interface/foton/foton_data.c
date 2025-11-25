@@ -6951,6 +6951,16 @@ double get_RDS_sdk_DCVolt(void)//动力电池总电压
     return dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_VBUS_VCU5_N_DCVoltage]);
 }
 
+double get_RDS_sdk_RemoteDiagAuthnResult(void)//远程诊断授权结果
+{
+    if (!ft_inf->vehi.info[FT_VINF_IVI_RemoteDiagAuthnResult])
+    {
+        return 0xffffffff;
+    }
+
+    return dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_IVI_RemoteDiagAuthnResult]);
+}
+
 int ft_get_accpad(double *data)//加速踏板行程值
 {
     *data = 0;

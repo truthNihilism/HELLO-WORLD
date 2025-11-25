@@ -1736,6 +1736,85 @@ enum RDS_STATE_T rds_tbox_get_vehicle_status(RDS_VSTATUS_T* vstatus)//获取车�
 	return RDS_OK;
 }
 
+int rds_tbox_get_RemoteDiagAuthnResult()//获取远程诊断授权信号
+{
+    return get_RDS_sdk_RemoteDiagAuthnResult();
+}
+
+enum RDS_STATE_T rds_tbox_send_rds_result(enum RDS_DSTATUS_T dstatus)
+{
+    if (dstatus > RDS_DSTATUS_TYPE_FAIL || dstatus < RDS_DSTATUS_TYPE_IDLE)
+    {
+        ERROR("Invalid value: %d", dstatus);
+        return RDS_FAIL;
+    }
+
+    int retv;
+    unsigned code = 0;
+    uint8_t data = 0;
+
+    code = MPU_REMOTE_DIAG_RESULT;
+    data = dstatus;
+    errno = xpc_call("MPU_CMD_MSG", &retv, "%u%*p%u", code,sizeof(data),(void*)&data,sizeof(data));
+    INFOR("rds_tbox_send_rds_result, data[0]:%02x,retv:%d",data,retv);
+    if(errno || retv)
+    {
+        ERROR("xpc_call ota_wake = %d : error :%d,retv = %d\n",code, errno, retv);
+        return RDS_FAIL;
+    }
+
+    INFOR("rds_tbox_send_rds_result: %d", dstatus);
+    return RDS_OK;
+}
+
+enum RDS_STATE_T rds_tbox_send_rds_information(enum RDS_INFO rdsinfo)
+{
+    if (rdsinfo > RDS_INFO_3 || rdsinfo < RDS_INFO_0)
+    {
+        ERROR("Invalid value: %d", rdsinfo);
+        return RDS_FAIL;
+    }
+
+    int retv;
+    unsigned code = 0;
+    uint8_t data = 0;
+
+    code = MPU_REMOTE_DIAG_DISPINFO;
+    data = rdsinfo;
+    errno = xpc_call("MPU_CMD_MSG", &retv, "%u%*p%u", code,sizeof(data),(void*)&data,sizeof(data));
+    INFOR("rds_tbox_send_rds_information, data[0]:%02x,retv:%d",data,retv);
+    if(errno || retv)
+    {
+        ERROR("xpc_call ota_wake = %d : error :%d,retv = %d\n",code, errno, retv);
+        return RDS_FAIL;
+    }
+
+    INFOR("rds_tbox_send_rds_information: %d", rdsinfo);
+    return RDS_OK;
+}
+
+enum RDS_STATE_T rds_tbox_send_rds_auth_req()
+{
+    int retv;
+    unsigned code = 0;
+    uint8_t data = 0;
+
+    // INFOR("rds_tbox_send_rds_auth_req: %d", data);
+
+    code = MPU_REMOTE_DIAG_AUTH_REQ;
+    data = 1;
+    errno = xpc_call("MPU_CMD_MSG", &retv, "%u%*p%u", code,sizeof(data),(void*)&data,sizeof(data));
+    INFOR("rds_tbox_send_rds_auth_req, data[0]:%02x,retv:%d",data,retv);
+    if(errno || retv)
+    {
+        ERROR("xpc_call ota_wake = %d : error :%d,retv = %d\n",code, errno, retv);
+        return RDS_FAIL;
+    }
+
+    INFOR("rds_tbox_send_rds_auth_req: %d", data);
+    return RDS_OK;
+}
+
 static RDS_FUNC_T  rds_func;//远程诊断sdk
 static void *RDS_func_cb_reg(void *arg)
 {
@@ -1744,9 +1823,17 @@ static void *RDS_func_cb_reg(void *arg)
     rds_func.esync_get_vehicle_status = (enum RDS_STATE_T (*)(RDS_VSTATUS_T*))rds_tbox_get_vehicle_status;
     rds_func.esync_get_vin = (enum RDS_STATE_T (*)(char*))rds_tbox_get_car_vin;
     rds_func.esync_set_tbox_mode = (enum RDS_STATE_T (*)(enum RDS_MODE_CMD))rds_tbox_set_tbox_mode;
+    rds_func.esync_recv_rds_auth_result = (int(*)())rds_tbox_get_RemoteDiagAuthnResult;
+    rds_func.esync_send_rds_auth_req = (enum RDS_STATE_T (*)())rds_tbox_send_rds_auth_req;
+    rds_func.esync_send_rds_result = (enum RDS_STATE_T (*)(enum RDS_DSTATUS_T))rds_tbox_send_rds_result;
+    rds_func.esync_send_rds_information = (enum RDS_STATE_T (*)(enum RDS_INFO))rds_tbox_send_rds_information;
 
     // 注册TBOX功能回调函数
     INFOR("Registering RDS function callbacks...");
+    // INFOR("  esync_send_rds_auth_req: %p", rds_func.esync_send_rds_auth_req);
+    // INFOR("  esync_send_rds_result: %p", rds_func.esync_send_rds_result);
+    // INFOR("  esync_send_rds_information: %p", rds_func.esync_send_rds_information);
+    // INFOR("  esync_recv_rds_auth_result: %p", rds_func.esync_recv_rds_auth_result);
     while (1)
     {
         int retval = rds_tbox_func_cb_register(&rds_func);//阻塞执行
@@ -2473,3 +2560,65 @@ static int shcmd_rdstest(unsigned argc, const char** argv)
     return 0;
 }
 DECLARE_SHCMD(rdstest, "rdstest", "Usage:rdstest <num>\n");
+
+
+static int shcmd_rdsauthtest(unsigned argc, const char** argv)
+{
+    if (0 == argc)
+    {
+        shellprintf(" error:rdsauthtest error!\r\n");
+        shellprintf(" usage: rdsauthtest [0/1/2/3]\r\n");
+        return SHELL_INVALID_PARAMETER;
+    }else if(1 == argc){
+        if (rds_func.esync_recv_rds_auth_result == NULL){
+            shellprintf(" error:func esync_recv_rds_auth_result NULL!\r\n");
+            return SHELL_READ_MSG_FAILED;
+        }else{
+            int result = rds_func.esync_recv_rds_auth_result();
+            shellprintf("signal[%s],value:%d\r\n","ivi auth result",result);
+        }
+    }else if(2 == argc){
+        if (argv[0][0] == '0'){
+            if (rds_func.esync_send_rds_auth_req == NULL){
+                shellprintf(" error:func esync_send_rds_auth_req NULL!\r\n");
+                return SHELL_READ_MSG_FAILED;
+            }else{
+                int result = rds_func.esync_send_rds_auth_req();
+                shellprintf("esync_send_rds_auth_req,result:%s\r\n",(result == RDS_OK) ?"OK":"FAIL" );
+            }
+        }else if (argv[0][0] == '1'){
+            if (rds_func.esync_send_rds_result == NULL){
+                shellprintf(" error:func esync_send_rds_result NULL!\r\n");
+                return SHELL_READ_MSG_FAILED;
+            }else{
+                unsigned int temp = 0;
+                if (sscanf(argv[1], "%u", &temp) != 1 || temp > 255) {
+                    shellprintf(" error: \"%s\" is a invalid value (0-7)\r\n", argv[1]);
+                    return -1;
+                }
+                uint8_t value = (uint8_t)temp;
+                int result = rds_func.esync_send_rds_result(value);
+                shellprintf("esync_send_rds_result,value:%u,result:%s\r\n",value,(result == RDS_OK) ?"OK":"FAIL" );
+            }
+        }else if (argv[0][0] == '2'){
+            if (rds_func.esync_send_rds_information == NULL){
+                shellprintf(" error:func esync_send_rds_information NULL!\r\n");
+                return SHELL_READ_MSG_FAILED;
+            }else{
+                unsigned int temp = 0;
+                if (sscanf(argv[1], "%u", &temp) != 1 || temp > 255) {
+                    shellprintf(" error: \"%s\" is a invalid value (0-0xF)\r\n", argv[1]);
+                    return -1;
+                }
+                uint8_t value = (uint8_t)temp;
+                int result = rds_func.esync_send_rds_information(value);
+                shellprintf("esync_send_rds_information,value:%u,result:%s\r\n",value,(result == RDS_OK) ?"OK":"FAIL" );
+            }
+        } else {
+            shellprintf("unknown cmd\r\n");
+        }
+    }
+    shellprintf("cmd execute completed\r\n");
+    return 0;
+}
+DECLARE_SHCMD(rdsauthtest, "rdsauthtest", "Usage:rdsauthtest <num>\n");
