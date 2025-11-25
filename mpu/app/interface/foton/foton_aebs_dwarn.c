@@ -4420,6 +4420,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 18 );
         Dword_t = FT_GEN_INFOR_U32_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_BMS_TOTAL_CHG_PWR],0.1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Dword_t ,slen);
+        printf("ptintf函数的打印 bit 18 %u\n",Dword_t);
         log_o(LOG_FOTON," bit 18 %u",Dword_t);       
     }
     //电池累积放电电量
@@ -4428,6 +4429,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 19 );
         Dword_t = FT_GEN_INFOR_U32_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_BMS_TOTAL_DISCHG_PWR],0.1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Dword_t ,slen);
+        printf("ptintf函数的打印 bit 19 %u\n",Dword_t);
         log_o(LOG_FOTON," bit 19 %u",Dword_t);  
     }
     //充放电枪连接状态
