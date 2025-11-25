@@ -19,6 +19,8 @@
 #define FT_MAX_CHAREPORT_INFO   FT_CTRL_MAX
 #define FT_MAX_CYCLE_INFO    FT_CTRL_CYCLE_MAX
 #define FT_POWERON_SELF_TIME          (12*1000)
+#define FT_MAX_COLD_INFO    16
+#define FT_MAX_EXTERN_INFO  FT_EXTERN_MAX
 
 /* vehicle type */
 #define FT_VEHITYPE_ELECT   0x01	
@@ -40,7 +42,7 @@
 #define FT_VINF_DRVIND      0x0c			
 #define FT_VINF_BRKIND      0x0d			
 #define FT_VINF_VEHIMODE    0x0e			
-#define FT_VINF_BAT_REMAIN_ENERGY    0x0f	
+#define FT_VINF_BAT_REMAIN_ENERGY    0x0f	  //动力电池可用能量（SOE1）
 #define FT_VINF_COOLST  	0x10			
 #define FT_VINF_HEATST   	0x11			
 #define FT_VINF_BAT_HEATST  0x12			
@@ -64,7 +66,7 @@
 #define FT_VINF_POWER_BAT_HEAT_REQ  		0x24			
 #define FT_VINF_CHARGE_MODE     			0x25						
 #define FT_VINF_POWER_DASH_SPEED			0x26		
-#define FT_VINF_VCU_FAULT_LEVEL				0x27		
+#define FT_VINF_VCU_FAULT_LEVEL				0x27	 // VCU故障等级	
 #define FT_VINF_ACCPEDALST       0x28
 #define FT_VINF_DCAC_RUN_STATE   0x31
 #define FT_VINF_FAN_GEAR         0x32
@@ -91,7 +93,7 @@
 #define FT_VINF_BCM_HAND_RESP_RESULT        0x44    //握手结果
 /*    long range control end    */
 
-#define FT_VINF_HANDBRAKE                   0x45
+#define FT_VINF_HANDBRAKE                   0x45    //手刹开关状态
 #define FT_VINF_DOOROPENSW                  0x46    //门碰开关
 #define FT_VINF_CAR_SPEED_BY_ABS            0x47
 
@@ -178,10 +180,10 @@
 #define FT_VINF_TM_Power_consumption               0x96 //热管理系统用电量 
 #define FT_VINF_V2X_Power_consumption              0x97 //对外放电用电量 
 /* OTA-25.10.16 start */
-#define FT_VINF_CabAntitheftSts                     0x98 //车身防盗状态（周期发送）
-#define FT_VINF_AmbAirT                             0x99 //Temperature of air surrounding vehicle.
+#define FT_VINF_CabAntitheftSts                    0x98//车身防盗状态（周期发送）
+#define FT_VINF_AmbAirT                            0x99//Temperature of air surrounding vehicle.
 /* OTA-25.10.16 end */
-#define FT_VINF_BAT_NEG_RESIST                      0x9A //动力电池负极对GND绝缘电阻
+#define FT_VINF_BAT_NEG_RESIST                     0x9A //动力电池负极对GND绝缘电阻
 //add for battery charge
 #define FT_VINF_LI_BAT_ST                          0x9B //锂电池低压蓄电池补电状态
 #define FT_VINF_VDCU_BAT_ST                        0x9C //铅酸电池低压蓄电池补电状态
@@ -907,9 +909,153 @@
 
 #define FT_CAN_WHITELIST_NUM 370
 
+//拓展数据
+#define FT_DATA_MCU_ENABLE_COMMAND_210         0x00    // MCU使能命令210
+#define FT_DATA_Active_DISCHARGE_COMMAND_210   0x01    // 主动放电指令210
+#define FT_DATA_TMSOLL_COMMAND_210             0x02    // 驱动电机目标转矩指令210
+#define FT_DATA_MCU_ENABLE_COMMAND_211         0x03    // MCU使能命令211
+#define FT_DATA_Active_DISCHARGE_COMMAND_211   0x04    // 主动放电指令211
+#define FT_DATA_TMSOLL_COMMAND_211             0x05    // 驱动电机目标转矩指令211
+#define FT_DATA_MOTOR_WORKMODE_COMMAND         0x06    // 驱动电机工作模式命令
+#define FT_DATA_CRUISE_FLAG                    0x07    // 巡航标志位
+#define FT_DATA_HILLSTART_ASSIST_ENABLE        0x08    // 坡起辅助功能使能指令
+#define FT_DATA_DRIVE_MODE                     0x09    // 驾驶模式
+#define FT_DATA_VCU_VEHWEIGHT                  0x0A    // VCU检测车重
+#define FT_DATA_VCU_FAULT_LEVEL                0x0B    // VCU故障处理等级
+#define FT_DATA_BATTERY_VOLTAGE2               0x0C    // 蓄电池电压2
+#define FT_DATA_VCU_TERMINAL_FAULT_LEVEL       0x0D    // VCU上报终端故障等级
+#define FT_DATA_MOTOR_INLET_TEMP               0x0E    // 电机进水口温度
+#define FT_DATA_BATTHEAT_ACTIST                0x0F    // 预约加热功能当前状态
+#define FT_DATA_VEHICLE_STATE                  0x10    // 整车State状态（状态机编码）
+#define FT_DATA_MCU_LOWV_WAKEUP_CMD            0x11    // MCU低压唤醒指令
+#define FT_DATA_BMS_LOWV_WAKEUP_CMD            0x12    // BMS低压唤醒指令
+#define FT_DATA_OBC_LOWV_WAKEUP_CMD            0x13    // OBC低压唤醒指令
+#define FT_DATA_REMOTE_WAKEUP_SIG              0x14    // 远程唤醒信号
+#define FT_DATA_DCDC_LOWV_WAKEUP_CMD           0x15    // DCDC低压唤醒指令
+#define FT_DATA_ON_WAKEUP_STATE                0x16    // ON挡唤醒信号状态
+#define FT_DATA_FASTCHARGE_WAKEUP_STATE        0x17    // 快充唤醒信号状态
+#define FT_DATA_AIRBAG_CRASH_FLAG              0x18    // 气囊碰撞标志位
+#define FT_DATA_CANACTIVE_STOPST               0x19    // 请求CAN激活报文停止信号
+#define FT_DATA_SLOWCHARGE_WAKEUP_STATE        0x1A    // 慢充唤醒信号状态
+#define FT_DATA_VEHICLE_MODE                   0x1B    // 整车模式
+#define FT_DATA_TRANSMISSION_MODE1             0x1C    // Transmission Mode 1
+#define FT_DATA_TRANSMISSION_MODE2             0x1D    // Transmission Mode 2
+#define FT_DATA_OBC_WORK_COMMAND               0x1E    // 车载充电机工作指令
+#define FT_DATA_FUELCELL_START_SIG             0x1F    // 燃料电池启动信号
+#define FT_DATA_PTC_POWER                      0x20    // PTC 功率值
+#define FT_DATA_FAN_DCAC_ENABLE_CMD            0x21    // 风扇DCAC使能命令
+#define FT_DATA_DCDC_ENABLE_CMD                0x22    // DC/DC使能指令
+#define FT_DATA_VACUUMPUMP_ENABLE              0x23    // 真空泵使能
+#define FT_DATA_BRAKE_DCAC_ENABLE_CMD          0x24    // 制动DCAC使能命令
+#define FT_DATA_STEER_DCAC_ENABLE_CMD          0x25    // 转向DCAC使能命令
+#define FT_DATA_RADIATOR_OUTLET_TEMP           0x26    // 散热器出口温度
+#define FT_DATA_MOTOR_OUTLET_TEMP              0x27    // 电机出水温度
+#define FT_DATA_MOTOR_INLET_TEMP2              0x28    // 电机进水温度
+#define FT_DATA_BATTERY_INLET_TEMP             0x29    // 动力电池入水口温度值
+#define FT_DATA_COOL_REQ_INPUT                 0x2A    // 制冷请求输入
+#define FT_DATA_HEAT_REQ_INPUT                 0x2B    // 制热请求输入
+#define FT_DATA_MOTOR_WORKMODE_220             0x2C    // 驱动电机当前工作模式220
+#define FT_DATA_MCU_TERMINAL_FAULT_LEVEL_220   0x2D    // MCU上报终端故障等级220
+#define FT_DATA_MOTOR_SYS_FAULT_LEVEL_220      0x2E    // 驱动电机系统故障等级220
+#define FT_DATA_MCU_ENABLE_STATE_220           0x2F    // MCU使能状态（对VCU使能MCU的反馈）220
+#define FT_DATA_MCU_ACTIVE_DISCHARGE_STATE_220 0x30    // MCU主动放电状态反馈220
+#define FT_DATA_MCU_TERMINAL_FAULT_LEVEL_225   0x31    // MCU上报终端故障等级225
+#define FT_DATA_MOTOR_SYS_FAULT_LEVEL_225      0x32    // 驱动电机系统故障等级225
+#define FT_DATA_MOTOR2_STATE                   0x33    // 驱动电机2当前状态
+#define FT_DATA_MCU2_TERMINAL_FAULT_LEVEL      0x34    // MCU2上报终端故障等级
+#define FT_DATA_MOTOR2_SYS_FAULT_LEVEL         0x35    // 驱动电机2系统故障等级
+#define FT_DATA_MOTOR_PHASE_CURRENT            0x36    // 驱动电机相电流（有效值）
+#define FT_DATA_MOTOR2_OUTPUT_POWER            0x37    // 驱动电机2输出功率
+#define FT_DATA_ID_AXIS_CURRENT                0x38    // id轴电流
+#define FT_DATA_IQ_AXIS_CURRENT                0x39    // iq轴电流
+#define FT_DATA_MOTOR_COUNT                    0x3A    // 驱动电机总数
+#define FT_DATA_BAT_NEG_RELAY_STATE            0x3B    // 动力电池负端继电器当前状态
+#define FT_DATA_BAT_FAULT_LAMP_STATE           0x3C    // 动力电池故障灯状态
+#define FT_DATA_BMS_FAULT_LEVEL                0x3D    // BMS故障等级
+#define FT_DATA_BMS_TERMINAL_FAULT_LEVEL       0x3E    // BMS上报终端故障等级
+#define FT_DATA_BAT_HEAT_RELAY_STATE           0x3F    // 动力电池加热继电器当前状态
+#define FT_DATA_HV_POWERDOWN_REQ               0x40    // 高压下电请求（快/慢充专用）
+#define FT_DATA_CELL_MAX_TEMP                  0x41    // 单体电芯最高温度
+#define FT_DATA_CELL_MIN_TEMP                  0x42    // 单体电芯最低温度
+#define FT_DATA_CELL_MIN_TEMP_PROBE_ID         0x43    // 电池单体最低温度探针编号
+#define FT_DATA_CELL_MAX_TEMP_PROBE_ID         0x44    // 电池单体最高温度探针编号
+#define FT_DATA_MAX_DISCHARGE_POWER            0x45    // 当前状态允许最大放电功率（实时）
+#define FT_DATA_MAX_REGEN_POWER_CONT           0x46    // 当前状态允许最大回馈功率（持续）
+#define FT_DATA_MAX_REGEN_POWER_INST           0x47    // 当前状态允许最大回馈功率（瞬时）
+#define FT_DATA_LIQUID_HEAT_MODE_REQ           0x48    // 液热系统工作模式请求
+#define FT_DATA_BAT_CHARGE_HEAT_REQ            0x49    // 动力电池充电加热需求（原dbc已有，此信号未使用）
+#define FT_DATA_BAT_MAX_CHARGE_CURRENT         0x4A    // 动力电池允许最大充电电流
+#define FT_DATA_PROJECT_CODE                   0x4B    // 项目代号
+#define FT_DATA_SW_DEV_SEQ                     0x4C    // 软件开发顺序号
+#define FT_DATA_SW_VERSION                     0x4D    // 软件版本号
+#define FT_DATA_CHARGER_DC_CURRENT             0x4E    // 充电机直流端电流
+#define FT_DATA_CHARGER_DC_VOLTAGE             0x4F    // 充电机直流端电压
+#define FT_DATA_OBC_FAULT_LEVEL                0x50    // OBC故障等级
+#define FT_DATA_OBC_STATE                      0x51    // 车载充电机当前状态
+#define FT_DATA_HW_VERSION                     0x52    // 硬件版本
+#define FT_DATA_PROD_YEAR_MONTH                0x53    // 程序生成年月
+#define FT_DATA_PROD_DAY                       0x54    // 程序生成日
+#define FT_DATA_HVDCDC_OUTPUT_VOLTAGE          0x55    // 高压DCDC输出端电压
+#define FT_DATA_HVDCDC_OUTPUT_CURRENT          0x56    // 高压DCDC输出到整车端电流
+#define FT_DATA_LOADABLE_POWER                 0x57    // 可加载功率
+#define FT_DATA_FUELCELL_INLET_TEMP            0x58    // 燃料电池入堆水温
+#define FT_DATA_FUELCELL_OUTLET_TEMP           0x59    // 燃料电池出堆水温
+#define FT_DATA_FUELCELL_AIRFLOW_TEMP          0x5A    // 燃料电池空气流量计检测温度
+#define FT_DATA_FC_FAN1_DUTY_390               0x5B    // 燃料电池冷却风扇1目标占空比390
+#define FT_DATA_FC_FAN2_DUTY_390               0x5C    // 燃料电池冷却风扇2目标占空比390
+#define FT_DATA_FC_FAN3_DUTY_390               0x5D    // 燃料电池冷却风扇3目标占空比390
+#define FT_DATA_FC_FAN1_DUTY_38B               0x5E    // 燃料电池冷却风扇1目标占空比38B
+#define FT_DATA_FC_FAN2_DUTY_38B               0x5F    // 燃料电池冷却风扇2目标占空比38B
+#define FT_DATA_FC_FAN3_DUTY_38B               0x60    // 燃料电池冷却风扇3目标占空比38B
+#define FT_DATA_HYDROGEN_REMAIN                0x61    // 氢气剩余量
+#define FT_DATA_BAT_CODE_17                    0x62    // 电池编码左数第17位
+#define FT_DATA_BAT_CODE_18                    0x63    // 电池编码左数第18位
+#define FT_DATA_BAT_CODE_19                    0x64    // 电池编码左数第19位
+#define FT_DATA_BAT_CODE_20                    0x65    // 电池编码左数第20位
+#define FT_DATA_BAT_CODE_21                    0x66    // 电池编码左数第21位
+#define FT_DATA_BAT_CODE_22                    0x67    // 电池编码左数第22位
+#define FT_DATA_BAT_CODE_23                    0x68    // 电池编码左数第23位
+#define FT_DATA_BAT_CODE_24                    0x69    // 电池编码左数第24位
+#define FT_DATA_CURRENT_GEAR                   0x6A    // 当前档位
+#define FT_DATA_GEAR_STATE                     0x6B    // 档位状态
+#define FT_DATA_TCU_FAULT_LEVEL                0x6C    // 变速箱故障等级
+#define FT_DATA_SHIFT_REQUEST                  0x6D    // 换挡请求
+#define FT_DATA_SELF_LEARN_STATE               0x6E    // 自学习状态
+#define FT_DATA_OUTPUT_SHAFT_SPEED             0x6F    // 输出轴转速
+#define FT_DATA_HILL_SENSOR_FAULT              0x70    // 坡道传感器故障
+#define FT_DATA_TCU_MODE                       0x71    // TCU控制模式
+#define FT_DATA_SLOPE_SIGNAL_INFO              0x72    // 坡度信号信息
+#define FT_DATA_TCU_VEHWEIGHT                  0x73    // TCU检测车重
+#define FT_DATA_PTO_STATE                      0x74    // 取力器状态
+#define FT_DATA_READY_SIGNAL                   0x75    // ready信号
+#define FT_DATA_FUELCELL_TARGET_POWER          0x76    // 燃料电池目标功率
+#define FT_DATA_FUELCELL_WORKST_CODE           0x77    // 燃料电池工作状态码
+#define FT_DATA_FUELCELL_FAULT_LEVEL           0x78    // 燃料电池故障等级
+#define FT_DATA_BAT_HEALTH_STATE               0x79    // 动力电池健康状态（SOH）
+#define FT_DATA_ENERGY_REGEN_RANK_2            0x7A    // 制动能量回收挡位
+#define FT_DATA_DCDC_OUTPUT_CURRENT            0x7B    // DCDC输出端电流
+#define FT_DATA_DCDC_OUTPUT_VOLTAGE            0x7C    // DCDC输出端电压
+#define FT_DATA_AC_COMPRESSOR_CURRENT          0x7D    // 空调压缩机工作电流
+#define FT_DATA_BRAKE_PEDAL_POS                0x7E    // 制动踏板
+#define FT_DATA_VEHICLE_SPEED                  0x7F    // 车速信号
+#define FT_DATA_MOTOR_SPEED_225                0x80    // 驱动电机当前转速225
+#define FT_DATA_CELL_AVERAGE_TEMP              0x81    // 单体电芯平均温度
+#define FT_DATA_BAT_CHARGE_REQ                 0x82    // 动力电池充电需求
+#define FT_DATA_GPS_REMOTE_PRE_LOCK_EQUIP      0x83    // GPS远程预锁机
+#define FT_DATA_VEHICLE_TYPE                   0x84    // 车辆名称
+#define FT_DATA_EX_SOE2                        0x85    //动力电池可用能量SOE2 
+#define FT_DATA_EX_CHRAGE_GUN_CONECTST         0x86    //充放电枪连接状态 
+#define FT_DATA_EX_POWER_BAT_HEAT_DUR_DRI      0x87    //动力电池行车加热状态
+#define FT_DATA_EX_FASt_CHG_CABLE_CONST        0x88    //快充充电线连接状态
+#define FT_DATA_GPS_REMOTE_PRE_LOCK_EQUIP1     0x89    // GPS远程预锁机CAN1
+#define FT_DATA_VEHICLE_TYPE1                  0x8A    // 车辆名称CAN1
+#define FT_DATA_Pure_electric_remaining_driving_range  0x8B // 纯电剩余可行驶里程
+#define FT_EXTERN_MAX                          ( FT_DATA_Pure_electric_remaining_driving_range + 1 )
+
 
 #define FT_DATA_CHAREPORT   0x01 //远控变化上报信号
 #define FT_DATA_CYCLEEPORT   0x02 //周期上报
+#define FT_DATA_EXTERN      0x03 //拓展数据
 
 
 #define FT_CANDATA_REPORT_MSGID  0x8103  //CAN数据采集上报 --上行
@@ -1035,6 +1181,7 @@ typedef struct _ft_info_t
     int aebs_dwarn[FT_MAX_AEBS_DWARN_INFO];
     int warn_custom[3 * 4][FT_CUSTOM_MAX_WARN_INFO];   /* custom warnings of rechargeable system OR electric motor OR power engine OR other subsystems */
     int trigger_info[FT_MAX_CHAREPORT_INFO]; //远控变化上报
+    int extern_info[FT_MAX_EXTERN_INFO];     //拓展数据
     int cycle_info[FT_MAX_CYCLE_INFO];         //周期上报
    struct _ft_info_t *next;
 } ft_info_t;

@@ -4058,6 +4058,14 @@ static int ft_data_parse_surfix_T(ft_info_t *ftinf, int sigid, const char *sfx)
 
             ftinf->trigger_info[gbindex] = sigid;
             break;
+        case FT_DATA_EXTERN:
+            if (gbindex >= FT_MAX_EXTERN_INFO)
+            {
+                log_e(LOG_FOTON, "extrema info over %d! ", gbindex);
+                break;
+            }
+            ftinf->extern_info[gbindex] = sigid;
+            break;    
         case FT_DATA_CYCLEEPORT:
             if (gbindex >= FT_MAX_CYCLE_INFO)
             {
