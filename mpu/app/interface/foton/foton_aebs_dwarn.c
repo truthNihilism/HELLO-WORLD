@@ -4420,7 +4420,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 18 );
         Dword_t = FT_GEN_INFOR_U32_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_BMS_TOTAL_CHG_PWR],0.1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Dword_t ,slen);
-        log_o(LOG_FOTON," bit 18 %d",Dword_t);       
+        log_o(LOG_FOTON," bit 18 %u",Dword_t);       
     }
     //电池累积放电电量
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_BMS_TOTAL_DISCHG_PWR],FT_INFOCOLLECT_TMOUT))
@@ -4428,7 +4428,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 19 );
         Dword_t = FT_GEN_INFOR_U32_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_BMS_TOTAL_DISCHG_PWR],0.1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Dword_t ,slen);
-        log_o(LOG_FOTON," bit 19 %d",Dword_t);  
+        log_o(LOG_FOTON," bit 19 %u",Dword_t);  
     }
     //充放电枪连接状态
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_EX_CHRAGE_GUN_CONECTST],FT_INFOCOLLECT_TMOUT))//0x320
