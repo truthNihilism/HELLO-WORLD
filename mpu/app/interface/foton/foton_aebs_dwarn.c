@@ -5913,18 +5913,18 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_VOLTAGE] , FT_INFOCOLLECT_TMOUT))
     {
         FT_GEN_INFOR_SETBIT( bitmap , 178 );
-        Byte_t = FT_GEN_INFOR_U16_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_VOLTAGE], 10, 0);
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_VOLTAGE], 10, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
         log_o(LOG_FOTON," bit 178 动力电池内部总电压V1 %d", Word_t);
-        Byte_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_CURRENT], 10, 3000);
-        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-        log_o(LOG_FOTON," bit 178 动力电池充/放电电流 %d", Byte_t);
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->vehi.info[FT_VINF_CURRENT], 10, 3000);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+        log_o(LOG_FOTON," bit 178 动力电池充/放电电流 %d", Word_t);
     }
 
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->aebs_dwarn[FT_DATA_BMS_SINGLE_CHE_PWD] , FT_INFOCOLLECT_TMOUT))
     {
         FT_GEN_INFOR_SETBIT( bitmap , 179 );//已充电能量(单次)
-        Byte_t = FT_GEN_INFOR_U16_SIGNVALUE_GET( ft_inf->aebs_dwarn[FT_DATA_BMS_SINGLE_CHE_PWD], 10, 0);
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET( ft_inf->aebs_dwarn[FT_DATA_BMS_SINGLE_CHE_PWD], 10, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
         log_o(LOG_FOTON," bit 179 %d", Word_t);
     }
