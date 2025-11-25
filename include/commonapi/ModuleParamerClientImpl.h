@@ -51,9 +51,9 @@ typedef struct {
 #define PARA_DID_APN2_PASS                      {"tmp:net/apn2_pass="C_STRING,                          .val_s= "0000000000"                    }   //0x4605 32
 #define PARA_DID_TSP_IP                         {"tmp:net/tsp_ip="C_STRING,                             .val_s= "0000000000"                    }   //0x4606 32
 #define PARA_DID_HTTP                           {"tmp:net/http="C_STRING,                               .val_s= "0000000000"                    }   //0x4607 32
-#define PARA_DID_TSP_IP_PORT_NUMBER             {"tmp:net/tsp_ip_port_number="C_STRING,                 .val_s= "000000"                        }   //0x4608 6
+#define PARA_DID_TSP_IP_PORT_NUMBER             {"tmp:net/tsp_ip_port_number="C_STRING,                 .val_s= "00"                            }   //0x4608 6
 #define PARA_DID_AVN_SERIAL_NUMBER              {"tmp:net/avn_serial_number="C_STRING,                  .val_s= "0000000000000000"              }   //0x4609 16
-#define PARA_DID_PHONE                          {"customer:sim/msisdn="C_STRING,                        .val_s= "000000000000000"               }   //0x460A 15
+#define PARA_DID_PHONE                          {"customer:sim/msisdn="C_STRING,                        .val_s= "0000000000"                    }   //0x460A 15
 #define PARA_DID_ICCID                          {"customer:sim/sim_card_iccid="C_STRING,                .val_s= "00000000000000000000"          }   //0x460B 20
 #define PARA_DID_IMSI                           {"customer:sim/imsi="C_STRING,                          .val_s= "000000000000000"               }   //0x460C 15
 #define PARA_DID_IMEI                           {"customer:sim/imei="C_STRING,                          .val_s= "000000000000000"               }   //0x460D 15
