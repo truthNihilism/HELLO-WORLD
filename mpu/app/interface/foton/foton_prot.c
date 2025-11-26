@@ -3137,8 +3137,15 @@ static int ft_handle_setup(ft_stat_t *state, uint8_t *data, int len)
 
                 /* warnning report period */
                 case 0x03:
-                    sdata[slen++] = data[1];
-                    clen = 2;
+                    if (state->rcvbuf[0] == '#')//23
+                    {
+                        sdata[slen++] = data[1];
+                        sdata[slen++] = data[2];
+                        clen = 3;
+                    } else {
+                        sdata[slen++] = data[1];
+                        clen = 2;
+                    } 
                     break;
                 case 0x01:
                 /* terminal timeout */
@@ -3150,11 +3157,19 @@ static int ft_handle_setup(ft_stat_t *state, uint8_t *data, int len)
 
                 /* normal report period */
                 case 0x02:
-                    ft_set_datintv(data[1]);
-                    //ft_set_datintv(((uint16_t)data[1]<<8) + data[2]);
-                    sdata[slen++] = data[1];
-                    //sdata[slen++] = data[2];
-                    clen = 2;//3;
+                    if (state->rcvbuf[0] == '#')//23
+                    {
+                        ft_set_datintv(((uint16_t)data[1]<<8) + data[2]);
+                        sdata[slen++] = data[1];
+                        sdata[slen++] = data[2];
+                        clen = 3;
+                    } else {
+                        ft_set_datintv(data[1]);
+                        //ft_set_datintv(((uint16_t)data[1]<<8) + data[2]);
+                        sdata[slen++] = data[1];
+                        //sdata[slen++] = data[2];
+                        clen = 2;//3;
+                    } 
                     break;
 
                 /* server address length */
