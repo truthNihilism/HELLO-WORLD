@@ -398,6 +398,8 @@ typedef enum CFG_PARA_ITEM_ID
 #define    CFG_ITEM_XML_FILE_VERSION                       PARA_CFG_ID_XML_FILE_VERSION			//XML file version from ftp path
 #define    CFG_ITEM_SPE_EVENT_SWITCH                       PARA_CFG_ID_SPE_EVENT_SWITCH          //special default event switch
 #define    CFG_ITEM_SPE_CFG_SWITCH                         PARA_CFG_ID_SPE_CFG_SWITCH            //special config event switch
+#define    CFG_ITEM_SPE_FILE_SEQ                           PARA_CFG_ID_SPE_FILE_SEQ
+#define    CFG_ITEM_SPE_FILE_NUMBER                        PARA_CFG_ID_SPE_FILE_NUMBER
 #define    CFG_ITEM_CCS_FUNC_SWITCH                        PARA_CFG_ID_CCS_FUNC_SWITCH
 #define    CFG_ITEM_FT_CANACQ_HTTP_SERVER                  PARA_CFG_ID_FT_CANACQ_HTTP_SERVER
 #define    CFG_ITEM_FT_CANACQ_FUNC_SWITCH                  PARA_CFG_ID_FT_CANACQ_FUNC_SWITCH
