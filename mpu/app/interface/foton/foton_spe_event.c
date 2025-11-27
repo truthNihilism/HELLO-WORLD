@@ -39,9 +39,10 @@
 #include "gps_api.h"
 #include "foton_api.h"
 #include "file_038.h"
+#include "shell.h"
 //#include "foton.h"
 //#include "sock_api.h"
-//#include "list_038.h"
+//#include "list.h"
 
 #if FT_SPE_CARTYPE_IS_VALID //事件功能启用
 
@@ -118,6 +119,7 @@ extern unsigned int ft_dyn_get_all_happen_mask(void);
 extern uint64_t ft_dyn_get_happen_mask(unsigned int id);
 extern uint64_t ft_dyn_get_curmask(unsigned int id);
 static int dyn_happen_index = -1;
+static uint32_t ft_spe_date_file_seq = 0;
 #define dyn_count()     ft_dyn_get_event_count()
 #else
 #define dyn_count()     0
@@ -128,7 +130,7 @@ const unsigned char ft_spe_event_mask_none[FT_SPE_DOWN_SWITCH_SIZE] = {//[0]LowB
             0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00}; 
 const unsigned char ft_spe_event_mask_all[FT_SPE_DOWN_SWITCH_SIZE] = {//[0]LowByte
             0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF};
-#if FT_SPE_CARTYPE_IS_P001
+#if FT_SPE_CARTYPE_IS_P001 || FT_SPE_CARTYPE_IS_L5
 const char ft_spe_event_name[FT_SPE_EVENT_ID_MAX][FT_SPE_EVENT_NAME_SIZE] = {//name [mask seq]
     {"RegularDrivingData"},                     //[61]
     {"HBB(HyperVacuumAssist)Function"},         //[12]
@@ -225,7 +227,7 @@ const uint64_t ft_spe_event_id_map[FT_SPE_EVENT_ID_MAX] = { //mask seq bit
     extern uint64_t ft_get_event_cond_signal2_value(int id);
     extern double ft_spe_get_event_cond_signal_double_value(int id);
     extern double ft_spe_get_event_cond_signal2_double_value(int id);
-#elif FT_SPE_CARTYPE_IS_P038 || FT_SPE_CARTYPE_IS_L5        //P038
+#elif FT_SPE_CARTYPE_IS_P038 || FT_SPE_CARTYPE_IS_L5       //P038
     extern ft_info_t *ft_inf;  
     #define ft_on_charge()          (ft_check_vinf_charge_status() > 0)             //V1.2
     #define map(_SID_)              ft_inf->aebs_dwarn[_SID_]
@@ -691,10 +693,6 @@ static double ft_spe_get_event_cond_signal_double_value(int id)
 unsigned int ft_specific_event_check(unsigned int event_type, unsigned int event_id)
 {
     unsigned int cond = 0;
-    unsigned int cond0 = 0;
-    unsigned int cond1 = 0;
-    unsigned int cond2 = 0;
-    unsigned int cond3 = 0;
     uint64_t m = 1ULL;
     //get value : ft_get_event_cond_signal_value  dbc_get_signal_value
     pfn_get_event_signal_value psignal = ft_spe_get_event_cond_signal_value; //dbc_get_signal_value
@@ -712,10 +710,10 @@ unsigned int ft_specific_event_check(unsigned int event_type, unsigned int event
                 switch(event_id)
                 {
                     case FT_SPE_EVENT_ID_REGULARDRIVING:           //常规行驶数据
-                        cond0 = ((psignal(map(FT_EC_ABS_ESP_VehicleSpeedVSOSig)) >= 1)&&((psignal(map(FT_EC_BUS_VCU11_St_BrakSwitchSts)) == 1) || (psignal(map(FT_EC_BrakePedalStatus)) == 1)));
-                        cond1 = (((psignal(map(FT_EC_ABS_ESP_VehicleSpeedVSOSig)) > 10)&&((psignal(map(FT_EC_ParkBrake)) == 1) || (psignal(map(FT_EC_EPBSwitchState)) == 2)))<<1);
-                        cond2 = ((psignal(map(FT_EC_AEB_ACC_StatusDecelerationRequest)) < 0)<<2);
-                        cond = cond0 || cond1 || cond2; //psignaldouble
+                        cond = ((psignal(map(FT_EC_ABS_ESP_VehicleSpeedVSOSig)) >= 1)&& \
+                        ((psignal(map(FT_EC_BUS_VCU11_St_BrakSwitchSts)) == 1) || (psignal(map(FT_EC_BrakePedalStatus)) == 1)))|| \
+                            ((uint64_t)((psignal(map(FT_EC_ABS_ESP_VehicleSpeedVSOSig)) > 10) &&  ((psignal(map(FT_EC_ParkBrake)) == 1) || (psignal(map(FT_EC_EPBSwitchState)) == 2)))<<1)|| \
+                        ((uint64_t)(psignal(map(FT_EC_AEB_ACC_StatusDecelerationRequest)) < 0)<<2); //psignaldouble
                         if(SPE_TRACE){
                             log_i(LOG_FOTON, "regular_1=%X 1.VehicleSpeedVSOSig=%lld 2.BrakSwitchSts=%lld 3.BrakePedalStatus=%lld",cond,psignal(map(FT_EC_ABS_ESP_VehicleSpeedVSOSig)),
                                 psignal(map(FT_EC_BUS_VCU11_St_BrakSwitchSts)),psignal(map(FT_EC_BrakePedalStatus))); 
@@ -731,11 +729,11 @@ unsigned int ft_specific_event_check(unsigned int event_type, unsigned int event
                 switch(event_id)
                 {
                     case FT_SPE_EVENT_ID_REGULARDRIVING://常规行驶数据
-                        cond0 = (((psignal(map(FT_EC_BR1_N_VehicleSpeed))) > 1)&&(((psignal(map(FT_EC_EMS5_St_Bpedal))) == 1)||((psignal(map(FT_EC_EHB1_BrkPelPosAct))) > 3)||((psignal(map(FT_EC_VBUS_VCU11_St_BrakSwitchSts))) == 1)));
-                        cond1 = ((((psignal(map(FT_EC_BR1_N_VehicleSpeed))) > 10)&&(((psignal(map(FT_EC_EPB1_St_PBrakeSwInfo))) == 2)||((psignal(map(FT_EC_ICM1_N_Handbrake))) == 1)))<<1);
-                        cond2 = (((psignaldouble(map(FT_EC_FRS1_N_AEBTgtDeceleration))) < 0.0)<<2);
-                        cond3 = (((psignaldouble(map(FT_EC_FRS3_N_ACCTgtAcceleration))) < 0.0)<<3);
-                        cond = cond0 || cond1 || cond2 || cond3;
+                        cond = (((psignal(map(FT_EC_BR1_N_VehicleSpeed))) > 1)&&(   \
+                            ((psignal(map(FT_EC_EMS5_St_Bpedal))) == 1)||((psignal(map(FT_EC_EHB1_BrkPelPosAct))) > 3)||((psignal(map(FT_EC_VBUS_VCU11_St_BrakSwitchSts))) == 1)))|| \
+                            ((uint64_t)(((psignal(map(FT_EC_BR1_N_VehicleSpeed))) > 10)&&(((psignal(map(FT_EC_EPB1_St_PBrakeSwInfo))) == 2)||((psignal(map(FT_EC_ICM1_N_Handbrake))) == 1)))<<1)|| \
+                            ((uint64_t)((psignaldouble(map(FT_EC_FRS1_N_AEBTgtDeceleration))) < 0.0)<<2) ||   \
+                            ((uint64_t)((psignaldouble(map(FT_EC_FRS3_N_ACCTgtAcceleration))) < 0.0)<<3);
                             if(SPE_TRACE){
                                 log_o(LOG_FOTON, "regular_6=%X 1.VehicleSpeed=%lld 2.Bpedal=%lld 3.BrkPelPosAct=%lld 4.BrakSwitchSts=%lld",cond,psignal(map(FT_EC_BR1_N_VehicleSpeed)),\
                                     psignal(map(FT_EC_EMS5_St_Bpedal)),psignal(map(FT_EC_EHB1_BrkPelPosAct)),psignal(map(FT_EC_VBUS_VCU11_St_BrakSwitchSts)));
@@ -815,11 +813,10 @@ unsigned int ft_specific_event_check(unsigned int event_type, unsigned int event
                 switch(event_id)
                 {
                     case FT_SPE_EVENT_ID_REGULARDRIVING:           //常规行驶数据
-                        cond0 = (((psignal(map_VBUS_VCU4_N_VehicleSpeed)) >= 1) && (((psignal(map(FT_EC_VBUS_VCU4_St_BrakeSta))) == 1) || ((psignal(map(FT_EC_EHB_N_BrakePedalPosition))) > 3) || ((psignal(map(FT_AEINF_BRAKE_ST))) > 10)));
-                        cond1 = ((((psignal(map_VBUS_VCU4_N_VehicleSpeed)) >= 10) && (((psignal(map(FT_EC_EPB_BraSwitch))) == 1) || ((psignal(map(FT_EC_ParkBtSwitch))) == 1) || ((psignal(map(FT_AEINF_PARK_BRAKE_LAMP))) == 1)))<<1);
-                        cond2 = ((((psignal(map(FT_AEINF_TG_Speed))) >= 1) && ((psignal(map(FT_AEINF_BRAKE_SWITCH))) == 1))<<2);
-                        cond3 = ((((psignal(map(FT_AEINF_TG_Speed))) >= 10) && (((psignal(map(FT_EC_EPB_BraSwitch))) == 1) || ((psignal(map(FT_EC_ParkBtSwitch))) == 1) || ((psignal(map(FT_AEINF_PARK_BRAKE_LAMP))) == 1)))<<3);
-                        cond = cond0 || cond1 || cond2 || cond3;
+                        cond = (((psignal(map_VBUS_VCU4_N_VehicleSpeed)) >= 1) && (((psignal(map(FT_EC_VBUS_VCU4_St_BrakeSta))) == 1) || ((psignal(map(FT_EC_EHB_N_BrakePedalPosition))) > 3) || ((psignal(map(FT_AEINF_BRAKE_ST))) > 10)))
+                                ||((uint64_t)(((psignal(map_VBUS_VCU4_N_VehicleSpeed)) >= 10) && (((psignal(map(FT_EC_EPB_BraSwitch))) == 1) || ((psignal(map(FT_EC_ParkBtSwitch))) == 1) || ((psignal(map(FT_AEINF_PARK_BRAKE_LAMP))) == 1)))<<1)
+                                ||((uint64_t)(((psignal(map(FT_AEINF_TG_Speed))) >= 1) && ((psignal(map(FT_AEINF_BRAKE_SWITCH))) == 1))<<2)
+                                ||((uint64_t)(((psignal(map(FT_AEINF_TG_Speed))) >= 10) && (((psignal(map(FT_EC_EPB_BraSwitch))) == 1) || ((psignal(map(FT_EC_ParkBtSwitch))) == 1) || ((psignal(map(FT_AEINF_PARK_BRAKE_LAMP))) == 1)))<<3);
                                 if(SPE_TRACE){
                                     log_i(LOG_FOTON, "regular_0=%X, 1.VCU4_N_VehicleSpeed=%lld 2.VBUS_VCU4_St_BrakeSta=%lld 3.EHB_N_BrakePedalPosition=%lld 4.FT_AEINF_BRAKE_ST=%lld",
                                         cond,psignal(map_VBUS_VCU4_N_VehicleSpeed),psignal(map(FT_EC_VBUS_VCU4_St_BrakeSta)),psignal(map(FT_EC_EHB_N_BrakePedalPosition)),psignal(map(FT_AEINF_BRAKE_ST)));
@@ -1812,11 +1809,11 @@ static int ft_spe_new_file(unsigned int event_id)
     char line[COM_APP_MAX_PATH_LEN];
     char iccid[21];
     const char * event_name = NULL;
-
+    unsigned int date = 0;
     unsigned int startTimeSecond = 0;
     unsigned int fileseq = ft_spe_file.fileseq + 1;
     uint64_t limit_size = 0;
-    log_i(LOG_FOTON, "ft spe new file enter id=%d",event_id);
+    log_o(LOG_FOTON, "ft spe new file enter id=%d seq=%d num=%d data=0x%X",event_id,fileseq,ft_spe_file.filenumber,ft_spe_date_file_seq);
     if(event_id >= FT_SPE_EVENT_ID_MAX)
     {
         log_e(LOG_FOTON,"event_id error=%d",event_id);
@@ -1838,9 +1835,11 @@ static int ft_spe_new_file(unsigned int event_id)
     memset(ft_spe_file.gzname,0,sizeof(ft_spe_file.gzname));
     memset(ft_spe_file.fpath,0,sizeof(ft_spe_file.fpath));
     tm_get_abstime(&time);
-    if(fileseq > 65535)
+    date = (time.mon<<8)|time.mday;
+    if((((ft_spe_date_file_seq>>16)&0xFFFF)!= date)||(fileseq>65535))
     {
-        fileseq = 1;
+        log_o(LOG_FOTON, "ft spe data change 0x%x-0x%X,seq=%d",ft_spe_date_file_seq,date,fileseq);
+        fileseq = 0; 
     }
     //<报警标识>_<年月日>_<报警序号>_<文件编号>.<后缀名>
     sprintf(ft_spe_file.gzname, dynfileformat,\
@@ -1862,7 +1861,10 @@ static int ft_spe_new_file(unsigned int event_id)
         return -2;
     }
     ft_spe_file.filenumber++;       //after open ok
-    ft_spe_file.fileseq = fileseq;   
+    ft_spe_file.fileseq = (fileseq + 1) > 65535 ? 0 : (fileseq + 1); 
+    ft_spe_date_file_seq = ((date<<16) & 0xFFFF0000)|(ft_spe_file.fileseq&0xFFFF);  
+    cfg_set_para(CFG_ITEM_SPE_FILE_NUMBER,&ft_spe_file.filenumber,sizeof(ft_spe_file.filenumber));
+    cfg_set_para(CFG_ITEM_SPE_FILE_SEQ,&ft_spe_date_file_seq,sizeof(ft_spe_date_file_seq));   
     ft_spe_set_statistics(event_id,ft_spe_file.gzname,0xff,time,fileseq);
     ft_spe_file.lastTime = 0.0;
     ft_spe_file.precantime = 0;
@@ -1895,7 +1897,7 @@ static size_t ft_spe_http_statis_cb ( void *data, size_t size, size_t nmemb, voi
   if(mem == NULL)  {
     return -1;
   }
-  if( ( ( mem->len + this_size ) <= FT_SPE_MAX_STATIS_RES_SIZE ) ){
+  if( mem && ( ( mem->len + this_size ) <= FT_SPE_MAX_STATIS_RES_SIZE ) ){
     memcpy ( & ( mem->resp[mem->len] ), data, this_size );
     mem->len += this_size;
   }
@@ -1982,6 +1984,8 @@ static int ft_spe_http_postSpeStatis(char* pstatisBuf)
 
         curl_easy_setopt(curl, CURLOPT_TIMEOUT, 8); 
         
+        curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1);    //20251126
+
         /* size of the POST data */
         curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, strlen(pstatisBuf));
 
@@ -2461,7 +2465,7 @@ static size_t ft_spe_http_upzip_cb( void *data, size_t size, size_t nmemb, void 
   if(mem == NULL)  {
     return -1;
   }
-  if( ( ( mem->len + this_size ) <= FT_SPE_MAX_UPZIP_RES_SIZE ) )  {
+  if( mem && ( ( mem->len + this_size ) <= FT_SPE_MAX_UPZIP_RES_SIZE ) )  {
     memcpy ( & ( mem->resp[mem->len] ), data, this_size );
     mem->len += this_size;
   }
@@ -3160,7 +3164,12 @@ static int ft_spe_switch(int argc, const char **argv)
     }
     return 0;
 }
+
+#ifdef FUNC_CAR_38
 static int ft_spe_shell(int argc, const char **argv)
+#else
+static int shcmd_speevent(unsigned argc, const char **argv)
+#endif
 {
     int cmd = 0;
     int param = 0;
@@ -3195,6 +3204,13 @@ static int ft_spe_shell(int argc, const char **argv)
     switch(cmd)
     {
         case 0:
+            param = 0;
+            ft_spe_date_file_seq = 0;
+            ft_spe_file.fileseq = 0;
+            ft_spe_file.filenumber = 0;
+            cfg_set_para(CFG_ITEM_SPE_FILE_SEQ, &param, sizeof(param));
+            cfg_set_para(CFG_ITEM_SPE_FILE_NUMBER, &param, sizeof(param));
+            shellprintf("spe file seq and number clear\r\n");
             break;
         case 1: //check event condition 
         #if FT_SPE_CARTYPE_IS_P038 || FT_SPE_CARTYPE_IS_L5
@@ -3213,13 +3229,15 @@ static int ft_spe_shell(int argc, const char **argv)
             shellprintf("mask id=%llX deal=%llX,sw=%llX,hap=%llX\r\n",ft_spe_file.eventidmask,ft_spe_file.maskdeal,ft_spe_file.switchmask,ft_spe_file.eventmask);
             shellprintf("stata data=%d up=%d\r\n",ft_spe_data.ustate,ft_spe_upload.upstate);
             break;
-        case 4: //set disp freq
+        case 4: //set disp freq 
             ft_spe_disp_freq = param;
             shellprintf("set ft_spe_disp_freq = %d",ft_spe_disp_freq);
             break;
     }
     return 0;
 }
+DECLARE_SHCMD(speevent, "speevent", "Usage: speevent cmd param\n");
+
 
 /*int ft_specific_set_switch_default(void)
 {
@@ -3274,8 +3292,7 @@ int ft_specific_event_init(INIT_PHASE phase)
                 ft_30s_offset[i] = 0;
                 ft_30s_offset_mask[i] = 0;
             }
-            printf("spe event Init V1.2");
-            log_o(LOG_FOTON, "spe event init V1.2");
+            log_o(LOG_FOTON, "spe event init V1.0");
             #ifdef FUNC_CAR_38
             ret |= can_register_callback(ft_spe_event_can_callback); 
             ret |= shell_cmd_register("speswitch", ft_spe_switch, "make spe switch");
@@ -3308,6 +3325,11 @@ int ft_specific_event_init(INIT_PHASE phase)
                 system("rm -rf "FEV_DATAFILE_PATH"*");
                 log_o(LOG_FOTON, "spe event tmp sync");
             }
+            i = sizeof(ft_spe_file.filenumber);
+            ret |= cfg_get_para(CFG_ITEM_SPE_FILE_NUMBER, &ft_spe_file.filenumber,&i);
+            i = sizeof(ft_spe_date_file_seq);
+            ret |= cfg_get_para(CFG_ITEM_SPE_FILE_SEQ, &ft_spe_date_file_seq,&i);
+            ft_spe_file.fileseq = ft_spe_date_file_seq & 0xFFFF;
             break;
     }
     return(ret);
@@ -3472,7 +3494,7 @@ void ft_specific_event_deal_main(void)
     {
         #if FT_SPE_CARTYPE_IS_P038 || FT_SPE_CARTYPE_IS_L5
         if((i < FT_SPE_EVENT_ID_CFG1)&&
-            (((ft_dbctype == DBC_TYPE_6) && (i >= FT_SPE_EVENT_ID_STEERING) && (i <= FT_SPE_EVENT_ID_VIHIABNORMAL)) ||
+            (((i >= FT_SPE_EVENT_ID_STEERING) && (i <= FT_SPE_EVENT_ID_VIHIABNORMAL)) ||
             (((ft_dbctype == DBC_TYPE_1)||(ft_dbctype == DBC_TYPE_4)) && (i != FT_SPE_EVENT_ID_REGULARDRIVING))))
             continue;
         #endif
