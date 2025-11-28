@@ -19,8 +19,7 @@
 #include "log.h"
 #include <errno.h>
 
-//#define DBC_PATH            "/oemapp/current/data/dbc/"
-#define DBC_PATH            "/usrdata/current/data/image/"
+#define DBC_PATH            "/oemapp/current/data/dbc/"
 #define DBC_DBG_PATH        "/usrdata/current/data/dbc/"
 #define DBC_DBG_FILEL5      "/usrdata/current/data/dbc/L5_0X32_FT_192_96_24_250_V1.5.15_X.dbc"
 #define DBC_DBG_FILEP4      "/usrdata/current/data/dbc/P4_0X33_FT_192_96_24_250_V1.5.15_X.dbc"
