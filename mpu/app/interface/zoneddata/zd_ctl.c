@@ -1029,9 +1029,10 @@ void zd_init(void)
     add_object(zd_get_ptc());
     add_object(zd_get_temp_charge());
     add_object(zd_get_charge_behavior());
-
+    add_object(zd_get_temp_motor());
     // this one should keep in the last position
     add_object(zd_get_dissum_discap());
+    
 }
 
 void zd_state_shift(void)
@@ -1086,7 +1087,7 @@ void zd_state_shift(void)
     if(++scnt % 100 == 0)
     {
         if(g_curState == VEHICLE_IDLE){
-            log_i(LOG_ZONEDDATA, " ticking (%u)", zd_get_uptime());
+            log_o(LOG_ZONEDDATA, " ticking (%u)", zd_get_uptime());
         }
         scnt = 0;
     }

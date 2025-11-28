@@ -3063,7 +3063,7 @@ static int ft_bigdata_trip()
 
 	charge = ft_inf->vehi.info[FT_VINF_CHARGE] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE]) :0x0): 0x0;
 
-	sig_ready = ft_inf->vehi.info[FT_VINF_READY] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_READY],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_READY]) :0x0): 0x0;
+	sig_ready = ft_inf->vehi.info[FT_VINF_READY_2] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_READY_2],FT_BIGDATA_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_READY_2]) :0x0): 0x0;
 
 	//行程开始
 	if ((charge == 0)&&(sig_ready == 1))
@@ -3235,7 +3235,7 @@ static int ft_bigdata_trip()
 			memset(&distrib_mile,0,sizeof(ft_distrib_mile_t));
 			memset(bdctriptourno,0,3);
 			
-			tripstarttime = ft_inf->vehi.info[FT_VINF_READY] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_READY]) : 0;
+			tripstarttime = ft_inf->vehi.info[FT_VINF_READY_2] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_READY_2]) : 0;
 			tripcurstarttime = nowtime.tv_sec;
             
 			cfglen = sizeof(uint32_t);
@@ -3395,7 +3395,7 @@ static int ft_bigdata_trip()
 		motor_speed = ft_inf->motor[0].info[FT_MINF_SPEED] ? dbc_get_signal_curr_value(ft_inf->motor[0].info[FT_MINF_SPEED]) : 0x0;
 
         if(cartype)
-		    cur_speed = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_SPEED])  : 0;
+		    cur_speed = ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed])  : 0;
         else
 		    cur_speed = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_MSSPEED])  : 0;
         
@@ -4383,7 +4383,7 @@ static int ft_bigdata_trip()
             if (triptimecnt > 1)
             {
 
-    			uptimep = ft_inf->vehi.info[FT_VINF_READY] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_READY]) : 0;
+    			uptimep = ft_inf->vehi.info[FT_VINF_READY_2] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_READY_2]) : 0;
     	
     			can_get_time(uptimep, &timep);	
     			bigdata_get_time(&trip_halfhour_time,timep);
@@ -4593,7 +4593,7 @@ static int ft_bigdata_trip()
 		struct timeval  nowtime;
 		gettimeofday(&nowtime, NULL);
 
-		uptimep = ft_inf->vehi.info[FT_VINF_READY] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_READY]) : 0;
+		uptimep = ft_inf->vehi.info[FT_VINF_READY_2] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_READY_2]) : 0;
 
 		cfglen = sizeof(uint32_t);
 		cfg_set_para(CFG_ITEM_FTBIGDATA_TRIP_ENDTIME, &nowtime.tv_sec, cfglen);
@@ -5024,7 +5024,7 @@ normal_time = %d\nnormal_energy = %d\nnormal_mile = %x\nnormal_hundred_km_energy
                  ft_bigdata_info.hundred_km_energy_info.heat_hundred_km_energy = ((heatmile !=0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy != 0xfffe)) ? (float)ft_bigdata_info.hundred_km_energy_info.heat_energy*100.0/(float)ft_bigdata_info.hundred_km_energy_info.heat_mile : 0xfffe;
 			 }
 	 
-	         uptimep = ft_inf->vehi.info[FT_VINF_READY] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_READY]) : 0;
+	         uptimep = ft_inf->vehi.info[FT_VINF_READY_2] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_READY_2]) : 0;
              
              ft_bigdata_info.hundred_km_energy_info.normal_time = (((float)(uptimep - tripstarttime)/1000.0 -heattime -coldtime)>0) ? ((float)(uptimep - tripstarttime)/1000.0 -heattime -coldtime) :0x0;
              ft_bigdata_info.hundred_km_energy_info.normal_energy = ((abs((int)(sum_energy)) > abs((int)(coldenergy + heatenergy )))&&(ft_bigdata_info.hundred_km_energy_info.cold_energy != 0xfffe)&&(ft_bigdata_info.hundred_km_energy_info.heat_energy != 0xfffe))? (abs((int)((sum_energy - coldenergy - heatenergy )/36000))) : 0xfffe;
@@ -5820,8 +5820,8 @@ static int ft_big_data_can_cb(uint32_t event, uint32_t arg1, uint32_t arg2)
 
                 if(carType)
                 {
-				    speed = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_SPEED]) :0;
-                    canmsgtime = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_SPEED])  : 0;
+				    speed = ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed]) :0;
+                    canmsgtime = ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed])  : 0;
                 }
                 else
                 {
@@ -6030,7 +6030,7 @@ BARKEND:		if (barkcnt)	//制动结束
                     memset(&acc_dec_cache_data,0,sizeof(acc_dec_cache_data_t));
 
                     if(carType)
-					    acc_dec_cache_data.speed = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_SPEED]) :0;
+					    acc_dec_cache_data.speed = ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed]) :0;
 					else
 					    acc_dec_cache_data.speed = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_MSSPEED]) :0;
                     
@@ -6093,7 +6093,7 @@ BARKEND:		if (barkcnt)	//制动结束
 					float speed_tmp2 = 0;
 
                     if(carType)
-					    speed_tmp2 = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_SPEED]) :0;
+					    speed_tmp2 = ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed]) :0;
                     else
                         speed_tmp2 = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_MSSPEED]) :0;
                     
@@ -6231,7 +6231,7 @@ ACCPADEND:
                     memset(&acc_dec_cache_data,0,sizeof(acc_dec_cache_data_t));
 
                     if(carType)
-					    acc_dec_cache_data.speed = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_SPEED]) :0;
+					    acc_dec_cache_data.speed = ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed]) :0;
                     else
                         acc_dec_cache_data.speed = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_MSSPEED]) :0;
                     
@@ -6275,7 +6275,7 @@ ACCPADEND:
 					float speed_tmp2 = 0;
 
                     if(carType)
-                        speed_tmp2 = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_SPEED]) :0;
+                        speed_tmp2 = ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed]) :0;
                     else
                         speed_tmp2 = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_MSSPEED]) :0;
                     
@@ -6395,7 +6395,7 @@ DECPADEND:		if (deccnt)  //急减速结束
 				int speed_timeout_flag = 0;
 
                 if(carType)
-				    speed_timeout_flag = ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_SPEED],FT_BIGDATA_SPEED_TMOUT);
+				    speed_timeout_flag = ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed],FT_BIGDATA_SPEED_TMOUT);
 				else
                     speed_timeout_flag = ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_MSSPEED],FT_BIGDATA_SPEED_TMOUT);
                 
@@ -6783,7 +6783,7 @@ static void Rapid_acceleration_event()
 		memset(&acc_dec_cache_data,0,sizeof(acc_dec_cache_data_t));
 
 		if(carType)
-			acc_dec_cache_data.speed = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_SPEED]) :0;
+			acc_dec_cache_data.speed = ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed]) :0;
 		else
 			acc_dec_cache_data.speed = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_MSSPEED]) :0;		      
 
@@ -6828,7 +6828,7 @@ static void Rapid_acceleration_event()
 		float speed_tmp2 = 0;
 
 		if(carType)
-			speed_tmp2 = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_SPEED]) :0;
+			speed_tmp2 = ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed]) :0;
 		else
 			speed_tmp2 = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_MSSPEED]) :0;
 		
@@ -6948,7 +6948,7 @@ static void  Rapid_deceleration_event()
 		memset(&acc_dec_cache_data,0,sizeof(acc_dec_cache_data_t));
 
 		if(carType)
-			acc_dec_cache_data.speed = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_SPEED]) :0;
+			acc_dec_cache_data.speed = ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed]) :0;
 		else
 			acc_dec_cache_data.speed = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_MSSPEED]) :0;
 		
@@ -6975,7 +6975,7 @@ static void  Rapid_deceleration_event()
 		float speed_tmp2 = 0;
 
 		if(carType)
-			speed_tmp2 = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_SPEED]) :0;
+			speed_tmp2 = ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed]) :0;
 		else
 			speed_tmp2 = ft_inf->vehi.info[FT_VINF_MSSPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_MSSPEED]) :0;
 		
@@ -7194,7 +7194,7 @@ static int dbccb_ft_big_data_dbc_cb(int event, long arg1, long arg2)
                     s_time = cur_time;
 
 					if(bigdata_carspeed_type())
-						speed_timeout_flag = ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_SPEED],FT_BIGDATA_SPEED_TMOUT);
+						speed_timeout_flag = ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed],FT_BIGDATA_SPEED_TMOUT);
 					else
 						speed_timeout_flag = ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_MSSPEED],FT_BIGDATA_SPEED_TMOUT);
 					
@@ -7247,8 +7247,8 @@ static int dbccb_ft_big_data_dbc_cb(int event, long arg1, long arg2)
 
 					if(carType)
 					{
-						speed = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_SPEED]) :0;
-						//canmsgtime = ft_inf->vehi.info[FT_VINF_SPEED] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_SPEED])  : 0;
+						speed = ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed] ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed]) :0;
+						//canmsgtime = ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed] ? dbc_get_signal_last_uptime(ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed])  : 0;
 					}
 					else
 					{
@@ -7267,12 +7267,12 @@ static int dbccb_ft_big_data_dbc_cb(int event, long arg1, long arg2)
 					float last_speed_bk = last_speed;
 					last_speed = speed;	
 					last_speed_time = canmsgtime;
-					if( (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_SPEED],FT_BIGDATA_SPEED_TMOUT))  &&
+					if( (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed],FT_BIGDATA_SPEED_TMOUT))  &&
 					    (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_ACCPAD],FT_BIGDATA_SPEED_TMOUT)))
 						{
 					Rapid_acceleration_event();
 						}
-					if( (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_SPEED],FT_BIGDATA_SPEED_TMOUT))  &&
+					if( (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_OTA_VehicleSpeed],FT_BIGDATA_SPEED_TMOUT))  &&
 					    (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_BRKPAD],FT_BIGDATA_SPEED_TMOUT)))
 						{
 							bark_event(last_speed_bk);
