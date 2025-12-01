@@ -1087,7 +1087,7 @@ void zd_state_shift(void)
     if(++scnt % 100 == 0)
     {
         if(g_curState == VEHICLE_IDLE){
-            log_o(LOG_ZONEDDATA, " ticking (%u)", zd_get_uptime());
+            log_i(LOG_ZONEDDATA, " ticking (%u)", zd_get_uptime());
         }
         scnt = 0;
     }
