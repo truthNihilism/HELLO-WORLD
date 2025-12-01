@@ -188,8 +188,8 @@
 #define FT_VINF_LI_BAT_ST                          0x9B //锂电池低压蓄电池补电状态
 #define FT_VINF_VDCU_BAT_ST                        0x9C //铅酸电池低压蓄电池补电状态
 #define FT_VINF_IVI_RemoteDiagAuthnResult          0x9D //远程诊断授权结果
-
-#define FT_VINF_MAX      FT_VINF_IVI_RemoteDiagAuthnResult + 1
+#define FT_VINF_MORTOR_TEMP                        0x9E //电机进口水温信号
+#define FT_VINF_MAX      FT_VINF_MORTOR_TEMP + 1
 
 /* motor information index */
 #define FT_MINF_STATE       0x00
