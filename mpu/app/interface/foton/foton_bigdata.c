@@ -7238,7 +7238,7 @@ static int dbccb_ft_big_data_dbc_cb(int event, long arg1, long arg2)
 			//arg2????can????????
 			// for(i=0; i<arg2; i++)
 			// {
-				if((canmsg->message->can_id == 0x98FF12EF ||(canmsg->message->can_id == 0x214 )  ||(canmsg->message->can_id == 0x212 )||(canmsg->message->can_id == 0x210 )) 
+				if((canmsg->message->can_id == 0x902500EF ||(canmsg->message->can_id == 0x214 )  ||(canmsg->message->can_id == 0x212 )||(canmsg->message->can_id == 0x210 )) 
 				   && (carType == 1) )
 				{
 					barkpad = ft_inf->vehi.info[FT_VINF_BRKPAD] ? (!ft_bigdata_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_BRKPAD],FT_BIGDATA_SPEED_TMOUT) ? dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_BRKPAD]) :0x0): 0x0;
