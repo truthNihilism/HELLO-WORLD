@@ -847,8 +847,9 @@
 #define FT_CTRL_BATY_THERMAL_WARN_STM       0x55        //动力电池热失控预警
 #define FT_CTRL_SLIPPERY_ROAD_WARN_STM      0x56        //车辆溜坡报警
 #define FT_CTRL_BATTERY_CHG_WRN             0x57       //q铅酸电池电量低报警
+#define FT_CTRL_VDCU_MIRROR_SWTICH_STS       0x58     /* VDCU mirror switch state 0x14250027 BYTE55-440-2 */
 
-#define FT_CTRL_MAX         (FT_CTRL_BATTERY_CHG_WRN + 1)
+#define FT_CTRL_MAX         (FT_CTRL_VDCU_MIRROR_SWTICH_STS + 1)
 
 //远控周期+远控结果+远控事件
 #define FT_CTRL_PEPS_HAND_RESP_RESULT         0x01   //握手状态反馈 VDCU_0x18254A27	Intel Standard	10	82-2
