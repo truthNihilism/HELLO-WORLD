@@ -11,6 +11,7 @@
 #define CARTYPE_P038               1    //P179400000038 <<通讯协议企业标准_新能源（终端和平台）>>
 #define CARTYPE_P001               2    //P179400000001 <<4G_T-box（010D）通讯协议__P203_评审稿.xlsx>>
 #define CARTYPE_L5                 3    //L579400000001
+#define CARTYPE_P4                 4    //L579400000001
 #define DBC_TYPE_UNKNOWN           0xFF              
 #define DBC_TYPE_0                 0               //dbc[0] P038轻卡
 #define DBC_TYPE_1                 1               //dbc[1] P038 V1
@@ -20,6 +21,7 @@
 #define DBC_TYPE_14                14              //dbc[14] P001皮卡
 #define DBC_TYPE_27                27              //dbc[27] P001皮卡
 #define DBC_TYPE_31                31              //dbc[31] P001皮卡
+
 #define DBC_TYPE_50                50              //dbc[50] L5
 #define DBC_TYPE_51                51              //dbc[51] P4混动
 #define DBC_TYPE_AUTO              255             //P038
@@ -36,8 +38,8 @@
 
 //功能处理
 #if defined(FT_SPE_GZ_FORMAT)
-#define dynformat       ".gz"
-#define dynfileformat   "%s_%d%02d%02d_%u_%u.gz"
+#define dynformat       ".zip"
+#define dynfileformat   "%s_%d%02d%02d_%d_%u.asc.zip"
 #define dynopen         gzopen
 #define dynwrite        gzwrite
 #define dynclose        gzclose
@@ -392,8 +394,9 @@ typedef struct
     };
     union
     {
-        uint64_t data64[8];
-        uint8_t  Data[64];  //canfd
+        uint64_t data64;
+        uint8_t  Data[8];       //can
+        uint8_t  DataFD[64];    //canfd
     };
 } __attribute__((packed)) CAN_sMSG;
 

@@ -8468,13 +8468,11 @@ static void *ft_main(void)
 
         ft_lock_car_event_poll(&state);
 
-    #ifdef FUNC_CAR_38
         if(ft_getRegState())
         {
-            ft_specific_event_deal_main();
-            ft_dyn_event_deal_main();   //FOTON_DYNAMIC_EVENT
+            //ft_specific_event_deal_main();    //20251126 open
+            //ft_dyn_event_deal_main();         //FOTON_DYNAMIC_EVENT close
         }     
-    #endif
 
 		#if TERMINAL_MANAGE
 		ft_terminal_para_report_judge(&state);
@@ -9114,10 +9112,8 @@ int ft_init(INIT_PHASE phase)
     ret |= ft_emergency_unlock_init(phase);
     ret |= ft_lcctrl_init(phase);
     ret |= ft_hfdata_init(phase); 
-#ifdef FUNC_CAR_38
-    ret |= ft_specific_event_init(phase);
-    ret |= ft_dyn_event_init(phase);    //FOTON_DYNAMIC_EVENT
-#endif //end of FUNC_CAR_38
+    //ret |= ft_specific_event_init(phase);   //20251126 open
+    //ret |= ft_dyn_event_init(phase);      //FOTON_DYNAMIC_EVENT close
 
     #ifdef FOTON_DRIVE_BEHAVIOR
     drb_init(phase);
