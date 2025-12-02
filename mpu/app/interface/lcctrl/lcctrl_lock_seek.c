@@ -131,6 +131,10 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                 ERROR( "waiting hankshake timout");
                 INFOR( "sm->state = %d", sm->state);
             }
+            else
+            {
+                INFOR( "sm->state = %d, waiting hankshake ....", sm->state);
+            }
         break;
 
         case STATUS_WAIT_STATUS_FINISH:

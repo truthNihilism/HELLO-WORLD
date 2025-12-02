@@ -150,6 +150,10 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
                 ERROR( "waiting hankshake timout");
                 INFOR( "sm->state = %d", sm->state);
             }
+            else
+            {
+                INFOR( "sm->state = %d, waiting hankshake ....", sm->state);
+            }
         break;
 
         case STATUS_WAIT_STATUS_FINISH: //等待应答结果
@@ -296,6 +300,10 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
                 errorcode = FT_CTRL_ERROR_MODULE_TIMEOUT;
                 ERROR( "waiting hankshake timout");
                 INFOR( "sm->state = %d", sm->state);
+            }
+            else
+            {
+                INFOR( "sm->state = %d, power off waiting hankshake ....", sm->state);
             }
         break;
 
