@@ -189,7 +189,15 @@
 #define FT_VINF_VDCU_BAT_ST                        0x9C //铅酸电池低压蓄电池补电状态
 #define FT_VINF_IVI_RemoteDiagAuthnResult          0x9D //远程诊断授权结果
 #define FT_VINF_MORTOR_TEMP                        0x9E //电机进口水温信号
-#define FT_VINF_MAX      FT_VINF_MORTOR_TEMP + 1
+#define FT_VINF_N_TEMPFL                           0x9F //前左轮温度
+#define FT_VINF_N_TEMPFR                           0xA0 //前右轮温度
+#define FT_VINF_N_TEMPRL                           0xA1 //后左轮温度
+#define FT_VINF_N_TEMPRR                           0xA2 //后右轮温度
+#define FT_VINF_N_PRESSUREFL                       0xA3 //前左轮压力
+#define FT_VINF_N_PRESSUREFR                       0xA4 //前右轮压力
+#define FT_VINF_N_PRESSURERL                       0xA5 //后左轮压力
+#define FT_VINF_N_PRESSURERR                       0xA6 //后右轮压力
+#define FT_VINF_MAX      FT_VINF_N_PRESSURERR + 1
 
 /* motor information index */
 #define FT_MINF_STATE       0x00
@@ -847,8 +855,29 @@
 #define FT_CTRL_BATY_THERMAL_WARN_STM       0x55        //动力电池热失控预警
 #define FT_CTRL_SLIPPERY_ROAD_WARN_STM      0x56        //车辆溜坡报警
 #define FT_CTRL_BATTERY_CHG_WRN             0x57       //q铅酸电池电量低报警
+#define FT_CTRL_BD1_ST_DDLOCK               0x58       //司机门锁状态
+#define FT_CTRL_BD1_ST_RLDAJARORBDAJAR      0x59       //后背门状态
+#define FT_CTRL_BD1_ST_RRDAJARORSSDAJAR     0x5A       //侧滑门状态
+#define FT_CTRL_BCM1_ST_HOODAJAR            0x5B       //引擎盖状态
+#define FT_CTRL_LA1_ST_POSLAMP              0x5C       //位置灯状态
+#define FT_CTRL_CLM2_ST_ACSYSTEM            0x5D       //控制器开关状态
 
-#define FT_CTRL_MAX         (FT_CTRL_BATTERY_CHG_WRN + 1)
+#define FT_CTRL_CLM2_ST_FRONTDEFROST        0x5E       //前除霜
+#define FT_CTRL_CLM2_ST_AUTO                0x5F       //自动模式
+#define FT_CTRL_CLM2_ST_SETTEMPAUTOMATICAC_L 0x60       //温度设置_左侧
+
+#define FT_CTRL_BW1_SM_ST_STATE             0x61       //遮阳帘运动状态
+#define FT_CTRL_TPMS1_W_LEAKAGEFL           0x62       //前左胎压泄露
+#define FT_CTRL_TPMS1_W_LEAKAGEFR           0x63       //前右胎压泄露
+#define FT_CTRL_TPMS1_W_LEAKAGERL           0x64       //后左胎压泄露
+#define FT_CTRL_TPMS1_W_LEAKAGERR           0x65       //后右胎压泄露
+#define FT_CTRL_DSM1_ST_DRIVERHEATORVENT    0x66       //驾驶员侧座椅加热或通风执行状态
+#define FT_CTRL_DSM1_F_DRIVERHEATORVENT     0x67       //驾驶员侧座椅加热或通风执行故障状态
+#define FT_CTRL_DSM1_ST_PASSENGERHEATORVENT 0x68       //副驾侧座椅加热或通风执行状态
+#define FT_CTRL_DSM1_F_PASSENGERHEATORVENT  0x69       //副驾侧座椅加热或通风执行故障状态
+#define FT_CTRL_LA1_ST_HAZARDWARNING        0x6A       //寻车灯光设置
+
+#define FT_CTRL_MAX         (FT_CTRL_LA1_ST_HAZARDWARNING + 1)
 
 //远控周期+远控结果+远控事件
 #define FT_CTRL_PEPS_HAND_RESP_RESULT         0x01   //握手状态反馈 VDCU_0x18254A27	Intel Standard	10	82-2
@@ -875,7 +904,10 @@
 #define FT_CTRL_VBUS_VCU20_V2GExpectedSOCForVehicleUse 0x14 //用车时期望SOC设置反馈 0x14250027
 #define FT_CTRL_VBUS_VCU22_N_DischgPower 0x15//对外放电功率 0x102500EF
 #define FT_CTRL_VBUS_VCU21_V2GAppointmentSwtFb  0x16//V2G预计用车设置开关反馈 0x14250027
-#define FT_CTRL_CYCLE_MAX         (FT_CTRL_VBUS_VCU21_V2GAppointmentSwtFb + 1)
+#define FT_CTRL_BW1_WLM_LR_ST_POSITION      0X17//左后门窗位置
+#define FT_CTRL_BW1_WLM_RR_ST_POSITION      0X18//右后门窗位置
+#define FT_CTRL_BD1_RM_ST_POSITION          0X19//天窗位置
+#define FT_CTRL_CYCLE_MAX         (FT_CTRL_BD1_RM_ST_POSITION + 1)
 
 /* battery information index */
 #define FT_BINF_BATTSIGUNBALANCE     0x3fe
@@ -1059,7 +1091,7 @@
 
 
 #define FT_CANDATA_REPORT_MSGID  0x8103  //CAN数据采集上报 --上行
-#define  CTRL_CHANGE_BITMAP_INFO_COUNT 15
+#define  CTRL_CHANGE_BITMAP_INFO_COUNT 17
 #define  CTRL_CYCLE_BITMAP_INFO_COUNT  3
 
 
