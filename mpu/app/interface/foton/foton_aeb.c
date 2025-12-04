@@ -49,7 +49,7 @@
 #define FT_AEB_CACHE_GRADE       6
 
 #define AEB_MAX_ITEM_CNT   (20)
-#define MAX_AEBS_CANID_CNT (23)
+#define MAX_AEBS_CANID_CNT (25)
 
 extern ft_info_t *ft_inf;
 
@@ -87,9 +87,10 @@ static canpdu_a_t datahouse[MAX_AEBS_CANID_CNT] = {
     {.pdu.msid = 0x18FEE6EE, .attr.period = 1000},
     {.pdu.msid = 0xC0000A0,  .attr.period = 200},
     {.pdu.msid = 0x18FEC1EE, .attr.period = 1000},
+    {.pdu.msid = 0x14250027, .attr.period = 100,  .attr.dataSize = 64},
     
-    {.pdu.msid = 0x102500EF, .attr.period = 50, .attr.dataSize = 48},
-    {.pdu.msid = 0x18250000, .attr.period = 1000},
+    {.pdu.msid = 0x102500EF, .attr.period = 50,   .attr.dataSize = 48},
+    {.pdu.msid = 0x18250000, .attr.period = 1000, .attr.dataSize = 12},
     {.pdu.msid = 0xC0A00A0,  .attr.period = 100},
     {.pdu.msid = 0x18FFFDDE, .attr.period = 100},
     {.pdu.msid = 0xCFDCC21,  .attr.period = 100},
@@ -99,8 +100,9 @@ static canpdu_a_t datahouse[MAX_AEBS_CANID_CNT] = {
     {.pdu.msid = 0xCFF002A,  .attr.period = 10},
     {.pdu.msid = 0x18FF3913, .attr.period = 100},
     {.pdu.msid = 0xCFF0013,  .attr.period = 10},
+    {.pdu.msid = 0x18F00913,  .attr.period = 10},
     
-    {.pdu.msid = 0x10250003, .attr.period = 100}
+    {.pdu.msid = 0x10250003, .attr.period = 100, .attr.dataSize = 12},
 };
 
 typedef struct
