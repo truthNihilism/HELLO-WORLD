@@ -790,6 +790,7 @@
 #define FT_CTRL_VDCU_OpenStatusofDoor_Pass   0x18   //副司机门状态 0x18FDA564  8-2 
 #define FT_CTRL_VDCU_LockStatusofDoor_Drvr   0x19   //主驾门锁开闭状态 0x18FDA564  0-2 
 #define FT_CTRL_VDCU_LockStatusofDoor_Pass   0x1a   //副驾门锁开闭状态 0x18FDA564  6-2 
+#define FT_CTRL_VDCU_MIRROR_SWTICH_STS       0x1b   /* VDCU mirror switch state 0x14250027 BYTE55-440-2 */
 #define FT_CTRL_VDCU_ACTempLevelDisp         0x20   //用户设定温度显示  0x14250019
 #define FT_CTRL_VDCU_ACOnOffDisp             0x21   //OFF档位显示_W  0x14250019
 #define FT_CTRL_VDCU_ACFrontDefrostDisp      0x22   //前除霜档位显示_W  0x14250019
@@ -847,9 +848,8 @@
 #define FT_CTRL_BATY_THERMAL_WARN_STM       0x55        //动力电池热失控预警
 #define FT_CTRL_SLIPPERY_ROAD_WARN_STM      0x56        //车辆溜坡报警
 #define FT_CTRL_BATTERY_CHG_WRN             0x57       //q铅酸电池电量低报警
-#define FT_CTRL_VDCU_MIRROR_SWTICH_STS       0x58     /* VDCU mirror switch state 0x14250027 BYTE55-440-2 */
 
-#define FT_CTRL_MAX         (FT_CTRL_VDCU_MIRROR_SWTICH_STS + 1)
+#define FT_CTRL_MAX         (FT_CTRL_BATTERY_CHG_WRN + 1)
 
 //远控周期+远控结果+远控事件
 #define FT_CTRL_PEPS_HAND_RESP_RESULT         0x01   //握手状态反馈 VDCU_0x18254A27	Intel Standard	10	82-2
