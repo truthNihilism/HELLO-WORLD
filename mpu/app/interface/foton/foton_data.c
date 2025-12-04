@@ -2273,6 +2273,22 @@ static int ft_infocollect_get_dbc_data_tm_diff(int id,uint32_t time)
 }
 //远控变化上报
 extern int get_car_type(void);
+
+#define SET_BIT_IN_MAP(sig, bitpos) do{    \
+    if(ft_inf && ft_inf->trigger_info[sig] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[sig],FT_INFOCOLLECT_TMOUT*10))){ \
+        STBIT(bitmap_info[bitpos / 8], bitpos % 8); \
+        pInfo->candata_info_len++; \
+    }}while(0);
+
+#define STUFF_BYTE(sig, bitpos) do{    \
+    if (ISBITSET(bitmap_info[bitpos / 8], bitpos % 8)){ \
+        if(len + 1 <= sizeof(buf)){ \
+            buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[sig]); \
+        }else{ \
+            log_e(LOG_FOTON, " data change report buf overflow !!! buf size %u, now len %u", sizeof(buf), len); \
+        } \
+    }}while(0);
+
 static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_staus, uint8_t timingheat_value)
 {
     uint32_t len = 0;
@@ -2590,7 +2606,9 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
         STBIT(bitmap_info[bit / 8], bit % 8);
         pInfo->candata_info_len++;
     }
-
+    
+    SET_BIT_IN_MAP(FT_CTRL_VDCU_MIRROR_SWTICH_STS, 118);
+    
     for (int i = FT_CTRL_BW1_SM_ST_STATE; i <= FT_CTRL_LA1_ST_HAZARDWARNING; i++) 
     {
         if (ft_inf->trigger_info[i] && !ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[i], FT_INFOCOLLECT_TMOUT * 10)) 
@@ -2600,8 +2618,8 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
             pInfo->candata_info_len++;
             log_o( LOG_FOTON , "i:%d bit:%d info_len:%d",i,bit,pInfo->candata_info_len );
         }
-    }
-
+    }   
+    
     //位图0x38 协议要求位图采用小端
     for (int i = 0; i < CTRL_CHANGE_BITMAP_INFO_COUNT; i++) {
         buf[len++] = bitmap_info[i];
@@ -2824,6 +2842,9 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
         log_e( LOG_FOTON ," battert low %d \n",(uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_BATTERY_CHG_WRN]));
         buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_BATTERY_CHG_WRN]);
     }
+    
+    STUFF_BYTE(FT_CTRL_VDCU_MIRROR_SWTICH_STS, 118);
+    
     log_e( LOG_FOTON ," change data report \n");
 
     for (int i = FT_CTRL_BW1_SM_ST_STATE; i <= FT_CTRL_LA1_ST_HAZARDWARNING; i++) 

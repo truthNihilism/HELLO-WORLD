@@ -798,6 +798,7 @@
 #define FT_CTRL_VDCU_OpenStatusofDoor_Pass   0x18   //副司机门状态 0x18FDA564  8-2 
 #define FT_CTRL_VDCU_LockStatusofDoor_Drvr   0x19   //主驾门锁开闭状态 0x18FDA564  0-2 
 #define FT_CTRL_VDCU_LockStatusofDoor_Pass   0x1a   //副驾门锁开闭状态 0x18FDA564  6-2 
+#define FT_CTRL_VDCU_MIRROR_SWTICH_STS       0x1b   /* VDCU mirror switch state 0x14250027 BYTE55-440-2 */
 #define FT_CTRL_VDCU_ACTempLevelDisp         0x20   //用户设定温度显示  0x14250019
 #define FT_CTRL_VDCU_ACOnOffDisp             0x21   //OFF档位显示_W  0x14250019
 #define FT_CTRL_VDCU_ACFrontDefrostDisp      0x22   //前除霜档位显示_W  0x14250019
