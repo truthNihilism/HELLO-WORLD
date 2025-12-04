@@ -1161,12 +1161,21 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     buf[len++] = tmp;
 
     /* total CURRENT, scale 0.1A, offset -1000A */
-    tmp = ftinf->vehi.info[FT_VINF_CURRENT] ?
-    ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_CURRENT])->invalid) ? \
-        (dev_get_part_no()==L179400000092?0xffff:0xfffe) :  (dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CURRENT]) * 10 + 30000)) : 0xffff;
-    buf[len++] = tmp >> 8;
-    buf[len++] = tmp;
-
+    if (get_gb_report_version() == GB_VERSION_2025)
+    {
+        tmp = ftinf->vehi.info[FT_VINF_CURRENT] ?
+        ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_CURRENT])->invalid) ? \
+            (dev_get_part_no()==L179400000092?0xffff:0xfffe) :  (dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CURRENT]) * 10 + 30000)) : 0xffff;
+        buf[len++] = tmp >> 8;
+        buf[len++] = tmp;
+    } else {
+        tmp = ftinf->vehi.info[FT_VINF_CURRENT] ?
+        ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_CURRENT])->invalid) ? \
+            (dev_get_part_no()==L179400000092?0xffff:0xfffe) :  (dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CURRENT]) * 10 + 10000)) : 0xffff;
+        buf[len++] = tmp >> 8;
+        buf[len++] = tmp;
+    }
+    
     /* total SOC */
     tmp = ftinf->vehi.info[FT_VINF_SOC] ?
     ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_SOC])->invalid) ? \
@@ -1318,14 +1327,25 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     return len;
 }
 
+typedef enum {
+    ASSIST_TYPE_NONE       = 0x0,   // 000: 无
+    ASSIST_TYPE_CELL       = 0x1,   // 001: 基站定位
+    ASSIST_TYPE_INS        = 0x2,   // 010: 惯导定位 (二进制010 = 十六进制0x2)
+    ASSIST_TYPE_RTK        = 0x3,   // 011: RTK
+    ASSIST_TYPE_CAN        = 0x4,   // 100: CAN总线
+} ASSIST_TYPE_e;
+
 uint32_t ft_gps_st_data_save(uint8_t* buf)
 {
     uint32_t tmp = 0,len = 0;  
+    uint8_t module_info = 0;
+    char hwinfo[20] = {0};
+    param_get_by_id_string(PARA_CFG_ID_GPS_HW_VERINFO, hwinfo,sizeof(hwinfo));
     param_get_by_id_u32(PARA_CFG_GPS_ANT_ST, &tmp);
 
     buf[len++] = 0x83;
     buf[len++] = 0x00;
-    buf[len++] = 0x01;
+    buf[len++] = 0x03;
 	buf[len++] = REAL_TIME_INFO_UPDATE_PRO_VER;
     switch (tmp)
     {
@@ -1346,6 +1366,36 @@ uint32_t ft_gps_st_data_save(uint8_t* buf)
     }
 
     buf[len++] = tmp;
+    
+    // V7.3 add - 构建定位模组信息字节
+    // Bit0: 定位模组形态 (0:内置, 1:外置)
+    uint8_t module_form = 1;  // 外置
+    module_info |= (module_form & 0x01);
+    
+    // Bit1: 定位模组类别 (0:单北斗, 1:GNSS)
+    uint8_t module_type = 0;  // 单北斗
+    module_info |= ((module_type & 0x01) << 1);
+
+    uint8_t module_spec = 0;  // 默认单频
+    uint8_t assist_type = ASSIST_TYPE_NONE;  // 默认无辅助定位 
+    if (strstr(hwinfo, "ATGM332U-F8S") != NULL) {
+        module_spec = 1;          // 双频
+        assist_type = ASSIST_TYPE_INS;   // 惯性制导
+    } else {
+        module_spec = 0;
+        assist_type = ASSIST_TYPE_NONE;
+    }
+
+    // Bit2: 定位模组规格 (0:单频, 1:双频)
+    module_info |= ((module_spec & 0x01) << 2);
+    
+    // Bit3-5: 辅助定位类别 (000:无 001:基站定位 010:惯导定位 011:RTK 100:CAN总线)
+    module_info |= ((assist_type & 0x07) << 3);
+    
+    // Bit6-7: 预留位
+    module_info |= (0x00 << 6);
+    
+    buf[len++] = module_info;
 
     return len;
 }
@@ -1635,23 +1685,41 @@ static uint32_t ft_data_save_motor(ft_info_t *ftinf, uint8_t *buf)
             buf[len++] = 0xff;
         }
         
-
-        /* motor state */
-        if (ftinf->motor[i].info[FT_MINF_STATE])
+        if (get_gb_report_version() == GB_VERSION_2025)
         {
-            if (i == 1)//驱动电机2
+            /* motor state */
+            if (ftinf->motor[i].info[FT_MINF_STATE])
             {
-                uint32_t value_tmp = 0;
-                tmp = foton_dynainfo_getval(ftinf, 1, FT_MINF_STATE);//信号1
-                value_tmp = (ftinf->vehi.info[FT_VINF_STATE]) ? dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_STATE]):0xff;//信号2
-                // DEBUG("motor %d %d",tmp,value_tmp);
-                if ((value_tmp == 0)||(value_tmp == 1))
-                    buf[len++] = 3;
-                else				
-                buf[len++] = ftinf->motor[i].state_tbl[tmp] ?
-                            ftinf->motor[i].state_tbl[tmp] : 0xfe;
+                if (i == 1)//驱动电机2
+                {
+                    uint32_t value_tmp = 0;
+                    tmp = foton_dynainfo_getval(ftinf, 1, FT_MINF_STATE);//信号1
+                    value_tmp = (ftinf->vehi.info[FT_VINF_STATE]) ? dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_STATE]):0xff;//信号2
+                    // DEBUG("motor %d %d",tmp,value_tmp);
+                    if ((value_tmp == 0)||(value_tmp == 1))
+                        buf[len++] = 3;
+                    else				
+                    buf[len++] = ftinf->motor[i].state_tbl[tmp] ?
+                                ftinf->motor[i].state_tbl[tmp] : 0xfe;
+                }
+                else//驱动电机1或其他
+                {
+                    uint32_t value_tmp = 0;
+                    tmp = foton_dynainfo_getval(ftinf, 0, FT_MINF_STATE);
+                    value_tmp = (ftinf->vehi.info[FT_VINF_STATE]) ? dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_STATE]):0xff;
+                    if ((value_tmp == 0)||(value_tmp == 1))
+                        buf[len++] = 3;
+                    else				
+                    buf[len++] = ftinf->motor[i].state_tbl[tmp] ?
+                                ftinf->motor[i].state_tbl[tmp] : 0xfe;
+                }
             }
-            else//驱动电机1或其他
+            else
+            {
+                buf[len++] = 0xff;
+            }
+        } else {
+            if (ftinf->motor[0].info[FT_MINF_STATE])//16电机状态仅单电机
             {
                 uint32_t value_tmp = 0;
                 tmp = foton_dynainfo_getval(ftinf, 0, FT_MINF_STATE);
@@ -1662,10 +1730,10 @@ static uint32_t ft_data_save_motor(ft_info_t *ftinf, uint8_t *buf)
                 buf[len++] = ftinf->motor[i].state_tbl[tmp] ?
                             ftinf->motor[i].state_tbl[tmp] : 0xfe;
             }
-        }
-        else
-        {
-            buf[len++] = 0xff;
+            else
+            {
+                buf[len++] = 0xff;
+            }
         }
 
         if (ftinf->motor[i].info[FT_MINF_MCUTMP])
@@ -1679,21 +1747,21 @@ static uint32_t ft_data_save_motor(ft_info_t *ftinf, uint8_t *buf)
             buf[len++] = 0xff;
         }
 
-        if (ftinf->motor[i].info[FT_MINF_SPEED])//驱动电机转速
-        {
-            /* motor speed, offset -20000rpm */
-            tmp = ftinf->motor[i].info[FT_MINF_SPEED] ?
-            ((foton_dynainfo_getval(ftinf, i, FT_MINF_SPEED) == 0xfffffffe) ? \
-                0xfffe : (foton_dynainfo_getval(ftinf, i, FT_MINF_SPEED) + 32000)) : 0xffff;
-            buf[len++] = tmp >> 8;
-            buf[len++] = tmp;
-        } else {
-            buf[len++] = 0xff;
-            buf[len++] = 0xff;
-        }
-
         if (get_gb_report_version() == GB_VERSION_2025)
         {
+            if (ftinf->motor[i].info[FT_MINF_SPEED])//驱动电机转速
+            {
+                /* motor speed, offset -20000rpm */
+                tmp = ftinf->motor[i].info[FT_MINF_SPEED] ?
+                ((foton_dynainfo_getval(ftinf, i, FT_MINF_SPEED) == 0xfffffffe) ? \
+                    0xfffe : (foton_dynainfo_getval(ftinf, i, FT_MINF_SPEED) + 32000)) : 0xffff;
+                buf[len++] = tmp >> 8;
+                buf[len++] = tmp;
+            } else {
+                buf[len++] = 0xff;
+                buf[len++] = 0xff;
+            }
+
             if (ftinf->motor[i].info[FT_MINF_TORQUE])
             {
                 /* motor torque, scale 0.1Nm, offset -2000Nm */
@@ -1711,12 +1779,25 @@ static uint32_t ft_data_save_motor(ft_info_t *ftinf, uint8_t *buf)
                 buf[len++] = 0xff;
             }
         } else {
+            if (ftinf->motor[i].info[FT_MINF_SPEED])//驱动电机转速
+            {
+                /* motor speed, offset -20000rpm */
+                tmp = ftinf->motor[i].info[FT_MINF_SPEED] ?
+                ((foton_dynainfo_getval(ftinf, i, FT_MINF_SPEED) == 0xfffffffe) ? \
+                    0xfffe : (foton_dynainfo_getval(ftinf, i, FT_MINF_SPEED) + 20000)) : 0xffff;
+                buf[len++] = tmp >> 8;
+                buf[len++] = tmp;
+            } else {
+                buf[len++] = 0xff;
+                buf[len++] = 0xff;
+            }
+
             if (ftinf->motor[i].info[FT_MINF_TORQUE])
             {
                 /* motor torque, scale 0.1Nm, offset -2000Nm */
                 tmp = ftinf->motor[i].info[FT_MINF_TORQUE] ?
                 ((foton_dynainfo_getval(ftinf, i, FT_MINF_TORQUE) == 0xfffffffe) ? \
-                    0xfffffffe : (foton_dynainfo_getval(ftinf, i, FT_MINF_TORQUE) * 10 + 200000)) : 0xffffffff;
+                    0xfffffffe : (foton_dynainfo_getval(ftinf, i, FT_MINF_TORQUE) * 10 + 20000)) : 0xffffffff;
                 buf[len++] = tmp >> 8;
                 buf[len++] = tmp;
             } else {

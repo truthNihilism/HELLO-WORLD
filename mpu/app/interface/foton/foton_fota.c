@@ -190,41 +190,6 @@ int fota_load_fota_ecu_info(xml_node_t *node)
         return -1;
     }
 
-    if ((p = xml_get_sub_value(node, "ecuNameId")) == NULL)
-    {
-        log_e(LOG_FOTA, "can't find ecuNameId of ECU");
-        return -1;
-    }
-    if ((p = xml_get_sub_value(node, "partNumberId")) == NULL)
-    {
-        log_e(LOG_FOTA, "can't find partNumberId of ECU");
-        return -1;
-    }
-    if ((p = xml_get_sub_value(node, "supplierId")) == NULL)
-    {
-        log_e(LOG_FOTA, "can't find supplierId of ECU");
-        return -1;
-    }
-    if ((p = xml_get_sub_value(node, "hardwareVersionId")) == NULL)
-    {
-        log_e(LOG_FOTA, "can't find hardwareVersionId of ECU");
-        return -1;
-    }
-    if ((p = xml_get_sub_value(node, "softwareVersionId")) == NULL)
-    {
-        log_e(LOG_FOTA, "can't find softwareVersionId of ECU");
-        return -1;
-    }
-    if ((p = xml_get_sub_value(node, "vendorHardwareId")) == NULL)
-    {
-        log_e(LOG_FOTA, "can't find vendorHardwareId of ECU");
-        return -1;
-    }
-    if ((p = xml_get_sub_value(node, "vendorSoftwareId")) == NULL)
-    {
-        log_e(LOG_FOTA, "can't find vendorSoftwareId of ECU");
-        return -1;
-    }
 
     return 0;
 }
@@ -446,11 +411,27 @@ int fota_ftpxml_check_result(void)
                 fota_upgxmlst_pack_gen_put(OTA_ST_PKG_VRFY_SUC,100);
             }else{
                 fota_upgxmlst_pack_gen_put(OTA_ST_FTP_FILE_ERR,100);
+                if(file_exists(XML_CFG_BUS_FILE)){
+                    unlink(XML_CFG_BUS_FILE);
+                    log_o(LOG_FOTA, "delete ota xml");
+                }
+                if(file_exists(XML_BACK_CFG_BUS_FILE)){
+                    unlink(XML_BACK_CFG_BUS_FILE);
+                    log_o(LOG_FOTA, "delete xml back");
+                }
             }
             log_o(LOG_FOTA, "report ecu info again by upgrade xml rs=%d",rs);
 
         }else{
             fota_upgxmlst_pack_gen_put(OTA_ST_FTP_FILE_ERR,100);
+            if(file_exists(XML_CFG_BUS_FILE)){
+                unlink(XML_CFG_BUS_FILE);
+                log_o(LOG_FOTA, "delete ota xml");
+            }
+            if(file_exists(XML_BACK_CFG_BUS_FILE)){
+                unlink(XML_BACK_CFG_BUS_FILE);
+                log_o(LOG_FOTA, "delete xml back");
+            }
         }
     }
     if(file_exists(XML_CFG_BUS_DOWN)){
