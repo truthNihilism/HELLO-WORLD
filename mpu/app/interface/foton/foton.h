@@ -372,7 +372,7 @@ typedef struct
     uint32_t longitude;
     uint8_t  curCondition;
     uint8_t  dataItemCnt;    /* total count of data items */
-    uint8_t  data[1024 * 8]; /* buf used to hold offset data of data items */
+    uint8_t  data[1024 * 12]; /* buf used to hold offset data of data items */
     uint32_t dataLen;
     uint8_t  year;
     uint8_t  mon;
