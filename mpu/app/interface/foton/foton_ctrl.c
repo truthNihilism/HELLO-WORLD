@@ -1883,9 +1883,92 @@ int ft_lcctrl_new_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
 {
     unsigned char re_dat_buf[128] = {0};
     int re_dat_buf_len = 0;
-    int taskno_len = ft_newctrl[CTRLCHARGE_KEEPWARM].tasknolen;
-    re_dat_buf[0] = taskno_len;
-    memcpy(re_dat_buf+1, ft_newctrl[CTRLCHARGE_KEEPWARM].taskno, taskno_len);
+    int taskno_len = 0;
+        
+    switch (cmd->ctrlid)
+    {
+        case FT_CTRL_UNLOCK_DOOR:
+        case FT_CTRL_LOCK_DOOR:
+            //ft_newctrl[CTRL_LOCK_UNLOCK_VEHI].tasknolen;
+            taskno_len = re_dat_buf[0] = ft_newctrl[CTRL_LOCK_UNLOCK_VEHI].tasknolen;
+            memcpy(re_dat_buf+1, ft_newctrl[CTRL_LOCK_UNLOCK_VEHI].taskno, ft_newctrl[CTRL_LOCK_UNLOCK_VEHI].tasknolen);
+            break;
+        case FT_CTRL_SEEK_VEHI_HORN:
+        case FT_CTRL_SEEK_VEHI_LIGHT:
+        case FT_CTRL_SEEK_VEHI_LIGHTCHK:
+            taskno_len = re_dat_buf[0] = ft_newctrl[CTRL_SEEK_VEHI].tasknolen;
+            memcpy(re_dat_buf+1, ft_newctrl[CTRL_SEEK_VEHI].taskno, ft_newctrl[CTRL_SEEK_VEHI].tasknolen);
+            break;
+        case FT_CTRL_WINDOWN:
+        case FT_CTRL_WINDOWN_10:
+        case FT_CTRL_WINDOWN_50:
+        case FT_CTRL_WINDOWN_100:
+            taskno_len = re_dat_buf[0] = ft_newctrl[CTRL_NEW_CMD_WINDOWN].tasknolen;
+            memcpy(re_dat_buf+1, ft_newctrl[CTRL_NEW_CMD_WINDOWN].taskno, ft_newctrl[CTRL_NEW_CMD_WINDOWN].tasknolen);
+            break;
+        case FT_CTRL_OPEN_AIR_CONDITIIONER:
+        case FT_CTRL_CLOSE_AIR_CONDITIONER:
+            taskno_len = re_dat_buf[0] = ft_newctrl[CTRL_AIR_CONDITIIONER].tasknolen;
+            memcpy(re_dat_buf+1, ft_newctrl[CTRL_AIR_CONDITIIONER].taskno, ft_newctrl[CTRL_AIR_CONDITIIONER].tasknolen);
+            break;
+        case FT_CTRL_OPEN_SEAT_HEATING:
+        case FT_CTRL_CLOSE_SEAT_HEATING:
+            taskno_len = re_dat_buf[0] = ft_newctrl[CTRL_SEAT_HEATING].tasknolen;
+            memcpy(re_dat_buf+1, ft_newctrl[CTRL_SEAT_HEATING].taskno, ft_newctrl[CTRL_SEAT_HEATING].tasknolen);
+            break;
+        case FT_CTRL_OPEN_STEERING_WHEEL_HEATING:
+        case FT_CTRL_CLOSE_STEERING_WHEEL_HEATING: 
+            taskno_len = re_dat_buf[0] = ft_newctrl[CTRL_STEERING_WHEEL_HEATING].tasknolen;
+            memcpy(re_dat_buf+1, ft_newctrl[CTRL_STEERING_WHEEL_HEATING].taskno, ft_newctrl[CTRL_STEERING_WHEEL_HEATING].tasknolen);
+            break;
+        case FT_CTRL_OPEN_MIRROR_HEATING:
+        case FT_CTRL_CLOSE_MIRROR_HEATING:
+            taskno_len = re_dat_buf[0] = ft_newctrl[CTRL_OPENMIRROR_HEATING].tasknolen;
+            memcpy(re_dat_buf+1, ft_newctrl[CTRL_OPENMIRROR_HEATING].taskno, ft_newctrl[CTRL_OPENMIRROR_HEATING].tasknolen);
+            break;
+        case FT_CTRL_OPEN_SCHEDULED_CHARGING:
+        case FT_CTRL_CLOSE_SCHEDULED_CHARGING:
+            taskno_len = re_dat_buf[0] = ft_newctrl[CTRL_SCHEDULED_CHARGING].tasknolen;
+            memcpy(re_dat_buf+1, ft_newctrl[CTRL_SCHEDULED_CHARGING].taskno, ft_newctrl[CTRL_SCHEDULED_CHARGING].tasknolen);
+            break;
+        case FT_CTRL_OPEN_INSTANT_CHARGING: 
+        case FT_CTRL_CLOSE_INSTANT_CHARGING:
+            taskno_len = re_dat_buf[0] = ft_newctrl[CTRL_INSTANT_CHARGING].tasknolen;
+            memcpy(re_dat_buf+1, ft_newctrl[CTRL_INSTANT_CHARGING].taskno, ft_newctrl[CTRL_INSTANT_CHARGING].tasknolen);
+            break;
+        case FT_CTRL_OPEN_CHARGE_KEEPWARM: 
+        case FT_CTRL_CLOSE_CHARGE_KEEPWARM:
+            taskno_len = re_dat_buf[0] = ft_newctrl[CTRLCHARGE_KEEPWARM].tasknolen;
+            memcpy(re_dat_buf+1, ft_newctrl[CTRLCHARGE_KEEPWARM].taskno, ft_newctrl[CTRLCHARGE_KEEPWARM].tasknolen);
+            break;
+        case FT_CTRL_OPEN_COLD_MACHINE:
+        case FT_CTRL_TEMPERATURE_SET:
+        case FT_CTRL_CLOSE_COLD_MACHINE:  
+            taskno_len = re_dat_buf[0] = ft_newctrl[CTRL_COLD_MACHINE].tasknolen;
+            memcpy(re_dat_buf+1, ft_newctrl[CTRL_COLD_MACHINE].taskno, ft_newctrl[CTRL_COLD_MACHINE].tasknolen);
+            break;
+        case FT_CTRL_MANUAL_DEFROST:
+            taskno_len = re_dat_buf[0] = ft_newctrl[CTRL_CLEAN_DEFROST].tasknolen;
+            memcpy(re_dat_buf+1, ft_newctrl[CTRL_CLEAN_DEFROST].taskno, ft_newctrl[CTRL_CLEAN_DEFROST].tasknolen);
+            break;
+        case FT_CTRL_OPEN_BATTERY_HEAT:
+        case FT_CTRL_CLOSE_BATTERY_HEAT:
+            taskno_len = re_dat_buf[0] = ft_newctrl[CTRL_BATTERY_HEAT1].tasknolen; //CTRL_BATTERY_HEAT2
+            memcpy(re_dat_buf+1, ft_newctrl[CTRL_BATTERY_HEAT1].taskno, ft_newctrl[CTRL_BATTERY_HEAT1].tasknolen);
+            break;
+        case FT_CTRL_OPEN_V2G:
+        case FT_CTRL_CLOSE_V2G:
+        case FT_CTRL_OPEN_SCHEDULED_V2G:
+        case FT_CTRL_CLOSE_SCHEDULEDE_V2G:
+        case FT_CTRL_CLOSE_DISCHARGE:
+            taskno_len = re_dat_buf[0] = ft_newctrl[CTRL_V2G].tasknolen;
+            memcpy(re_dat_buf+1, ft_newctrl[CTRL_V2G].taskno, ft_newctrl[CTRL_V2G].tasknolen);
+            break;
+
+        default:
+            log_e(LOG_FOTON, "invalid command 0x%02x", cmd->ctrlid);
+            break;
+    }       
     memcpy(re_dat_buf+1+taskno_len, cmd->flowid, 6);
     re_dat_buf[taskno_len+7] = cmd->result.ctrl_cmd_result;
     re_dat_buf[taskno_len+9] = cmd->result.errorcode_st;
