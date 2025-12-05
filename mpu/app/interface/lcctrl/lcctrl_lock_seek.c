@@ -8,6 +8,7 @@
 #include "foton_api.h"
 
 extern int ft_nm_check(double* result , unsigned int timeout);
+extern int ft_check_parking_status(void);
 int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 {
     static uint32_t result = FT_CTRL_ERROR_NONE;/*According to this result, ASK to TSP module*/
@@ -53,7 +54,7 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             ret = ft_nm_check(&temp, NM_CHECK_TIMOUT);
             if(ret == CHECK_OK)
             {
-                sm->state = STATUS_ID_CMD;
+                sm->state = STATUS_CHECK_PARKING_STS;
                 sm->start_time = tm_get_time();
                 INFOR( "sm->state = %d", sm->state);
             }
@@ -67,6 +68,23 @@ int lcctrl_lock_seek(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             else
             {
                 INFOR( "wait nm......");
+            }
+            break;
+        case STATUS_CHECK_PARKING_STS: //检查驻车状态
+            if (tm_get_time() - sm->start_time > 100)
+            {
+                errorcode = ft_check_parking_status();
+                if(errorcode != CHECK_OK)
+                {
+                    INFOR("sm->state = %d, parking status error, errorcode:0x%02x",sm->state, errorcode);
+                    sm->state = STATUS_NM_OFF;
+                    lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_FAILURE, errorcode, &ask_tsp_msg); //计时时间到，主动关闭
+                }
+                else
+                {
+                    sm->state = STATUS_ID_CMD;
+                    sm->start_time = tm_get_time();
+                }
             }
             break;
 		case STATUS_ID_CMD: //mpu端发送id请求，然后等待响应结果

@@ -18,6 +18,7 @@ extern int Inst_ft_check_lcctrl_M_resp_hande_result(double* result , unsigned in
 //extern uint8_t ft_igon_ready_check(int lcctrl_cmd_type);
 extern int ft_nm_check(double* result , unsigned int timeout);
 extern int ft_check_local_event_status(void);
+extern int ft_check_parking_status(void);
 extern int ft_check_operate_status(void);
 extern int Command_Correspondence_Table(int *id,int *cmd);
 extern uint8_t lcctrl_check_coldstatus_after_cmd(int* typ, tsp_ctrl_msg* ctrl_ptr);
@@ -72,7 +73,7 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
             ret = ft_nm_check(&temp, NM_CHECK_TIMOUT);
             if(ret == CHECK_OK)
             {
-                sm->state = STATUS_ID_CMD;
+                sm->state = STATUS_CHECK_PARKING_STS;
                 sm->start_time = tm_get_time();
                 INFOR( "sm->state = %d", sm->state);
             }
@@ -86,6 +87,23 @@ int lcctrl_cold_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, tsp_ctrl_msg* 
             else
             {
                 INFOR( "wait nm......");
+            }
+            break;
+        case STATUS_CHECK_PARKING_STS: //检查驻车状态
+            if (tm_get_time() - sm->start_time > 100)
+            {
+                errorcode = ft_check_parking_status();
+                if(errorcode != CHECK_OK)
+                {
+                    INFOR("sm->state = %d, parking status error, errorcode:0x%02x",sm->state, errorcode);
+                    sm->state = STATUS_NM_OFF;
+                    lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_FAILURE, errorcode, ask_tsp_msg); //计时时间到，主动关闭
+                }
+                else
+                {
+                    sm->state = STATUS_ID_CMD;
+                    sm->start_time = tm_get_time();
+                }
             }
             break;
 		case STATUS_ID_CMD: //mpu端发送请求id和key，然后等待认证响应结果
@@ -470,6 +488,7 @@ int lcctrl_cold_on(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 
 int lcctrl_cold_off(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 {	
+	static uint32_t errorcode = 0xf;	
 	static tsp_ctrl_msg ask_tsp_msg;
 	
 	if (LCCTRL_SIG_HOLD_MACHINE_TIMOUT_OR_CHECKFAIL == *sig) /*timeout to turn off the cold.*/
@@ -495,6 +514,11 @@ int lcctrl_cold_off(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
         sm->state = STATUS_ID_CODE_POWEER_OFF_COMMAND;
         sm->start_time = tm_get_time();
 		sm->receive_time = tm_get_time();
+		errorcode = check_before_remote_operate_event();
+		if(lcctrl_remote_op_before_event_action(sm, msg, &errorcode,&sm->typ) != 0)
+		{
+			return -1;
+		}	
 
 		memcpy(&ask_tsp_msg, &msg->tsp_cmd, sizeof(ask_tsp_msg));
 	}

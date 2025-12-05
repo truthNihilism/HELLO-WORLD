@@ -6923,6 +6923,15 @@ int ft_check_local_event_status(void)
     }
     return FT_CTRL_ERROR_NONE;
 }
+//检查手刹
+int ft_check_parking_status(void)
+{
+    if ((uint8_t)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_ParkingBrakeSwitch]) == 0x00))
+    {
+        return FT_CTRL_ERROR_HANDBRAKE_RELEASED;
+    }
+    return FT_CTRL_ERROR_NONE;
+}
 int ft_check_operate_status(void)
 {
     if ((uint8_t)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_VCU_OPERATE_STA]) != 0x02))

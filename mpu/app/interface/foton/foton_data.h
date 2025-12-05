@@ -1303,6 +1303,7 @@ void ft_print_batt_debug_info(ft_info_t *ftinf,uint8_t mode);
 void ft_print_batt_basic_info(ft_info_t *ftinf);
 void ft_init_batt_info(ft_info_t *ftinf);
 void ft_batt_info_clear(ft_info_t *ftinf);
+int ft_check_parking_status(void);
 
 uint64_t ft_get_tm_time();
 

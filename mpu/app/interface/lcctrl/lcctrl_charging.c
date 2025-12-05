@@ -8,6 +8,7 @@
 #include "foton_api.h"
 
 extern int ft_nm_check(double* result , unsigned int timeout);
+extern int ft_check_parking_status(void);
 int lcctrl_charging(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 {
     static uint32_t result = FT_CTRL_ERROR_NONE;/*According to this result, ASK to TSP module*/
