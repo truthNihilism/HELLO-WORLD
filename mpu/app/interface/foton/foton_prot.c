@@ -2176,22 +2176,22 @@ static int ft_handle_query(ft_stat_t *state, uint8_t *data, int len)
                 /* normal report period */
                 case 0x02:
                     tmpint = ft_data_get_intv();
-                    if (state->rcvbuf[0] == '#')//23
+                    if (get_gb_report_version() == GB_VERSION_2025)
                     {
-                        sdata[slen++] = tmpint >> 8;
                         sdata[slen++] = tmpint;
                     } else {
+                        sdata[slen++] = tmpint >> 8;
                         sdata[slen++] = tmpint;
                     }    
 
                     break;
                 case 0x03://出现报警时,信息上报时间周期,有效值范围:0~1(表示0s~1s)
                     tmpint = 1;
-                    if (state->rcvbuf[0] == '#')//23
+                    if (get_gb_report_version() == GB_VERSION_2025)
                     {
-                        sdata[slen++] = tmpint >> 8;
                         sdata[slen++] = tmpint;
                     } else {
+                        sdata[slen++] = tmpint >> 8;
                         sdata[slen++] = tmpint;
                     }
                     break;
@@ -2862,7 +2862,17 @@ static int ft_check_setup(uint8_t *data, int len)
                 break;
             /* warnning report period */
             case 0x03:
-                dlen = 2;
+                if (get_gb_report_version() == GB_VERSION_2025)
+                {
+                    tmpint = data[1];
+                    dlen = 2;
+                    if (tmpint != 0 || tmpint != 1)
+                    {
+                        return -1;
+                    }
+                } else {
+                    dlen = 3;
+                }           
                 break;
             /* server port */
             case 0x06:
@@ -2881,13 +2891,22 @@ static int ft_check_setup(uint8_t *data, int len)
 
             /* normal report period */
             case 0x02:
-                //tmpint = ((uint32_t)data[1] << 8) + data[2];
-                tmpint = data[1];
-                if (tmpint < 1 || tmpint > 30)
+                if (get_gb_report_version() == GB_VERSION_2025)
                 {
-                    return -1;
+                    tmpint = data[1];
+                    dlen = 2;
+                    if (tmpint < 1 || tmpint > 30)
+                    {
+                        return -1;
+                    }
+                } else {
+                    tmpint = ((uint32_t)data[1] << 8) + data[2];
+                    dlen = 3;
+                    if (tmpint < 1 || tmpint > 600)
+                    {
+                        return -1;
+                    }
                 }
-                dlen = 2;//3;
                 break;
             /* server timeout */
             case 0x0b:
@@ -3137,8 +3156,15 @@ static int ft_handle_setup(ft_stat_t *state, uint8_t *data, int len)
 
                 /* warnning report period */
                 case 0x03:
-                    sdata[slen++] = data[1];
-                    clen = 2;
+                    if (get_gb_report_version() == GB_VERSION_2025)
+                    {
+                        sdata[slen++] = data[1];
+                        clen = 2;
+                    } else {
+                        sdata[slen++] = data[1];
+                        sdata[slen++] = data[2];
+                        clen = 3;
+                    } 
                     break;
                 case 0x01:
                 /* terminal timeout */
@@ -3150,11 +3176,19 @@ static int ft_handle_setup(ft_stat_t *state, uint8_t *data, int len)
 
                 /* normal report period */
                 case 0x02:
-                    ft_set_datintv(data[1]);
-                    //ft_set_datintv(((uint16_t)data[1]<<8) + data[2]);
-                    sdata[slen++] = data[1];
-                    //sdata[slen++] = data[2];
-                    clen = 2;//3;
+                    if (get_gb_report_version() == GB_VERSION_2025)
+                    {
+                        ft_set_datintv(data[1]);
+                        //ft_set_datintv(((uint16_t)data[1]<<8) + data[2]);
+                        sdata[slen++] = data[1];
+                        //sdata[slen++] = data[2];
+                        clen = 2;//3;
+                    } else {
+                        ft_set_datintv(((uint16_t)data[1]<<8) + data[2]);
+                        sdata[slen++] = data[1];
+                        sdata[slen++] = data[2];
+                        clen = 3;
+                    } 
                     break;
 
                 /* server address length */
@@ -5946,7 +5980,7 @@ static int ft_do_receive_shell (ft_stat_t *state,unsigned char * buf,int len)
                 break;
 
             case PROT_SETUP:
-                log_i(LOG_FOTON, "receive setup command");
+                log_o(LOG_FOTON, "receive setup command");
                 ret = ft_handle_setup(state, data, dlen);
                 break;
 
@@ -8434,13 +8468,11 @@ static void *ft_main(void)
 
         ft_lock_car_event_poll(&state);
 
-    #ifdef FUNC_CAR_38
         if(ft_getRegState())
         {
-            ft_specific_event_deal_main();
-            ft_dyn_event_deal_main();   //FOTON_DYNAMIC_EVENT
+            //ft_specific_event_deal_main();    //20251126 open
+            //ft_dyn_event_deal_main();         //FOTON_DYNAMIC_EVENT close
         }     
-    #endif
 
 		#if TERMINAL_MANAGE
 		ft_terminal_para_report_judge(&state);
@@ -9080,10 +9112,8 @@ int ft_init(INIT_PHASE phase)
     ret |= ft_emergency_unlock_init(phase);
     ret |= ft_lcctrl_init(phase);
     ret |= ft_hfdata_init(phase); 
-#ifdef FUNC_CAR_38
-    ret |= ft_specific_event_init(phase);
-    ret |= ft_dyn_event_init(phase);    //FOTON_DYNAMIC_EVENT
-#endif //end of FUNC_CAR_38
+    //ret |= ft_specific_event_init(phase);   //20251126 open
+    //ret |= ft_dyn_event_init(phase);      //FOTON_DYNAMIC_EVENT close
 
     #ifdef FOTON_DRIVE_BEHAVIOR
     drb_init(phase);

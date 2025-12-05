@@ -42,6 +42,7 @@ EX_DECLARE_SHCMD(clear_cannst);
 EX_DECLARE_SHCMD(certfilemd5);
 EX_DECLARE_SHCMD(rmtdiag);
 EX_DECLARE_SHCMD(ftpgetlog);
+EX_DECLARE_SHCMD(speevent);
 // EX_DECLARE_SHCMD(gl20rmtdiag);
 // EX_DECLARE_SHCMD(rmtdiagver);
 // EX_DECLARE_SHCMD(ecunumber);
@@ -255,6 +256,7 @@ static int init_shcmd(void)
     sh_regcmd((shcmd_t *)SHCMD_NODE(gbsetintv),1);
 #endif
     sh_regcmd((shcmd_t *)SHCMD_NODE(ftpgetlog),1);
+    sh_regcmd((shcmd_t *)SHCMD_NODE(speevent),1);
 #if 0
     sh_regcmd((shcmd_t *)SHCMD_NODE(otacansnd),1);
     sh_regcmd((shcmd_t *)SHCMD_NODE(FWversion),1);

@@ -969,8 +969,10 @@ int  ft_dyn_upload_version(int tableflag,DYN_UPLOAD_VER_CB cb)
 
         res |= curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 8); 
 
-        res |= curl_easy_setopt(curl, CURLOPT_TIMEOUT, 8); 
-        
+        res |= curl_easy_setopt(curl, CURLOPT_TIMEOUT, 8);
+
+        curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1); //20251126
+
         /* size of the POST data */
         res |= curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, strlen(buf));
 
@@ -1367,7 +1369,7 @@ int ft_dyn_check_event(CAN_sMSG * msg)
         //#ifdef FUNC_DEBUG_DYN
         if(DYN_TRACE)
         {
-            log_i(LOG_FOTON, "dyn find cnt=%d(%d) first=%d canid=%X data=%llX",cnt,ft_dyn_canid_count,firstindex,msg->msgid,msg->data64[0]);
+            log_i(LOG_FOTON, "dyn find cnt=%d(%d) first=%d canid=%X data=%llX",cnt,ft_dyn_canid_count,firstindex,msg->msgid,msg->data64);
         }
         //#endif
         if(cnt < 0){
@@ -1377,7 +1379,7 @@ int ft_dyn_check_event(CAN_sMSG * msg)
         }
         if((cnt >= 0)&&(firstindex >= 0))
         {
-            candata64 = msg->data64[0];
+            candata64 = msg->data64;
             i = firstindex;
             endindex = firstindex + cnt;
             #ifdef FUNC_DEBUG_DYN

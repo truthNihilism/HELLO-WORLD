@@ -1029,9 +1029,10 @@ void zd_init(void)
     add_object(zd_get_ptc());
     add_object(zd_get_temp_charge());
     add_object(zd_get_charge_behavior());
-
+    add_object(zd_get_temp_motor());
     // this one should keep in the last position
     add_object(zd_get_dissum_discap());
+    
 }
 
 void zd_state_shift(void)

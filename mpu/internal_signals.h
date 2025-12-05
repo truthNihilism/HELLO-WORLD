@@ -51,5 +51,6 @@ extern int internal_sig_get_lcctrl_rst(void);
 extern int internal_sig_get_by_id(unsigned int id);
 extern int internal_sig_get_wakesrc(void);
 extern int internal_sig_NM_LogStCheck(void);
+extern int internal_sig_get_NMState(void);
 #endif
 

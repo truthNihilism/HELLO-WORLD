@@ -15,6 +15,7 @@ lcc_cfg_param_t param_air[CMD_MAX];
 
 extern int ft_nm_check(double* result , unsigned int timeout);
 extern int ft_check_local_event_status(void);
+extern int ft_check_parking_status(void);
 
 int get_air_type()
 {
@@ -175,7 +176,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             ret = ft_nm_check(&temp, NM_CHECK_TIMOUT);
             if(ret == CHECK_OK) //唤醒成功
             {
-                sm->state = STATUS_ID_CMD;
+                sm->state = STATUS_CHECK_PARKING_STS;
                 sm->start_time = tm_get_time();
                 log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
             }
@@ -192,6 +193,23 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             }
             break;
         }
+        case STATUS_CHECK_PARKING_STS: //检查驻车状态
+            if (tm_get_time() - sm->start_time > 100)
+            {
+                errorcode = ft_check_parking_status();
+                if(errorcode != CHECK_OK)
+                {
+                    INFOR("sm->state = %d, parking status error, errorcode:0x%02x",sm->state, errorcode);
+                    sm->state = STATUS_NM_OFF;
+                    lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_FAILURE, errorcode, &ask_tsp_msg); //计时时间到，主动关闭
+                }
+                else
+                {
+                    sm->state = STATUS_ID_CMD;
+                    sm->start_time = tm_get_time();
+                }
+            }
+            break;
 		case STATUS_ID_CMD:                     //10. 11.发送识别码报文
         {
             if (tm_get_time() - sm->start_time > 500) // 等待500ms后发送认证请求
@@ -582,6 +600,7 @@ int lcctrl_air_on(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 
 int lcctrl_air_off(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 {
+    static uint32_t errorcode = 0xf;	
 	static tsp_ctrl_msg ask_tsp_msg;
 	
     if (LCCTRL_SIG_CTRCMD == *sig) //远控指令开始 
@@ -602,6 +621,11 @@ int lcctrl_air_off(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 		sm->start_time = tm_get_time();
 		sm->receive_time = tm_get_time();
 
+        errorcode = check_before_remote_operate_event();
+		if(lcctrl_remote_op_before_event_action(sm, msg, &errorcode,&sm->typ) != 0)
+		{
+			return -1;
+		}	
 		log_o(LOG_LCCTRL, "*** OFF CMD start*** _time(%llu)",sm->start_time);	
 	}
     //在特定状态下执行远程本地事件操作，并根据结果更新状态机的状态

@@ -1161,12 +1161,21 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     buf[len++] = tmp;
 
     /* total CURRENT, scale 0.1A, offset -1000A */
-    tmp = ftinf->vehi.info[FT_VINF_CURRENT] ?
-    ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_CURRENT])->invalid) ? \
-        (dev_get_part_no()==L179400000092?0xffff:0xfffe) :  (dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CURRENT]) * 10 + 30000)) : 0xffff;
-    buf[len++] = tmp >> 8;
-    buf[len++] = tmp;
-
+    if (get_gb_report_version() == GB_VERSION_2025)
+    {
+        tmp = ftinf->vehi.info[FT_VINF_CURRENT] ?
+        ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_CURRENT])->invalid) ? \
+            (dev_get_part_no()==L179400000092?0xffff:0xfffe) :  (dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CURRENT]) * 10 + 30000)) : 0xffff;
+        buf[len++] = tmp >> 8;
+        buf[len++] = tmp;
+    } else {
+        tmp = ftinf->vehi.info[FT_VINF_CURRENT] ?
+        ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_CURRENT])->invalid) ? \
+            (dev_get_part_no()==L179400000092?0xffff:0xfffe) :  (dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_CURRENT]) * 10 + 10000)) : 0xffff;
+        buf[len++] = tmp >> 8;
+        buf[len++] = tmp;
+    }
+    
     /* total SOC */
     tmp = ftinf->vehi.info[FT_VINF_SOC] ?
     ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_SOC])->invalid) ? \
@@ -1288,7 +1297,7 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
         if(!ftinf->vehi.info[FT_VINF_ACCPAD1])
         {
             tmp = ftinf->vehi.info[FT_VINF_ACCPAD] ?
-            ((dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ACCPAD]) == 0xfffffffe) ? \
+            ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_ACCPAD])->invalid) ? \
                 0xfe : dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ACCPAD])) : 0xff;
         }
         else
@@ -1296,13 +1305,13 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
             if(ft_fuelcell_get_dbc_data_tm_diff(ftinf->vehi.info[FT_VINF_ACCPAD1], 3000) == 0xfffffffe)
             {
                 tmp = ftinf->vehi.info[FT_VINF_ACCPAD] ?
-                ((dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ACCPAD]) == 0xfffffffe) ? \
+                ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_ACCPAD])->invalid) ? \
                     0xfe : dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ACCPAD])) : 0xff;
             }
             else
             {
                 tmp = ftinf->vehi.info[FT_VINF_ACCPAD1] ?
-                ((dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ACCPAD1]) == 0xfffffffe) ? \
+                ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_ACCPAD1])->invalid) ? \
                     0xfe : dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ACCPAD1])) : 0xff;
             }
         }
@@ -1318,14 +1327,25 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
     return len;
 }
 
+typedef enum {
+    ASSIST_TYPE_NONE       = 0x0,   // 000: 无
+    ASSIST_TYPE_CELL       = 0x1,   // 001: 基站定位
+    ASSIST_TYPE_INS        = 0x2,   // 010: 惯导定位 (二进制010 = 十六进制0x2)
+    ASSIST_TYPE_RTK        = 0x3,   // 011: RTK
+    ASSIST_TYPE_CAN        = 0x4,   // 100: CAN总线
+} ASSIST_TYPE_e;
+
 uint32_t ft_gps_st_data_save(uint8_t* buf)
 {
     uint32_t tmp = 0,len = 0;  
+    uint8_t module_info = 0;
+    char hwinfo[20] = {0};
+    param_get_by_id_string(PARA_CFG_ID_GPS_HW_VERINFO, hwinfo,sizeof(hwinfo));
     param_get_by_id_u32(PARA_CFG_GPS_ANT_ST, &tmp);
 
     buf[len++] = 0x83;
     buf[len++] = 0x00;
-    buf[len++] = 0x01;
+    buf[len++] = 0x03;
 	buf[len++] = REAL_TIME_INFO_UPDATE_PRO_VER;
     switch (tmp)
     {
@@ -1346,6 +1366,36 @@ uint32_t ft_gps_st_data_save(uint8_t* buf)
     }
 
     buf[len++] = tmp;
+    
+    // V7.3 add - 构建定位模组信息字节
+    // Bit0: 定位模组形态 (0:内置, 1:外置)
+    uint8_t module_form = 1;  // 外置
+    module_info |= (module_form & 0x01);
+    
+    // Bit1: 定位模组类别 (0:单北斗, 1:GNSS)
+    uint8_t module_type = 0;  // 单北斗
+    module_info |= ((module_type & 0x01) << 1);
+
+    uint8_t module_spec = 0;  // 默认单频
+    uint8_t assist_type = ASSIST_TYPE_NONE;  // 默认无辅助定位 
+    if (strstr(hwinfo, "ATGM332U-F8S") != NULL) {
+        module_spec = 1;          // 双频
+        assist_type = ASSIST_TYPE_INS;   // 惯性制导
+    } else {
+        module_spec = 0;
+        assist_type = ASSIST_TYPE_NONE;
+    }
+
+    // Bit2: 定位模组规格 (0:单频, 1:双频)
+    module_info |= ((module_spec & 0x01) << 2);
+    
+    // Bit3-5: 辅助定位类别 (000:无 001:基站定位 010:惯导定位 011:RTK 100:CAN总线)
+    module_info |= ((assist_type & 0x07) << 3);
+    
+    // Bit6-7: 预留位
+    module_info |= (0x00 << 6);
+    
+    buf[len++] = module_info;
 
     return len;
 }
@@ -1635,23 +1685,41 @@ static uint32_t ft_data_save_motor(ft_info_t *ftinf, uint8_t *buf)
             buf[len++] = 0xff;
         }
         
-
-        /* motor state */
-        if (ftinf->motor[i].info[FT_MINF_STATE])
+        if (get_gb_report_version() == GB_VERSION_2025)
         {
-            if (i == 1)//驱动电机2
+            /* motor state */
+            if (ftinf->motor[i].info[FT_MINF_STATE])
             {
-                uint32_t value_tmp = 0;
-                tmp = foton_dynainfo_getval(ftinf, 1, FT_MINF_STATE);//信号1
-                value_tmp = (ftinf->vehi.info[FT_VINF_STATE]) ? dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_STATE]):0xff;//信号2
-                // DEBUG("motor %d %d",tmp,value_tmp);
-                if ((value_tmp == 0)||(value_tmp == 1))
-                    buf[len++] = 3;
-                else				
-                buf[len++] = ftinf->motor[i].state_tbl[tmp] ?
-                            ftinf->motor[i].state_tbl[tmp] : 0xfe;
+                if (i == 1)//驱动电机2
+                {
+                    uint32_t value_tmp = 0;
+                    tmp = foton_dynainfo_getval(ftinf, 1, FT_MINF_STATE);//信号1
+                    value_tmp = (ftinf->vehi.info[FT_VINF_STATE]) ? dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_STATE]):0xff;//信号2
+                    // DEBUG("motor %d %d",tmp,value_tmp);
+                    if ((value_tmp == 0)||(value_tmp == 1))
+                        buf[len++] = 3;
+                    else				
+                    buf[len++] = ftinf->motor[i].state_tbl[tmp] ?
+                                ftinf->motor[i].state_tbl[tmp] : 0xfe;
+                }
+                else//驱动电机1或其他
+                {
+                    uint32_t value_tmp = 0;
+                    tmp = foton_dynainfo_getval(ftinf, 0, FT_MINF_STATE);
+                    value_tmp = (ftinf->vehi.info[FT_VINF_STATE]) ? dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_STATE]):0xff;
+                    if ((value_tmp == 0)||(value_tmp == 1))
+                        buf[len++] = 3;
+                    else				
+                    buf[len++] = ftinf->motor[i].state_tbl[tmp] ?
+                                ftinf->motor[i].state_tbl[tmp] : 0xfe;
+                }
             }
-            else//驱动电机1或其他
+            else
+            {
+                buf[len++] = 0xff;
+            }
+        } else {
+            if (ftinf->motor[0].info[FT_MINF_STATE])//16电机状态仅单电机
             {
                 uint32_t value_tmp = 0;
                 tmp = foton_dynainfo_getval(ftinf, 0, FT_MINF_STATE);
@@ -1662,10 +1730,10 @@ static uint32_t ft_data_save_motor(ft_info_t *ftinf, uint8_t *buf)
                 buf[len++] = ftinf->motor[i].state_tbl[tmp] ?
                             ftinf->motor[i].state_tbl[tmp] : 0xfe;
             }
-        }
-        else
-        {
-            buf[len++] = 0xff;
+            else
+            {
+                buf[len++] = 0xff;
+            }
         }
 
         if (ftinf->motor[i].info[FT_MINF_MCUTMP])
@@ -1679,21 +1747,21 @@ static uint32_t ft_data_save_motor(ft_info_t *ftinf, uint8_t *buf)
             buf[len++] = 0xff;
         }
 
-        if (ftinf->motor[i].info[FT_MINF_SPEED])//驱动电机转速
-        {
-            /* motor speed, offset -20000rpm */
-            tmp = ftinf->motor[i].info[FT_MINF_SPEED] ?
-            ((foton_dynainfo_getval(ftinf, i, FT_MINF_SPEED) == 0xfffffffe) ? \
-                0xfffe : (foton_dynainfo_getval(ftinf, i, FT_MINF_SPEED) + 32000)) : 0xffff;
-            buf[len++] = tmp >> 8;
-            buf[len++] = tmp;
-        } else {
-            buf[len++] = 0xff;
-            buf[len++] = 0xff;
-        }
-
         if (get_gb_report_version() == GB_VERSION_2025)
         {
+            if (ftinf->motor[i].info[FT_MINF_SPEED])//驱动电机转速
+            {
+                /* motor speed, offset -20000rpm */
+                tmp = ftinf->motor[i].info[FT_MINF_SPEED] ?
+                ((foton_dynainfo_getval(ftinf, i, FT_MINF_SPEED) == 0xfffffffe) ? \
+                    0xfffe : (foton_dynainfo_getval(ftinf, i, FT_MINF_SPEED) + 32000)) : 0xffff;
+                buf[len++] = tmp >> 8;
+                buf[len++] = tmp;
+            } else {
+                buf[len++] = 0xff;
+                buf[len++] = 0xff;
+            }
+
             if (ftinf->motor[i].info[FT_MINF_TORQUE])
             {
                 /* motor torque, scale 0.1Nm, offset -2000Nm */
@@ -1711,12 +1779,25 @@ static uint32_t ft_data_save_motor(ft_info_t *ftinf, uint8_t *buf)
                 buf[len++] = 0xff;
             }
         } else {
+            if (ftinf->motor[i].info[FT_MINF_SPEED])//驱动电机转速
+            {
+                /* motor speed, offset -20000rpm */
+                tmp = ftinf->motor[i].info[FT_MINF_SPEED] ?
+                ((foton_dynainfo_getval(ftinf, i, FT_MINF_SPEED) == 0xfffffffe) ? \
+                    0xfffe : (foton_dynainfo_getval(ftinf, i, FT_MINF_SPEED) + 20000)) : 0xffff;
+                buf[len++] = tmp >> 8;
+                buf[len++] = tmp;
+            } else {
+                buf[len++] = 0xff;
+                buf[len++] = 0xff;
+            }
+
             if (ftinf->motor[i].info[FT_MINF_TORQUE])
             {
                 /* motor torque, scale 0.1Nm, offset -2000Nm */
                 tmp = ftinf->motor[i].info[FT_MINF_TORQUE] ?
                 ((foton_dynainfo_getval(ftinf, i, FT_MINF_TORQUE) == 0xfffffffe) ? \
-                    0xfffffffe : (foton_dynainfo_getval(ftinf, i, FT_MINF_TORQUE) * 10 + 200000)) : 0xffffffff;
+                    0xfffffffe : (foton_dynainfo_getval(ftinf, i, FT_MINF_TORQUE) * 10 + 20000)) : 0xffffffff;
                 buf[len++] = tmp >> 8;
                 buf[len++] = tmp;
             } else {
@@ -1769,7 +1850,7 @@ static int ft_fuelcell_get_dbc_data_tm_diff(int id,uint32_t time)
 {
     if( id > 0)
   	{
-		if (tm_get_time() <= time)
+		if (ft_get_tm_time() <= time)
 		{
 			if (dbc_get_signal_last_uptime(id) > 0)
 				return 0;
@@ -1778,7 +1859,7 @@ static int ft_fuelcell_get_dbc_data_tm_diff(int id,uint32_t time)
 		}
 		else
 		{
-			if ((tm_get_time() - dbc_get_signal_last_uptime(id)) > time)
+			if ((ft_get_tm_time() - dbc_get_signal_last_uptime(id)) > time)
 			{
 		        return 0xfffffffe;			
 		    }
@@ -2098,9 +2179,11 @@ static uint32_t ft_data_save_warn(ft_info_t *ftinf, uint8_t *buf)
             (dbc_get_signal_curr_value(ftinf->warn[3][j]) && (dbc_get_signal_curr_value(ftinf->warn[3][j]) != 0xfffffffe)))))
             // index 3,as a relevance channel,if the is two canid used for on warning
             {
-                if (j == 0x0D && (tm_get_time() - ignon_time > FT_POWERON_SELF_TIME))//上电12s再判断制动报警
+                if (j == 0x0D && ((tm_get_time() - ignon_time) < FT_POWERON_SELF_TIME))//上电12s再判断制动报警
                 {
-                    continue;
+                    if (get_gb_report_version() == GB_VERSION_2025) {
+                        continue;
+                    }
                 }
                 
                 warnbit |= 1 << j;
@@ -2273,6 +2356,22 @@ static int ft_infocollect_get_dbc_data_tm_diff(int id,uint32_t time)
 }
 //远控变化上报
 extern int get_car_type(void);
+
+#define SET_BIT_IN_MAP(sig, bitpos) do{    \
+    if(ft_inf && ft_inf->trigger_info[sig] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[sig],FT_INFOCOLLECT_TMOUT*10))){ \
+        STBIT(bitmap_info[bitpos / 8], bitpos % 8); \
+        pInfo->candata_info_len++; \
+    }}while(0);
+
+#define STUFF_BYTE(sig, bitpos) do{    \
+    if (ISBITSET(bitmap_info[bitpos / 8], bitpos % 8)){ \
+        if(len + 1 <= sizeof(buf)){ \
+            buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[sig]); \
+        }else{ \
+            log_e(LOG_FOTON, " data change report buf overflow !!! buf size %u, now len %u", sizeof(buf), len); \
+        } \
+    }}while(0);
+
 static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_staus, uint8_t timingheat_value)
 {
     uint32_t len = 0;
@@ -2299,7 +2398,7 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
 	pInfo->block_id = 0x5;//数据块id=变化上报
     buf[len++] = pInfo->block_id;
 
-    pInfo->bitmap_sig_bit =0x76;// --位图十进制118
+    pInfo->bitmap_sig_bit =0x81;// --位图十进制129
     pInfo->bitmap_sig_bit = Reverse16(pInfo->bitmap_sig_bit);
     memcpy(buf+len, &pInfo->bitmap_sig_bit, 2);
     len += 2;
@@ -2314,7 +2413,21 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     int32_t bit = 0;
     //int byte_index = bit / 8;
     //int bit_index = bit % 8;
-    
+
+    //司机门锁状态
+    if(ft_inf->trigger_info[FT_CTRL_BD1_ST_DDLOCK] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_BD1_ST_DDLOCK],FT_INFOCOLLECT_TMOUT*10)))
+    {   bit = 1;
+        STBIT(bitmap_info[bit/8], bit%8);
+        pInfo->candata_info_len++;
+    }
+
+    //控制器开关状态
+    if(ft_inf->trigger_info[FT_CTRL_CLM2_ST_ACSYSTEM] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_CLM2_ST_ACSYSTEM],FT_INFOCOLLECT_TMOUT*10)))
+    {   bit = 2;
+        STBIT(bitmap_info[bit/8], bit%8);
+        pInfo->candata_info_len++;
+    }
+
     //动力电池加热状态
     if(ft_inf->trigger_info[FT_CTRL_CHAREPORT_BATTHEART_ST] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_CHAREPORT_BATTHEART_ST],FT_INFOCOLLECT_TMOUT*10)))
     {   bit = 4;
@@ -2323,20 +2436,48 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     }
    
     //司机门状态
-    if(ft_inf->trigger_info[FT_CTRL_DoorSt_FL] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_DoorSt_FL],FT_INFOCOLLECT_TMOUT*10))) 
+    if(ft_inf->trigger_info[FT_CTRL_VDCU_OpenStatusofDoor_Drvr] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VDCU_OpenStatusofDoor_Drvr],FT_INFOCOLLECT_TMOUT*10))) 
     {
         bit = 7;
         STBIT(bitmap_info[bit/8], bit%8);
         pInfo->candata_info_len++;
     }
      //副司机门状态
-    if(ft_inf->trigger_info[FT_CTRL_DoorSt_FR] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_DoorSt_FR],FT_INFOCOLLECT_TMOUT*10))) 
+    if(ft_inf->trigger_info[FT_CTRL_VDCU_OpenStatusofDoor_Pass] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VDCU_OpenStatusofDoor_Pass],FT_INFOCOLLECT_TMOUT*10))) 
     {
         bit = 8;
         STBIT(bitmap_info[bit/8], bit%8);
         pInfo->candata_info_len++;
     } 
-    
+
+    //后背门状态
+    if(ft_inf->trigger_info[FT_CTRL_BD1_ST_RLDAJARORBDAJAR] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_BD1_ST_RLDAJARORBDAJAR],FT_INFOCOLLECT_TMOUT*10)))
+    {   bit = 9;
+        STBIT(bitmap_info[bit/8], bit%8);
+        pInfo->candata_info_len++;
+    }
+
+    //侧滑门状态
+    if(ft_inf->trigger_info[FT_CTRL_BD1_ST_RRDAJARORSSDAJAR] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_BD1_ST_RRDAJARORSSDAJAR],FT_INFOCOLLECT_TMOUT*10)))
+    {   bit = 10;
+        STBIT(bitmap_info[bit/8], bit%8);
+        pInfo->candata_info_len++;
+    }
+
+    //引擎盖状态
+    if(ft_inf->trigger_info[FT_CTRL_BCM1_ST_HOODAJAR] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_BCM1_ST_HOODAJAR],FT_INFOCOLLECT_TMOUT*10)))
+    {   bit = 11;
+        STBIT(bitmap_info[bit/8], bit%8);
+        pInfo->candata_info_len++;
+    }
+
+    //位置灯状态
+    if(ft_inf->trigger_info[FT_CTRL_LA1_ST_POSLAMP] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_LA1_ST_POSLAMP],FT_INFOCOLLECT_TMOUT*10)))
+    {   bit = 12;
+        STBIT(bitmap_info[bit/8], bit%8);
+        pInfo->candata_info_len++;
+    }
+
     //除霜状态
     if(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VCU_DEFROST_STA],FT_INFOCOLLECT_TMOUT*10))) 
     {
@@ -2369,7 +2510,7 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     }
 
     //充电保温功能开关状态
-    if(ft_inf->trigger_info[FT_CTRL_VBUS_CHARGE_KEEPWARM_STA] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VBUS_CHARGE_KEEPWARM_STA],FT_INFOCOLLECT_TMOUT*10))) 
+    if(ft_inf->trigger_info[FT_CTRL_VBUS_CHARGING_KEEPWARM_SWITCH_STA] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VBUS_CHARGING_KEEPWARM_SWITCH_STA],FT_INFOCOLLECT_TMOUT*10))) 
     {   
         bit = 22;
         STBIT(bitmap_info[bit/8], bit%8);
@@ -2483,6 +2624,27 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     STBIT(bitmap_info[bit / 8], bit % 8);
     pInfo->candata_info_len++;
 
+    //前除霜
+    if(ft_inf->trigger_info[FT_CTRL_CLM2_ST_FRONTDEFROST] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_CLM2_ST_FRONTDEFROST],FT_INFOCOLLECT_TMOUT*10)))
+    {   bit = 62;
+        STBIT(bitmap_info[bit/8], bit%8);
+        pInfo->candata_info_len++;
+    }
+
+    //自动模式
+    if(ft_inf->trigger_info[FT_CTRL_CLM2_ST_AUTO] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_CLM2_ST_AUTO],FT_INFOCOLLECT_TMOUT*10)))
+    {   bit = 63;
+        STBIT(bitmap_info[bit/8], bit%8);
+        pInfo->candata_info_len++;
+    }
+
+    //温度设置_左侧
+    if(ft_inf->trigger_info[FT_CTRL_CLM2_ST_SETTEMPAUTOMATICAC_L] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_CLM2_ST_SETTEMPAUTOMATICAC_L],FT_INFOCOLLECT_TMOUT*10)))
+    {   bit = 64;
+        STBIT(bitmap_info[bit/8], bit%8);
+        pInfo->candata_info_len++;
+    }
+
     if(ft_inf->trigger_info[FT_CTRL_VBUS_VCU21_StopACDcDischargingSwtFb] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VBUS_VCU21_StopACDcDischargingSwtFb],FT_INFOCOLLECT_TMOUT*10))) 
     {
         bit = 72;
@@ -2527,6 +2689,20 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
         STBIT(bitmap_info[bit / 8], bit % 8);
         pInfo->candata_info_len++;
     }
+    
+    SET_BIT_IN_MAP(FT_CTRL_VDCU_MIRROR_SWTICH_STS, 118);
+    
+    for (int i = FT_CTRL_BW1_SM_ST_STATE; i <= FT_CTRL_LA1_ST_HAZARDWARNING; i++) 
+    {
+        if (ft_inf->trigger_info[i] && !ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[i], FT_INFOCOLLECT_TMOUT * 10)) 
+        {
+            bit = i+23;
+            STBIT(bitmap_info[bit / 8], bit % 8);
+            pInfo->candata_info_len++;
+            log_o( LOG_FOTON , "i:%d bit:%d info_len:%d",i,bit,pInfo->candata_info_len );
+        }
+    }   
+    
     //位图0x38 协议要求位图采用小端
     for (int i = 0; i < CTRL_CHANGE_BITMAP_INFO_COUNT; i++) {
         buf[len++] = bitmap_info[i];
@@ -2536,6 +2712,16 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     memcpy(buf+len, &pInfo->candata_info_len, 2);
     len += 2; 
 
+    bit = 1;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_BD1_ST_DDLOCK]);
+    }
+    bit = 2;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_CLM2_ST_ACSYSTEM]);
+    }
     ///动力电池加热状态
     bit = 4;
     if (ISBITSET(bitmap_info[bit / 8], bit % 8))
@@ -2545,13 +2731,33 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     bit = 7;
     if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {   
-        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_DoorSt_FL]);
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_OpenStatusofDoor_Drvr]);
     }
     bit = 8;
     if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {   
-        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_DoorSt_FR]);
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_OpenStatusofDoor_Pass]);
     }
+    bit = 9;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_BD1_ST_RLDAJARORBDAJAR]);
+    }  
+    bit = 10;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_BD1_ST_RRDAJARORSSDAJAR]);
+    } 
+    bit = 11;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_BCM1_ST_HOODAJAR]);
+    }  
+    bit = 12;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_LA1_ST_POSLAMP]);
+    }  
     bit = 14;
     if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {   
@@ -2575,7 +2781,7 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     bit = 22;
     if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {   
-        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_CHARGE_KEEPWARM_STA]);
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_CHARGING_KEEPWARM_SWITCH_STA]);
     }
     bit = 26;
     if (ISBITSET(bitmap_info[bit / 8], bit % 8))
@@ -2658,6 +2864,21 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     {
         buf[len++] = (internal_sig_get_by_id(INTERN_SIG_WAKESRC) & INTERN_WAKESRC_PW_BIT)? 1:0;
     }
+    bit = 62;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_CLM2_ST_FRONTDEFROST]);
+    }
+    bit = 63;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_CLM2_ST_AUTO]);
+    }
+    bit = 64;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
+    {   
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_CLM2_ST_SETTEMPAUTOMATICAC_L]);
+    }
     bit = 72;
     if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {   
@@ -2704,7 +2925,20 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
         log_e( LOG_FOTON ," battert low %d \n",(uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_BATTERY_CHG_WRN]));
         buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_BATTERY_CHG_WRN]);
     }
+    
+    STUFF_BYTE(FT_CTRL_VDCU_MIRROR_SWTICH_STS, 118);
+    
     log_e( LOG_FOTON ," change data report \n");
+
+    for (int i = FT_CTRL_BW1_SM_ST_STATE; i <= FT_CTRL_LA1_ST_HAZARDWARNING; i++) 
+    {
+        bit = i+23;
+
+        if (ISBITSET(bitmap_info[bit / 8], bit % 8)) {
+            buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[i]);
+            log_i( LOG_FOTON , "** i:%d bit:%d value:(%f) %d",i,bit,dbc_get_signal_curr_value(ftinf->trigger_info[i]), buf[len]);
+        }
+    }    
 
     ft_lcctrl_do_send( FT_EXTEND_UP ,(unsigned char*)buf , len, FT_CANDATA_REPORT_MSGID , FT_EXTEND_UP_COMMAND );
     return len;
@@ -2773,7 +3007,7 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
 	pInfo->block_id = 0x6;//数据块id=变化上报
     buf[len++] = pInfo->block_id;
 
-    pInfo->bitmap_sig_bit = 0x12; //十进制18
+    pInfo->bitmap_sig_bit = 0x14; //十进制20
     pInfo->bitmap_sig_bit = Reverse16(pInfo->bitmap_sig_bit);
     memcpy(buf+len, &pInfo->bitmap_sig_bit, 2);
     len += 2;
@@ -2834,6 +3068,25 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
         STBIT(bitmap_info[2], 1);
         pInfo->candata_info_len += 1;
     }
+
+    if(ft_inf->cycle_info[FT_CTRL_BW1_WLM_LR_ST_POSITION] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->cycle_info[FT_CTRL_BW1_WLM_LR_ST_POSITION],FT_INFOCOLLECT_TMOUT*10)))
+    {
+        STBIT(bitmap_info[2], 2);//18
+        pInfo->candata_info_len += 1;
+    }
+
+    if(ft_inf->cycle_info[FT_CTRL_BW1_WLM_RR_ST_POSITION] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->cycle_info[FT_CTRL_BW1_WLM_RR_ST_POSITION],FT_INFOCOLLECT_TMOUT*10)))
+    {
+        STBIT(bitmap_info[2], 3);
+        pInfo->candata_info_len += 1;
+    }
+
+    if(ft_inf->cycle_info[FT_CTRL_BD1_RM_ST_POSITION] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->cycle_info[FT_CTRL_BD1_RM_ST_POSITION],FT_INFOCOLLECT_TMOUT*10)))
+    {
+        STBIT(bitmap_info[2], 4);
+        pInfo->candata_info_len += 1;
+    }
+
     buf[len++] = bitmap_info[0];    //位图0x38 实际0x1C
     buf[len++] = bitmap_info[1];
     buf[len++] = bitmap_info[2];
@@ -2912,7 +3165,18 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
     {
         buf[len++] = ftinf->cycle_info[FT_CTRL_VBUS_VCU21_V2GAppointmentSwtFb] ? (dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VBUS_VCU21_V2GAppointmentSwtFb]) +40) : 0xff;
     }
-
+    if (ISBITSET(bitmap_info[2], 2))
+    {
+        buf[len++] = ftinf->cycle_info[FT_CTRL_BW1_WLM_LR_ST_POSITION] ? (dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_BW1_WLM_LR_ST_POSITION])) : 0xff;
+    }
+    if (ISBITSET(bitmap_info[2], 3))
+    {
+        buf[len++] = ftinf->cycle_info[FT_CTRL_BW1_WLM_RR_ST_POSITION] ? (dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_BW1_WLM_RR_ST_POSITION])) : 0xff;
+    }
+    if (ISBITSET(bitmap_info[2], 4))
+    {
+        buf[len++] = ftinf->cycle_info[FT_CTRL_BD1_RM_ST_POSITION] ? (dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_BD1_RM_ST_POSITION])) : 0xff;
+    }
     ft_lcctrl_do_send( FT_EXTEND_UP ,(unsigned char*)buf , len, FT_CANDATA_REPORT_MSGID , FT_EXTEND_UP_COMMAND );
     return 0;
 }
@@ -4635,6 +4899,7 @@ static int shcmd_adaptshow(unsigned argc, const char** argv)
 
     if(ft_inf)
     {
+        shellprintf(" ignon_time:%llu\r\n",ignon_time);
         foton_dynainfo_dumpall(ft_inf);
     }
 
@@ -5213,9 +5478,11 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         if (ignon_time == 0) {
                             ignon_time = tm_get_time();
                         }
-                    } else {
+                    } 
+                    
+                    if (onvalue == 0) {
                         ignon_time = 0;
-                    }
+                    } 
 
                     if(((((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE]))
                         && (((int)dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE]) & 0x1) == 1))  //充电报文信号值为1或3
@@ -5231,15 +5498,21 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                     }
                     else
                     {
+                        static int first_enter = 0;
                         if( internal_sig_NM_LogStCheck() )
                         {
                             ft_is_allow_login = 1;
                             //ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_NM);
                             // get_ft_state_st()->network = 1;
                             SET_FT_ALLOW_SLEEP(0);
+                            if (first_enter == 0) {
+                                INFOR("internal_sig_NM_LogStCheck() = %d", internal_sig_get_NMState());
+                                first_enter = 1;
+                            }
                         }
                         else
                         {
+                            first_enter = 0;
                             ft_is_allow_login = 0;
                         }
                         if((i = can_sample_send_st()) != 0)
@@ -6733,6 +7006,15 @@ int ft_check_local_event_status(void)
     if ((uint8_t)(dbc_get_signal_curr_value(ft_inf->cycle_info[FT_CTRL_VDCU_Local_event]) == 0x01))
     {
         return FT_CTRL_ERROR_LOCAL_WORKING_MODE;
+    }
+    return FT_CTRL_ERROR_NONE;
+}
+//检查手刹
+int ft_check_parking_status(void)
+{
+    if ((uint8_t)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_ParkingBrakeSwitch]) == 0x00))
+    {
+        return FT_CTRL_ERROR_HANDBRAKE_RELEASED;
     }
     return FT_CTRL_ERROR_NONE;
 }

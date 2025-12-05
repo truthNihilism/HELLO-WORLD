@@ -28,6 +28,7 @@
 #define GEAR_ZONE  (8)            //zyf
 
 #define TEMP_ZONES  (9)
+#define MOTOR_TEMP_ZONES  (14)
 
 #define ZD_STATISTIC_PATH "/mnt/sdcard/zd/statistic/"
 #define ZD_EVENT_PATH     "/mnt/sdcard/zd/event/"
@@ -535,6 +536,35 @@ typedef struct _TEMP_CHARGE
     unsigned int timeConsume[TEMP_ZONES];
 }TEMP_CHARGE;
 
+typedef struct _TEMP_MOTOR
+{
+    /* control */
+    int started;
+
+    /* attrs */
+    unsigned int samplePeriod;   /* unit: 100ms */
+    unsigned int leftTolerance;  /* unit: 10ms */
+    unsigned int rightTolerance; /* unit: 10ms */
+
+    /* zone definitions */
+    int thresholds[MOTOR_TEMP_ZONES + 1];
+    
+    /* dynamic */
+    unsigned int stopUpTime;
+    unsigned int startUpTime;
+    unsigned int curUpTime;
+    unsigned int curUpTime1;
+
+    unsigned int waitmore;
+    unsigned int waittick;
+    unsigned int delaycnt;
+    unsigned int dropcnt;
+
+    /* integral data */
+    float mileage[MOTOR_TEMP_ZONES];
+    unsigned int timeConsume[MOTOR_TEMP_ZONES];
+}TEMP_MOTOR;
+
 typedef struct _DISSUM_DISCAP
 {
     /* control */
@@ -653,6 +683,7 @@ extern ZONEDDATA * zd_get_dissum_discap(void);
 
 extern ZONEDDATA * zd_get_charge_behavior(void);
 
+extern ZONEDDATA * zd_get_temp_motor(void);
 unsigned int zd_get_uptime(void);
 
 /* ctl layer */
@@ -778,3 +809,5 @@ unsigned int zd_turn_car_type(void);
 
 void zd_init(void);
 void zd_state_shift(void);
+double zd_get_motor_temp(unsigned int * pTime);
+double zd_get_motor_speed(unsigned int * pTime);

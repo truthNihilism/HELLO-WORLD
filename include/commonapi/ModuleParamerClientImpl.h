@@ -160,8 +160,10 @@ typedef struct {
 #define  PARA_CFG_ITEM_TSP_CONTACT_ID                   {"customer:config/TSP_contact_ID="C_STRING,.val_s={""}}
 #define  PARA_CFG_ITEM_ID_KEY_PLATFROM_RESPONSE         {"customer:config/TSP_Id_Key_Response="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_XML_FILE_VERSION                 {"cycle:version/TSP_XML_File_Version="C_STRING,.val_s={""}}
-#define  PARA_CFG_ITEM_SPE_EVENT_SWITCH                 {"customer:switch/FOTON_Event_switch  ="C_STRING,.val_s={""}} //hex码默认0xFF
-#define  PARA_CFG_ITEM_SPE_CFG_SWITCH                   {"customer:canbus/FOTON_Event_CFG_switch="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_SPE_EVENT_SWITCH                 {"customer:switch/FOTON_Event_switch  ="C_STRING,.val_s={"FFFFFFFFFFFFFFFFFFFFFFFF"}} //hex(0xFF)
+#define  PARA_CFG_ITEM_SPE_CFG_SWITCH                   {"customer:switch/FOTON_Event_CFG_switch="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_SPE_FILE_SEQ                     {"customer:switch/FOTON_spe_file_seq="C_LONGLONG_UINT, .val_u= 0}
+#define  PARA_CFG_ITEM_SPE_FILE_NUMBER                  {"customer:switch/FOTON_spe_file_numer="C_LONGLONG_UINT, .val_u= 0}
 #define  PARA_CFG_ITEM_CCS_FUNC_SWITCH                  {"customer:canbus/FT_CCS_func_switch="C_LONGLONG_UINT, .val_u= 1}
 #define  PARA_CFG_ITEM_FT_CANACQ_HTTP_SERVER            {"customer:canbus/FT_CANACQ_Http_report_server="C_STRING,.val_s={"http://gate.itink.com.cn:8280/v1/gate/canData"}}
 #define  PARA_CFG_ITEM_FT_CANACQ_FUNC_SWITCH            {"customer:canbus/ft_canacq_function_swtich="C_LONGLONG_UINT, .val_u= 1}

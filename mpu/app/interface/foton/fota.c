@@ -1906,6 +1906,7 @@ static void task_FOTA(void)
     FOTA_ECODE_E ret1,ret2;
     ret1 = fota_tbox_get_lib_ver(&lib_ver);
     ret2 = fota_tbox_get_ota_ver(&ota_ver);
+    INFOR("=====RDS VERSION: %s=====", get_rds_version());
     INFOR("LIBRARY VERSION: %s(%d), ret:%d", lib_ver.ver, lib_ver.ver_len, ret1);
     INFOR("    OTA VERSION: %s(%d), ret:%d", ota_ver.ver, ota_ver.ver_len, ret2);
 

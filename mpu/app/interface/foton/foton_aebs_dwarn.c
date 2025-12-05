@@ -57,8 +57,8 @@ extern ft_info_t *ft_inf;
 
 #define FT_BITMAP_EXTRA_OFFSET          1
 
-#define FT_GEN_INFO_BITMAP_MAX          23   //bitmap length
-#define FT_GEN_INFO_BIT_NUM_TOTAL       183  //protocol bitmap vaild number
+#define FT_GEN_INFO_BITMAP_MAX          24   //bitmap length
+#define FT_GEN_INFO_BIT_NUM_TOTAL       188  //protocol bitmap vaild number
 
 #define FT_GEN_INFOR_SETBIT(bitmap,index)   \
             ((bitmap)[(index) / 8] |= (1U << ((index) % 8)))
@@ -5995,6 +5995,27 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
        //log_o(LOG_FOTON," bit 183 4 %d",Word_t);
        //log_o(LOG_FOTON," bit bitmap[22] %x",bitmap[22]);
+    }
+
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->vehi.info[FT_VINF_N_TEMPFL] , FT_INFOCOLLECT_TMOUT))
+    {
+        FT_GEN_INFOR_SETBIT( bitmap , 188 );
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_N_TEMPFL], 1, 60);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_N_TEMPFR], 1, 60);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_N_TEMPRL], 1, 60);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_N_TEMPRR], 1, 60);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_N_PRESSUREFL], 1/2.75, 0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_N_PRESSUREFR], 1/2.75, 0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_N_PRESSURERL], 1/2.75, 0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->vehi.info[FT_VINF_N_PRESSURERR], 1/2.75, 0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
     }
 
     if( !foton_dm1_sa_pack( 0x33 ,sdata+slen , 28) )//0x18FECA33   sa = 0x33   参数3是28是因为172-177位图的信号值占用28字节的空间,
