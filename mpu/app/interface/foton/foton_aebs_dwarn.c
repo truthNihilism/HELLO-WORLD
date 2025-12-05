@@ -4388,6 +4388,8 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 14 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->aebs_dwarn[FT_DATA_EBI_SWITCH_STATE],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        //添加调试打印
+       // (uint8_t)((dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_EBI_SWITCH_STATE])+0)*1)
        //log_o(LOG_FOTON," bit 14 %d",Byte_t); 
     }
     //能量回收标志位 Energy Regeneration State
