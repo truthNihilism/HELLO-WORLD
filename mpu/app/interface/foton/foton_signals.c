@@ -128,14 +128,14 @@ void foton_dynainfo_chk(ft_info_t *ftinf)
     if(switchON && !determined)
     // if(!determined)
     {
-        if(!lastUpTime || lastUpTime > tm_get_time())
+        if(!lastUpTime || lastUpTime > ft_get_tm_time())
         {
-            lastUpTime = tm_get_time();
+            lastUpTime = ft_get_tm_time();
         }
 
-        if(tm_get_time() > lastUpTime)
+        if(ft_get_tm_time() > lastUpTime)
         {
-            elasped += tm_get_time() - lastUpTime;
+            elasped += ft_get_tm_time() - lastUpTime;
         }
 
         if(elasped / 1000 >= 5)

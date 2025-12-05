@@ -1297,7 +1297,7 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
         if(!ftinf->vehi.info[FT_VINF_ACCPAD1])
         {
             tmp = ftinf->vehi.info[FT_VINF_ACCPAD] ?
-            ((dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ACCPAD]) == 0xfffffffe) ? \
+            ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_ACCPAD])->invalid) ? \
                 0xfe : dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ACCPAD])) : 0xff;
         }
         else
@@ -1305,13 +1305,13 @@ static uint32_t ft_data_save_vehi(ft_info_t *ftinf, uint8_t *buf)
             if(ft_fuelcell_get_dbc_data_tm_diff(ftinf->vehi.info[FT_VINF_ACCPAD1], 3000) == 0xfffffffe)
             {
                 tmp = ftinf->vehi.info[FT_VINF_ACCPAD] ?
-                ((dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ACCPAD]) == 0xfffffffe) ? \
+                ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_ACCPAD])->invalid) ? \
                     0xfe : dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ACCPAD])) : 0xff;
             }
             else
             {
                 tmp = ftinf->vehi.info[FT_VINF_ACCPAD1] ?
-                ((dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ACCPAD1]) == 0xfffffffe) ? \
+                ((dbc_get_signal_from_id(ftinf->vehi.info[FT_VINF_ACCPAD1])->invalid) ? \
                     0xfe : dbc_get_signal_curr_value(ftinf->vehi.info[FT_VINF_ACCPAD1])) : 0xff;
             }
         }
@@ -1850,7 +1850,7 @@ static int ft_fuelcell_get_dbc_data_tm_diff(int id,uint32_t time)
 {
     if( id > 0)
   	{
-		if (tm_get_time() <= time)
+		if (ft_get_tm_time() <= time)
 		{
 			if (dbc_get_signal_last_uptime(id) > 0)
 				return 0;
@@ -1859,7 +1859,7 @@ static int ft_fuelcell_get_dbc_data_tm_diff(int id,uint32_t time)
 		}
 		else
 		{
-			if ((tm_get_time() - dbc_get_signal_last_uptime(id)) > time)
+			if ((ft_get_tm_time() - dbc_get_signal_last_uptime(id)) > time)
 			{
 		        return 0xfffffffe;			
 		    }
@@ -2179,9 +2179,11 @@ static uint32_t ft_data_save_warn(ft_info_t *ftinf, uint8_t *buf)
             (dbc_get_signal_curr_value(ftinf->warn[3][j]) && (dbc_get_signal_curr_value(ftinf->warn[3][j]) != 0xfffffffe)))))
             // index 3,as a relevance channel,if the is two canid used for on warning
             {
-                if (j == 0x0D && (tm_get_time() - ignon_time > FT_POWERON_SELF_TIME))//上电12s再判断制动报警
+                if (j == 0x0D && ((tm_get_time() - ignon_time) < FT_POWERON_SELF_TIME))//上电12s再判断制动报警
                 {
-                    continue;
+                    if (get_gb_report_version() == GB_VERSION_2025) {
+                        continue;
+                    }
                 }
                 
                 warnbit |= 1 << j;
@@ -4716,6 +4718,7 @@ static int shcmd_adaptshow(unsigned argc, const char** argv)
 
     if(ft_inf)
     {
+        shellprintf(" ignon_time:%llu\r\n",ignon_time);
         foton_dynainfo_dumpall(ft_inf);
     }
 
@@ -5294,9 +5297,11 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                         if (ignon_time == 0) {
                             ignon_time = tm_get_time();
                         }
-                    } else {
+                    } 
+                    
+                    if (onvalue == 0) {
                         ignon_time = 0;
-                    }
+                    } 
 
                     if(((((0 == ft_get_dbc_data_tm_diff(ft_inf->vehi.info[FT_VINF_CHARGE]))
                         && (((int)dbc_get_signal_curr_value(ft_inf->vehi.info[FT_VINF_CHARGE]) & 0x1) == 1))  //充电报文信号值为1或3
