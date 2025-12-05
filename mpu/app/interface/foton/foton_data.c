@@ -2353,14 +2353,14 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     }
    
     //司机门状态
-    if(ft_inf->trigger_info[FT_CTRL_DoorSt_FL] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_DoorSt_FL],FT_INFOCOLLECT_TMOUT*10))) 
+    if(ft_inf->trigger_info[FT_CTRL_VDCU_OpenStatusofDoor_Drvr] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VDCU_OpenStatusofDoor_Drvr],FT_INFOCOLLECT_TMOUT*10))) 
     {
         bit = 7;
         STBIT(bitmap_info[bit/8], bit%8);
         pInfo->candata_info_len++;
     }
      //副司机门状态
-    if(ft_inf->trigger_info[FT_CTRL_DoorSt_FR] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_DoorSt_FR],FT_INFOCOLLECT_TMOUT*10))) 
+    if(ft_inf->trigger_info[FT_CTRL_VDCU_OpenStatusofDoor_Pass] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VDCU_OpenStatusofDoor_Pass],FT_INFOCOLLECT_TMOUT*10))) 
     {
         bit = 8;
         STBIT(bitmap_info[bit/8], bit%8);
@@ -2427,7 +2427,7 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     }
 
     //充电保温功能开关状态
-    if(ft_inf->trigger_info[FT_CTRL_VBUS_CHARGE_KEEPWARM_STA] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VBUS_CHARGE_KEEPWARM_STA],FT_INFOCOLLECT_TMOUT*10))) 
+    if(ft_inf->trigger_info[FT_CTRL_VBUS_CHARGING_KEEPWARM_SWITCH_STA] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[FT_CTRL_VBUS_CHARGING_KEEPWARM_SWITCH_STA],FT_INFOCOLLECT_TMOUT*10))) 
     {   
         bit = 22;
         STBIT(bitmap_info[bit/8], bit%8);
@@ -2648,12 +2648,12 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     bit = 7;
     if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {   
-        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_DoorSt_FL]);
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_OpenStatusofDoor_Drvr]);
     }
     bit = 8;
     if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {   
-        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_DoorSt_FR]);
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VDCU_OpenStatusofDoor_Pass]);
     }
     bit = 9;
     if (ISBITSET(bitmap_info[bit / 8], bit % 8))
@@ -2698,7 +2698,7 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     bit = 22;
     if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {   
-        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_CHARGE_KEEPWARM_STA]);
+        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_CHARGING_KEEPWARM_SWITCH_STA]);
     }
     bit = 26;
     if (ISBITSET(bitmap_info[bit / 8], bit % 8))
@@ -6920,6 +6920,15 @@ int ft_check_local_event_status(void)
     if ((uint8_t)(dbc_get_signal_curr_value(ft_inf->cycle_info[FT_CTRL_VDCU_Local_event]) == 0x01))
     {
         return FT_CTRL_ERROR_LOCAL_WORKING_MODE;
+    }
+    return FT_CTRL_ERROR_NONE;
+}
+//检查手刹
+int ft_check_parking_status(void)
+{
+    if ((uint8_t)(dbc_get_signal_curr_value(ft_inf->trigger_info[FT_CTRL_ParkingBrakeSwitch]) == 0x00))
+    {
+        return FT_CTRL_ERROR_HANDBRAKE_RELEASED;
     }
     return FT_CTRL_ERROR_NONE;
 }
