@@ -4204,7 +4204,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
     slen += 2;
     /*written  by cbd begin*/
     //Sign data infor start
-    if( charge == 0x01 )
+    if( charge == 0x01 )//cbd: charge == 0x01 是“正在充电”的判断，正在充电需要上报位图0，1，2对应的信号
     {
         if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->aebs_dwarn[FT_DATA_REMAIN_CHARGE_TIME],FT_INFOCOLLECT_TMOUT))
         {
