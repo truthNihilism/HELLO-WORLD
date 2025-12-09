@@ -53,7 +53,7 @@ ctrl_state_t ctrl_state =
         {(int)CTRL_SEEK_VEHI_LIGHT, 0xff, lcctrl_lock_seek, 0, 0, 0, 0, NULL}, //灯光寻车
         {(int)CTRL_SEEK_VEHI_LIGHTCHK, 0xff, lcctrl_lock_seek, 0, 0, 0, 0, NULL}, //灯光巡检
         {(int)CTRL_WINDOWN, 	0xff, lcctrl_lock_seek, 0, 0, 0, 0, NULL}, 
-        {(int)CTRL_WINDOWN_10, 	0xff, lcctrl_lock_seek, 0, 0, 0, 0, NULL}, 
+        {(int)CTRL_WINDOWN_25, 	0xff, lcctrl_lock_seek, 0, 0, 0, 0, NULL}, 
         {(int)CTRL_WINDOWN_50, 	0xff, lcctrl_lock_seek, 0, 0, 0, 0, NULL}, 
         {(int)CTRL_WINDOWN_100, 0xff, lcctrl_lock_seek, 0, 0, 0, 0, NULL}, 
         {(int)CTRL_OPEN_AIR_CONDITIIONER, 0xff, lcctrl_air_on, 0, 0, 0, 0, NULL},  //开启空调
@@ -91,7 +91,7 @@ FT_CTRL_ACCOUNT_ST ctrl_cmd_type[ CTRL_MAX ] = {
     {CTRL_SEEK_VEHI_LIGHT,    1  , 0xA2 , { 0xA2 , 0x00 , 0x00 , 0x00 , 0x00 } , 5 },     //CTRL_SEEK_VEHI_LIGHT
     {CTRL_SEEK_VEHI_LIGHTCHK,   1  , 0xA0 , { 0xA0 , 0x00 , 0x00 , 0x00 , 0x00 } , 5 },     //CTRL_SEEK_VEHI_LIGHTCHK
 	{CTRL_WINDOWN,   5,      0x65 ,   {0x04, 0x00, 0x00, 0x00, 0x00}, 10}, //全关
-	{CTRL_WINDOWN_10,   10,   	0x70 ,   {0x09, 0x00, 0x00, 0x00, 0x00}, 10},
+	{CTRL_WINDOWN_25,   10,   	0x69 ,   {0x09, 0x00, 0x00, 0x00, 0x00}, 10},
 	{CTRL_WINDOWN_50,   50, 	0x68 ,   {0x06, 0x00, 0x00, 0x00, 0x00}, 10},
 	{CTRL_WINDOWN_100,   95, 	0x66 ,   {0x08, 0x00, 0x00, 0x00, 0x00}, 10}, //全开
 
@@ -198,8 +198,8 @@ int lcctrl_decode_tsp_cmd(lcctrl_msg_t* ctrl_msg)
             return CTRL_SEEK_VEHI_LIGHTCHK;
         case FT_CTRL_WINDOWN:
             return CTRL_WINDOWN;
-        case FT_CTRL_WINDOWN_10:
-            return CTRL_WINDOWN_10;
+        case FT_CTRL_WINDOWN_25:
+            return CTRL_WINDOWN_25;
         case FT_CTRL_WINDOWN_50:
             return CTRL_WINDOWN_50;
         case FT_CTRL_WINDOWN_100:
