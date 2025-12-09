@@ -12,6 +12,7 @@
 #include "foton_data.h"
 #include "shell_api.h"
 #include "../lcctrl/lcctrl_req.h"
+#include "../lcctrl/lcctrl_air.h"
 #include "../../../internal_signals.h"
 #include "can.h"
 #include "xpc.h"
@@ -1162,7 +1163,7 @@ static void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
     // 使用 memcpy 逐字节复制数据
     memcpy(st->flowid, data, sizeof(st->flowid));
     data += sizeof(st->flowid) + 9; //报文头[6+9(3+1+1+2+2)]+消息体
-
+    log_o( LOG_FOTON ,"st->flowid(%d-%d-%d-%d-%d-%d)",st->flowid[0],st->flowid[1],st->flowid[2],st->flowid[3],st->flowid[4],st->flowid[5] );
     memcpy(&(st->tasknolen), data, sizeof(st->tasknolen));
     data += sizeof(st->tasknolen);
 	
@@ -1225,7 +1226,10 @@ static void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
                     memcpy(&(st->ctrl_parameter.holdparid06len), data, sizeof(st->ctrl_parameter.holdparid06len));
                     data += sizeof(st->ctrl_parameter.holdparid06len);
                     memcpy(&(st->ctrl_parameter.temp), data, sizeof(st->ctrl_parameter.temp));
-                    st->ctrl_parameter.temp = temp_value_conversion(st->ctrl_parameter.temp);
+                    if(get_air_type() == AUTO_AIR)
+                    {
+                        st->ctrl_parameter.temp = temp_value_conversion(st->ctrl_parameter.temp);
+                    }
                     data += sizeof(st->ctrl_parameter.temp);
                     log_o( LOG_FOTON ," Recv control command : parameter_id[%x] temp[%d]" , parameter_id, st->ctrl_parameter.temp );
                 }
@@ -1807,13 +1811,12 @@ int ft_lcctrl_battheat_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
     }
     //前提条件单次预约情况，命令id=0xF0，收到mcu端返回异常和正常结束时清理数据[包含单次和30天周期结束]
     else if ( cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_INTERRUPTED_LCTASK || cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_TIMED_OUT_LCTASK || \
-        (cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_FAILURE) || (cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_SUCCESS))
+        (cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_FAILURE) || (cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_SUCCESS) || \
+        (cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_FAILURE_TIMING_PHASE))
     {
         if ((cmd->result.ctrl_clcye) && (cmd->result.ctrl_wakedays == 0))//周期
         {
 
-            log_i(LOG_FOTON,"End of cycle, clean ft_newctrl");
-            memset(&ft_newctrl[CTRL_BATTERY_HEAT1] , 0 , sizeof(FT_LCCTRLNEW_ST) );
             cmd->result.ctrl_cmd_result = FT_CTRL_EXECUTION_REPEAT_LCTASK;
         }
     }
@@ -1844,11 +1847,17 @@ int ft_lcctrl_battheat_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
     ft_lcctrl_do_send( FT_EXTEND_UP ,  re_dat_buf, re_dat_buf_len , TBOXTOTSP_CONTROL_RESULT_NEW , FT_CTRL_UP_COMMAND );
 
     if ( cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_INTERRUPTED_LCTASK || cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_TIMED_OUT_LCTASK || \
-        (cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_FAILURE)  || (cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_SUCCESS))
+        (cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_FAILURE)  || (cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_SUCCESS) || \
+        (cmd->result.ctrl_cmd_result == FT_CTRL_EXECUTION_FAILURE_TIMING_PHASE))
     {
         if (cmd->result.ctrl_clcye)//周期
         {
             ft_newctrl[CTRL_BATTERY_HEAT1].cmd_status = 0;
+            if(cmd->result.ctrl_wakedays == 0)
+            {
+                log_i(LOG_FOTON,"End of cycle, clean ft_newctrl");
+                memset(&ft_newctrl[CTRL_BATTERY_HEAT1] , 0 , sizeof(FT_LCCTRLNEW_ST) );
+            }
             //同时把指令2(指令2存在)同步到指令1，指令2清空，保持指令1是执行指令，指令待2待更新指令
             if (ft_newctrl[CTRL_BATTERY_HEAT2].ctrl_cmd)
             {
