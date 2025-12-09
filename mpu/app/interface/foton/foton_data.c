@@ -6431,9 +6431,9 @@ static int check_window_status(int ctrl_type)
             low = 0;
             high = 5;
             break;
-        case CTRL_WINDOWN_10:   // 8% ~ 12%
-            low = 8;
-            high = 12;
+        case CTRL_WINDOWN_25:   // 20% ~ 30%
+            low = 20;
+            high = 30;
             break;
         case CTRL_WINDOWN_50:   // 45% ~ 55%
             low = 45;
@@ -6577,7 +6577,7 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
             }
             break;
         case CTRL_WINDOWN: 
-        case CTRL_WINDOWN_10:
+        case CTRL_WINDOWN_25://车窗开度状态在8%-12%
         case CTRL_WINDOWN_50:
         case CTRL_WINDOWN_100:
             return check_window_status(*typ);

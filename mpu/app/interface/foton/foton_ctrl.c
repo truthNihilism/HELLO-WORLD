@@ -1189,7 +1189,7 @@ static void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
         case FT_CTRL_SEEK_VEHI_LIGHT:
         case FT_CTRL_SEEK_VEHI_LIGHTCHK:
         case FT_CTRL_WINDOWN:
-        case FT_CTRL_WINDOWN_10:
+        case FT_CTRL_WINDOWN_25:
         case FT_CTRL_WINDOWN_50:
         case FT_CTRL_WINDOWN_100:
             break;
@@ -1541,7 +1541,7 @@ static  uint16_t ft_handle_ctrl_cmd(FT_LCCTRLNEW_ST *new_cmd)
             ident_st = Inst_ft_seekvehi_cmd_valid_check(new_cmd);
             break;
         case FT_CTRL_WINDOWN:
-        case FT_CTRL_WINDOWN_10:
+        case FT_CTRL_WINDOWN_25:
         case FT_CTRL_WINDOWN_50:
         case FT_CTRL_WINDOWN_100:
             ident_st = Inst_ft_window_cmd_valid_check(new_cmd);
@@ -1611,7 +1611,7 @@ static uint16_t ft_ctrl_cmd_st(FT_LCCTRLNEW_ST *new_cmd)
         case FT_CTRL_SEEK_VEHI_LIGHT:
         case FT_CTRL_SEEK_VEHI_LIGHTCHK:
         case FT_CTRL_WINDOWN:
-        case FT_CTRL_WINDOWN_10:
+        case FT_CTRL_WINDOWN_25:
         case FT_CTRL_WINDOWN_50:
         case FT_CTRL_WINDOWN_100:
             cmd_st = FT_CTRL_EXECUTION_SUCCESS;
@@ -1692,7 +1692,7 @@ int Inst_ft_lcctrl_newcontrol_cmd( unsigned char* data , int length )
             case FT_CTRL_SEEK_VEHI_LIGHT:
             case FT_CTRL_SEEK_VEHI_LIGHTCHK:
             case FT_CTRL_WINDOWN:
-            case FT_CTRL_WINDOWN_10:
+            case FT_CTRL_WINDOWN_25:
             case FT_CTRL_WINDOWN_50:
             case FT_CTRL_WINDOWN_100:
             case FT_CTRL_CLOSE_AIR_CONDITIONER:
@@ -1909,7 +1909,7 @@ int ft_lcctrl_new_result_send( ft_stat_t *state, tsp_ctrl_msg* cmd)
             memcpy(re_dat_buf+1, ft_newctrl[CTRL_SEEK_VEHI].taskno, ft_newctrl[CTRL_SEEK_VEHI].tasknolen);
             break;
         case FT_CTRL_WINDOWN:
-        case FT_CTRL_WINDOWN_10:
+        case FT_CTRL_WINDOWN_25:
         case FT_CTRL_WINDOWN_50:
         case FT_CTRL_WINDOWN_100:
             taskno_len = re_dat_buf[0] = ft_newctrl[CTRL_NEW_CMD_WINDOWN].tasknolen;

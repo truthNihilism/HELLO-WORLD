@@ -20,7 +20,7 @@ typedef enum
     CTRL_SEEK_VEHI_LIGHT,   //灯光寻车
     CTRL_SEEK_VEHI_LIGHTCHK,//灯光巡检
     CTRL_WINDOWN ,					    //Window Control   0% 
-    CTRL_WINDOWN_10,					//Window Control   10%
+    CTRL_WINDOWN_25,					//Window Control   10%
     CTRL_WINDOWN_50,					//Window Control   50%
     CTRL_WINDOWN_100,					//Window Control   100%
 
@@ -96,7 +96,7 @@ typedef enum
     FT_CTRL_SEEK_VEHI_LIGHT             = 0xA2,   //灯光寻车
     FT_CTRL_SEEK_VEHI_LIGHTCHK          = 0xA0, //灯光巡检
     FT_CTRL_WINDOWN                     = 0x65,	//Window Control   0% 
-    FT_CTRL_WINDOWN_10                  = 0x70,	//Window Control   10%
+    FT_CTRL_WINDOWN_25                  = 0x69,	//Window Control   25%
     FT_CTRL_WINDOWN_50                  = 0x68,	//Window Control   50%
     FT_CTRL_WINDOWN_100                 = 0x66,	//Window Control   100%
     FT_CTRL_OPEN_AIR_CONDITIIONER       = 0x35,  //空调
