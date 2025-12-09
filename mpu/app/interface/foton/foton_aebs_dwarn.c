@@ -6105,7 +6105,6 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
     }
 
-
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_MINF_VOLTAGE] , FT_INFOCOLLECT_TMOUT))
     {
         FT_GEN_INFOR_SETBIT( bitmap , 197 ); //直流母线电压
