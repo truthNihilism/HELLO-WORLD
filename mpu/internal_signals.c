@@ -194,6 +194,9 @@ int internal_sig_NM_LogStCheck(void)
     {
         case INTERN_MPU_MODE_BUS_SLEEP:// bus sleep mode mean can-bus is slient
         case INTERN_MPU_NM_MODE_NONE:
+        case INTERN_MPU_MODE_PRE_SLEEP:
+        case INTERN_MPU_MODE_NORMAL:
+        case INTERN_MPU_MODE_READY_SLEEP:
             return 0;
         break;
         default:
