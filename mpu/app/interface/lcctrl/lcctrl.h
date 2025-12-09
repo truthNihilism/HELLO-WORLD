@@ -129,6 +129,7 @@ typedef enum
 typedef enum
 {
     CTRL_NM_SET = 0,     //????????
+    CTRL_REMOTE_SET,     //??????
     CTRL_NM_CLEAN,
     CTRL_AUTH_IDKEY,
     CTRL_CONTROL_CMD,

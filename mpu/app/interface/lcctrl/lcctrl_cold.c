@@ -519,6 +519,7 @@ int lcctrl_cold_off(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 		{
 			return -1;
 		}	
+        rmtctl_NM_status_send_handle(sm->typ, msg->tsp_cmd.ctrlid, CTRL_REMOTE_SET); //0x18FFED4A
 
 		memcpy(&ask_tsp_msg, &msg->tsp_cmd, sizeof(ask_tsp_msg));
 	}

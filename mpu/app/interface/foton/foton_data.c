@@ -2398,7 +2398,7 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
 	pInfo->block_id = 0x5;//数据块id=变化上报
     buf[len++] = pInfo->block_id;
 
-    pInfo->bitmap_sig_bit =0x81;// --位图十进制129
+    pInfo->bitmap_sig_bit =0x77;// --L5位图十进制119 
     pInfo->bitmap_sig_bit = Reverse16(pInfo->bitmap_sig_bit);
     memcpy(buf+len, &pInfo->bitmap_sig_bit, 2);
     len += 2;
@@ -2528,7 +2528,7 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     {
         bit = 27;
         STBIT(bitmap_info[bit/8], bit%8);
-        pInfo->candata_info_len++;
+        pInfo->candata_info_len += 2;
     }
 
     //门锁 包含主副驾
@@ -2691,7 +2691,7 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     }
     
     SET_BIT_IN_MAP(FT_CTRL_VDCU_MIRROR_SWTICH_STS, 118);
-    
+    #if 0
     for (int i = FT_CTRL_BW1_SM_ST_STATE; i <= FT_CTRL_LA1_ST_HAZARDWARNING; i++) 
     {
         if (ft_inf->trigger_info[i] && !ft_infocollect_get_dbc_data_tm_diff(ft_inf->trigger_info[i], FT_INFOCOLLECT_TMOUT * 10)) 
@@ -2702,6 +2702,7 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
             log_o( LOG_FOTON , "i:%d bit:%d info_len:%d",i,bit,pInfo->candata_info_len );
         }
     }   
+    #endif
     
     //位图0x38 协议要求位图采用小端
     for (int i = 0; i < CTRL_CHANGE_BITMAP_INFO_COUNT; i++) {
@@ -2889,16 +2890,6 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     {   
         buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_VBUS_StopDCChargingSwtFb]);
     }  
-    bit = 78;
-    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
-    {   
-        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_EHB_St_FluidLevel]);
-    }  
-    bit = 79;
-    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
-    {   
-        buf[len++] = (uint8_t)dbc_get_signal_curr_value(ftinf->trigger_info[FT_CTRL_AdvancedemergencybrakingsystemstateAEBS1]);
-    }     
 
     for (int i = FT_CTRL_EHB_St_FluidLevel; i <= FT_CTRL_FrontOperatorWiperSwt; i++) {
         bit = i+31;
@@ -2929,7 +2920,7 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
     STUFF_BYTE(FT_CTRL_VDCU_MIRROR_SWTICH_STS, 118);
     
     log_e( LOG_FOTON ," change data report \n");
-
+    #if 0
     for (int i = FT_CTRL_BW1_SM_ST_STATE; i <= FT_CTRL_LA1_ST_HAZARDWARNING; i++) 
     {
         bit = i+23;
@@ -2939,7 +2930,7 @@ static uint32_t ft_data_ctrl_change_report(ft_info_t *ftinf, uint8_t timingheat_
             log_i( LOG_FOTON , "** i:%d bit:%d value:(%f) %d",i,bit,dbc_get_signal_curr_value(ftinf->trigger_info[i]), buf[len]);
         }
     }    
-
+    #endif
     ft_lcctrl_do_send( FT_EXTEND_UP ,(unsigned char*)buf , len, FT_CANDATA_REPORT_MSGID , FT_EXTEND_UP_COMMAND );
     return len;
 }
@@ -2985,6 +2976,7 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
 {
     uint32_t len = 0;
     int8_t buf[128]={0};
+    int32_t bit = 0;
 
     candata_change_report_t general_info_rpt;
 	candata_block_info_t * pInfo = &general_info_rpt.data_group_info.data_block_info;
@@ -3007,7 +2999,7 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
 	pInfo->block_id = 0x6;//数据块id=变化上报
     buf[len++] = pInfo->block_id;
 
-    pInfo->bitmap_sig_bit = 0x14; //十进制20
+    pInfo->bitmap_sig_bit = 0x12; //十进制18
     pInfo->bitmap_sig_bit = Reverse16(pInfo->bitmap_sig_bit);
     memcpy(buf+len, &pInfo->bitmap_sig_bit, 2);
     len += 2;
@@ -3018,8 +3010,10 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
     //司机门窗位置
     if(ft_inf->cycle_info[FT_CTRL_VCU_WinPsn_Drvr] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->cycle_info[FT_CTRL_VCU_WinPsn_Drvr],FT_INFOCOLLECT_TMOUT*10)))
     {
-        STBIT(bitmap_info[0], 0);
-        STBIT(bitmap_info[0], 1);
+        bit = 0;
+        STBIT(bitmap_info[bit/8], bit%8);
+        bit = 1;
+        STBIT(bitmap_info[bit/8], bit%8);
         pInfo->candata_info_len += 2;
     }
     // if(ft_inf->cycle_info[FT_CTRL_VCU_WinPsn_Pass] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->cycle_info[FT_CTRL_VCU_WinPsn_Pass],FT_INFOCOLLECT_TMOUT*10)))
@@ -3027,66 +3021,74 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
     //     STBIT(bitmap_info[0], 1);
     //     pInfo->candata_info_len++;
     // }
-    STBIT(bitmap_info[0], 2);
-    STBIT(bitmap_info[0], 3);
-    STBIT(bitmap_info[0], 4);
+    STBIT(bitmap_info[2/8], 2%8);
+    STBIT(bitmap_info[3/8], 3%8);
+    STBIT(bitmap_info[4/8], 4%8);
     pInfo->candata_info_len += 3;
 
     if(ft_inf->cycle_info[FT_CTRL_VCU_TEMP_VAL] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->cycle_info[FT_CTRL_VCU_TEMP_VAL],FT_INFOCOLLECT_TMOUT*10)))
     {
-        STBIT(bitmap_info[0], 5);
-        STBIT(bitmap_info[0], 6);
+        bit = 5;
+        STBIT(bitmap_info[bit/8], bit%8);
+        bit = 6;
+        STBIT(bitmap_info[bit/8], bit%8);
         pInfo->candata_info_len += 2;
     }
     if(ft_inf->cycle_info[FT_CTRL_VBUS_VCU20_V2GSwtFb] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->cycle_info[FT_CTRL_VBUS_VCU20_V2GSwtFb],FT_INFOCOLLECT_TMOUT*10)))
     {
-        STBIT(bitmap_info[0], 7);
+        bit = 7;
+        STBIT(bitmap_info[bit/8], bit%8);
         pInfo->candata_info_len += 5;
     }
     if(ft_inf->cycle_info[FT_CTRL_VBUS_VCU22_N_DischgPower] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->cycle_info[FT_CTRL_VBUS_VCU22_N_DischgPower],FT_INFOCOLLECT_TMOUT*10)))
     {
-        STBIT(bitmap_info[1], 0);
-        pInfo->candata_info_len += 1;
+        bit = 8;
+        STBIT(bitmap_info[bit/8], bit%8);
+        pInfo->candata_info_len += 2;
     }
-    STBIT(bitmap_info[1], 1);
+    //STBIT(bitmap_info[1], 1);
+    STBIT(bitmap_info[9/8], 9%8);
     pInfo->candata_info_len += 1;
     
     if(ft_inf->cycle_info[FT_CTRL_VCU_DCChgByApReplicationSetFb] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->cycle_info[FT_CTRL_VCU_DCChgByApReplicationSetFb],FT_INFOCOLLECT_TMOUT*10)))
     {
-        STBIT(bitmap_info[1], 2);
-        STBIT(bitmap_info[1], 3);
-        STBIT(bitmap_info[1], 4);
-        STBIT(bitmap_info[1], 5);
-        STBIT(bitmap_info[1], 6);
+        for (bit = 10; bit <= 14; bit++) 
+        {
+            STBIT(bitmap_info[bit / 8], bit % 8);
+        }
         pInfo->candata_info_len += 5;
     }
-    STBIT(bitmap_info[1], 7);
+    STBIT(bitmap_info[15 / 8], 15 % 8);
     pInfo->candata_info_len += 5;
 
     if(ft_inf->cycle_info[FT_CTRL_VBUS_VCU21_V2GAppointmentSwtFb] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->cycle_info[FT_CTRL_VBUS_VCU21_V2GAppointmentSwtFb],FT_INFOCOLLECT_TMOUT*10)))
     {
-        STBIT(bitmap_info[2], 1);
+        bit = 17;
+        STBIT(bitmap_info[bit / 8], bit % 8);
         pInfo->candata_info_len += 1;
     }
-
+    #if 0
     if(ft_inf->cycle_info[FT_CTRL_BW1_WLM_LR_ST_POSITION] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->cycle_info[FT_CTRL_BW1_WLM_LR_ST_POSITION],FT_INFOCOLLECT_TMOUT*10)))
     {
-        STBIT(bitmap_info[2], 2);//18
+        bit = 18;
+        STBIT(bitmap_info[bit / 8], bit % 8);
         pInfo->candata_info_len += 1;
     }
 
     if(ft_inf->cycle_info[FT_CTRL_BW1_WLM_RR_ST_POSITION] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->cycle_info[FT_CTRL_BW1_WLM_RR_ST_POSITION],FT_INFOCOLLECT_TMOUT*10)))
     {
-        STBIT(bitmap_info[2], 3);
+        bit = 19;
+        STBIT(bitmap_info[bit / 8], bit % 8);
         pInfo->candata_info_len += 1;
     }
 
     if(ft_inf->cycle_info[FT_CTRL_BD1_RM_ST_POSITION] && (!ft_infocollect_get_dbc_data_tm_diff(ft_inf->cycle_info[FT_CTRL_BD1_RM_ST_POSITION],FT_INFOCOLLECT_TMOUT*10)))
     {
-        STBIT(bitmap_info[2], 4);
+        bit = 20;
+        STBIT(bitmap_info[bit / 8], bit % 8);
         pInfo->candata_info_len += 1;
     }
-
+    #endif
     buf[len++] = bitmap_info[0];    //位图0x38 实际0x1C
     buf[len++] = bitmap_info[1];
     buf[len++] = bitmap_info[2];
@@ -3094,7 +3096,8 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
     pInfo->candata_info_len = Reverse16(pInfo->candata_info_len); //can数据信息长度
     memcpy(buf+len, &pInfo->candata_info_len, 2);
     len += 2; 
-    if (ISBITSET(bitmap_info[0], 0))
+    bit = 0;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {
         buf[len++] = dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VCU_WinPsn_Drvr]);
         buf[len++] =  dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VCU_WinPsn_Pass]);
@@ -3112,12 +3115,14 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
         buf[len++] = 0x00;
     }
 
-    if (ISBITSET(bitmap_info[0], 5))
+    bit = 5;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {
         buf[len++] = ftinf->cycle_info[FT_CTRL_VCU_TEMP_VAL] ? (dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VCU_TEMP_VAL]) +40) : 0xff;
         buf[len++] = ftinf->cycle_info[FT_CTRL_VCU_TEMP_INVAL] ? (dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VCU_TEMP_INVAL]) +40) : 0xff;
     }
-    if (ISBITSET(bitmap_info[0], 7))
+    bit = 7;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {
         buf[len++] = dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VBUS_VCU20_V2GSwtFb]);
         buf[len++] = dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VBUS_VCU20_V2GByApntmntMinuteStart]);
@@ -3125,7 +3130,9 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
         buf[len++] = dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VBUS_VCU20_V2GExpectedSOCForVehicleUse]);
         buf[len++] = dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VBUS_VCU20_V2GByApntmntHourStart]);
     }
-    if (ISBITSET(bitmap_info[1], 0))
+    //对外放电功率 word
+    bit = 8;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {
         uint32_t tmp;
         tmp = dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VBUS_VCU22_N_DischgPower]) * 10;
@@ -3136,7 +3143,8 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
     buf[len++] = re_cmd_heart ? 0x02: 0x01;
 
 
-    if (ISBITSET(bitmap_info[1], 2))
+    bit = 10;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {
         buf[len++] = dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VCU_DCChgByApReplicationSetFb]);
         buf[len++] = dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VCU_DCChgByApHourStartFb]);
@@ -3161,22 +3169,28 @@ uint32_t ft_data_ctrl_cycle_report(ft_info_t *ftinf)
         buf[len++] = 0x1F;
         buf[len++] = 0x3F;
     }
-    if (ISBITSET(bitmap_info[2], 1))
+    bit = 17;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {
         buf[len++] = ftinf->cycle_info[FT_CTRL_VBUS_VCU21_V2GAppointmentSwtFb] ? (dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_VBUS_VCU21_V2GAppointmentSwtFb]) +40) : 0xff;
     }
-    if (ISBITSET(bitmap_info[2], 2))
+    #if 0
+    bit = 18;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {
         buf[len++] = ftinf->cycle_info[FT_CTRL_BW1_WLM_LR_ST_POSITION] ? (dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_BW1_WLM_LR_ST_POSITION])) : 0xff;
     }
-    if (ISBITSET(bitmap_info[2], 3))
+    bit = 19;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {
         buf[len++] = ftinf->cycle_info[FT_CTRL_BW1_WLM_RR_ST_POSITION] ? (dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_BW1_WLM_RR_ST_POSITION])) : 0xff;
     }
-    if (ISBITSET(bitmap_info[2], 4))
+    bit = 20;
+    if (ISBITSET(bitmap_info[bit / 8], bit % 8))
     {
         buf[len++] = ftinf->cycle_info[FT_CTRL_BD1_RM_ST_POSITION] ? (dbc_get_signal_curr_value(ftinf->cycle_info[FT_CTRL_BD1_RM_ST_POSITION])) : 0xff;
     }
+    #endif
     ft_lcctrl_do_send( FT_EXTEND_UP ,(unsigned char*)buf , len, FT_CANDATA_REPORT_MSGID , FT_EXTEND_UP_COMMAND );
     return 0;
 }
@@ -5499,21 +5513,31 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                     else
                     {
                         static int first_enter = 0;
+                        static uint64_t last_false_time = 0;
                         if( internal_sig_NM_LogStCheck() )
                         {
                             ft_is_allow_login = 1;
                             //ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_NM);
                             // get_ft_state_st()->network = 1;
                             SET_FT_ALLOW_SLEEP(0);
-                            if (first_enter == 0) {
-                                INFOR("internal_sig_NM_LogStCheck() = %d", internal_sig_get_NMState());
-                                first_enter = 1;
-                            }
+                            first_enter = 1;
+                            last_false_time = 0;
                         }
                         else
                         {
-                            first_enter = 0;
-                            ft_is_allow_login = 0;
+                            if (first_enter) {
+                                INFOR("internal_sig_NM_LogStCheck() = %d", internal_sig_get_NMState());
+                                first_enter = 0;
+                            }
+                            // 如果是第一次进入false状态，记录时间
+                            if (last_false_time == 0) {
+                                last_false_time = tm_get_time();
+                            } else {
+                                if (tm_get_time() - last_false_time >= 2000) {
+                                    ft_is_allow_login = 0;
+                                }
+                                // 如果不到2秒，保持ft_is_allow_login不变
+                            }
                         }
                         if((i = can_sample_send_st()) != 0)
                         {
@@ -6407,9 +6431,9 @@ static int check_window_status(int ctrl_type)
             low = 0;
             high = 5;
             break;
-        case CTRL_WINDOWN_10:   // 8% ~ 12%
-            low = 8;
-            high = 12;
+        case CTRL_WINDOWN_25:   // 20% ~ 30%
+            low = 20;
+            high = 30;
             break;
         case CTRL_WINDOWN_50:   // 45% ~ 55%
             low = 45;
@@ -6553,7 +6577,7 @@ int Inst_lcctrl_check_status_after_cmd(int* typ, unsigned char* target_result)
             }
             break;
         case CTRL_WINDOWN: 
-        case CTRL_WINDOWN_10:
+        case CTRL_WINDOWN_25://车窗开度状态在8%-12%
         case CTRL_WINDOWN_50:
         case CTRL_WINDOWN_100:
             return check_window_status(*typ);

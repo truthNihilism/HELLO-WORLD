@@ -2,7 +2,7 @@
 #define __FOTON_DYNAMIC_EVENT_H__
 
 
-#define FOTON_DYNAMIC_EVENT     1               //tsp dynamic down event cfg file
+#define FOTON_DYNAMIC_EVENT     0               //tsp dynamic down event cfg file
 
 
 //#define FUNC_DEBUG_DYN  //j_test
