@@ -6042,10 +6042,10 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
 
 
 
-    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_Drive_Motor_Current_Stat_2225] , FT_INFOCOLLECT_TMOUT))
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_Drive_Motor_Current_Stat_225] , FT_INFOCOLLECT_TMOUT))
     {
-        FT_GEN_INFOR_SETBIT( bitmap , 191 ); //驱动电机当前状态2225
-        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->extern_info[FT_DATA_Drive_Motor_Current_Stat_2225], 1, 0);
+        FT_GEN_INFOR_SETBIT( bitmap , 191 ); //驱动电机当前状态225
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->extern_info[FT_DATA_Drive_Motor_Current_Stat_225], 1, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Drive_Motor_Current_working_mode_225],1,0);//驱动电机当前工作模式225
@@ -6054,15 +6054,12 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_MCU_control_response_mode_225],1,0);//MCU控制响应模式225
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
         
-        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Drive_Motor_Current_Torque_225],2,10000);//驱动电机当前转矩225
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ftinf->motor[FT_MINF_TORQUE >> 8].info[FT_MINF_TORQUE & 0xff],2,10000);//驱动电机当前转矩225
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_MCU_enable_status],1,0); //MCU使能状态（对VCU使能MCU的反馈）225
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
     }
-
-
-
 
   
     if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_Oil_pump_motor_speed] , FT_INFOCOLLECT_TMOUT))
@@ -6084,13 +6081,13 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
     }
 
 
-    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_Drive_motor_controller_IGBT_temperature] , FT_INFOCOLLECT_TMOUT))
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ftinf->motor[FT_MINF_MCUTMP >> 8].info[FT_MINF_MCUTMP & 0xff] , FT_INFOCOLLECT_TMOUT))
     {
         FT_GEN_INFOR_SETBIT( bitmap , 195 ); //驱动电机控制器IGBT温度
-        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Drive_motor_controller_IGBT_temperature],1,40);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ftinf->motor[FT_MINF_MCUTMP >> 8].info[FT_MINF_MCUTMP & 0xff],1,40);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
-        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Drive_motor_temperature],1,40);//驱动电机温度
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ftinf->motor[FT_MINF_MOTTMP >> 8].info[FT_MINF_MOTTMP & 0xff],1,40);//驱动电机温度
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Initial_rotation_angle],1,0);//旋变初始角度
@@ -6109,22 +6106,22 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
     }
 
 
-    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_DC_bus_voltage] , FT_INFOCOLLECT_TMOUT))
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_MINF_VOLTAGE] , FT_INFOCOLLECT_TMOUT))
     {
         FT_GEN_INFOR_SETBIT( bitmap , 197 ); //直流母线电压
-        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_DC_bus_voltage],10,0);//直流母线电压
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ftinf->motor[FT_MINF_VOLTAGE >> 8].info[FT_MINF_VOLTAGE & 0xff] ,10,0);//直流母线电压
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
-        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_DC_bus_current],10,1000);//直流母线电流
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ftinf->motor[FT_MINF_CURRENT >> 8].info[FT_MINF_CURRENT & 0xff],10,1000);//直流母线电流
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
         Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Huichuan_Fault_Code],1,0);//汇川故障码
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
     }
 
 
-    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_Strategy_gear_signal] , FT_INFOCOLLECT_TMOUT))
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ftinf->vehi.info[FT_VINF_SHIFT] , FT_INFOCOLLECT_TMOUT))
     {
         FT_GEN_INFOR_SETBIT( bitmap , 198 ); //策略档位信号
-        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Strategy_gear_signal],1,0);//策略档位信号
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ftinf->vehi.info[FT_VINF_SHIFT],1,0);//策略档位信号
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
     }
 
