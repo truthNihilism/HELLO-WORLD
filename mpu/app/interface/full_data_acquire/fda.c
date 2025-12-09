@@ -245,10 +245,10 @@ static long long get_us_tick(void)
 
 static char * getDir(canpdu_t * msg)
 {
-    /*if(msg->dir == 1) //20250919 TODO
+    if(msg->dir == 1)
     {
         return "Tx";
-    }*/
+    }
 
     return "Rx";
 }
@@ -694,9 +694,7 @@ static void asc_formatter(unsigned char * pData, unsigned int len, struct gzFile
     char data[16];
     canpdu_t *  pdu;
     canpdu_64_t frame;
-    uint64_t timestampus = 0; 
-    static uint64_t timestampms = 0;
-    uint64_t addus = 0;
+
     for(ii = 0; usedLen < len; ii++)
     {        
         if(((uint32_t)pData & 7) == 0){
@@ -708,35 +706,26 @@ static void asc_formatter(unsigned char * pData, unsigned int len, struct gzFile
 
         pData += (sizeof(canpdu_t) + pdu->size);
         usedLen += (sizeof(canpdu_t) + pdu->size);
-
-        //timestampus = pdu->timeus;    //20250919 TODO 
-        if(timestampms != pdu->time){   //20250919 TODO
-            timestampms = pdu->time;
-            timestampus = timestampms * 1000;
-            addus = 0;
-        }else if(addus < 999){
-            timestampus += 50;
-        }
-
+        
         // miscUptime: 49999 480000
         //snprintf(line, sizeof(line) - 1, "%0*u %0*u %01u %01u %08x", 10, msg.uptime, 10, msg.miscUptime, msg.port, msg.exten, msg.msgid);
         if(!uptime)
         {
-            uptime = timestampus;
+            uptime = pdu->rts;
         }
 
-        if(timestampus >= uptime)
+        if(pdu->rts >= uptime)
         {
-            us = timestampus + base - uptime;
+            us = pdu->rts + base - uptime;
             lastUS = us;
         }
         else
         {
-            log_e(LOG_FDA, "[FDA] us time wrapped (timeline reset, %u) lastUS 0x%x, curUS 0x%x", rstCnt++, lastUS, timestampus);
+            log_e(LOG_FDA, "[FDA] us time wrapped (timeline reset, %u) lastUS 0x%x, curUS 0x%x", rstCnt++, lastUS, pdu->rts);
 
-            us = lastUS + timestampus;
+            us = lastUS + pdu->rts;
             base = us;
-            uptime = timestampus;
+            uptime = pdu->rts;
         }
 
         // 0180898988 0000040204  0.038041 1 1 00000210 11 22 33 44 55 66 77 88

@@ -18,18 +18,18 @@ typedef enum
 
 typedef enum
 {
-    NRC_ECU_ACK_TIMEOUT             = 0x00,
-    NRC_ECU_DTC_TO_MANY             = 0x01,
-    NRC_ECU_DATA_INCONPLETE         = 0x02,
-    NRC_BUS_BUSY                  	= 0x03,
-    NRC_CAR_CONDITION_NO_SUPPORT  	= 0x04,
-    NRC_OTHER                     	= 0x10,
-    NRC_SUBFUNCTION_NOT_SUPPORT     = 0x12,
-    NRC_INCORRECT_MESSAGE_LENGTH    = 0x13,
-    NRC_CONDITION_NOT_CORRECT     	= 0x22,
-    NRC_REQUEST_OUTOF_RANGE         = 0x31,
-    NRC_SECURITYACCESS_DENIED     	= 0x33,
-    NRC_SERVICE_NOT_SUPPORT       	= 0x7F,
+    NRC_ECU_ACK_TIMEOUT             = 0x00, // 终端未请求到应答反馈此值，非实际读取值（超时150ms，应答此否定响应项）
+    NRC_ECU_DTC_TO_MANY             = 0x01, // 故障码数量过多
+    NRC_ECU_DATA_INCONPLETE         = 0x02, // 数据不全（多帧报文未接收全）
+    NRC_BUS_BUSY                  	= 0x03, // 在执行其他命令，当前命令未执行
+    NRC_CAR_CONDITION_NO_SUPPORT  	= 0x04, // 车辆条件不满足
+    NRC_OTHER                     	= 0x10, // 当否定响应码不属于本表格任意一项时，上报此项
+    NRC_SUBFUNCTION_NOT_SUPPORT     = 0x12, // 子功能不支持
+    NRC_INCORRECT_MESSAGE_LENGTH    = 0x13, // 报文长度错误或者格式非法\报文长度错误
+    NRC_CONDITION_NOT_CORRECT     	= 0x22, // 条件未满足\如果服务器的内部条件阻止清除存储在服务器中DTC 的相应信息，要求使用此否定响应码
+    NRC_REQUEST_OUTOF_RANGE         = 0x31, // 请求超出范围
+    NRC_SECURITYACCESS_DENIED     	= 0x33, // 安全访问拒绝
+    NRC_SERVICE_NOT_SUPPORT       	= 0x7F, // 激活会话中不支持服务
     NRC_MAX,
 } DIAG_NRC_TALBE;
 
@@ -55,8 +55,14 @@ typedef struct
 
 enum
 {
-    NONE_RESP_RESULT = 0,
-    SURE_RESP_RESULT,
+    NONE_RESP_RESULT = 0,   //7F 59
+    SURE_RESP_RESULT,       //59 02
+};
+
+enum
+{
+    DIAG_RESP_RESULT = 0,   //0：诊断信息上报
+    GENERAL_RESP_RESULT,    //1：通用消息上报
 };
 
 enum

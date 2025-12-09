@@ -5499,21 +5499,31 @@ static int dbccb_ft_data_dbc_cb(int event, long arg1, long arg2)
                     else
                     {
                         static int first_enter = 0;
+                        static uint64_t last_false_time = 0;
                         if( internal_sig_NM_LogStCheck() )
                         {
                             ft_is_allow_login = 1;
                             //ft_forbid_sleep_set(FORBID_SET,FT_FORBID_SLEEP_ID_NM);
                             // get_ft_state_st()->network = 1;
                             SET_FT_ALLOW_SLEEP(0);
-                            if (first_enter == 0) {
-                                INFOR("internal_sig_NM_LogStCheck() = %d", internal_sig_get_NMState());
-                                first_enter = 1;
-                            }
+                            first_enter = 1;
+                            last_false_time = 0;
                         }
                         else
                         {
-                            first_enter = 0;
-                            ft_is_allow_login = 0;
+                            if (first_enter) {
+                                INFOR("internal_sig_NM_LogStCheck() = %d", internal_sig_get_NMState());
+                                first_enter = 0;
+                            }
+                            // 如果是第一次进入false状态，记录时间
+                            if (last_false_time == 0) {
+                                last_false_time = tm_get_time();
+                            } else {
+                                if (tm_get_time() - last_false_time >= 2000) {
+                                    ft_is_allow_login = 0;
+                                }
+                                // 如果不到2秒，保持ft_is_allow_login不变
+                            }
                         }
                         if((i = can_sample_send_st()) != 0)
                         {

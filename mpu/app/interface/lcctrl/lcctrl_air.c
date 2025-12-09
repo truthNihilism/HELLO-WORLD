@@ -624,6 +624,7 @@ int lcctrl_air_off(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 		{
 			return -1;
 		}	
+        rmtctl_NM_status_send_handle(sm->typ, msg->tsp_cmd.ctrlid, CTRL_REMOTE_SET); //0x18FFED4A
 		log_o(LOG_LCCTRL, "*** OFF CMD start*** _time(%llu)",sm->start_time);	
 	}
     //在特定状态下执行远程本地事件操作，并根据结果更新状态机的状态

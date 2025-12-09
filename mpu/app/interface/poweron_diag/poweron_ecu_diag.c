@@ -395,15 +395,18 @@ int poweron_diag_execute_1902(DIAG_ECU *ecu_info, char *response_data, int *resp
 }
 #else
 #define DIAG_TRY_MORE_TIEMS  2
+#define DIAG_ERR_BASE           0X10
+#define DIAG_ERR_TO_MANY        0X13
+#define DIAG_ERR_INCONPLETE     0X14
 int poweron_diag_execute_1902(DIAG_ECU *ecu_info, char *response_data, int *response_len,int* uds_use_result)
 {
     int ret = 0;
     int id = 0; 
+    int error_kind = 0;
     unsigned char data[3]={0x19,0x02,0x09};
-    unsigned char deny[3]={0x7F,0x19,0x00}; //0:noAck 1:DtcOver 2:over 3:unExec 4:unCond 0x12:subfuncNoSupport
+    unsigned char deny[3]={0x7F,0x19,NRC_ECU_ACK_TIMEOUT}; //0:noAck 1:DtcOver 2:over 3:unExec 4:unCond 0x12:subfuncNoSupport
     unsigned char rxbuf[1024];
     uint32_t rxlen = sizeof(rxbuf);
-    uint32_t chklen = 0;
     poweron_diag_code = 0;
     if(g_hardtype == HARDWARE_TYPE_P4){  //20250930
         log_i(LOG_POWERON_DIAG, "execute_1902 exist by p4");
@@ -411,57 +414,61 @@ int poweron_diag_execute_1902(DIAG_ECU *ecu_info, char *response_data, int *resp
     }
     id = ecu_info->ecu_para.uds_ecuid;
     ret = diag_doip_request_open_client("net3",ecu_name[id]);
-    if(ret)
-    {
-        if(ecu_info->try_times < DIAG_TRY_MORE_TIEMS){
-            *uds_use_result = 1;
-            ecu_info->try_times++;
-        }else{
-            memcpy(response_data,deny,3);
-            *response_len = 3;
-            ecu_info->try_times = 0;
-            ret = 0;
-        }
-        log_e(LOG_POWERON_DIAG,"doip 1902 fail id=%d ret:%d res=%d try=%d",id,ret,*uds_use_result,ecu_info->try_times);
-        return ret;
-    }
-    memset(rxbuf,0,sizeof(rxbuf));
-    rxlen = sizeof(rxbuf);
-    ret = diag_doip_send_recv(UDS_DIAG_MODE_PHY, "net3",ecu_name[id], ecu_info->ecu_para.uds_tx_canid, data, sizeof(data),rxbuf, &rxlen,1000);
-    if((ret == DOIP_OK)||(ret == DOIP_NEGATIVE_RESPONSE))
-    {   //ack ok
-        log_o(LOG_POWERON_DIAG,"doip 1902 ok id=%d ret:%d len=%d Data=%02X %02X %02X %02X\n",id,ret,rxlen,rxbuf[0],rxbuf[1],rxbuf[2],rxbuf[3]);
-        poweron_diag_code = 0;  //TODO
-        if(rxlen > *response_len){
-            memcpy(response_data,deny,3);
-            response_data[2] = 1;
-            *response_len = 3;
-            log_e(LOG_POWERON_DIAG,"doip 1902 over %d > %d",rxlen,*response_len);
-        }else{
-            if(rxlen > 7){
-                chklen = (rxlen - 3) % 4;
-                if(chklen){
-                    log_o(LOG_POWERON_DIAG,"doip 1902 dtc id=%d len adjust from %d to %d last data=0x%X",id,rxlen,rxlen-chklen,rxbuf[rxlen-1]);
-                    rxlen = rxlen - chklen; 
+    if(ret){
+        error_kind = 1; //open error
+    }else{
+        memset(rxbuf,0,sizeof(rxbuf));
+        rxlen = sizeof(rxbuf);
+        ret = diag_doip_send_recv(UDS_DIAG_MODE_PHY, "net3",ecu_name[id], ecu_info->ecu_para.uds_tx_canid, data, sizeof(data),rxbuf, &rxlen,1000);
+        if((ret == DOIP_OK)||(ret == DOIP_NEGATIVE_RESPONSE))
+        {   //ack ok
+            log_o(LOG_POWERON_DIAG,"doip 1902 ok id=%d ret:%d len=%d Data=%02X %02X %02X %02X\n",id,ret,rxlen,rxbuf[0],rxbuf[1],rxbuf[2],rxbuf[3]);
+            poweron_diag_code = 0;  //TODO
+            if(rxlen > *response_len){
+                error_kind  = DIAG_ERR_TO_MANY;
+                log_e(LOG_POWERON_DIAG,"doip 1902 over %d > %d",rxlen,*response_len);
+            }else{
+                if((rxlen > 7)&&((rxlen - 3) % 4)){
+                        //chklen = (rxlen - 3) % 4; rxlen = rxlen - chklen;
+                        log_o(LOG_POWERON_DIAG,"doip 1902 dtc id=%d len err %d last data=0x%X",id,rxlen,rxbuf[rxlen-1]);
+                        error_kind  = DIAG_ERR_INCONPLETE; 
+                }else{
+                    memcpy(response_data,rxbuf,rxlen);
+                    *response_len = rxlen;
                 }
             }
-            memcpy(response_data,rxbuf,rxlen);
-            *response_len = rxlen;
-        }
-        ret = 0;
-    }
-    else
-    {   //ack error
-        if(ecu_info->try_times < DIAG_TRY_MORE_TIEMS){
-            *uds_use_result = 1;
-            ecu_info->try_times++;
+            ret = 0;
         }else{
+            error_kind = 2; //ack error
+        }
+    }
+    if(error_kind)
+    {   
+        switch(error_kind){
+            case 1: //0x11
+            case 2: //0x12
+                if(ecu_info->try_times < DIAG_TRY_MORE_TIEMS){
+                    *uds_use_result = 1;
+                    ecu_info->try_times++;
+                }else{
+                    error_kind |= DIAG_ERR_BASE;
+                    ecu_info->try_times = 0;
+                }
+                deny[2] = NRC_ECU_ACK_TIMEOUT;
+                log_o(LOG_POWERON_DIAG,"doip 1902 err flag=%d id=%d ret:%d try=%d len=%d Data=%02X %02X %02X",error_kind,id,ret,ecu_info->try_times,rxlen,rxbuf[0],rxbuf[1],rxbuf[2]);
+                break;
+            case DIAG_ERR_TO_MANY:
+                deny[2] = NRC_ECU_DTC_TO_MANY;
+                break;
+            case DIAG_ERR_INCONPLETE:
+                deny[2] = NRC_ECU_DATA_INCONPLETE;
+                break;
+        }
+        if(error_kind >= DIAG_ERR_BASE){
             memcpy(response_data,deny,3);
             *response_len = 3;
-            ecu_info->try_times = 0;
             ret = 0;
         }
-        log_o(LOG_POWERON_DIAG,"doip 1902 err id=%d ret:%d try=%d len=%d Data=%02X %02X %02X",id,ret,ecu_info->try_times,rxlen,rxbuf[0],rxbuf[1],rxbuf[2]);
     }
     diag_doip_request_close_client("net3",ecu_name[id]);
     protocol_dump(LOG_POWERON_DIAG, "DOIP_1902_DATA", (const unsigned char*)rxbuf, rxlen, 1);
@@ -473,7 +480,7 @@ int poweron_diag_resp_check(int ret, DIAG_ECU *ecu_diag_info, POWERON_DIAG_DATA_
 {
     log_i(LOG_POWERON_DIAG, "resp_code is 0x%02x", poweron_diag_code);
     
-    ecu_diag_info->result_type = 0;
+    ecu_diag_info->result_type = DIAG_RESP_RESULT;
     
     if (pbuf[0] == 0x59)
     {
@@ -483,10 +490,10 @@ int poweron_diag_resp_check(int ret, DIAG_ECU *ecu_diag_info, POWERON_DIAG_DATA_
     }
     else if (pbuf[0] == 0x7F)
     {
+        data->resp = NONE_RESP_RESULT;
     	switch(pbuf[2])
     	{
     		case NRC_ECU_DTC_TO_MANY:
-				ecu_diag_info->result_type = 1;
             	data->nrc = DIAG_DTC_NIMIETY;
 				break;
 			case NRC_ECU_ACK_TIMEOUT:
@@ -500,11 +507,9 @@ int poweron_diag_resp_check(int ret, DIAG_ECU *ecu_diag_info, POWERON_DIAG_DATA_
     		case NRC_REQUEST_OUTOF_RANGE:
     		case NRC_SECURITYACCESS_DENIED:
     		case NRC_SERVICE_NOT_SUPPORT:
-				data->resp = NONE_RESP_RESULT;
             	data->nrc = pbuf[2];
 				break;
 			default:
-				data->resp = NONE_RESP_RESULT;
             	data->nrc = NRC_OTHER;
 				break;
 		}
