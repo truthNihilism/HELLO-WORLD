@@ -4204,7 +4204,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
     slen += 2;
     /*written  by cbd begin*/
     //Sign data infor start
-    if( charge == 0x01 )
+    if( charge == 0x01 )//cbd: charge == 0x01 是“正在充电”的判断，正在充电需要上报位图0，1，2对应的信号
     {
         if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->aebs_dwarn[FT_DATA_REMAIN_CHARGE_TIME],FT_INFOCOLLECT_TMOUT))
         {
@@ -4388,6 +4388,8 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 14 );
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->aebs_dwarn[FT_DATA_EBI_SWITCH_STATE],1,0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        //添加调试打印
+       // (uint8_t)((dbc_get_signal_curr_value(ft_inf->aebs_dwarn[FT_DATA_EBI_SWITCH_STATE])+0)*1)
        //log_o(LOG_FOTON," bit 14 %d",Byte_t); 
     }
     //能量回收标志位 Energy Regeneration State
@@ -6016,6 +6018,135 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
     }
 
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_Fast_Charge_BMS_Charger_Handshake_Status] , FT_INFOCOLLECT_TMOUT))
+    {
+        FT_GEN_INFOR_SETBIT( bitmap , 190 ); //快充BMS与快充桩握手状态
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->extern_info[FT_DATA_Fast_Charge_BMS_Charger_Handshake_Status], 1, 0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Timed_heating_mode],1,0);//定时加热状态
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Liquid_Cooling_Heating_System_Mode_Request],1,0);//液冷/液热系统工作模式请求
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Max_Allow_Power_Batt_Charge_Terminal_Vol],50,0);//动力电池允许最高充电端电压
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Fast_Charge_BMS_Station_Param_Config_Stat],1,0); //快充BMS与快充桩参数配置状态
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Scheduled_heating_request],1,0);//定时加热请求
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+    }
+
+
+
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ftinf->motor[FT_MINF_STATE >> 8].info[FT_MINF_STATE & 0xff] , FT_INFOCOLLECT_TMOUT))
+    {
+        FT_GEN_INFOR_SETBIT( bitmap , 191 ); //驱动电机当前状态225
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ftinf->motor[FT_MINF_STATE >> 8].info[FT_MINF_STATE & 0xff], 1, 0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Drive_Motor_Current_working_mode_225],1,0);//驱动电机当前工作模式225
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_MCU_control_response_mode_225],1,0);//MCU控制响应模式225
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ftinf->motor[FT_MINF_TORQUE >> 8].info[FT_MINF_TORQUE & 0xff],2,10000);//驱动电机当前转矩225
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_MCU_enable_status],1,0); //MCU使能状态（对VCU使能MCU的反馈）225
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+    }
+
+  
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_Oil_pump_motor_speed] , FT_INFOCOLLECT_TMOUT))
+    {
+        FT_GEN_INFOR_SETBIT( bitmap , 193 ); //油泵电机转速
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET( ft_inf->extern_info[FT_DATA_Oil_pump_motor_speed], 0.5, 0);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Electric_oil_pump_fault_code],1,0);//电动油泵故障码
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+    }
+
+    
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_DC_Busbar_Actual_Current_Value] , FT_INFOCOLLECT_TMOUT))
+    {
+        FT_GEN_INFOR_SETBIT( bitmap , 194 ); //直流母线电流实际测量值
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET( ft_inf->extern_info[FT_DATA_DC_Busbar_Actual_Current_Value], 10, 1000);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+    }
+
+
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ftinf->motor[FT_MINF_MCUTMP >> 8].info[FT_MINF_MCUTMP & 0xff] , FT_INFOCOLLECT_TMOUT))
+    {
+        FT_GEN_INFOR_SETBIT( bitmap , 195 ); //驱动电机控制器IGBT温度
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ftinf->motor[FT_MINF_MCUTMP >> 8].info[FT_MINF_MCUTMP & 0xff],1,40);
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ftinf->motor[FT_MINF_MOTTMP >> 8].info[FT_MINF_MOTTMP & 0xff],1,40);//驱动电机温度
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Initial_rotation_angle],1,0);//旋变初始角度
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+    }
+
+    
+
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_Max_driv_torque_of_the_motor] , FT_INFOCOLLECT_TMOUT))
+    {
+        FT_GEN_INFOR_SETBIT( bitmap , 196 ); //驱动电机最大驱动转矩
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Max_driv_torque_of_the_motor],2,1500);//驱动电机最大驱动转矩
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Max_break_torque_of_the_motor],2,1500);//驱动电机最大制动转矩
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+    }
+
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_MINF_VOLTAGE] , FT_INFOCOLLECT_TMOUT))
+    {
+        FT_GEN_INFOR_SETBIT( bitmap , 197 ); //直流母线电压
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ftinf->motor[FT_MINF_VOLTAGE >> 8].info[FT_MINF_VOLTAGE & 0xff] ,10,0);//直流母线电压
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ftinf->motor[FT_MINF_CURRENT >> 8].info[FT_MINF_CURRENT & 0xff],10,1000);//直流母线电流
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Huichuan_Fault_Code],1,0);//汇川故障码
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+    }
+
+
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ftinf->vehi.info[FT_VINF_SHIFT] , FT_INFOCOLLECT_TMOUT))
+    {
+        FT_GEN_INFOR_SETBIT( bitmap , 198 ); //策略档位信号
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ftinf->vehi.info[FT_VINF_SHIFT],1,0);//策略档位信号
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+    }
+
+
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_DC_DC_input_terminal_voltage] , FT_INFOCOLLECT_TMOUT))
+    {
+        FT_GEN_INFOR_SETBIT( bitmap , 199 ); //DC/DC输入端电压
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_DC_DC_input_terminal_voltage],10,0);//DC/DC输入端电压
+        FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
+    }
+
+
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_Project_Number] , FT_INFOCOLLECT_TMOUT))
+    {
+        FT_GEN_INFOR_SETBIT( bitmap , 200 ); //项目号
+        Dword_t = FT_GEN_INFOR_U32_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Project_Number],1,0);//项目号
+        FT_GEN_INFOR_CPYINBUFF(sdata , Dword_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_supplier_code],1,0);//供应商代码
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_software_code_year],1,0);//软件代码-年
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_software_code_month],1,0);//软件代码-月
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_software_code_day],1,0);//软件代码-日
+        FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+    }
     if( !foton_dm1_sa_pack( 0x33 ,sdata+slen , 28) )//0x18FECA33   sa = 0x33   参数3是28是因为172-177位图的信号值占用28字节的空间,
                                                     //172-177位图的信号这里打包了，DBC当中不用写这个ID为0x18FECA33 报文的
     {
