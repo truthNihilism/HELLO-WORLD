@@ -6042,10 +6042,10 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
 
 
 
-    if( FT_GEN_INFOR_SIGN_TIMECHECK(ftinf->motor[FT_MINF_STATE >> 8].info[FT_MINF_STATE & 0xff] , FT_INFOCOLLECT_TMOUT))
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->motor[FT_MINF_STATE >> 8].info[FT_MINF_STATE & 0xff] , FT_INFOCOLLECT_TMOUT))
     {
         FT_GEN_INFOR_SETBIT( bitmap , 191 ); //驱动电机当前状态225
-        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ftinf->motor[FT_MINF_STATE >> 8].info[FT_MINF_STATE & 0xff], 1, 0);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->motor[FT_MINF_STATE >> 8].info[FT_MINF_STATE & 0xff], 1, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Drive_Motor_Current_working_mode_225],1,0);//驱动电机当前工作模式225
@@ -6054,7 +6054,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_MCU_control_response_mode_225],1,0);//MCU控制响应模式225
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
         
-        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ftinf->motor[FT_MINF_TORQUE >> 8].info[FT_MINF_TORQUE & 0xff],2,10000);//驱动电机当前转矩225
+        Word_t = FT_GEN_INFOR_U16_SIGNVALUE_GET(ft_inf->motor[FT_MINF_TORQUE >> 8].info[FT_MINF_TORQUE & 0xff],2,10000);//驱动电机当前转矩225
         FT_GEN_INFOR_CPYINBUFF(sdata , Word_t ,slen);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_MCU_enable_status],1,0); //MCU使能状态（对VCU使能MCU的反馈）225
