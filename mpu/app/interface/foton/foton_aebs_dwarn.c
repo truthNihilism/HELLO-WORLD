@@ -6042,10 +6042,10 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
 
 
 
-    if( FT_GEN_INFOR_SIGN_TIMECHECK(ft_inf->extern_info[FT_DATA_Drive_Motor_Current_Stat_225] , FT_INFOCOLLECT_TMOUT))
+    if( FT_GEN_INFOR_SIGN_TIMECHECK(ftinf->motor[FT_MINF_STATE >> 8].info[FT_MINF_STATE & 0xff] , FT_INFOCOLLECT_TMOUT))
     {
         FT_GEN_INFOR_SETBIT( bitmap , 191 ); //驱动电机当前状态225
-        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->extern_info[FT_DATA_Drive_Motor_Current_Stat_225], 1, 0);
+        Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ftinf->motor[FT_MINF_STATE >> 8].info[FT_MINF_STATE & 0xff], 1, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Drive_Motor_Current_working_mode_225],1,0);//驱动电机当前工作模式225
