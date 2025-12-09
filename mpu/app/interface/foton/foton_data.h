@@ -1082,8 +1082,40 @@
 #define FT_DATA_EX_FASt_CHG_CABLE_CONST        0x88    //快充充电线连接状态
 #define FT_DATA_GPS_REMOTE_PRE_LOCK_EQUIP1     0x89    // GPS远程预锁机CAN1
 #define FT_DATA_VEHICLE_TYPE1                  0x8A    // 车辆名称CAN1
-#define FT_DATA_Pure_electric_remaining_driving_range  0x8B // 纯电剩余可行驶里程
-#define FT_EXTERN_MAX                          ( FT_DATA_Pure_electric_remaining_driving_range + 1 )
+#define FT_DATA_Pure_electric_remaining_driving_range      0x8B // 纯电剩余可行驶里程
+#define FT_DATA_Fast_Charge_BMS_Charger_Handshake_Status   0x8C  //快充BMS与快充桩握手状态
+#define FT_DATA_Timed_heating_mode             0x8D         //定时加热状态
+#define FT_DATA_Liquid_Cooling_Heating_System_Mode_Request 0x8E //液冷/液热系统工作模式请求
+#define FT_DATA_Max_Allow_Power_Batt_Charge_Terminal_Vol   0x8F //动力电池允许最高充电端电压                                                    
+#define FT_DATA_Fast_Charge_BMS_Station_Param_Config_Stat  0x90 //快充BMS与快充桩参数配置状态
+#define FT_DATA_Scheduled_heating_request      0x91 //定时加热请求                          
+#define FT_DATA_Drive_Motor_Current_Stat_2225  0x92 //驱动电机当前状态2225
+#define FT_DATA_Drive_Motor_Current_working_mode_225      0x93 //驱动电机当前工作模式225    
+#define FT_DATA_MCU_control_response_mode_225  0x94           //MCU控制响应模式225       
+#define FT_DATA_Drive_Motor_Current_Torque_225 0x95          //驱动电机当前转矩225                                      
+#define FT_DATA_MCU_enable_status              0x96        //MCU使能状态（对VCU使能MCU的反馈225                       
+#define FT_DATA_Phase_V_current_of_the_motor   0x97        //电机V相电流  
+#define FT_DATA_Phase_W_current_of_the_motor   0x98        //电机W相电流
+#define FT_DATA_Oil_pump_software_version      0x99        //油泵软件版本                              
+#define FT_DATA_Oil_pump_motor_speed           0x9A        //油泵电机转速
+#define FT_DATA_Electric_oil_pump_fault_code   0x9B        //电动油泵故障码
+#define FT_DATA_DC_Busbar_Actual_Current_Value 0x9C        //直流母线电流实际测量值
+#define FT_DATA_Drive_motor_controller_IGBT_temperature    0x9D     //驱动电机控制器IGBT温度
+#define FT_DATA_Drive_motor_temperature        0x9E        //驱动电机温度
+#define FT_DATA_Initial_rotation_angle         0x9F        //旋变初始角度
+#define FT_DATA_Max_driv_torque_of_the_motor   0xA0    //驱动电机最大驱动转矩                           
+#define FT_DATA_Max_break_torque_of_the_motor  0xA1    //驱动电机最大制动转矩                                  
+#define FT_DATA_DC_bus_voltage                 0xA2    //直流母线电压
+#define FT_DATA_DC_bus_current                 0xA3    //直流母线电流
+#define FT_DATA_Huichuan_Fault_Code            0xA4    //汇川故障码                               
+#define FT_DATA_Strategy_gear_signal           0xA5    //策略档位信号
+#define FT_DATA_DC_DC_input_terminal_voltage   0xA6    //DC/DC输入端电压
+#define FT_DATA_Project_Number                 0xA7    //项目号
+#define FT_DATA_supplier_code                  0xA8    //供应商代码
+#define FT_DATA_software_code_year             0xA9    //软件代码-年      
+#define FT_DATA_software_code_month            0xAA    //软件代码-月
+#define FT_DATA_software_code_day              0xAB    //软件代码-日
+#define FT_EXTERN_MAX                          ( FT_DATA_software_code_day + 1 )
 
 
 #define FT_DATA_CHAREPORT   0x01 //远控变化上报信号
