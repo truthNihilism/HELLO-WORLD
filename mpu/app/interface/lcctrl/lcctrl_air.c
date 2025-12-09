@@ -158,8 +158,6 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
     static uint8_t errorcode = 0;
     int ret = -1,len = 0;;
     double temp = 0;
-    static tsp_ctrl_msg ask_tsp_msg;
-
 
     switch (sm->state)
     {
@@ -201,7 +199,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
                 {
                     INFOR("sm->state = %d, parking status error, errorcode:0x%02x",sm->state, errorcode);
                     sm->state = STATUS_NM_OFF;
-                    lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_FAILURE, errorcode, &ask_tsp_msg); //计时时间到，主动关闭
+                    lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_FAILURE, errorcode, &msg->tsp_cmd); //计时时间到，主动关闭
                 }
                 else
                 {
@@ -287,7 +285,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
             if(ret == CHECK_OK)
             {
                 sm->state = STATUS_CMD_CONTINUE; 
-                lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS_TIMING, FT_CTRL_ERROR_NONE, &ask_tsp_msg); //上报 执行成功(计时中)
+                lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS_TIMING, FT_CTRL_ERROR_NONE, &msg->tsp_cmd); //上报 执行成功(计时中)
                 log_e(LOG_LCCTRL, "ctrl cmd finished~ ^_^");
                 log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
                 int num = get_lcctrl_num(sm->typ);
@@ -359,7 +357,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 			{
 				log_e(LOG_LCCTRL, " %s sm->state = %d, keeping open cold Vehicle status error, event happen:0x%02x" , ctrl_cmd_name[sm->typ], sm->state, errorcode);
 				sm->state = STATUS_NM_OFF;
-				lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_INTERRUPTED, errorcode, &ask_tsp_msg); //计时时间到，主动关闭
+				lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_INTERRUPTED, errorcode, &msg->tsp_cmd); //计时时间到，主动关闭
 			    break;
 			}
 
@@ -470,11 +468,11 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 			sm->state = STATUS_NM_OFF;
             if(open_cmd_check(sm->typ))
             {
-            lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS_TIMING_PHASE, FT_CTRL_ERROR_NONE, &ask_tsp_msg); //上报 执行成功(计时阶段)
+            lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS_TIMING_PHASE, FT_CTRL_ERROR_NONE, &msg->tsp_cmd); //上报 执行成功(计时阶段)
             }
             else
             {
-                lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS, FT_CTRL_ERROR_NONE, &ask_tsp_msg); //上报 执行成功
+                lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_SUCCESS, FT_CTRL_ERROR_NONE, &msg->tsp_cmd); //上报 执行成功
             }
 			log_e(LOG_LCCTRL, "power off cmd finished~ ^_^");
 			log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
@@ -486,7 +484,7 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 			sm->state = STATUS_NM_OFF;
 			// result = FT_CTRL_RESULT_VEH_AUTH_FAIL;//LC_OP_AUTH_ERROR;
 			// lcctrl_ask_tsp_result(&sm->typ, &result, &sm->typ);
-            lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_FAILURE, FT_CTRL_ERROR_SECURITY_FAIL, &ask_tsp_msg); 
+            lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_FAILURE, FT_CTRL_ERROR_SECURITY_FAIL, &msg->tsp_cmd); 
 			log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
 			break;
         }
@@ -495,14 +493,14 @@ int lcctrl_air_state(ctrl_sm_t *sm, int* sig, lcctrl_msg_t *msg, int* typ)
 			sm->state = STATUS_NM_OFF;
 			// result = FT_CTRL_RESULT_VEH_TIMEOUT;      //��ʱ
 			// lcctrl_ask_tsp_result(&sm->typ, &result, &sm->typ);
-            lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_FAILURE, errorcode, &ask_tsp_msg); 
+            lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_FAILURE, errorcode, &msg->tsp_cmd); 
 			log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
 			break;
         }
         case STATUS_EXE_CMD_FAIL:
         {
             sm->state = STATUS_NM_OFF;
-            lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_FAILURE, FT_CTRL_ERROR_MODULE_EXECUTION_FAIL, &ask_tsp_msg); 
+            lcctrl_ask_new_tsp_result(&sm->typ, FT_CTRL_EXECUTION_FAILURE, FT_CTRL_ERROR_MODULE_EXECUTION_FAIL, &msg->tsp_cmd); 
             log_o(LOG_LCCTRL, "sm->state = %d", sm->state);
             break;
         }

@@ -12,6 +12,7 @@
 #include "foton_data.h"
 #include "shell_api.h"
 #include "../lcctrl/lcctrl_req.h"
+#include "../lcctrl/lcctrl_air.h"
 #include "../../../internal_signals.h"
 #include "can.h"
 #include "xpc.h"
@@ -1162,7 +1163,7 @@ static void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
     // 使用 memcpy 逐字节复制数据
     memcpy(st->flowid, data, sizeof(st->flowid));
     data += sizeof(st->flowid) + 9; //报文头[6+9(3+1+1+2+2)]+消息体
-
+    log_o( LOG_FOTON ,"st->flowid(%d-%d-%d-%d-%d-%d)",st->flowid[0],st->flowid[1],st->flowid[2],st->flowid[3],st->flowid[4],st->flowid[5] );
     memcpy(&(st->tasknolen), data, sizeof(st->tasknolen));
     data += sizeof(st->tasknolen);
 	
@@ -1225,7 +1226,10 @@ static void copy_data_to_struct(const char* data, FT_LCCTRLNEW_ST* st) {
                     memcpy(&(st->ctrl_parameter.holdparid06len), data, sizeof(st->ctrl_parameter.holdparid06len));
                     data += sizeof(st->ctrl_parameter.holdparid06len);
                     memcpy(&(st->ctrl_parameter.temp), data, sizeof(st->ctrl_parameter.temp));
-                    st->ctrl_parameter.temp = temp_value_conversion(st->ctrl_parameter.temp);
+                    if(get_air_type() == AUTO_AIR)
+                    {
+                        st->ctrl_parameter.temp = temp_value_conversion(st->ctrl_parameter.temp);
+                    }
                     data += sizeof(st->ctrl_parameter.temp);
                     log_o( LOG_FOTON ," Recv control command : parameter_id[%x] temp[%d]" , parameter_id, st->ctrl_parameter.temp );
                 }
