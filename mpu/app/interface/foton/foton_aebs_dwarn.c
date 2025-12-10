@@ -4175,7 +4175,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
     int flowid = ft_get_event_flowid();
     slen = ft_aebs_dwarn_pack_head_abstime(sdata,flowid);
 
-    sdata[slen++] = 0x81;
+    sdata[slen++] = 0x81;  //cbd: 8103是 CAN数据采集上传 的这个id
     sdata[slen++] = 0x03;
 
     w_pos = slen;
@@ -6023,7 +6023,9 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 190 ); //快充BMS与快充桩握手状态
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET( ft_inf->extern_info[FT_DATA_Fast_Charge_BMS_Charger_Handshake_Status], 1, 0);
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
-
+           //调试
+        log_o(LOG_FOTON," bit 190 %d",Byte_t);
+        
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_Timed_heating_mode],1,0);//定时加热状态
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
 
@@ -6146,6 +6148,8 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
         Byte_t = FT_GEN_INFOR_U8_SIGNVALUE_GET(ft_inf->extern_info[FT_DATA_software_code_day],1,0);//软件代码-日
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
+      //调试
+        log_o(LOG_FOTON," bit 200  %d",Byte_t);
     }
     if( !foton_dm1_sa_pack( 0x33 ,sdata+slen , 28) )//0x18FECA33   sa = 0x33   参数3是28是因为172-177位图的信号值占用28字节的空间,
                                                     //172-177位图的信号这里打包了，DBC当中不用写这个ID为0x18FECA33 报文的
@@ -6167,7 +6171,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
     sdata[w_pos++] = ulen >> 8;
     sdata[w_pos++] = ulen;
     AEBS_DWARN_LOCK();
-    ft_aebs_dwarn_pack_t *rpt;
+    ft_aebs_dwarn_pack_t *rpt;    //cbd:这个是一个结构体
     rpt = ft_aebs_dwarn_get_unuse_node(&ft_aebs_dwarn_realtm_lst,node_insert_before);
     memcpy(rpt->data,sdata,slen);
     rpt->len = slen;
