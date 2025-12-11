@@ -58,7 +58,7 @@ extern ft_info_t *ft_inf;
 #define FT_BITMAP_EXTRA_OFFSET          1
 
 //#define FT_GEN_INFO_BITMAP_MAX          24   //bitmap length
-#define FT_GEN_INFO_BITMAP_MAX          25   //bitmap length  25*8=200
+#define FT_GEN_INFO_BITMAP_MAX          26   //bitmap length  26*8=208
 //#define FT_GEN_INFO_BIT_NUM_TOTAL       188  //protocol bitmap vaild number
 #define FT_GEN_INFO_BIT_NUM_TOTAL       200  //protocol bitmap vaild number
 
