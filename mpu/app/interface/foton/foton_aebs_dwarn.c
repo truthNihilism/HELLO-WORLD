@@ -57,8 +57,10 @@ extern ft_info_t *ft_inf;
 
 #define FT_BITMAP_EXTRA_OFFSET          1
 
-#define FT_GEN_INFO_BITMAP_MAX          24   //bitmap length
-#define FT_GEN_INFO_BIT_NUM_TOTAL       188  //protocol bitmap vaild number
+//#define FT_GEN_INFO_BITMAP_MAX          24   //bitmap length
+#define FT_GEN_INFO_BITMAP_MAX          25   //bitmap length  25*8=200
+//#define FT_GEN_INFO_BIT_NUM_TOTAL       188  //protocol bitmap vaild number
+#define FT_GEN_INFO_BIT_NUM_TOTAL       200  //protocol bitmap vaild number
 
 #define FT_GEN_INFOR_SETBIT(bitmap,index)   \
             ((bitmap)[(index) / 8] |= (1U << ((index) % 8)))
@@ -4166,12 +4168,12 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
 {
     if( !ft_inf ) return -1;
 
-    uint8_t sdata[1024] = {0};
+    uint8_t sdata[1024] = {0};  //cbd: 这个是一个1024字节的数组并且全部初始化为 0，用来存放要上报的原始报文
     unsigned char Byte_t =0;
     unsigned short Word_t=0;
     unsigned int Dword_t=0;
     uint8_t* bitmap = NULL;
-    unsigned int slen = 0 , w_pos = 0 ,ex_pos = 0;
+    unsigned int slen = 0 , w_pos = 0 ,ex_pos = 0;//cbd: 这个slen 是代表着要上报的原始报文的长度
     int flowid = ft_get_event_flowid();
     slen = ft_aebs_dwarn_pack_head_abstime(sdata,flowid);
 
@@ -4197,7 +4199,7 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
 
     //bitmap infor
     bitmap = sdata + slen;
-    slen += FT_GEN_INFO_BITMAP_MAX;
+    slen += FT_GEN_INFO_BITMAP_MAX;   //这个地方出的问题，24 * 8 =192 刚好上报最大是192
 
     //CAN data infor length
     ex_pos = slen;
