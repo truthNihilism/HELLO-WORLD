@@ -58,9 +58,9 @@ extern ft_info_t *ft_inf;
 #define FT_BITMAP_EXTRA_OFFSET          1
 
 //#define FT_GEN_INFO_BITMAP_MAX          24   //bitmap length
-#define FT_GEN_INFO_BITMAP_MAX          26   //bitmap length  26*8=208
+#define FT_GEN_INFO_BITMAP_MAX          ((FT_GEN_INFO_BIT_NUM_TOTAL+7)/8)     //bitmap length  26*8=208
 //#define FT_GEN_INFO_BIT_NUM_TOTAL       188  //protocol bitmap vaild number
-#define FT_GEN_INFO_BIT_NUM_TOTAL       200  //protocol bitmap vaild number
+#define FT_GEN_INFO_BIT_NUM_TOTAL       201  //protocol bitmap vaild number
 
 #define FT_GEN_INFOR_SETBIT(bitmap,index)   \
             ((bitmap)[(index) / 8] |= (1U << ((index) % 8)))
@@ -4191,8 +4191,8 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
     general_info_rpt.data_group_total_num = 1;
     general_info_rpt.data_group_info.data_group_snum = 1;
     general_info_rpt.data_group_info.data_block_num  = 1;
-    general_info_rpt.data_group_info.data_block_info.block_id = 0x1;
-    general_info_rpt.data_group_info.data_block_info.bitmap_sig_bit = FT_GEN_INFO_BIT_NUM_TOTAL;
+    general_info_rpt.data_group_info.data_block_info.block_id = 0x1; //cbd:
+    general_info_rpt.data_group_info.data_block_info.bitmap_sig_bit = FT_GEN_INFO_BIT_NUM_TOTAL;  //cbd：FT_GEN_INFO_BIT_NUM_TOTAL 这个是直接赋值的，对应bitmapLength的值
     general_info_rpt.data_group_info.data_block_info.bitmap_sig_bit = Reverse16(general_info_rpt.data_group_info.data_block_info.bitmap_sig_bit);
     memcpy(sdata+slen,&general_info_rpt,sizeof(candata_collect_report_t));
     slen += sizeof(candata_collect_report_t);
