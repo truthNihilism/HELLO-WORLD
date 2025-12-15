@@ -1082,7 +1082,7 @@
 #define FT_DATA_EX_FASt_CHG_CABLE_CONST        0x88    //快充充电线连接状态
 #define FT_DATA_GPS_REMOTE_PRE_LOCK_EQUIP1     0x89    // GPS远程预锁机CAN1
 #define FT_DATA_VEHICLE_TYPE1                  0x8A    // 车辆名称CAN1
-#define FT_DATA_Pure_electric_remaining_driving_range      0x8B // 纯电剩余可行驶里程 
+#define FT_DATA_Pure_electric_remaining_driving_range      0x8B // 剩余可行驶里程
 #define FT_DATA_Fast_Charge_BMS_Charger_Handshake_Status   0x8C  //快充BMS与快充桩握手状态
 #define FT_DATA_Timed_heating_mode             0x8D         //定时加热状态
 #define FT_DATA_Liquid_Cooling_Heating_System_Mode_Request 0x8E //液冷/液热系统工作模式请求
