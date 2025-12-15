@@ -6182,9 +6182,11 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_CPYINBUFF(sdata , Byte_t ,slen);
         log_o(LOG_FOTON," bit 200  5 %d",Byte_t);
     }
-    if( !foton_dm1_sa_pack( 0x33 ,sdata+slen , 28) )//0x18FECA33   sa = 0x33   参数3是28是因为172-177位图的信号值占用28字节的空间,
-                                                    //172-177位图的信号这里打包了，DBC当中不用写这个ID为0x18FECA33 报文的
-    {
+    int temp_ceshi=8848;
+    if( !(temp_ceshi=foton_dm1_sa_pack( 0x33 ,sdata+slen , 28)) )//0x18FECA33   sa = 0x33   参数3是28是因为172-177位图的信号值占用28字节的空间,
+                                                   //172-177位图的信号这里打包了，DBC当中不用写这个ID为0x18FECA33 报文的
+    {                                               //这里的sdata+slen参数代表着对于sdata这个数组当前数据填充到的位置，28是填充这几个信号值所需的字节数/偏移量
+        log_o(LOG_FOTON," bit foton_dm1_sa_pack 返回值为 %d",temp_ceshi); 
         FT_GEN_INFOR_SETBIT( bitmap , 172 );
         FT_GEN_INFOR_SETBIT( bitmap , 173 );
         FT_GEN_INFOR_SETBIT( bitmap , 174 );
@@ -6192,9 +6194,11 @@ static int ft_general_info_report(ft_stat_t *state,int current_charge_time, int 
         FT_GEN_INFOR_SETBIT( bitmap , 176 );
         FT_GEN_INFOR_SETBIT( bitmap , 177 );
         FT_GEN_INFOR_SETBIT( bitmap , 178 );
+        log_o(LOG_FOTON," bit 172-178 set");
         slen += 28; //slen 是要上报的数据的长度
     }
-
+    log_o(LOG_FOTON," bit foton_dm1_sa_pack 返回值为 %d",temp_ceshi); 
+    
     sdata[ex_pos] = (slen - ex_pos - 2 ) >> 8;
     sdata[ex_pos+1] = (slen - ex_pos - 2 );
 
